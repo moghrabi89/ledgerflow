@@ -1,0 +1,53 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.ChartOfAccountsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:LedgerFlow.Desktop.ViewModels">
+    <UserControl.Resources>
+        <HierarchicalDataTemplate DataType="{x:Type vm:AccountTreeItemViewModel}"
+                                  ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding DisplayName}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="#FF777777"
+                           Text="{Binding Account.AccountClass}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="#FF777777"
+                           Text="{Binding Account.IsActive, StringFormat='Active: {0}'}" />
+            </StackPanel>
+        </HierarchicalDataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal">
+            <Button Width="90" Margin="0,0,8,0" Content="Reload" Click="Reload_Click" />
+            <Button Width="90" Margin="0,0,8,0" Content="New" Click="New_Click" />
+            <Button Width="90" Margin="0,0,8,0" Content="Edit" Click="Edit_Click" />
+            <Button Width="100" Margin="0,0,8,0" Content="Deactivate" Click="Deactivate_Click" />
+            <Button Width="100" Content="Reactivate" Click="Reactivate_Click" />
+        </StackPanel>
+
+        <Border Grid.Row="2"
+                Padding="12"
+                BorderBrush="#FFD8D8D8"
+                BorderThickness="1"
+                Background="White">
+            <TreeView ItemsSource="{Binding Roots}"
+                      SelectedItemChanged="AccountsTree_SelectedItemChanged" />
+        </Border>
+
+        <DockPanel Grid.Row="4">
+            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock Margin="8,0,0,0"
+                       Text="{Binding StatusMessage}"
+                       TextWrapping="Wrap" />
+        </DockPanel>
+    </Grid>
+</UserControl>

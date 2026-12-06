@@ -1,8 +1,20 @@
 using System.Diagnostics;
+using LedgerFlow.Api.Accounting;
+using LedgerFlow.Api.FiscalPeriods;
+using LedgerFlow.Api.Foundation;
 using LedgerFlow.Api.Middleware;
+using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Security;
+using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.FiscalPeriods;
+using LedgerFlow.Application.Foundation;
+using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
+using LedgerFlow.Infrastructure.Accounting;
+using LedgerFlow.Infrastructure.FiscalPeriods;
+using LedgerFlow.Infrastructure.Foundation;
+using LedgerFlow.Infrastructure.Parties;
 using LedgerFlow.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -30,12 +42,26 @@ builder.Services.AddOpenApi("v1", options =>
 });
 
 var securityOptions = SecurityRuntimeOptions.FromConfiguration(builder.Configuration);
+var ledgerFlowConnectionString = builder.Configuration.GetConnectionString("LedgerFlow");
+
 builder.Services.AddSingleton(securityOptions);
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHashService, AspNetPasswordHashService>();
 builder.Services.AddSingleton<OpaqueSessionStore>();
 builder.Services.AddSingleton<IUserIdentityStore>(_ =>
-    new EfSecurityIdentityStore(builder.Configuration.GetConnectionString("LedgerFlow")));
+    new EfSecurityIdentityStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
+    new EfCompanySettingsStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<CompanySettingsService>();
+builder.Services.AddSingleton<IAccountStore>(_ =>
+    new EfAccountStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<AccountMasterService>();
+builder.Services.AddSingleton<IPartyStore>(_ =>
+    new EfPartyStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<PartyMasterService>();
+builder.Services.AddSingleton<IFiscalPeriodStore>(_ =>
+    new EfFiscalPeriodStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<FiscalPeriodService>();
 
 builder.Services
     .AddAuthentication(OpaqueBearerAuthenticationDefaults.Scheme)
@@ -48,7 +74,37 @@ var fallbackPolicy = new AuthorizationPolicyBuilder()
     .Build();
 
 builder.Services.AddAuthorizationBuilder()
-    .SetFallbackPolicy(fallbackPolicy);
+    .SetFallbackPolicy(fallbackPolicy)
+    .AddPolicy(
+        PermissionKeys.SettingsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SettingsManage)))
+    .AddPolicy(
+        PermissionKeys.AccountsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.AccountsView)))
+    .AddPolicy(
+        PermissionKeys.AccountsCreate,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.AccountsCreate)))
+    .AddPolicy(
+        PermissionKeys.AccountsEdit,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.AccountsEdit)))
+    .AddPolicy(
+        PermissionKeys.PartiesView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PartiesView)))
+    .AddPolicy(
+        PermissionKeys.PartiesCreate,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PartiesCreate)))
+    .AddPolicy(
+        PermissionKeys.PartiesEdit,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PartiesEdit)))
+    .AddPolicy(
+        PermissionKeys.PartiesDeactivate,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PartiesDeactivate)))
+    .AddPolicy(
+        PermissionKeys.PeriodsLock,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PeriodsLock)))
+    .AddPolicy(
+        PermissionKeys.PeriodsReopen,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PeriodsReopen)));
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
 var app = builder.Build();
@@ -83,6 +139,10 @@ app.MapGet("/api/v1/system/version", () =>
     .ProducesProblem(StatusCodes.Status401Unauthorized);
 
 app.MapAuthenticationEndpoints();
+app.MapCompanyEndpoints();
+app.MapAccountEndpoints();
+app.MapPartyEndpoints();
+app.MapFiscalPeriodEndpoints();
 app.MapOpenApi().AllowAnonymous();
 
 app.Run();
