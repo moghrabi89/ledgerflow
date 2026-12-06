@@ -77,14 +77,8 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void EfSqlProviderCannotBeReferencedByForbiddenProductionProjects()
+    public void EfSqlProviderIsReferencedOnlyByInfrastructure()
     {
-        var allowed = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "LedgerFlow.Infrastructure",
-            "LedgerFlow.Api"
-        };
-
         foreach (var projectPath in Directory.EnumerateFiles(PathAt("src"), "*.csproj", SearchOption.AllDirectories))
         {
             var document = XDocument.Load(projectPath);
@@ -98,7 +92,7 @@ public sealed class ArchitectureBoundaryTests
 
             if (usesSqlProvider)
             {
-                Assert.Contains(Path.GetFileNameWithoutExtension(projectPath), allowed);
+                Assert.Equal("LedgerFlow.Infrastructure", Path.GetFileNameWithoutExtension(projectPath));
             }
         }
     }

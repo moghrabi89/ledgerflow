@@ -1,7 +1,21 @@
 # Execution Environment Limitations
 
-Executed/executable here: Google Drive controlled-source retrieval, authenticated GitHub writes, GitHub Actions governance validation, GitHub-hosted Windows validation of the pinned .NET SDK, NuGet source policy checks, and workflow status verification.
+Executable through the current connected environment and repository automation:
 
-Not executable from the current connector environment: GitHub branch-protection/ruleset mutation (read is available, admin write action is not), local Rider validation, the developer workstation SQL Server 2025 Express instance, local WPF/UI execution, Windows Service installation, office LAN/TLS trust deployment, and physical printer validation.
+- Google Drive controlled-source retrieval and authenticated GitHub writes;
+- GitHub Actions governance validation and exact .NET SDK validation;
+- locked NuGet restore/audit, Release build, analyzers and repository tests;
+- GitHub-hosted SQL Server 2025 Express container validation, including the observed production-equivalent engine baseline `17.0.5065.9` Express;
+- EF migration generation/review, clean migration, upgrade, hardening rollback/re-apply, model-drift detection and idempotent SQL generation;
+- database constraints, same-company ownership, rowversion concurrency, CommandId uniqueness, audit append-only behavior, bilingual collation semantics, JOD persistence and integrity diagnostics.
 
-The owner explicitly instructed that environment-incompatible checks be documented and that the governance stage be treated as completed when compatible controls pass. These limitations remain follow-up prerequisites for implementation surfaces that depend on them; they are not represented as executed tests.
+Not executable from the connector environment and therefore not claimed as executed:
+
+- the owner's local Rider/editor workflow;
+- the developer workstation's installed SQL Server 2025 Express Windows service and its machine-specific service configuration;
+- local WPF/UI interaction;
+- Windows Service installation and service-account behavior;
+- office-LAN routing/TLS trust deployment;
+- physical printer behavior.
+
+These limitations do not invalidate the persistence foundation because production-equivalent SQL behavior is exercised in CI. They remain explicit deployment/local-environment checks and must not be converted into fictitious test evidence.

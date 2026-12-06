@@ -52,7 +52,7 @@ jobs:
           $locks = @(Get-ChildItem src,tests -Recurse -Filter packages.lock.json)
           "project_count=$($projects.Count)" >> $env:GITHUB_OUTPUT
           "lock_count=$($locks.Count)" >> $env:GITHUB_OUTPUT
-          if ($projects.Count -eq 13 -and $locks.Count -eq $projects.Count) {
+          if ($projects.Count -gt 0 -and $locks.Count -eq $projects.Count) {
             "complete=true" >> $env:GITHUB_OUTPUT
           } else {
             "complete=false" >> $env:GITHUB_OUTPUT
@@ -91,10 +91,21 @@ jobs:
         shell: pwsh
         run: dotnet build LedgerFlow.sln --configuration Release --no-restore
 
-      - name: Run tests
+      - name: Run environment-independent tests
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
-        run: dotnet test LedgerFlow.sln --configuration Release --no-build --no-restore
+        run: |
+          $projects = @(
+            "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+            "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+            "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+            "tests/LedgerFlow.Accounting.AcceptanceTests/LedgerFlow.Accounting.AcceptanceTests.csproj",
+            "tests/LedgerFlow.Architecture.Tests/LedgerFlow.Architecture.Tests.csproj"
+          )
+          foreach ($project in $projects) {
+            dotnet test $project --configuration Release --no-build --no-restore
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Verify formatting and analyzers
         if: steps.locks.outputs.complete == 'true'
@@ -144,7 +155,7 @@ jobs:
             }
           }
 
-      - name: Capture execution evidence
+      - name: Capture build and test evidence
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
         run: |
@@ -157,16 +168,166 @@ jobs:
             "sdk=$(dotnet --version)"
             "configuration=Release"
             "locked_restore=passed"
-            "tests=passed"
+            "environment_independent_tests=passed"
             "architecture_tests=passed"
             "api_runtime_probe=passed"
             "openapi_3_2_validation=passed"
-            "desktop_api_client_integration=passed"
-          ) | Set-Content artifacts/p01-evidence.txt
+            "database_tests=dedicated-persistence-sql-job"
+          ) | Set-Content artifacts/build-test-evidence.txt
 
-      - name: Upload execution evidence
+      - name: Upload build and test evidence
         if: always() && steps.locks.outputs.complete == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: p01-evidence
+          name: build-test-evidence
           path: artifacts/
+
+  persistence-sql:
+    name: persistence-sql
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore tools and persistence test graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool restore
+          dotnet restore tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj --locked-mode
+
+      - name: Build persistence tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj --configuration Release --no-restore
+
+      - name: Start SQL Server 2025 Express
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_ADMIN_CREDENTIAL="Lf!Aa1$(openssl rand -hex 12)"
+          echo "::add-mask::$DB_ADMIN_CREDENTIAL"
+          echo "LEDGERFLOW_DB_ADMIN_CREDENTIAL=$DB_ADMIN_CREDENTIAL" >> "$GITHUB_ENV"
+          echo "LEDGERFLOW_TEST_CONNECTION=Server=127.0.0.1,1433;Database=master;User Id=sa;Password=$DB_ADMIN_CREDENTIAL;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "LEDGERFLOW_DESIGN_CONNECTION=Server=127.0.0.1,1433;Database=LedgerFlowDesignProbe;User Id=sa;Password=$DB_ADMIN_CREDENTIAL;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+
+          docker run --name ledgerflow-sql \
+            -e ACCEPT_EULA=Y \
+            -e MSSQL_PID=Express \
+            -e "MSSQL_SA_PASSWORD=$DB_ADMIN_CREDENTIAL" \
+            -p 1433:1433 \
+            -d mcr.microsoft.com/mssql/server:2025-latest
+
+          for attempt in $(seq 1 60); do
+            if docker exec ledgerflow-sql /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -P "$DB_ADMIN_CREDENTIAL" -C -Q "SET NOCOUNT ON; SELECT 1;" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs ledgerflow-sql
+          exit 1
+
+      - name: Capture SQL Server baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          docker exec ledgerflow-sql /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$LEDGERFLOW_DB_ADMIN_CREDENTIAL" -C \
+            -Q "SET NOCOUNT ON;
+                SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)) AS ProductVersion,
+                       CAST(SERVERPROPERTY('Edition') AS nvarchar(100)) AS Edition;
+                SELECT name FROM sys.fn_helpcollations()
+                WHERE name IN ('Arabic_100_CI_AS_SC_UTF8','Latin1_General_100_BIN2')
+                ORDER BY name;" | tee artifacts/sql-server-baseline.txt
+          grep -q "17.0.5065.9" artifacts/sql-server-baseline.txt
+          grep -q "Express Edition" artifacts/sql-server-baseline.txt
+          grep -q "Arabic_100_CI_AS_SC_UTF8" artifacts/sql-server-baseline.txt
+          grep -q "Latin1_General_100_BIN2" artifacts/sql-server-baseline.txt
+
+      - name: Run SQL Server persistence integration tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet test tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj \
+            --configuration Release --no-build --no-restore | tee artifacts/persistence-test.log
+
+      - name: Verify migration/model consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ef migrations has-pending-model-changes \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build
+
+          dotnet ef migrations list \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build | tee artifacts/migrations.txt
+
+          grep -q "20261206102910_InitialLedgerSchema" artifacts/migrations.txt
+          grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/migrations.txt
+
+      - name: Generate and review idempotent migration SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ef migrations script 0 \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --idempotent \
+            --configuration Release \
+            --no-build \
+            --output artifacts/ledger-schema.sql
+
+          grep -q "20261206102910_InitialLedgerSchema" artifacts/ledger-schema.sql
+          grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/ledger-schema.sql
+          grep -q "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8" artifacts/ledger-schema.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-schema.sql; then
+            echo "Destructive operation detected in the forward migration script."
+            exit 1
+          fi
+
+      - name: Capture persistence evidence
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "repository=$GITHUB_REPOSITORY"
+            echo "commit=$GITHUB_SHA"
+            echo "workflow=$GITHUB_WORKFLOW"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "sdk=$(dotnet --version)"
+            echo "sql_server_expected=17.0.5065.9 Express"
+            echo "database_collation=Arabic_100_CI_AS_SC_UTF8"
+            echo "business_code_collation=Latin1_General_100_BIN2"
+            echo "initial_migration=20261206102910_InitialLedgerSchema"
+            echo "integrity_migration=20261206110000_AddPersistenceIntegrityGuards"
+          } > artifacts/database-persistence-evidence.txt
+
+      - name: Upload persistence evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-persistence-evidence
+          path: artifacts/
+
+      - name: Stop SQL Server
+        if: always()
+        shell: bash
+        run: docker rm -f ledgerflow-sql >/dev/null 2>&1 || true

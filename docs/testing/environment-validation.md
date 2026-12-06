@@ -1,13 +1,25 @@
 # Environment Validation
 
-## Executable now
+## Executable in repository automation
 
-Repository automation can verify governance structure, source-manifest completeness, architecture decisions, requirements registry, naming policy, simple secret/sensitive-file guards, exact .NET SDK resolution on a GitHub-hosted Windows runner, and approved NuGet source presence.
+GitHub-hosted validation executes:
 
-## Requires an implementation surface
+- governance/source-manifest/naming/secret checks;
+- exact .NET SDK resolution and locked NuGet restore/audit;
+- Release build with warnings-as-errors and analyzers;
+- architecture tests and environment-independent unit/API/acceptance tests;
+- API readiness and OpenAPI contract probes;
+- SQL Server 2025 Express persistence integration tests;
+- EF migration clean-create, initial-to-current upgrade, hardening rollback/re-apply and model-drift checks;
+- same-company FK, uniqueness, CHECK, rowversion and CommandId invariants;
+- bilingual collation/search/round-trip tests and JOD precision;
+- append-only audit enforcement, database-role metadata and integrity diagnostics;
+- idempotent forward migration SQL generation and destructive-operation review.
 
-Solution Release build, architecture dependency tests, WPF behavior, API/OpenAPI tests, SQL schema/migrations, SqlClient integration, accounting posting/reversal/reconciliation, backup/restore and printing are not meaningful until their target surfaces exist.
+## Requires later implementation surfaces
+
+The persistence foundation does not make later workflow behavior executable prematurely. End-to-end posting/reversal/reconciliation, authentication/authorization use cases, backup/restore orchestration and printing tests become mandatory when those implementation surfaces exist.
 
 ## Requires local/deployment infrastructure
 
-Rider behavior, the developer workstation SQL Server instance, office-LAN behavior, Windows Service installation, private certificate trust and physical printer tests require the developer/deployment environment and must be recorded when applicable.
+Rider behavior, the developer workstation's installed SQL Server service, office-LAN behavior, Windows Service installation, private certificate trust and physical printer validation require the developer/deployment environment. They must be recorded when executed and are not represented as having been run by the connector environment.

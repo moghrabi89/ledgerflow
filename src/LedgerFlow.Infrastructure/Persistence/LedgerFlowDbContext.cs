@@ -1,0 +1,36 @@
+using LedgerFlow.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace LedgerFlow.Infrastructure.Persistence;
+
+public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> options) : DbContext(options)
+{
+    public DbSet<Company> Companies => Set<Company>();
+    public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
+    public DbSet<ApplicationRelease> ApplicationReleases => Set<ApplicationRelease>();
+    public DbSet<CommandExecution> CommandExecutions => Set<CommandExecution>();
+    public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
+    public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<Party> Parties => Set<Party>();
+    public DbSet<Voucher> Vouchers => Set<Voucher>();
+    public DbSet<VoucherLine> VoucherLines => Set<VoucherLine>();
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+    public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
+    public DbSet<SourceDocumentReference> SourceDocumentReferences => Set<SourceDocumentReference>();
+    public DbSet<ApplicationUser> Users => Set<ApplicationUser>();
+    public DbSet<SecurityRole> Roles => Set<SecurityRole>();
+    public DbSet<PermissionDefinition> PermissionDefinitions => Set<PermissionDefinition>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<RolePermissionAssignment> RolePermissionAssignments => Set<RolePermissionAssignment>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.UseCollation(DatabaseTextSemantics.HumanTextCollation);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(LedgerFlowDbContext).Assembly);
+    }
+}

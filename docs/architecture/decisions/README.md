@@ -16,7 +16,7 @@
 | ADR-012 | [audit-separation.md](audit-separation.md) | Accepted |
 | ADR-013 | [financial-command-idempotency.md](financial-command-idempotency.md) | Accepted |
 | ADR-014 | [posted-history-retention.md](posted-history-retention.md) | Accepted |
-| ADR-015 | [bilingual-collation.md](bilingual-collation.md) | Proposed / Test-gated |
+| ADR-015 | [bilingual-collation.md](bilingual-collation.md) | Accepted / CI-gated |
 | ADR-016 | [github-ci-closure-gate.md](github-ci-closure-gate.md) | Accepted |
 | ADR-017 | [responsibility-based-naming.md](responsibility-based-naming.md) | Accepted |
 | ADR-018 | [sqlclient-baseline.md](sqlclient-baseline.md) | Accepted / CI-gated |
