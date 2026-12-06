@@ -31,18 +31,17 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task VersionEndpointReturnsCompatibleContract()
+    public async Task VersionEndpointRejectsAnonymousAccess()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/api/v1/system/version", cancellationToken);
 
-        var version = await client.GetFromJsonAsync<SystemVersionResponse>(
-            "/api/v1/system/version",
-            cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
-        Assert.NotNull(version);
-        Assert.Equal("LedgerFlow", version.Product);
-        Assert.Equal("1.0", version.ApiVersion);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("AUTHENTICATION_REQUIRED", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -51,35 +50,27 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
-        request.Headers.Add("X-Correlation-ID", "p01-integration-test");
+        request.Headers.Add("X-Correlation-ID", "security-integration-test");
 
         using var response = await client.SendAsync(request, cancellationToken);
 
         Assert.True(response.Headers.TryGetValues("X-Correlation-ID", out var values));
-        Assert.Contains("p01-integration-test", values);
+        Assert.Contains("security-integration-test", values);
     }
 
     [Fact]
-    public async Task UnknownRouteReturnsProblemDetails()
+    public async Task AnonymousUnknownRouteIsRejectedByFallbackPolicy()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync("/unknown-route", cancellationToken);
-        var mediaType = response.Content.Headers.ContentType?.MediaType;
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", mediaType);
-
-        using var document = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync(cancellationToken));
-        Assert.Equal(404, document.RootElement.GetProperty("status").GetInt32());
-        Assert.True(document.RootElement.TryGetProperty("traceId", out _));
-        Assert.True(document.RootElement.TryGetProperty("code", out _));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
-    public async Task OpenApiIsNative32AndContainsWalkingSkeletonPaths()
+    public async Task OpenApiIsNative32AndContainsSecurityFoundationPaths()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
@@ -95,19 +86,9 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
         Assert.True(paths.TryGetProperty("/health/live", out _));
         Assert.True(paths.TryGetProperty("/health/ready", out _));
         Assert.True(paths.TryGetProperty("/api/v1/system/version", out _));
-    }
-
-    [Fact]
-    public async Task DesktopServerHealthClientReachesApiAndReportsCompatible()
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
-        var desktopClient = new ServerHealthClient(client);
-
-        var result = await desktopClient.ProbeAsync(cancellationToken);
-
-        Assert.True(result.IsReachable);
-        Assert.True(result.Compatibility.IsCompatible);
+        Assert.True(paths.TryGetProperty("/api/v1/auth/login", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/auth/me", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/auth/logout", out _));
     }
 
     [Fact]

@@ -144,7 +144,11 @@ jobs:
             }
 
             Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/live" -UseBasicParsing -TimeoutSec 5 | Out-Null
-            Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/system/version" -UseBasicParsing -TimeoutSec 5 | Select-Object -ExpandProperty Content | Set-Content -Encoding utf8 artifacts/system-version.json
+            $protected = Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/system/version" -UseBasicParsing -TimeoutSec 5 -SkipHttpErrorCheck
+            if ($protected.StatusCode -ne 401) {
+              throw "Protected API endpoint accepted anonymous access: expected 401, got $($protected.StatusCode)."
+            }
+            $protected.Content | Set-Content -Encoding utf8 artifacts/anonymous-protected-endpoint.json
             Invoke-WebRequest -Uri "http://127.0.0.1:5080/openapi/v1.json" -UseBasicParsing -TimeoutSec 5 | Select-Object -ExpandProperty Content | Set-Content -Encoding utf8 artifacts/openapi-v1.json
 
             python tools/validate_openapi.py artifacts/openapi-v1.json
@@ -171,6 +175,8 @@ jobs:
             "environment_independent_tests=passed"
             "architecture_tests=passed"
             "api_runtime_probe=passed"
+            "anonymous_protected_endpoint=passed"
+            "security_identity_tests=passed"
             "openapi_3_2_validation=passed"
             "database_tests=dedicated-persistence-sql-job"
           ) | Set-Content artifacts/build-test-evidence.txt

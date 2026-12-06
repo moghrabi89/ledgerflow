@@ -15,8 +15,8 @@
 | REL-001 | Lost response cannot duplicate financial posting | Fault-injection integration | Durable CommandExecution boundary implemented; end-to-end retry workflow pending |
 | REL-002 | Same CommandId with different payload is rejected | API/SQL integration | CommandId uniqueness + RequestHash persistence verified; API mismatch mapping pending |
 | REL-003 | Stale RowVersion is rejected | Concurrency integration | SQL/EF rowversion concurrency verified |
-| SEC-001 | Protected API authenticated by default | API integration | Planned |
-| SEC-002 | Permissions enforced server-side | API/application tests | Database roles/least-privilege foundation implemented; API authorization pending |
+| SEC-001 | Protected API authenticated by default | API integration | Implemented and CI-verified with fallback authorization and anonymous rejection |
+| SEC-002 | Permissions enforced server-side | API/application tests | Server-side permission requirement implemented and CI-verified; feature endpoints attach controlled permissions as they are introduced |
 | AUD-001 | Posting commits attributable audit event | Same-transaction integration | Append-only audit persistence implemented; same-transaction posting audit pending |
 | API-001 | Expected API errors use RFC 9457-compatible Problem Details | Contract tests | Implemented / walking skeleton verified |
 | API-002 | Native OpenAPI 3.2.0 output passes validation/diff; OAS 3.2.1 is reference | CI contract gate | Implemented / walking skeleton verified |

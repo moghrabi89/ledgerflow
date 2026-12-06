@@ -1,0 +1,64 @@
+namespace LedgerFlow.Application.Security;
+
+public sealed record SecurityUser(
+    long Id,
+    long CompanyId,
+    string Username,
+    string DisplayName,
+    string PasswordHash,
+    bool IsActive,
+    int FailedAccessCount,
+    DateTime? LockoutEndUtc,
+    IReadOnlyList<string> Permissions);
+
+public sealed record AuthenticationFailureState(
+    int FailedAccessCount,
+    DateTime? LockoutEndUtc,
+    bool BecameLocked);
+
+public sealed record SecurityAuditEntry(
+    long CompanyId,
+    long? UserId,
+    string EventType,
+    string EntityType,
+    long? EntityId,
+    DateTime OccurredAtUtc,
+    string? ClientMachine,
+    Guid CorrelationId,
+    string? Reason);
+
+public interface IUserIdentityStore
+{
+    Task<SecurityUser?> FindByUsernameAsync(string username, CancellationToken cancellationToken);
+
+    Task<SecurityUser?> FindByIdAsync(long userId, CancellationToken cancellationToken);
+
+    Task<AuthenticationFailureState> RecordFailedLoginAsync(
+        long userId,
+        int maxFailedAccessAttempts,
+        TimeSpan lockoutDuration,
+        DateTime nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RecordSuccessfulLoginAsync(long userId, DateTime nowUtc, CancellationToken cancellationToken);
+
+    Task UpdatePasswordHashAsync(long userId, string passwordHash, CancellationToken cancellationToken);
+
+    Task WriteSecurityAuditAsync(SecurityAuditEntry auditEntry, CancellationToken cancellationToken);
+}
+
+public enum PasswordVerificationOutcome
+{
+    Failed = 0,
+    Success = 1,
+    SuccessRehashNeeded = 2
+}
+
+public interface IPasswordHashService
+{
+    string DummyHash { get; }
+
+    string HashPassword(string password);
+
+    PasswordVerificationOutcome VerifyHashedPassword(string hashedPassword, string providedPassword);
+}
