@@ -1,0 +1,51 @@
+using System.Net.Http;
+using System.Windows;
+using LedgerFlow.Desktop.Services;
+using LedgerFlow.Desktop.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace LedgerFlow.Desktop;
+
+public partial class App : System.Windows.Application
+{
+    private IHost? _host;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        var builder = Host.CreateApplicationBuilder();
+        var baseUrl = builder.Configuration["Server:BaseUrl"] ?? "https://localhost:7181";
+
+        builder.Services.AddSingleton(new HttpClient
+        {
+            BaseAddress = new Uri(baseUrl, UriKind.Absolute)
+        });
+        builder.Services.AddSingleton<ServerHealthClient>();
+        builder.Services.AddSingleton<NavigationService>();
+        builder.Services.AddSingleton<MainWindowViewModel>();
+        builder.Services.AddSingleton<MainWindow>();
+
+        _host = builder.Build();
+        _host.StartAsync().GetAwaiter().GetResult();
+
+        var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+        MainWindow = mainWindow;
+        mainWindow.Show();
+
+        var viewModel = _host.Services.GetRequiredService<MainWindowViewModel>();
+        _ = viewModel.InitializeAsync();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_host is not null)
+        {
+            _host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            _host.Dispose();
+        }
+
+        base.OnExit(e);
+    }
+}

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../LedgerFlow.Application/LedgerFlow.Application.csproj" />
+    <ProjectReference Include="../LedgerFlow.Contracts/LedgerFlow.Contracts.csproj" />
+    <ProjectReference Include="../LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj" />
+    <ProjectReference Include="../LedgerFlow.Reporting/LedgerFlow.Reporting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+  </ItemGroup>
+</Project>

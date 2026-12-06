@@ -2,31 +2,37 @@
 
 LedgerFlow is a Windows-first accounting system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Baseline
+## Current executable baseline
+
+The repository now contains the solution walking skeleton:
 
 - .NET 11 / C# 15
-- WPF desktop client
-- ASP.NET Core Web API
-- SQL Server 2025 Express
-- EF Core 11
-- Modular Monolith with Clean Architecture principles and CQRS-lite
-- JOD base currency with three-decimal business presentation
-- Posted journal lines as the financial source of truth
+- WPF desktop shell
+- ASP.NET Core 11 API
+- Clean Architecture dependency boundaries
+- native OpenAPI 3.2 generation
+- health/version endpoints
+- RFC 9457-compatible problem details infrastructure
+- correlation ID plumbing
+- xUnit v3 / Microsoft Testing Platform tests
+- GitHub Actions build, test, architecture and runtime API verification
 
-## Repository state
+No accounting posting or persistence implementation is introduced by the walking skeleton.
 
-The repository is being initialized from the controlled LedgerFlow engineering baseline maintained in Google Drive. Governance, architecture decisions, requirements traceability and GitHub CI controls are established before application source code is introduced.
+## Production projects
+
+LedgerFlow.Domain
+LedgerFlow.Application
+LedgerFlow.Contracts
+LedgerFlow.Infrastructure
+LedgerFlow.Reporting
+LedgerFlow.Api
+LedgerFlow.Desktop
 
 ## Source authority
 
-The controlled project documentation is maintained in the Google Drive folder:
-
-https://drive.google.com/drive/folders/13PRRPT1XRSK3j2XgG7D_N3yi8Q_ZBoyl
-
-A repository manifest links the controlled source documents and records their role.
+Controlled project contracts remain linked through planning/source-manifest.md to the Google Drive engineering baseline.
 
 ## Security
 
 Never commit production credentials, real customer/supplier financial data, database backups, private keys, tokens, confidential documents, or organization-specific source records.
-
-See `SECURITY.md` and the repository governance documentation before contributing.

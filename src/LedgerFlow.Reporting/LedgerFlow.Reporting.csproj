@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../LedgerFlow.Domain/LedgerFlow.Domain.csproj" />
+    <ProjectReference Include="../LedgerFlow.Application/LedgerFlow.Application.csproj" />
+    <ProjectReference Include="../LedgerFlow.Contracts/LedgerFlow.Contracts.csproj" />
+  </ItemGroup>
+</Project>

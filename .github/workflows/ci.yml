@@ -1,0 +1,167 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Verify SDK and NuGet sources
+        shell: pwsh
+        run: |
+          $actual = dotnet --version
+          if ($actual -ne "11.0.100") {
+            throw "Expected .NET SDK 11.0.100 but resolved $actual"
+          }
+          dotnet --info
+          $sources = dotnet nuget list source | Out-String
+          $sources
+          if ($sources -notmatch "nuget.org") {
+            throw "nuget.org source is missing"
+          }
+
+      - name: Detect committed package lock files
+        id: locks
+        shell: pwsh
+        run: |
+          $projects = @(Get-ChildItem src,tests -Recurse -Filter *.csproj)
+          $locks = @(Get-ChildItem src,tests -Recurse -Filter packages.lock.json)
+          "project_count=$($projects.Count)" >> $env:GITHUB_OUTPUT
+          "lock_count=$($locks.Count)" >> $env:GITHUB_OUTPUT
+          if ($projects.Count -eq 13 -and $locks.Count -eq $projects.Count) {
+            "complete=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "complete=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Generate bootstrap lock files when absent
+        if: steps.locks.outputs.complete != 'true'
+        shell: pwsh
+        run: dotnet restore LedgerFlow.sln
+
+      - name: Upload generated bootstrap lock files
+        if: steps.locks.outputs.complete != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-lock-bootstrap
+          path: |
+            src/**/packages.lock.json
+            tests/**/packages.lock.json
+
+      - name: Stop when lock files require a repository commit
+        if: steps.locks.outputs.complete != 'true'
+        shell: pwsh
+        run: |
+          Write-Error "Package lock files were generated as an artifact. Commit them before closure; CI will never silently accept regenerated locks."
+          exit 1
+
+      - name: Locked restore and NuGet Audit
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          dotnet restore LedgerFlow.sln --locked-mode
+          python tools/validate_lockfiles.py
+
+      - name: Build Release
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet build LedgerFlow.sln --configuration Release --no-restore
+
+      - name: Run tests
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet test LedgerFlow.sln --configuration Release --no-build --no-restore
+
+      - name: Verify formatting and analyzers
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet format LedgerFlow.sln --verify-no-changes --no-restore
+
+      - name: Runtime API and OpenAPI probe
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $env:ASPNETCORE_URLS = "http://127.0.0.1:5080"
+          $process = Start-Process dotnet -ArgumentList "run --project src/LedgerFlow.Api/LedgerFlow.Api.csproj --configuration Release --no-build --no-restore" -PassThru -RedirectStandardOutput artifacts/api-stdout.log -RedirectStandardError artifacts/api-stderr.log
+
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/ready" -UseBasicParsing
+                if ($response.StatusCode -eq 200) {
+                  $ready = $true
+                  break
+                }
+              } catch {
+                Start-Sleep -Milliseconds 500
+              }
+            }
+
+            if (-not $ready) {
+              throw "LedgerFlow.Api did not become ready."
+            }
+
+            Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/live" -UseBasicParsing | Out-Null
+            Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/system/version" -UseBasicParsing | Select-Object -ExpandProperty Content | Set-Content -Encoding utf8 artifacts/system-version.json
+            Invoke-WebRequest -Uri "http://127.0.0.1:5080/openapi/v1.json" -UseBasicParsing | Select-Object -ExpandProperty Content | Set-Content -Encoding utf8 artifacts/openapi-v1.json
+
+            python tools/validate_openapi.py artifacts/openapi-v1.json
+          }
+          finally {
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+            }
+          }
+
+      - name: Capture execution evidence
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          @(
+            "repository=$env:GITHUB_REPOSITORY"
+            "commit=$env:GITHUB_SHA"
+            "workflow=$env:GITHUB_WORKFLOW"
+            "run_id=$env:GITHUB_RUN_ID"
+            "sdk=$(dotnet --version)"
+            "configuration=Release"
+            "locked_restore=passed"
+            "tests=passed"
+            "architecture_tests=passed"
+            "api_runtime_probe=passed"
+            "openapi_3_2_validation=passed"
+            "desktop_api_client_integration=passed"
+          ) | Set-Content artifacts/p01-evidence.txt
+
+      - name: Upload execution evidence
+        if: always() && steps.locks.outputs.complete == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: p01-evidence
+          path: artifacts/

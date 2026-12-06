@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/LedgerFlow.Api/LedgerFlow.Api.csproj" />
+    <ProjectReference Include="../../src/LedgerFlow.Desktop/LedgerFlow.Desktop.csproj" />
+    <ProjectReference Include="../../src/LedgerFlow.Contracts/LedgerFlow.Contracts.csproj" />
+    <ProjectReference Include="../../src/LedgerFlow.Application/LedgerFlow.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+</Project>
