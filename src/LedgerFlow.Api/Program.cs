@@ -2,18 +2,21 @@ using System.Diagnostics;
 using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
+using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
+using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
+using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Parties;
 using LedgerFlow.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
@@ -62,6 +65,9 @@ builder.Services.AddSingleton<PartyMasterService>();
 builder.Services.AddSingleton<IFiscalPeriodStore>(_ =>
     new EfFiscalPeriodStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<FiscalPeriodService>();
+builder.Services.AddSingleton<IJournalStore>(_ =>
+    new EfJournalStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<JournalService>();
 
 builder.Services
     .AddAuthentication(OpaqueBearerAuthenticationDefaults.Scheme)
@@ -104,7 +110,19 @@ builder.Services.AddAuthorizationBuilder()
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PeriodsLock)))
     .AddPolicy(
         PermissionKeys.PeriodsReopen,
-        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PeriodsReopen)));
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PeriodsReopen)))
+    .AddPolicy(
+        PermissionKeys.JournalView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.JournalView)))
+    .AddPolicy(
+        PermissionKeys.JournalCreate,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.JournalCreate)))
+    .AddPolicy(
+        PermissionKeys.JournalEditDraft,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.JournalEditDraft)))
+    .AddPolicy(
+        PermissionKeys.JournalPost,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.JournalPost)));
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
 var app = builder.Build();
@@ -143,6 +161,7 @@ app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();
 app.MapFiscalPeriodEndpoints();
+app.MapJournalEndpoints();
 app.MapOpenApi().AllowAnonymous();
 
 app.Run();

@@ -308,9 +308,30 @@ public sealed class FiscalPeriodService(IFiscalPeriodStore store)
             PermissionKeys.PeriodsReopen,
             cancellationToken);
 
-    public async Task<FiscalPeriodReadResult<AccountingPeriodSnapshot>> ResolvePostingPeriodAsync(
+    public Task<FiscalPeriodReadResult<AccountingPeriodSnapshot>> ResolveDraftPeriodAsync(
         long companyId,
         DateOnly postingDate,
+        CancellationToken cancellationToken) =>
+        ResolvePeriodAsync(
+            companyId,
+            postingDate,
+            requirePostingEligibility: false,
+            cancellationToken);
+
+    public Task<FiscalPeriodReadResult<AccountingPeriodSnapshot>> ResolvePostingPeriodAsync(
+        long companyId,
+        DateOnly postingDate,
+        CancellationToken cancellationToken) =>
+        ResolvePeriodAsync(
+            companyId,
+            postingDate,
+            requirePostingEligibility: true,
+            cancellationToken);
+
+    private async Task<FiscalPeriodReadResult<AccountingPeriodSnapshot>> ResolvePeriodAsync(
+        long companyId,
+        DateOnly postingDate,
+        bool requirePostingEligibility,
         CancellationToken cancellationToken)
     {
         var candidates = await store.FindPostingPeriodCandidatesAsync(
@@ -343,7 +364,8 @@ public sealed class FiscalPeriodService(IFiscalPeriodStore store)
                 ["Posting date belongs to a closed fiscal year."]);
         }
 
-        if (candidate.Period.Status == AccountingPeriodStatus.Locked)
+        if (requirePostingEligibility &&
+            candidate.Period.Status == AccountingPeriodStatus.Locked)
         {
             return new FiscalPeriodReadResult<AccountingPeriodSnapshot>(
                 FiscalPeriodOperationStatus.PeriodLocked,

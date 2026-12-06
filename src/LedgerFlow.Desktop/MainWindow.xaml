@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="LedgerFlow"
-        Height="680"
-        Width="1080"
-        MinHeight="520"
-        MinWidth="820"
+        Height="768"
+        Width="1366"
+        MinHeight="720"
+        MinWidth="1280"
         Background="#FFF7F7F7">
     <Grid Margin="24">
         <Grid.RowDefinitions>
@@ -52,6 +52,9 @@
             </TabItem>
             <TabItem Header="Fiscal Periods">
                 <ContentControl x:Name="FiscalPeriodsHost" />
+            </TabItem>
+            <TabItem Header="Journals">
+                <ContentControl x:Name="JournalsHost" />
             </TabItem>
         </TabControl>
 
