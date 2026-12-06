@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+required_paths = [
+    ".gitignore", ".gitattributes", ".editorconfig", "global.json",
+    "Directory.Build.props", "NuGet.config", "SECURITY.md", "CONTRIBUTING.md",
+    ".github/CODEOWNERS", ".github/workflows/governance.yml",
+    "docs/governance/repository-policy.md", "docs/governance/change-control.md",
+    "docs/governance/naming-policy.md", "docs/governance/source-authority.md",
+    "docs/requirements/requirements-registry.md",
+    "docs/architecture/decisions/README.md",
+    "docs/testing/environment-validation.md",
+    "planning/source-manifest.md", "planning/bootstrap-exception.md",
+    "planning/environment-limitations.md",
+]
+
+required_directories = [
+    "docs/governance", "docs/requirements", "docs/architecture", "docs/database",
+    "docs/api", "docs/security", "docs/testing", "docs/operations",
+    "docs/compliance", "docs/release",
+]
+
+required_requirement_ids = [
+    *(f"ACC-{i:03d}" for i in range(1, 11)),
+    *(f"REL-{i:03d}" for i in range(1, 4)),
+    "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
+]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 19)]
+errors = []
+
+for rel in required_paths:
+    if not (ROOT / rel).is_file():
+        errors.append(f"Missing required file: {rel}")
+
+for rel in required_directories:
+    p = ROOT / rel
+    if not p.is_dir() or not any(p.iterdir()):
+        errors.append(f"Missing or empty documentation directory: {rel}")
+
+manifest = (ROOT / "planning/source-manifest.md").read_text(encoding="utf-8")
+manifest_rows = re.findall(r"^\|\s*(\d{2})\s*\|", manifest, flags=re.MULTILINE)
+if manifest_rows != [f"{i:02d}" for i in range(1, 18)]:
+    errors.append("Source manifest must contain exactly documents 01 through 17.")
+
+registry = (ROOT / "docs/requirements/requirements-registry.md").read_text(encoding="utf-8")
+for item in required_requirement_ids:
+    if item not in registry:
+        errors.append(f"Missing requirement ID: {item}")
+
+adr_text = "\n".join(
+    p.read_text(encoding="utf-8")
+    for p in (ROOT / "docs/architecture/decisions").glob("*.md")
+    if p.name != "README.md"
+)
+for item in required_adr_ids:
+    if item not in adr_text:
+        errors.append(f"Missing architecture decision: {item}")
+
+for p in ROOT.rglob("*"):
+    if not p.is_file():
+        continue
+    rel = p.relative_to(ROOT).as_posix()
+    if rel.startswith(".git/") or rel.startswith("planning/"):
+        continue
+    if re.search(r"(^|/)(P\d{2}([_-]W\d{2})?|Phase\d+|Step\d+)([_./-]|$)", rel, re.I):
+        errors.append(f"Planning identifier leaked into permanent artifact path: {rel}")
+
+blocked = {".bak", ".mdf", ".ldf", ".ndf", ".trn", ".pfx", ".p12", ".key"}
+for p in ROOT.rglob("*"):
+    if p.is_file() and p.suffix.lower() in blocked:
+        errors.append(f"Sensitive/generated file type committed: {p.relative_to(ROOT)}")
+
+patterns = [
+    re.compile(r"ghp_[A-Za-z0-9]{20,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"(?i)(?:password|pwd)\s*=\s*[^;\s$<{][^;\r\n]{5,}"),
+]
+for p in ROOT.rglob("*"):
+    if not p.is_file() or ".git" in p.parts:
+        continue
+    try:
+        content = p.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        continue
+    if any(pattern.search(content) for pattern in patterns):
+        errors.append(f"Potential secret pattern detected in {p.relative_to(ROOT)}")
+
+if errors:
+    print("Governance validation FAILED:")
+    for error in errors:
+        print(f" - {error}")
+    sys.exit(1)
+
+print("Governance validation PASSED")
+print(f"Controlled source documents: {len(manifest_rows)}")
+print(f"Required requirements: {len(required_requirement_ids)}")
+print(f"Required architecture decisions: {len(required_adr_ids)}")

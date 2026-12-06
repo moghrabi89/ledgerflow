@@ -1,0 +1,77 @@
+name: Governance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  governance-integrity:
+    name: governance-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate repository governance
+        run: python3 tools/validate_governance.py
+
+      - name: Check whitespace
+        run: git diff-tree --check --no-commit-id --root -r HEAD
+
+      - name: Capture evidence
+        if: always()
+        run: |
+          mkdir -p artifacts
+          {
+            echo "commit=$GITHUB_SHA"
+            echo "repository=$GITHUB_REPOSITORY"
+            echo "workflow=$GITHUB_WORKFLOW"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "runner_os=$RUNNER_OS"
+          } > artifacts/governance-evidence.txt
+
+      - name: Upload governance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: governance-evidence
+          path: artifacts/governance-evidence.txt
+
+  sdk-baseline:
+    name: sdk-baseline
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Verify SDK and NuGet source policy
+        shell: pwsh
+        run: |
+          $expected = "11.0.100"
+          $actual = dotnet --version
+          if ($actual -ne $expected) { throw "Expected .NET SDK $expected but resolved $actual" }
+          dotnet --info
+          $sources = dotnet nuget list source | Out-String
+          $sources
+          if ($sources -notmatch "nuget.org") { throw "nuget.org source is missing" }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          "sdk=$actual" | Set-Content artifacts/sdk-baseline.txt
+          "commit=$env:GITHUB_SHA" | Add-Content artifacts/sdk-baseline.txt
+
+      - name: Upload SDK evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-baseline-evidence
+          path: artifacts/sdk-baseline.txt
