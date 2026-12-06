@@ -23,8 +23,9 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [InlineData("/health/ready")]
     public async Task HealthEndpointsReturnSuccess(string path)
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
-        using var response = await client.GetAsync(path);
+        using var response = await client.GetAsync(path, cancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -32,9 +33,12 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task VersionEndpointReturnsCompatibleContract()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
 
-        var version = await client.GetFromJsonAsync<SystemVersionResponse>("/api/v1/system/version");
+        var version = await client.GetFromJsonAsync<SystemVersionResponse>(
+            "/api/v1/system/version",
+            cancellationToken);
 
         Assert.NotNull(version);
         Assert.Equal("LedgerFlow", version.Product);
@@ -44,11 +48,12 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task CorrelationIdIsPropagated()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
         request.Headers.Add("X-Correlation-ID", "p01-integration-test");
 
-        using var response = await client.SendAsync(request);
+        using var response = await client.SendAsync(request, cancellationToken);
 
         Assert.True(response.Headers.TryGetValues("X-Correlation-ID", out var values));
         Assert.Contains("p01-integration-test", values);
@@ -57,15 +62,17 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task UnknownRouteReturnsProblemDetails()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
 
-        using var response = await client.GetAsync("/unknown-route");
+        using var response = await client.GetAsync("/unknown-route", cancellationToken);
         var mediaType = response.Content.Headers.ContentType?.MediaType;
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", mediaType);
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(cancellationToken));
         Assert.Equal(404, document.RootElement.GetProperty("status").GetInt32());
         Assert.True(document.RootElement.TryGetProperty("traceId", out _));
         Assert.True(document.RootElement.TryGetProperty("code", out _));
@@ -74,12 +81,14 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task OpenApiIsNative32AndContainsWalkingSkeletonPaths()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
 
-        using var response = await client.GetAsync("/openapi/v1.json");
+        using var response = await client.GetAsync("/openapi/v1.json", cancellationToken);
         response.EnsureSuccessStatusCode();
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(cancellationToken));
         Assert.Equal("3.2.0", document.RootElement.GetProperty("openapi").GetString());
 
         var paths = document.RootElement.GetProperty("paths");
@@ -91,10 +100,11 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task DesktopServerHealthClientReachesApiAndReportsCompatible()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
         var desktopClient = new ServerHealthClient(client);
 
-        var result = await desktopClient.ProbeAsync();
+        var result = await desktopClient.ProbeAsync(cancellationToken);
 
         Assert.True(result.IsReachable);
         Assert.True(result.Compatibility.IsCompatible);
@@ -103,13 +113,14 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task DesktopServerHealthClientRepresentsIncompatibleServerVersion()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         using var client = new HttpClient(new IncompatibleServerHandler())
         {
             BaseAddress = new Uri("https://ledgerflow.test")
         };
         var desktopClient = new ServerHealthClient(client);
 
-        var result = await desktopClient.ProbeAsync();
+        var result = await desktopClient.ProbeAsync(cancellationToken);
 
         Assert.True(result.IsReachable);
         Assert.False(result.Compatibility.IsCompatible);
