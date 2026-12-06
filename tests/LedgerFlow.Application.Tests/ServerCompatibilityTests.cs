@@ -5,7 +5,7 @@ namespace LedgerFlow.Application.Tests;
 public sealed class ServerCompatibilityTests
 {
     [Fact]
-    public void Evaluate_AcceptsMatchingMajorVersion()
+    public void EvaluateAcceptsMatchingMajorVersion()
     {
         var server = new SystemVersionResponse("LedgerFlow", "1.0", "0.1.0", "0.1.0");
 
@@ -15,7 +15,7 @@ public sealed class ServerCompatibilityTests
     }
 
     [Fact]
-    public void Evaluate_RejectsIncompatibleMajorVersion()
+    public void EvaluateRejectsIncompatibleMajorVersion()
     {
         var server = new SystemVersionResponse("LedgerFlow", "2.0", "0.1.0", "0.1.0");
 
@@ -26,7 +26,7 @@ public sealed class ServerCompatibilityTests
     }
 
     [Fact]
-    public void Evaluate_RejectsDifferentProduct()
+    public void EvaluateRejectsDifferentProduct()
     {
         var server = new SystemVersionResponse("OtherProduct", "1.0", "0.1.0", "0.1.0");
 

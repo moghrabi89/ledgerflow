@@ -7,7 +7,7 @@ public sealed class ArchitectureBoundaryTests
     private static readonly DirectoryInfo RepositoryRoot = FindRepositoryRoot();
 
     [Fact]
-    public void Solution_ContainsTheControlledWalkingSkeletonProjects()
+    public void SolutionContainsTheControlledWalkingSkeletonProjects()
     {
         var solution = File.ReadAllText(Path.Combine(RepositoryRoot.FullName, "LedgerFlow.sln"));
         var expected = new[]
@@ -34,7 +34,7 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void Domain_HasNoProductionProjectDependencies()
+    public void DomainHasNoProductionProjectDependencies()
     {
         var references = ProjectReferences("src/LedgerFlow.Domain/LedgerFlow.Domain.csproj");
 
@@ -42,7 +42,7 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void Application_DoesNotDependOnInfrastructureApiOrDesktop()
+    public void ApplicationDoesNotDependOnInfrastructureApiOrDesktop()
     {
         var references = ProjectReferences("src/LedgerFlow.Application/LedgerFlow.Application.csproj");
 
@@ -56,7 +56,7 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void Desktop_DoesNotDependOnInfrastructure()
+    public void DesktopDoesNotDependOnInfrastructure()
     {
         var references = ProjectReferences("src/LedgerFlow.Desktop/LedgerFlow.Desktop.csproj");
 
@@ -64,7 +64,7 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void ApiSource_DoesNotReachForLedgerFlowDbContext()
+    public void ApiSourceDoesNotReachForLedgerFlowDbContext()
     {
         var apiDirectory = PathAt("src/LedgerFlow.Api");
         var sourceFiles = Directory.EnumerateFiles(apiDirectory, "*.cs", SearchOption.AllDirectories);
@@ -77,7 +77,7 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void EfSqlProvider_CannotBeReferencedByForbiddenProductionProjects()
+    public void EfSqlProviderCannotBeReferencedByForbiddenProductionProjects()
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -103,7 +103,7 @@ public sealed class ArchitectureBoundaryTests
         }
     }
 
-    private static IReadOnlyList<string> ProjectReferences(string relativeProject)
+    private static string[] ProjectReferences(string relativeProject)
     {
         var document = XDocument.Load(PathAt(relativeProject));
 

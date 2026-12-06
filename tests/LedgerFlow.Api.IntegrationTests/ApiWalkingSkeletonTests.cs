@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +21,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     [Theory]
     [InlineData("/health/live")]
     [InlineData("/health/ready")]
-    public async Task HealthEndpoints_ReturnSuccess(string path)
+    public async Task HealthEndpointsReturnSuccess(string path)
     {
         using var client = _factory.CreateClient();
         using var response = await client.GetAsync(path);
@@ -29,7 +30,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task VersionEndpoint_ReturnsCompatibleContract()
+    public async Task VersionEndpointReturnsCompatibleContract()
     {
         using var client = _factory.CreateClient();
 
@@ -41,7 +42,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task CorrelationId_IsPropagated()
+    public async Task CorrelationIdIsPropagated()
     {
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
@@ -54,7 +55,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task UnknownRoute_ReturnsProblemDetails()
+    public async Task UnknownRouteReturnsProblemDetails()
     {
         using var client = _factory.CreateClient();
 
@@ -71,7 +72,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task OpenApi_IsNative32AndContainsWalkingSkeletonPaths()
+    public async Task OpenApiIsNative32AndContainsWalkingSkeletonPaths()
     {
         using var client = _factory.CreateClient();
 
@@ -88,7 +89,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task DesktopServerHealthClient_ReachesApiAndReportsCompatible()
+    public async Task DesktopServerHealthClientReachesApiAndReportsCompatible()
     {
         using var client = _factory.CreateClient();
         var desktopClient = new ServerHealthClient(client);
@@ -100,7 +101,7 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task DesktopServerHealthClient_RepresentsIncompatibleServerVersion()
+    public async Task DesktopServerHealthClientRepresentsIncompatibleServerVersion()
     {
         using var client = new HttpClient(new IncompatibleServerHandler())
         {

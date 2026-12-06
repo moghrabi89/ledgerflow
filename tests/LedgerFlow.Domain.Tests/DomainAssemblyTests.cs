@@ -5,7 +5,7 @@ namespace LedgerFlow.Domain.Tests;
 public sealed class DomainAssemblyTests
 {
     [Fact]
-    public void DomainAssembly_DoesNotReferenceInfrastructureFrameworks()
+    public void DomainAssemblyDoesNotReferenceInfrastructureFrameworks()
     {
         var references = typeof(DomainAssemblyMarker).Assembly
             .GetReferencedAssemblies()
