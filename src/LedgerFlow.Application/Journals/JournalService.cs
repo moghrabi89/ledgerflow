@@ -30,6 +30,7 @@ public static class JournalIssueCodes
     public const string JournalAlreadyReversed = "JOURNAL_ALREADY_REVERSED";
     public const string JournalNotPosted = "JOURNAL_NOT_POSTED";
     public const string JournalReversalSourceInvalid = "JOURNAL_REVERSAL_SOURCE_INVALID";
+    public const string VoucherLinkedJournalRequiresVoucherReversal = "VOUCHER_LINKED_JOURNAL_REQUIRES_VOUCHER_REVERSAL";
     public const string ReversalReasonRequired = "REVERSAL_REASON_REQUIRED";
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
     public const string CommandInProgress = "COMMAND_IN_PROGRESS";

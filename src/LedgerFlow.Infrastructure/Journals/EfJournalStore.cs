@@ -7,6 +7,7 @@ using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
+using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,14 +15,12 @@ namespace LedgerFlow.Infrastructure.Journals;
 
 public sealed class EfJournalStore(
     string? connectionString,
-    IJournalTransactionFaultInjector? faultInjector = null) : IJournalStore
+    IFinancialTransactionFaultInjector? faultInjector = null) : IJournalStore
 {
     private static readonly JsonSerializerOptions CommandResultJsonOptions = new(JsonSerializerDefaults.Web);
-    private const byte ManualJournalDocumentType = 1;
-    private const byte ReversalDocumentType = 5;
     private readonly string? _connectionString = connectionString;
-    private readonly IJournalTransactionFaultInjector _faultInjector =
-        faultInjector ?? NoOpJournalTransactionFaultInjector.Instance;
+    private readonly IFinancialTransactionFaultInjector _faultInjector =
+        faultInjector ?? NoOpFinancialTransactionFaultInjector.Instance;
 
     public async Task<JournalSnapshot?> GetAsync(
         long companyId,
@@ -307,7 +306,7 @@ public sealed class EfJournalStore(
             cancellationToken);
 
         var requestHash = FinancialCommandRequestHash.ForManualJournalPost(journalId, expectedRowVersion);
-        var existingCommand = await LockCommandExecutionAsync(
+        var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
             context,
             companyId,
             commandId,
@@ -370,55 +369,18 @@ public sealed class EfJournalStore(
         await context.SaveChangesAsync(cancellationToken);
 
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.BeforeSequenceAllocation,
+            FinancialTransactionCheckpoint.BeforeSequenceAllocation,
             cancellationToken);
 
-        var sequence = await context.DocumentSequences
-            .FromSql(
-                $"""
-                 SELECT *
-                 FROM [acct].[DocumentSequence] WITH (UPDLOCK, HOLDLOCK)
-                 WHERE [CompanyId] = {companyId}
-                   AND [FiscalYearId] = {journal.FiscalYearId}
-                   AND [DocumentType] = {ManualJournalDocumentType}
-                 """)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        long allocatedValue;
-        if (sequence is null)
-        {
-            var fiscalYear = await context.FiscalYears
-                .AsNoTracking()
-                .SingleAsync(
-                    year => year.CompanyId == companyId && year.Id == journal.FiscalYearId,
-                    cancellationToken);
-            allocatedValue = 1;
-            sequence = new DocumentSequence
-            {
-                CompanyId = companyId,
-                FiscalYearId = journal.FiscalYearId,
-                DocumentType = ManualJournalDocumentType,
-                Prefix = $"JV-{fiscalYear.StartDate.Year.ToString(CultureInfo.InvariantCulture)}-",
-                NextValue = 2,
-                Padding = 6
-            };
-            context.DocumentSequences.Add(sequence);
-        }
-        else
-        {
-            allocatedValue = sequence.NextValue;
-            sequence.NextValue = checked(sequence.NextValue + 1);
-        }
-
-        var journalNo = string.Concat(
-            sequence.Prefix,
-            allocatedValue.ToString(
-                $"D{sequence.Padding.ToString(CultureInfo.InvariantCulture)}",
-                CultureInfo.InvariantCulture));
-
-        await context.SaveChangesAsync(cancellationToken);
+        var journalNo = await FinancialPostingPersistence.AllocateDocumentNumberAsync(
+            context,
+            companyId,
+            journal.FiscalYearId,
+            FinancialDocumentType.ManualJournal,
+            "JV",
+            cancellationToken);
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.AfterSequenceAllocationBeforeJournalWrite,
+            FinancialTransactionCheckpoint.AfterSequenceAllocationBeforeFinancialWrite,
             cancellationToken);
 
         var totals = JournalRules.CalculateTotals(
@@ -458,7 +420,7 @@ public sealed class EfJournalStore(
         }
 
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.AfterJournalWriteBeforeAuditEvent,
+            FinancialTransactionCheckpoint.AfterFinancialWriteBeforeAuditEvent,
             cancellationToken);
 
         context.AuditEvents.Add(new AuditEvent
@@ -495,11 +457,11 @@ public sealed class EfJournalStore(
         await context.SaveChangesAsync(cancellationToken);
 
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.BeforeCommit,
+            FinancialTransactionCheckpoint.BeforeCommit,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.AfterCommitBeforeResponse,
+            FinancialTransactionCheckpoint.AfterCommitBeforeResponse,
             cancellationToken);
 
         return new JournalPostStoreResult(
@@ -557,7 +519,7 @@ public sealed class EfJournalStore(
             journalId,
             postingDate,
             reason);
-        var existingCommand = await LockCommandExecutionAsync(
+        var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
             context,
             companyId,
             commandId,
@@ -565,106 +527,6 @@ public sealed class EfJournalStore(
         if (existingCommand is not null)
         {
             return ResolveExistingReverseCommand(existingCommand, journalId, requestHash);
-        }
-
-        var original = await LockJournalAsync(context, companyId, journalId, cancellationToken);
-        if (original is null)
-        {
-            return new JournalReverseStoreResult(
-                JournalReverseStoreStatus.NotFound,
-                null,
-                []);
-        }
-
-        if ((JournalStatus)original.Status != JournalStatus.Posted)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.LifecycleConflict,
-                JournalIssueCodes.JournalNotPosted,
-                "Only a Posted Journal may be reversed.");
-        }
-
-        if ((JournalType)original.JournalType == JournalType.Reversal ||
-            original.ReversalOfJournalEntryId is not null)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.LifecycleConflict,
-                JournalIssueCodes.JournalReversalSourceInvalid,
-                "A reversal Journal cannot be reversed again in V1.");
-        }
-
-        var existingReversal = await context.JournalEntries
-            .FromSql(
-                $"""
-                 SELECT *
-                 FROM [acct].[JournalEntry] WITH (UPDLOCK, HOLDLOCK)
-                 WHERE [CompanyId] = {companyId}
-                   AND [ReversalOfJournalEntryId] = {journalId}
-                 """)
-            .AsNoTracking()
-            .SingleOrDefaultAsync(cancellationToken);
-        if (existingReversal is not null)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.LifecycleConflict,
-                JournalIssueCodes.JournalAlreadyReversed,
-                "The Journal already has a committed reversal.");
-        }
-
-        var fiscalYear = await context.FiscalYears
-            .SingleOrDefaultAsync(
-                year => year.CompanyId == companyId && year.Id == fiscalYearId,
-                cancellationToken);
-        var period = await context.AccountingPeriods
-            .FromSql(
-                $"""
-                 SELECT *
-                 FROM [acct].[AccountingPeriod] WITH (UPDLOCK, HOLDLOCK)
-                 WHERE [CompanyId] = {companyId}
-                   AND [Id] = {accountingPeriodId}
-                   AND [FiscalYearId] = {fiscalYearId}
-                 """)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        if (fiscalYear is null || period is null)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.ValidationFailed,
-                JournalIssueCodes.PeriodNotFound,
-                "Reversal posting period was not found in the authenticated company.");
-        }
-
-        if (fiscalYear.Status != 0 ||
-            postingDate < fiscalYear.StartDate ||
-            postingDate > fiscalYear.EndDate ||
-            postingDate < period.StartDate ||
-            postingDate > period.EndDate)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.ValidationFailed,
-                JournalIssueCodes.PostingDateOutsidePeriod,
-                "Reversal posting date does not resolve to the selected fiscal period.");
-        }
-
-        if (period.Status == 2)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.PeriodLocked,
-                JournalIssueCodes.PeriodLocked,
-                "Reversal posting period is locked.");
-        }
-
-        var originalLines = await LoadLinesAsync(
-            context,
-            companyId,
-            journalId,
-            cancellationToken);
-        if (originalLines.Length < 2)
-        {
-            return ReverseFailure(
-                JournalReverseStoreStatus.ValidationFailed,
-                JournalIssueCodes.JournalTooFewLines,
-                "A Posted Journal must contain at least two lines before it can be reversed.");
         }
 
         var commandExecution = new CommandExecution
@@ -682,114 +544,67 @@ public sealed class EfJournalStore(
         context.CommandExecutions.Add(commandExecution);
         await context.SaveChangesAsync(cancellationToken);
 
-        await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.BeforeSequenceAllocation,
-            cancellationToken);
+        var reversalResult = await FinancialReversalPersistence.CreateAsync(
+            context,
+            companyId,
+            journalId,
+            userId,
+            occurredAtUtc,
+            postingDate,
+            fiscalYearId,
+            accountingPeriodId,
+            reason,
+            _faultInjector,
+            rejectVoucherLinkedSource: true,
+            requiredSourceType: null,
+            requiredSourceJournalNo: null,
+            requiredSourceAmount: null,
+            cancellationToken: cancellationToken);
 
-        var sequence = await context.DocumentSequences
-            .FromSql(
-                $"""
-                 SELECT *
-                 FROM [acct].[DocumentSequence] WITH (UPDLOCK, HOLDLOCK)
-                 WHERE [CompanyId] = {companyId}
-                   AND [FiscalYearId] = {fiscalYearId}
-                   AND [DocumentType] = {ReversalDocumentType}
-                 """)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        long allocatedValue;
-        if (sequence is null)
+        if (reversalResult.Status != FinancialReversalPersistenceStatus.Success)
         {
-            allocatedValue = 1;
-            sequence = new DocumentSequence
-            {
-                CompanyId = companyId,
-                FiscalYearId = fiscalYearId,
-                DocumentType = ReversalDocumentType,
-                Prefix = $"RX-{fiscalYear.StartDate.Year.ToString(CultureInfo.InvariantCulture)}-",
-                NextValue = 2,
-                Padding = 6
-            };
-            context.DocumentSequences.Add(sequence);
+            var issue = reversalResult.Issue
+                ?? throw new InvalidOperationException("Financial reversal failure did not include an issue.");
+
+            return ReverseFailure(
+                reversalResult.Status switch
+                {
+                    FinancialReversalPersistenceStatus.NotFound =>
+                        JournalReverseStoreStatus.NotFound,
+                    FinancialReversalPersistenceStatus.LifecycleConflict =>
+                        JournalReverseStoreStatus.LifecycleConflict,
+                    FinancialReversalPersistenceStatus.PeriodLocked =>
+                        JournalReverseStoreStatus.PeriodLocked,
+                    FinancialReversalPersistenceStatus.ValidationFailed =>
+                        JournalReverseStoreStatus.ValidationFailed,
+                    _ => throw new InvalidOperationException("Unknown shared reversal status.")
+                },
+                issue.Code,
+                issue.Message);
         }
-        else
-        {
-            allocatedValue = sequence.NextValue;
-            sequence.NextValue = checked(sequence.NextValue + 1);
-        }
 
-        var reversalNo = string.Concat(
-            sequence.Prefix,
-            allocatedValue.ToString(
-                $"D{sequence.Padding.ToString(CultureInfo.InvariantCulture)}",
-                CultureInfo.InvariantCulture));
+        var write = reversalResult.Write
+            ?? throw new InvalidOperationException("Successful financial reversal did not return a write model.");
 
-        await context.SaveChangesAsync(cancellationToken);
-        await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.AfterSequenceAllocationBeforeJournalWrite,
-            cancellationToken);
-
-        var totalDebit = originalLines.Sum(line => line.Credit);
-        var totalCredit = originalLines.Sum(line => line.Debit);
-
-        var reversal = new JournalEntry
-        {
-            CompanyId = companyId,
-            JournalNo = reversalNo,
-            JournalType = (byte)JournalType.Reversal,
-            DocumentDate = postingDate,
-            PostingDate = postingDate,
-            FiscalYearId = fiscalYearId,
-            AccountingPeriodId = accountingPeriodId,
-            ReferenceNo = original.JournalNo,
-            Description = $"Reversal of {original.JournalNo ?? original.Id.ToString(CultureInfo.InvariantCulture)}",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = totalDebit,
-            TotalCredit = totalCredit,
-            CreatedByUserId = userId,
-            CreatedAtUtc = occurredAtUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredAtUtc,
-            ReversalOfJournalEntryId = original.Id,
-            ReversalReason = reason
-        };
-        context.JournalEntries.Add(reversal);
         await context.SaveChangesAsync(cancellationToken);
 
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.AfterJournalWriteBeforeAuditEvent,
+            FinancialTransactionCheckpoint.AfterFinancialWriteBeforeAuditEvent,
             cancellationToken);
 
-        var reversalLines = originalLines
-            .Select(line => new JournalEntryLine
-            {
-                CompanyId = companyId,
-                JournalEntryId = reversal.Id,
-                LineNo = line.LineNo,
-                AccountId = line.AccountId,
-                PartyId = line.PartyId,
-                SourceVoucherLineId = null,
-                Debit = line.Credit,
-                Credit = line.Debit,
-                Description = line.Description,
-                ReferenceNo = line.ReferenceNo,
-                CreatedAtUtc = occurredAtUtc
-            })
-            .ToArray();
-        context.JournalEntryLines.AddRange(reversalLines);
-
+        var reversal = write.ReversalJournal;
         var afterJson = JsonSerializer.Serialize(new
         {
             reversalJournalEntryId = reversal.Id,
-            originalJournalEntryId = original.Id,
-            journalNo = reversalNo,
+            originalJournalEntryId = write.OriginalJournal.Id,
+            journalNo = reversal.JournalNo,
             journalType = JournalType.Reversal.ToString(),
             status = JournalStatus.Posted.ToString(),
             postingDate,
-            totalDebit,
-            totalCredit,
+            totalDebit = write.TotalDebit,
+            totalCredit = write.TotalCredit,
             reason,
-            lines = reversalLines.Select(ToDefinition).ToArray()
+            lines = write.ReversalLines.Select(ToDefinition).ToArray()
         });
 
         context.AuditEvents.Add(new AuditEvent
@@ -799,7 +614,7 @@ public sealed class EfJournalStore(
             EventType = "JOURNAL_REVERSED",
             EntityType = "JournalEntry",
             EntityId = reversal.Id,
-            DocumentNo = reversalNo,
+            DocumentNo = reversal.JournalNo,
             OccurredAtUtc = occurredAtUtc,
             CorrelationId = correlationId,
             Reason = reason,
@@ -809,13 +624,14 @@ public sealed class EfJournalStore(
         await context.SaveChangesAsync(cancellationToken);
 
         var outcome = new JournalReversalOutcomeSnapshot(
-            original.Id,
+            write.OriginalJournal.Id,
             reversal.Id,
-            reversalNo,
+            reversal.JournalNo
+                ?? throw new InvalidOperationException("Reversal Journal number was not allocated."),
             JournalStatus.Posted,
             postingDate,
-            totalDebit,
-            totalCredit,
+            write.TotalDebit,
+            write.TotalCredit,
             reason,
             userId,
             occurredAtUtc,
@@ -829,11 +645,11 @@ public sealed class EfJournalStore(
         await context.SaveChangesAsync(cancellationToken);
 
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.BeforeCommit,
+            FinancialTransactionCheckpoint.BeforeCommit,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await _faultInjector.CheckpointAsync(
-            JournalTransactionCheckpoint.AfterCommitBeforeResponse,
+            FinancialTransactionCheckpoint.AfterCommitBeforeResponse,
             cancellationToken);
 
         return new JournalReverseStoreResult(
@@ -1079,21 +895,6 @@ public sealed class EfJournalStore(
                 partyType is PartyType.Supplier or PartyType.Both,
             _ => false
         };
-
-    private static async Task<CommandExecution?> LockCommandExecutionAsync(
-        LedgerFlowDbContext context,
-        long companyId,
-        Guid commandId,
-        CancellationToken cancellationToken) =>
-        await context.CommandExecutions
-            .FromSql(
-                $"""
-                 SELECT *
-                 FROM [core].[CommandExecution] WITH (UPDLOCK, HOLDLOCK)
-                 WHERE [CompanyId] = {companyId}
-                   AND [CommandId] = {commandId}
-                 """)
-            .SingleOrDefaultAsync(cancellationToken);
 
     private static async Task<JournalEntry?> LockJournalAsync(
         LedgerFlowDbContext context,

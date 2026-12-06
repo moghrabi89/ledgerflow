@@ -11,7 +11,8 @@ public partial class MainWindow : Window
         ChartOfAccountsViewModel chartOfAccountsViewModel,
         PartiesViewModel partiesViewModel,
         FiscalPeriodsViewModel fiscalPeriodsViewModel,
-        JournalWorkspaceViewModel journalWorkspaceViewModel)
+        JournalWorkspaceViewModel journalWorkspaceViewModel,
+        ReceiptWorkspaceViewModel receiptWorkspaceViewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
@@ -19,5 +20,6 @@ public partial class MainWindow : Window
         PartiesHost.Content = new PartiesView(partiesViewModel);
         FiscalPeriodsHost.Content = new FiscalPeriodsView(fiscalPeriodsViewModel);
         JournalsHost.Content = new JournalWorkspaceView(journalWorkspaceViewModel);
+        ReceiptsHost.Content = new ReceiptWorkspaceView(receiptWorkspaceViewModel);
     }
 }
