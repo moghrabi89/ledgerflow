@@ -6,7 +6,7 @@
 | ACC-002 | Posted financial payload immutable | SQL/API mutation rejection | Audit append-only implemented; posted-financial guards pending posting workflow |
 | ACC-003 | AR control line requires valid Party | Integration + acceptance | Persistence ownership/diagnostic ready; posting rule pending |
 | ACC-004 | AP control line requires valid Party | Integration + acceptance | Persistence ownership/diagnostic ready; posting rule pending |
-| ACC-005 | Locked period rejects posting/reversal | Integration + acceptance | Schema/state persisted; workflow enforcement pending |
+| ACC-005 | Locked period rejects posting/reversal | Integration + acceptance | Fiscal eligibility resolver rejects locked periods; Journal/Voucher posting consumes this boundary in later posting stages |
 | ACC-006 | Official business number allocated server-side and unique | Concurrency integration | Filtered uniqueness + sequence persistence implemented; allocator workflow pending |
 | ACC-007 | Voucher posts exactly one Journal | SQL integration | One-Journal uniqueness/link foundation implemented; posting workflow pending |
 | ACC-008 | Reversal creates exact opposite accounting effect | Acceptance + journal comparison | Persistence linkage implemented; reversal workflow pending |
@@ -20,4 +20,21 @@
 | AUD-001 | Posting commits attributable audit event | Same-transaction integration | Append-only audit persistence implemented; same-transaction posting audit pending |
 | API-001 | Expected API errors use RFC 9457-compatible Problem Details | Contract tests | Implemented / walking skeleton verified |
 | API-002 | Native OpenAPI 3.2.0 output passes validation/diff; OAS 3.2.1 is reference | CI contract gate | Implemented / walking skeleton verified |
+| CFG-001 | Company accounting policy is JOD with three-decimal business precision and is not mutable through ordinary settings updates | API + application tests | Company profile exposes the frozen policy; settings contract excludes monetary-policy mutation |
+| CFG-002 | Company settings updates require optimistic concurrency and attributable audit | API + SQL integration | Base64 rowversion contract, stale-update conflict, and same-SaveChanges audit implemented |
+| SEC-003 | Company settings mutation requires Settings.Manage at API and application boundaries | API + application tests | Defense-in-depth authorization implemented |
+| COA-001 | Account hierarchy is company-scoped, acyclic and forbids posting accounts from owning children | Domain + application + API integration | Hierarchy validation and tree integrity implemented |
+| COA-002 | Account control/Party flags remain internally consistent | Domain + application tests | Control accounts require Party tracking; non-control/Party-role consistency enforced |
+| COA-003 | Account mutations use optimistic concurrency and attributable audit | API + SQL integration | Rowversion conflicts and account lifecycle audit implemented |
+| COA-004 | Historical accounts are deactivated rather than destructively deleted | OpenAPI + SQL integration | No DELETE API; accounting-history FK blocks physical deletion |
+| SEC-004 | Account view/create/edit permissions are enforced server-side | API + application tests | Accounts.View/Create/Edit enforced at policy and application boundaries |
+| PRT-001 | PartyCode is unique per company and Party identity supports Customer/Supplier/Both | API + SQL integration | Company-scoped unique Party master implemented |
+| PRT-002 | Default AR/AP accounts are same-company compatible control accounts | Application + API + SQL integration | Role/control/account-state validation plus composite-FK ownership implemented |
+| PRT-003 | Inactive historical Parties remain visible and are not hard deleted | API + WPF + SQL integration | Search includes inactive history; no DELETE API; accounting-history FK blocks physical deletion |
+| PRT-004 | Party mutations require rowversion and attributable audit | API + SQL integration | Update/state changes use Base64 rowversion and lifecycle audit events |
+| SEC-005 | Party view/create/edit/deactivate permissions are enforced server-side | API + application tests | Parties.View/Create/Edit/Deactivate enforced at policy and application boundaries |
+| CFG-003 | Fiscal years are company-scoped, non-overlapping and span twelve consecutive months | Domain + API + SQL integration | Creation validation, serializable overlap check and current-year uniqueness implemented |
+| CFG-004 | Accounting periods are generated contiguously and posting dates resolve deterministically | Domain + application + SQL integration | Twelve-period generation and exactly-one eligibility resolver implemented |
+| AUD-002 | Period lock/reopen changes are attributable and preserve reason/state evidence | API + SQL integration | PERIOD_LOCKED/PERIOD_REOPENED append-only audit implemented |
+| SEC-006 | Fiscal structure, lock and reopen permissions are enforced server-side | API + application tests | Settings.Manage, Periods.Lock and Periods.Reopen boundaries implemented |
 | DOC-001 | Material behavior/architecture change updates controlled docs/ADR | Review gate | Active |

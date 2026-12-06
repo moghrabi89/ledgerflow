@@ -1,5 +1,19 @@
 namespace LedgerFlow.Application.Security;
 
+public static class PermissionKeys
+{
+    public const string SettingsManage = "Settings.Manage";
+    public const string AccountsView = "Accounts.View";
+    public const string AccountsCreate = "Accounts.Create";
+    public const string AccountsEdit = "Accounts.Edit";
+    public const string PartiesView = "Parties.View";
+    public const string PartiesCreate = "Parties.Create";
+    public const string PartiesEdit = "Parties.Edit";
+    public const string PartiesDeactivate = "Parties.Deactivate";
+    public const string PeriodsLock = "Periods.Lock";
+    public const string PeriodsReopen = "Periods.Reopen";
+}
+
 public sealed record SecurityUser(
     long Id,
     long CompanyId,
