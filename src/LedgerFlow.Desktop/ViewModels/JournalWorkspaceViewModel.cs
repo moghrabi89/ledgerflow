@@ -1,0 +1,1119 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Net.Http;
+using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.ComponentModel;
+using LedgerFlow.Contracts;
+using LedgerFlow.Desktop.Services;
+
+namespace LedgerFlow.Desktop.ViewModels;
+
+public sealed class JournalWorkspaceViewModel : ObservableObject
+{
+    private const int LookupPageSize = 500;
+
+    private readonly IJournalsApiClient _journalsApiClient;
+    private readonly IAccountsApiClient _accountsApiClient;
+    private readonly IPartiesApiClient _partiesApiClient;
+    private readonly Dictionary<long, AccountLookupItem> _allAccounts = [];
+    private readonly Dictionary<long, PartyLookupItem> _allParties = [];
+
+    private JournalLineEditorViewModel? _selectedLine;
+    private long? _journalId;
+    private string? _journalNo;
+    private string _journalType = "General";
+    private DateTime _documentDate = DateTime.Today;
+    private DateTime _postingDate = DateTime.Today;
+    private string? _referenceNo;
+    private string _description = string.Empty;
+    private string _status = "Draft";
+    private string? _rowVersion;
+    private DateTime? _postedAtUtc;
+    private string _statusMessage = "New Draft";
+    private bool _isBusy;
+    private bool _isDirty;
+    private bool _hasConcurrencyConflict;
+    private Guid? _pendingCommandId;
+    private string? _lastProblemCode;
+    private string? _lastCorrelationId;
+    private bool _suppressDirty;
+
+    public JournalWorkspaceViewModel(
+        IJournalsApiClient journalsApiClient,
+        IAccountsApiClient accountsApiClient,
+        IPartiesApiClient partiesApiClient)
+    {
+        _journalsApiClient = journalsApiClient;
+        _accountsApiClient = accountsApiClient;
+        _partiesApiClient = partiesApiClient;
+        ResetLocalDraft();
+    }
+
+    public IReadOnlyList<string> JournalTypes { get; } = ["General"];
+
+    public ObservableCollection<AccountLookupItem> EligibleAccounts { get; } = [];
+
+    public ObservableCollection<PartyLookupItem> ActiveParties { get; } = [];
+
+    public ObservableCollection<JournalLineEditorViewModel> Lines { get; } = [];
+
+    public JournalLineEditorViewModel? SelectedLine
+    {
+        get => _selectedLine;
+        set => SetProperty(ref _selectedLine, value);
+    }
+
+    public long? JournalId
+    {
+        get => _journalId;
+        private set
+        {
+            if (SetProperty(ref _journalId, value))
+            {
+                OnPropertyChanged(nameof(JournalIdentityDisplay));
+                OnPropertyChanged(nameof(CanPost));
+            }
+        }
+    }
+
+    public string? JournalNo
+    {
+        get => _journalNo;
+        private set
+        {
+            if (SetProperty(ref _journalNo, value))
+            {
+                OnPropertyChanged(nameof(OfficialNumberDisplay));
+                OnPropertyChanged(nameof(JournalIdentityDisplay));
+            }
+        }
+    }
+
+    public string JournalType
+    {
+        get => _journalType;
+        set => SetEditableProperty(ref _journalType, value);
+    }
+
+    public DateTime DocumentDate
+    {
+        get => _documentDate;
+        set => SetEditableProperty(ref _documentDate, value.Date);
+    }
+
+    public DateTime PostingDate
+    {
+        get => _postingDate;
+        set => SetEditableProperty(ref _postingDate, value.Date);
+    }
+
+    public string? ReferenceNo
+    {
+        get => _referenceNo;
+        set => SetEditableProperty(ref _referenceNo, value);
+    }
+
+    public string Description
+    {
+        get => _description;
+        set => SetEditableProperty(ref _description, value ?? string.Empty);
+    }
+
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (SetProperty(ref _status, value))
+            {
+                OnPropertyChanged(nameof(IsPosted));
+                OnPropertyChanged(nameof(IsEditable));
+                OnPropertyChanged(nameof(CanSave));
+                OnPropertyChanged(nameof(CanPost));
+            }
+        }
+    }
+
+    public DateTime? PostedAtUtc
+    {
+        get => _postedAtUtc;
+        private set => SetProperty(ref _postedAtUtc, value);
+    }
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set => SetProperty(ref _statusMessage, value);
+    }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (SetProperty(ref _isBusy, value))
+            {
+                OnPropertyChanged(nameof(IsEditable));
+                OnPropertyChanged(nameof(CanSave));
+                OnPropertyChanged(nameof(CanPost));
+            }
+        }
+    }
+
+    public bool IsDirty
+    {
+        get => _isDirty;
+        private set
+        {
+            if (SetProperty(ref _isDirty, value))
+            {
+                OnPropertyChanged(nameof(CanPost));
+            }
+        }
+    }
+
+    public bool HasConcurrencyConflict
+    {
+        get => _hasConcurrencyConflict;
+        private set => SetProperty(ref _hasConcurrencyConflict, value);
+    }
+
+    public Guid? PendingCommandId
+    {
+        get => _pendingCommandId;
+        private set
+        {
+            if (SetProperty(ref _pendingCommandId, value))
+            {
+                OnPropertyChanged(nameof(PendingCommandDisplay));
+            }
+        }
+    }
+
+    public string? LastProblemCode
+    {
+        get => _lastProblemCode;
+        private set => SetProperty(ref _lastProblemCode, value);
+    }
+
+    public string? LastCorrelationId
+    {
+        get => _lastCorrelationId;
+        private set => SetProperty(ref _lastCorrelationId, value);
+    }
+
+    public bool IsPosted => string.Equals(Status, "Posted", StringComparison.Ordinal);
+
+    public bool IsEditable => !IsPosted && !IsBusy;
+
+    public bool CanSave => IsEditable;
+
+    public bool CanPost =>
+        IsEditable &&
+        JournalId.HasValue &&
+        !IsDirty &&
+        IsBalanced &&
+        EffectiveLines().Count >= 2;
+
+    public decimal TotalDebit => Lines.Sum(line => line.Debit);
+
+    public decimal TotalCredit => Lines.Sum(line => line.Credit);
+
+    public decimal Difference => TotalDebit - TotalCredit;
+
+    public bool IsBalanced => Difference == 0m;
+
+    public string BalanceStatus =>
+        IsBalanced
+            ? $"Balanced · {TotalDebit.ToString("N3", CultureInfo.CurrentCulture)} JOD"
+            : $"Unbalanced · Difference {Difference.ToString("N3", CultureInfo.CurrentCulture)} JOD";
+
+    public string OfficialNumberDisplay =>
+        string.IsNullOrWhiteSpace(JournalNo)
+            ? "No official number"
+            : JournalNo;
+
+    public string JournalIdentityDisplay =>
+        !string.IsNullOrWhiteSpace(JournalNo)
+            ? JournalNo
+            : JournalId is { } id
+                ? $"Draft #{id.ToString(CultureInfo.InvariantCulture)}"
+                : "New Draft";
+
+    public string PendingCommandDisplay =>
+        PendingCommandId is { } commandId
+            ? $"Command ID: {commandId}"
+            : string.Empty;
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_allAccounts.Count > 0 && _allParties.Count > 0)
+        {
+            return;
+        }
+
+        await ExecuteAsync(
+            async () =>
+            {
+                await LoadAllLookupReferencesAsync(cancellationToken);
+                await RefreshLookupsCoreAsync(null, null, cancellationToken);
+                StatusMessage = JournalId.HasValue ? StatusMessage : "New Draft";
+            });
+    }
+
+    public async Task RefreshLookupsAsync(
+        string? accountSearch,
+        string? partySearch,
+        CancellationToken cancellationToken = default) =>
+        await ExecuteAsync(
+            async () =>
+            {
+                await RefreshLookupsCoreAsync(accountSearch, partySearch, cancellationToken);
+                StatusMessage = "Account and Party lookups refreshed.";
+            });
+
+    public void NewDraft()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        ResetLocalDraft();
+    }
+
+    public void AddLine()
+    {
+        if (!IsEditable)
+        {
+            return;
+        }
+
+        Lines.Add(NewLine(Lines.Count + 1));
+        MarkDirty();
+        NotifyTotals();
+        SelectedLine = Lines[^1];
+    }
+
+    public void RemoveSelectedLine()
+    {
+        if (!IsEditable || SelectedLine is null)
+        {
+            return;
+        }
+
+        Lines.Remove(SelectedLine);
+        SelectedLine = null;
+        RenumberLines();
+        MarkDirty();
+        NotifyTotals();
+    }
+
+    public async Task LoadAsync(
+        long journalId,
+        CancellationToken cancellationToken = default) =>
+        await ExecuteAsync(
+            async () =>
+            {
+                var journal = await _journalsApiClient.GetAsync(journalId, cancellationToken);
+                ApplyJournal(journal);
+                StatusMessage = IsPosted
+                    ? $"Loaded Posted Journal {OfficialNumberDisplay} in read-only mode."
+                    : $"Loaded {JournalIdentityDisplay}.";
+            });
+
+    public async Task SaveAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanSave)
+        {
+            return;
+        }
+
+        var issues = ValidateLocalDraft();
+        if (issues.Count > 0)
+        {
+            StatusMessage = string.Join(" ", issues);
+            return;
+        }
+
+        await ExecuteAsync(
+            async () =>
+            {
+                var lineRequests = BuildLineRequests();
+
+                JournalResponse saved;
+                if (JournalId is null)
+                {
+                    saved = await _journalsApiClient.CreateDraftAsync(
+                        new CreateJournalDraftRequest(
+                            JournalType,
+                            DateOnly.FromDateTime(DocumentDate),
+                            DateOnly.FromDateTime(PostingDate),
+                            ReferenceNo,
+                            Description,
+                            lineRequests),
+                        cancellationToken);
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(_rowVersion))
+                    {
+                        throw new InvalidOperationException("The Draft has no rowversion.");
+                    }
+
+                    saved = await _journalsApiClient.ReplaceDraftAsync(
+                        JournalId.Value,
+                        new ReplaceJournalDraftRequest(
+                            JournalType,
+                            DateOnly.FromDateTime(DocumentDate),
+                            DateOnly.FromDateTime(PostingDate),
+                            ReferenceNo,
+                            Description,
+                            lineRequests,
+                            _rowVersion),
+                        cancellationToken);
+                }
+
+                ApplyJournal(saved);
+                StatusMessage = $"Saved {JournalIdentityDisplay}.";
+            });
+    }
+
+    public async Task DiscardAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsPosted || IsBusy)
+        {
+            return;
+        }
+
+        if (JournalId is null)
+        {
+            ResetLocalDraft();
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_rowVersion))
+        {
+            StatusMessage = "Reload the Draft before discarding it.";
+            return;
+        }
+
+        await ExecuteAsync(
+            async () =>
+            {
+                await _journalsApiClient.DiscardDraftAsync(
+                    JournalId.Value,
+                    new JournalDraftDiscardRequest(_rowVersion),
+                    cancellationToken);
+                ResetLocalDraft();
+                StatusMessage = "Draft discarded.";
+            });
+    }
+
+    public async Task PostAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (JournalId is null || string.IsNullOrWhiteSpace(_rowVersion))
+        {
+            StatusMessage = "Save the Draft before posting.";
+            return;
+        }
+
+        if (IsDirty)
+        {
+            StatusMessage = "Save the latest Draft changes before posting.";
+            return;
+        }
+
+        var issues = ValidateLocalPosting();
+        if (issues.Count > 0)
+        {
+            StatusMessage = string.Join(" ", issues);
+            return;
+        }
+
+        IsBusy = true;
+        ClearServerProblem();
+        HasConcurrencyConflict = false;
+        var commandId = Guid.NewGuid();
+        PendingCommandId = commandId;
+
+        try
+        {
+            await _journalsApiClient.PostAsync(
+                JournalId.Value,
+                new PostJournalRequest(commandId, _rowVersion),
+                cancellationToken);
+
+            var posted = await _journalsApiClient.GetAsync(
+                JournalId.Value,
+                cancellationToken);
+            ApplyJournal(posted);
+            PendingCommandId = null;
+            StatusMessage = $"Posted {OfficialNumberDisplay}. The financial payload is read-only.";
+        }
+        catch (JournalApiException exception)
+        {
+            PendingCommandId = null;
+            HandleApiException(exception);
+        }
+        catch (HttpRequestException)
+        {
+            StatusMessage =
+                $"Posting status unknown. Do not post again with a new command. {PendingCommandDisplay}";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage =
+                $"Posting status unknown because the request was interrupted. {PendingCommandDisplay}";
+        }
+        catch (Exception exception)
+        {
+            PendingCommandId = null;
+            StatusMessage = $"Journal posting could not be completed: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task ReloadLatestAsync(CancellationToken cancellationToken = default)
+    {
+        if (JournalId is not { } journalId)
+        {
+            return;
+        }
+
+        await LoadAsync(journalId, cancellationToken);
+    }
+
+    public void ReviewMyChanges()
+    {
+        if (!HasConcurrencyConflict)
+        {
+            return;
+        }
+
+        StatusMessage =
+            "Your local Draft changes remain visible. Review them before choosing Reload Latest; no silent merge was applied.";
+    }
+
+    private async Task ExecuteAsync(Func<Task> action)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ClearServerProblem();
+
+        try
+        {
+            await action();
+        }
+        catch (JournalApiException exception)
+        {
+            HandleApiException(exception);
+        }
+        catch (HttpRequestException)
+        {
+            StatusMessage = "The LedgerFlow server is unavailable.";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            StatusMessage = $"Journal operation failed: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void HandleApiException(JournalApiException exception)
+    {
+        LastProblemCode = exception.ProblemCode;
+        LastCorrelationId = exception.CorrelationId;
+
+        switch (exception.ProblemCode)
+        {
+            case "CONCURRENCY_CONFLICT":
+                HasConcurrencyConflict = true;
+                StatusMessage =
+                    "This Draft changed in another session. Your changes were not applied.";
+                break;
+            case "PERIOD_LOCKED":
+                StatusMessage =
+                    "Cannot post: the posting date belongs to a locked accounting period.";
+                break;
+            case "PERMISSION_DENIED":
+                StatusMessage =
+                    "Permission denied. The server did not authorize this Journal action.";
+                break;
+            case "JOURNAL_UNBALANCED":
+                StatusMessage =
+                    "Cannot post: Total Debit and Total Credit must be equal.";
+                break;
+            case "JOURNAL_ALREADY_POSTED":
+                StatusMessage =
+                    "This Journal is already Posted and cannot be edited or discarded.";
+                break;
+            default:
+                StatusMessage =
+                    $"Server rejected the Journal operation ({(int)exception.StatusCode}).";
+                break;
+        }
+    }
+
+    private async Task LoadAllLookupReferencesAsync(CancellationToken cancellationToken)
+    {
+        _allAccounts.Clear();
+        for (var page = 1; ; page++)
+        {
+            var response = await _accountsApiClient.SearchAsync(
+                null,
+                false,
+                false,
+                page,
+                LookupPageSize,
+                cancellationToken);
+
+            foreach (var account in response.Items)
+            {
+                _allAccounts[account.Id] = AccountLookupItem.FromContract(account);
+            }
+
+            if (page * response.PageSize >= response.TotalCount)
+            {
+                break;
+            }
+        }
+
+        _allParties.Clear();
+        for (var page = 1; ; page++)
+        {
+            var response = await _partiesApiClient.SearchAsync(
+                null,
+                null,
+                page,
+                LookupPageSize,
+                cancellationToken);
+
+            foreach (var party in response.Items)
+            {
+                _allParties[party.Id] = PartyLookupItem.FromContract(party);
+            }
+
+            if (page * response.PageSize >= response.TotalCount)
+            {
+                break;
+            }
+        }
+
+        RefreshLineLookupLabels();
+    }
+
+    private async Task RefreshLookupsCoreAsync(
+        string? accountSearch,
+        string? partySearch,
+        CancellationToken cancellationToken)
+    {
+        var accounts = await _accountsApiClient.SearchAsync(
+            accountSearch,
+            true,
+            true,
+            1,
+            LookupPageSize,
+            cancellationToken);
+        EligibleAccounts.Clear();
+        foreach (var account in accounts.Items)
+        {
+            EligibleAccounts.Add(AccountLookupItem.FromContract(account));
+        }
+
+        var parties = await _partiesApiClient.SearchAsync(
+            null,
+            partySearch,
+            1,
+            LookupPageSize,
+            cancellationToken);
+        ActiveParties.Clear();
+        foreach (var party in parties.Items.Where(party => party.IsActive))
+        {
+            ActiveParties.Add(PartyLookupItem.FromContract(party));
+        }
+
+        RefreshLineLookupLabels();
+    }
+
+    private List<string> ValidateLocalDraft()
+    {
+        var issues = new List<string>();
+
+        if (!string.Equals(JournalType, "General", StringComparison.Ordinal))
+        {
+            issues.Add("Manual Journal Type must be General.");
+        }
+
+        if ((ReferenceNo?.Length ?? 0) > 100)
+        {
+            issues.Add("Reference must not exceed 100 characters.");
+        }
+
+        if (Description.Length > 1000)
+        {
+            issues.Add("Description must not exceed 1000 characters.");
+        }
+
+        foreach (var line in EffectiveLines())
+        {
+            if (line.AccountId is null)
+            {
+                issues.Add($"Line {line.LineNo}: select an Account.");
+            }
+
+            if (line.Debit < 0m || line.Credit < 0m)
+            {
+                issues.Add($"Line {line.LineNo}: negative Debit/Credit is not allowed.");
+            }
+
+            var debitPositive = line.Debit > 0m;
+            var creditPositive = line.Credit > 0m;
+            if (debitPositive == creditPositive)
+            {
+                issues.Add($"Line {line.LineNo}: enter exactly one positive Debit or Credit.");
+            }
+
+            if (Scale(line.Debit) > 3 || Scale(line.Credit) > 3)
+            {
+                issues.Add($"Line {line.LineNo}: JOD amounts allow at most three decimals.");
+            }
+
+            if (line.PartyRequired && line.PartyId is null)
+            {
+                issues.Add($"Line {line.LineNo}: the selected Account requires a Party.");
+            }
+        }
+
+        return issues;
+    }
+
+    private List<string> ValidateLocalPosting()
+    {
+        var issues = new List<string>(ValidateLocalDraft());
+        if (EffectiveLines().Count < 2)
+        {
+            issues.Add("Posting requires at least two Journal lines.");
+        }
+
+        if (!IsBalanced)
+        {
+            issues.Add("Cannot post an unbalanced Journal.");
+        }
+
+        return issues;
+    }
+
+    private JournalLineRequest[] BuildLineRequests() =>
+        EffectiveLines()
+            .Select((line, index) => new JournalLineRequest(
+                index + 1,
+                line.AccountId.GetValueOrDefault(),
+                line.PartyId,
+                line.Debit,
+                line.Credit,
+                line.Description,
+                line.ReferenceNo))
+            .ToArray();
+
+    private List<JournalLineEditorViewModel> EffectiveLines() =>
+        Lines.Where(line =>
+                line.AccountId.HasValue ||
+                line.PartyId.HasValue ||
+                line.Debit != 0m ||
+                line.Credit != 0m ||
+                !string.IsNullOrWhiteSpace(line.Description) ||
+                !string.IsNullOrWhiteSpace(line.ReferenceNo))
+            .ToList();
+
+    private void ApplyJournal(JournalResponse journal)
+    {
+        _suppressDirty = true;
+        try
+        {
+            JournalId = journal.Id;
+            JournalNo = journal.JournalNo;
+            JournalType = journal.JournalType;
+            DocumentDate = journal.DocumentDate.ToDateTime(TimeOnly.MinValue);
+            PostingDate = journal.PostingDate.ToDateTime(TimeOnly.MinValue);
+            ReferenceNo = journal.ReferenceNo;
+            Description = journal.Description;
+            Status = journal.Status;
+            _rowVersion = journal.RowVersion;
+            PostedAtUtc = journal.PostedAtUtc;
+
+            Lines.Clear();
+            foreach (var line in journal.Lines.OrderBy(line => line.LineNo))
+            {
+                Lines.Add(new JournalLineEditorViewModel(
+                    line.LineNo,
+                    line.AccountId,
+                    line.PartyId,
+                    line.Debit,
+                    line.Credit,
+                    line.Description,
+                    line.ReferenceNo,
+                    LineChanged,
+                    ResolveAccount,
+                    ResolveParty));
+            }
+
+            if (!IsPosted && Lines.Count < 2)
+            {
+                while (Lines.Count < 2)
+                {
+                    Lines.Add(NewLine(Lines.Count + 1));
+                }
+            }
+
+            IsDirty = false;
+            HasConcurrencyConflict = false;
+            PendingCommandId = null;
+            NotifyTotals();
+        }
+        finally
+        {
+            _suppressDirty = false;
+        }
+    }
+
+    private void ResetLocalDraft()
+    {
+        _suppressDirty = true;
+        try
+        {
+            JournalId = null;
+            JournalNo = null;
+            JournalType = "General";
+            DocumentDate = DateTime.Today;
+            PostingDate = DateTime.Today;
+            ReferenceNo = null;
+            Description = string.Empty;
+            Status = "Draft";
+            _rowVersion = null;
+            PostedAtUtc = null;
+            Lines.Clear();
+            Lines.Add(NewLine(1));
+            Lines.Add(NewLine(2));
+            SelectedLine = Lines[0];
+            IsDirty = false;
+            HasConcurrencyConflict = false;
+            PendingCommandId = null;
+            ClearServerProblem();
+            StatusMessage = "New Draft";
+            NotifyTotals();
+        }
+        finally
+        {
+            _suppressDirty = false;
+        }
+    }
+
+    private JournalLineEditorViewModel NewLine(int lineNo) =>
+        new(
+            lineNo,
+            null,
+            null,
+            0m,
+            0m,
+            null,
+            null,
+            LineChanged,
+            ResolveAccount,
+            ResolveParty);
+
+    private void LineChanged(JournalLineEditorViewModel line)
+    {
+        if (_suppressDirty)
+        {
+            return;
+        }
+
+        MarkDirty();
+        NotifyTotals();
+    }
+
+    private void MarkDirty()
+    {
+        if (!_suppressDirty && !IsPosted)
+        {
+            IsDirty = true;
+        }
+    }
+
+    private bool SetEditableProperty<T>(
+        ref T field,
+        T value,
+        [CallerMemberName] string? propertyName = null)
+    {
+        if (!SetProperty(ref field, value, propertyName))
+        {
+            return false;
+        }
+
+        MarkDirty();
+        return true;
+    }
+
+    private void RenumberLines()
+    {
+        _suppressDirty = true;
+        try
+        {
+            for (var index = 0; index < Lines.Count; index++)
+            {
+                Lines[index].LineNo = index + 1;
+            }
+        }
+        finally
+        {
+            _suppressDirty = false;
+        }
+    }
+
+    private void NotifyTotals()
+    {
+        OnPropertyChanged(nameof(TotalDebit));
+        OnPropertyChanged(nameof(TotalCredit));
+        OnPropertyChanged(nameof(Difference));
+        OnPropertyChanged(nameof(IsBalanced));
+        OnPropertyChanged(nameof(BalanceStatus));
+        OnPropertyChanged(nameof(CanPost));
+    }
+
+    private void RefreshLineLookupLabels()
+    {
+        foreach (var line in Lines)
+        {
+            line.RefreshLookupLabels();
+        }
+    }
+
+    private AccountLookupItem? ResolveAccount(long? accountId) =>
+        accountId is { } id && _allAccounts.TryGetValue(id, out var account)
+            ? account
+            : EligibleAccounts.FirstOrDefault(item => item.Id == accountId);
+
+    private PartyLookupItem? ResolveParty(long? partyId) =>
+        partyId is { } id && _allParties.TryGetValue(id, out var party)
+            ? party
+            : ActiveParties.FirstOrDefault(item => item.Id == partyId);
+
+    private void ClearServerProblem()
+    {
+        LastProblemCode = null;
+        LastCorrelationId = null;
+    }
+
+    private static int Scale(decimal value)
+    {
+        var bits = decimal.GetBits(value);
+        return (bits[3] >> 16) & 0x7F;
+    }
+}
+
+public sealed class JournalLineEditorViewModel : ObservableObject
+{
+    private readonly Action<JournalLineEditorViewModel> _changed;
+    private readonly Func<long?, AccountLookupItem?> _accountResolver;
+    private readonly Func<long?, PartyLookupItem?> _partyResolver;
+
+    private int _lineNo;
+    private long? _accountId;
+    private long? _partyId;
+    private decimal _debit;
+    private decimal _credit;
+    private string? _description;
+    private string? _referenceNo;
+    private string _accountDisplay = string.Empty;
+    private string _partyDisplay = string.Empty;
+    private bool _partyRequired;
+
+    public JournalLineEditorViewModel(
+        int lineNo,
+        long? accountId,
+        long? partyId,
+        decimal debit,
+        decimal credit,
+        string? description,
+        string? referenceNo,
+        Action<JournalLineEditorViewModel> changed,
+        Func<long?, AccountLookupItem?> accountResolver,
+        Func<long?, PartyLookupItem?> partyResolver)
+    {
+        _lineNo = lineNo;
+        _accountId = accountId;
+        _partyId = partyId;
+        _debit = debit;
+        _credit = credit;
+        _description = description;
+        _referenceNo = referenceNo;
+        _changed = changed;
+        _accountResolver = accountResolver;
+        _partyResolver = partyResolver;
+        RefreshLookupLabels();
+    }
+
+    public int LineNo
+    {
+        get => _lineNo;
+        set => SetProperty(ref _lineNo, value);
+    }
+
+    public long? AccountId
+    {
+        get => _accountId;
+        set
+        {
+            if (SetProperty(ref _accountId, value))
+            {
+                RefreshLookupLabels();
+                _changed(this);
+            }
+        }
+    }
+
+    public long? PartyId
+    {
+        get => _partyId;
+        set
+        {
+            if (SetProperty(ref _partyId, value))
+            {
+                RefreshLookupLabels();
+                _changed(this);
+            }
+        }
+    }
+
+    public decimal Debit
+    {
+        get => _debit;
+        set
+        {
+            if (!SetProperty(ref _debit, value))
+            {
+                return;
+            }
+
+            if (value > 0m && _credit != 0m)
+            {
+                SetProperty(ref _credit, 0m, nameof(Credit));
+            }
+
+            _changed(this);
+        }
+    }
+
+    public decimal Credit
+    {
+        get => _credit;
+        set
+        {
+            if (!SetProperty(ref _credit, value))
+            {
+                return;
+            }
+
+            if (value > 0m && _debit != 0m)
+            {
+                SetProperty(ref _debit, 0m, nameof(Debit));
+            }
+
+            _changed(this);
+        }
+    }
+
+    public string? Description
+    {
+        get => _description;
+        set
+        {
+            if (SetProperty(ref _description, value))
+            {
+                _changed(this);
+            }
+        }
+    }
+
+    public string? ReferenceNo
+    {
+        get => _referenceNo;
+        set
+        {
+            if (SetProperty(ref _referenceNo, value))
+            {
+                _changed(this);
+            }
+        }
+    }
+
+    public string AccountDisplay
+    {
+        get => _accountDisplay;
+        private set => SetProperty(ref _accountDisplay, value);
+    }
+
+    public string PartyDisplay
+    {
+        get => _partyDisplay;
+        private set => SetProperty(ref _partyDisplay, value);
+    }
+
+    public bool PartyRequired
+    {
+        get => _partyRequired;
+        private set => SetProperty(ref _partyRequired, value);
+    }
+
+    public void RefreshLookupLabels()
+    {
+        var account = _accountResolver(AccountId);
+        AccountDisplay = account?.DisplayName ?? (AccountId is { } id ? $"Account #{id}" : string.Empty);
+        PartyRequired = account?.RequiresParty ?? false;
+
+        var party = _partyResolver(PartyId);
+        PartyDisplay = party?.DisplayName ?? (PartyId is { } partyId ? $"Party #{partyId}" : string.Empty);
+    }
+}
+
+public sealed record AccountLookupItem(
+    long Id,
+    string DisplayName,
+    bool RequiresParty,
+    string PartyRoleRequirement)
+{
+    public static AccountLookupItem FromContract(AccountResponse account) =>
+        new(
+            account.Id,
+            string.IsNullOrWhiteSpace(account.NameAr)
+                ? $"{account.Code} — {account.NameEn}"
+                : $"{account.Code} — {account.NameEn} / {account.NameAr}",
+            account.RequiresParty,
+            account.PartyRoleRequirement);
+}
+
+public sealed record PartyLookupItem(long Id, string DisplayName)
+{
+    public static PartyLookupItem FromContract(PartyResponse party) =>
+        new(
+            party.Id,
+            string.IsNullOrWhiteSpace(party.NameAr)
+                ? $"{party.PartyCode} — {party.NameEn}"
+                : $"{party.PartyCode} — {party.NameEn} / {party.NameAr}");
+}

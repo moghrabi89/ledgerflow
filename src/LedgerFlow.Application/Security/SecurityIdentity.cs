@@ -12,6 +12,10 @@ public static class PermissionKeys
     public const string PartiesDeactivate = "Parties.Deactivate";
     public const string PeriodsLock = "Periods.Lock";
     public const string PeriodsReopen = "Periods.Reopen";
+    public const string JournalView = "Journal.View";
+    public const string JournalCreate = "Journal.Create";
+    public const string JournalEditDraft = "Journal.EditDraft";
+    public const string JournalPost = "Journal.Post";
 }
 
 public sealed record SecurityUser(
