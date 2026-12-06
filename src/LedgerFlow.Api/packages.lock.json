@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "Microsoft.AspNetCore.OpenApi": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "B5nHzRjpd5BhKN1ijqc2X4QVuQCCbQAWL/q3wpJgUBZou60IT0wgi1eiU3fF/DAj21RgBHXYAVNCV/AJ9y1GKw==",
+        "dependencies": {
+          "Microsoft.OpenApi": "[3.11.0, 4.0.0)"
+        }
+      },
+      "Microsoft.Extensions.ApiDescription.Server": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "jWLQHPiHyyHw9CIAbfZ0bh2pdLBD3cZ+h9el1zv769cf9yeti13LBLj6i9Vp8NR1PTh1qOG4Myl7j+sfgjnlUw=="
+      },
+      "Microsoft.Extensions.Hosting.WindowsServices": {
+        "type": "Direct",
+        "requested": "[11.0.0, )",
+        "resolved": "11.0.0",
+        "contentHash": "PABQyi+dT5Sf3iGVEfL1WaCaiRmnnR0pQPBsyZBzG+0bi6Mh3XNbSLySVs0HF5e87vfVMB9PvdILQkCHNiNnzA==",
+        "dependencies": {
+          "System.ServiceProcess.ServiceController": "11.0.0"
+        }
+      },
+      "Microsoft.OpenApi": {
+        "type": "Transitive",
+        "resolved": "3.11.0",
+        "contentHash": "kvQz+mL/fnDw2VaE8zMyQhbMv7FmOYUydIhCVNKxQdrLu9XiMT/07DHwJ5YkRO2uzcxTFvMAKFKKywxoyLKHcA=="
+      },
+      "System.ServiceProcess.ServiceController": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "i+z1zYbJ4zOkrsESalw2RzZ3gCPRT7+KxmTjsgKWPg0tX+20s7lq5oQ5zV3FdmXOWqFt0aiAo9cL/XjG1D5Gsw=="
+      },
+      "ledgerflow.application": {
+        "type": "Project",
+        "dependencies": {
+          "LedgerFlow.Contracts": "[0.1.0, )",
+          "LedgerFlow.Domain": "[0.1.0, )"
+        }
+      },
+      "ledgerflow.contracts": {
+        "type": "Project"
+      },
+      "ledgerflow.domain": {
+        "type": "Project"
+      },
+      "ledgerflow.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "LedgerFlow.Application": "[0.1.0, )",
+          "LedgerFlow.Contracts": "[0.1.0, )",
+          "LedgerFlow.Domain": "[0.1.0, )"
+        }
+      },
+      "ledgerflow.reporting": {
+        "type": "Project",
+        "dependencies": {
+          "LedgerFlow.Application": "[0.1.0, )",
+          "LedgerFlow.Contracts": "[0.1.0, )",
+          "LedgerFlow.Domain": "[0.1.0, )"
+        }
+      }
+    }
+  }
+}
