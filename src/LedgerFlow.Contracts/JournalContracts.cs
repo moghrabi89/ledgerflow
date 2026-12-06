@@ -33,6 +33,11 @@ public sealed record PostJournalRequest(
     Guid CommandId,
     string RowVersion);
 
+public sealed record ReverseJournalRequest(
+    Guid CommandId,
+    DateOnly PostingDate,
+    string Reason);
+
 public sealed record JournalLineResponse(
     long Id,
     int LineNo,
@@ -65,5 +70,17 @@ public sealed record JournalPostResponse(
     DateOnly PostingDate,
     decimal TotalDebit,
     decimal TotalCredit,
+    DateTime PostedAtUtc,
+    string RowVersion);
+
+public sealed record JournalReversalResponse(
+    long OriginalJournalEntryId,
+    long ReversalJournalEntryId,
+    string JournalNo,
+    string Status,
+    DateOnly PostingDate,
+    decimal TotalDebit,
+    decimal TotalCredit,
+    string Reason,
     DateTime PostedAtUtc,
     string RowVersion);

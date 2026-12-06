@@ -8,6 +8,7 @@ namespace LedgerFlow.Api.IntegrationTests;
 
 public sealed class JournalEndpointsTests : IClassFixture<JournalTestWebApplicationFactory>
 {
+    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly JournalTestWebApplicationFactory _factory;
 
     public JournalEndpointsTests(JournalTestWebApplicationFactory factory)
@@ -90,6 +91,169 @@ public sealed class JournalEndpointsTests : IClassFixture<JournalTestWebApplicat
         Assert.NotNull(postedDetail);
         Assert.Equal("Posted", postedDetail.Status);
         Assert.Equal(posted.JournalNo, postedDetail.JournalNo);
+    }
+
+    [Fact]
+    public async Task SamePostingCommandRecoversOriginalOutcomeAndDifferentMaterialIsRejected()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+        var draft = await CreateDraftAsync(client, "Idempotent post", cancellationToken);
+        var commandId = Guid.Parse("77b12c43-3436-43f8-85fa-a00f38d5b703");
+        var request = new PostJournalRequest(commandId, draft.RowVersion);
+
+        using var firstResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/post",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<JournalPostResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("First Journal post response was empty.");
+
+        using var retryResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/post",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+        var retry = await retryResponse.Content.ReadFromJsonAsync<JournalPostResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Journal retry response was empty.");
+        Assert.Equal(first, retry);
+
+        using var outcomeResponse = await client.GetAsync(
+            $"/api/v1/commands/{commandId}",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, outcomeResponse.StatusCode);
+        var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Financial command outcome response was empty.");
+        Assert.Equal("PostManualJournal", outcome.CommandType);
+        Assert.Equal("Succeeded", outcome.Status);
+        Assert.Equal(draft.Id, outcome.TargetEntityId);
+        var recovered = outcome.Result.Deserialize<JournalPostResponse>(WebJsonOptions);
+        Assert.Equal(first, recovered);
+
+        using var mismatchResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/post",
+            request with { RowVersion = first.RowVersion },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, mismatchResponse.StatusCode);
+        Assert.Contains(
+            "COMMAND_ID_REUSE_MISMATCH",
+            await mismatchResponse.Content.ReadAsStringAsync(cancellationToken),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReversalCreatesOppositeJournalPreservesOriginalAndRecoversOutcome()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+        var draft = await CreateDraftAsync(client, "Reverse API journal", cancellationToken);
+
+        using var postResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/post",
+            new PostJournalRequest(Guid.NewGuid(), draft.RowVersion),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, postResponse.StatusCode);
+        var posted = await postResponse.Content.ReadFromJsonAsync<JournalPostResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Journal post response was empty.");
+
+        var commandId = Guid.Parse("90a3c0b4-5a63-47fa-a89c-b0e556a28236");
+        var request = new ReverseJournalRequest(
+            commandId,
+            new DateOnly(2026, 12, 6),
+            "Correct classification");
+
+        using var reverseResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/reverse",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, reverseResponse.StatusCode);
+        var reversed = await reverseResponse.Content.ReadFromJsonAsync<JournalReversalResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Journal reversal response was empty.");
+
+        Assert.Equal(draft.Id, reversed.OriginalJournalEntryId);
+        Assert.StartsWith("RX-2026-", reversed.JournalNo, StringComparison.Ordinal);
+        Assert.Equal("Posted", reversed.Status);
+        Assert.Equal("Correct classification", reversed.Reason);
+        Assert.Equal(posted.TotalCredit, reversed.TotalDebit);
+        Assert.Equal(posted.TotalDebit, reversed.TotalCredit);
+
+        var originalAfter = await client.GetFromJsonAsync<JournalResponse>(
+            $"/api/v1/journals/{draft.Id}",
+            cancellationToken);
+        Assert.NotNull(originalAfter);
+        Assert.Equal(posted.JournalNo, originalAfter.JournalNo);
+        Assert.Equal(posted.RowVersion, originalAfter.RowVersion);
+        Assert.Equal("Posted", originalAfter.Status);
+
+        var reversalDetail = await client.GetFromJsonAsync<JournalResponse>(
+            $"/api/v1/journals/{reversed.ReversalJournalEntryId}",
+            cancellationToken);
+        Assert.NotNull(reversalDetail);
+        Assert.Equal("Reversal", reversalDetail.JournalType);
+        Assert.Equal("Posted", reversalDetail.Status);
+        Assert.Equal(originalAfter.Lines.Count, reversalDetail.Lines.Count);
+        for (var index = 0; index < originalAfter.Lines.Count; index++)
+        {
+            var originalLine = originalAfter.Lines[index];
+            var reversalLine = reversalDetail.Lines[index];
+            Assert.Equal(originalLine.LineNo, reversalLine.LineNo);
+            Assert.Equal(originalLine.AccountId, reversalLine.AccountId);
+            Assert.Equal(originalLine.PartyId, reversalLine.PartyId);
+            Assert.Equal(originalLine.Credit, reversalLine.Debit);
+            Assert.Equal(originalLine.Debit, reversalLine.Credit);
+        }
+
+        using var retryResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/reverse",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+        var retry = await retryResponse.Content.ReadFromJsonAsync<JournalReversalResponse>(
+            cancellationToken: cancellationToken);
+        Assert.Equal(reversed, retry);
+
+        using var outcomeResponse = await client.GetAsync(
+            $"/api/v1/commands/{commandId}",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, outcomeResponse.StatusCode);
+        var commandOutcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Reversal command outcome response was empty.");
+        Assert.Equal("ReverseJournal", commandOutcome.CommandType);
+        var recovered = commandOutcome.Result.Deserialize<JournalReversalResponse>(WebJsonOptions);
+        Assert.Equal(reversed, recovered);
+
+        using var secondResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/reverse",
+            request with { CommandId = Guid.NewGuid() },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, secondResponse.StatusCode);
+        Assert.Contains(
+            "JOURNAL_ALREADY_REVERSED",
+            await secondResponse.Content.ReadAsStringAsync(cancellationToken),
+            StringComparison.Ordinal);
+
+        using var noReasonResponse = await client.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/reverse",
+            new ReverseJournalRequest(Guid.NewGuid(), new DateOnly(2026, 12, 6), " "),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, noReasonResponse.StatusCode);
+        Assert.Contains(
+            "REVERSAL_REASON_REQUIRED",
+            await noReasonResponse.Content.ReadAsStringAsync(cancellationToken),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -282,6 +446,15 @@ public sealed class JournalEndpointsTests : IClassFixture<JournalTestWebApplicat
             new PostJournalRequest(Guid.NewGuid(), draft.RowVersion),
             cancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
+
+        using var reverse = await limited.PostAsJsonAsync(
+            $"/api/v1/journals/{draft.Id}/reverse",
+            new ReverseJournalRequest(
+                Guid.NewGuid(),
+                new DateOnly(2026, 12, 6),
+                "Forbidden reversal"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, reverse.StatusCode);
     }
 
     [Fact]
@@ -326,6 +499,12 @@ public sealed class JournalEndpointsTests : IClassFixture<JournalTestWebApplicat
 
         Assert.True(paths.TryGetProperty("/api/v1/journals/{id}/post", out var postPath));
         Assert.True(postPath.TryGetProperty("post", out _));
+
+        Assert.True(paths.TryGetProperty("/api/v1/journals/{id}/reverse", out var reversePath));
+        Assert.True(reversePath.TryGetProperty("post", out _));
+
+        Assert.True(paths.TryGetProperty("/api/v1/commands/{commandId}", out var commandPath));
+        Assert.True(commandPath.TryGetProperty("get", out _));
     }
 
     private async Task<HttpClient> AuthenticatedClientAsync(

@@ -1,4 +1,5 @@
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
@@ -55,7 +56,7 @@ public sealed class JournalStoreTests
             Assert.Equal(100.000m, posted.TotalDebit);
             Assert.Equal(100.000m, posted.TotalCredit);
             Assert.Equal(seed.UserId, posted.PostedByUserId);
-            Assert.NotNull(posted.PostedAtUtc);
+            Assert.NotEqual(default, posted.PostedAtUtc);
 
             await using var verification = CreateContext(connectionString);
             var sequence = await verification.DocumentSequences
@@ -77,7 +78,7 @@ public sealed class JournalStoreTests
                     cancellationToken);
             Assert.Equal(1, command.Status);
             Assert.Equal("PostManualJournal", command.CommandType);
-            Assert.Equal(posted.Id, command.TargetEntityId);
+            Assert.Equal(posted.JournalEntryId, command.TargetEntityId);
             Assert.NotNull(command.CompletedAtUtc);
             Assert.Contains(
                 "JV-2026-000001",
@@ -90,7 +91,7 @@ public sealed class JournalStoreTests
                     item =>
                         item.CompanyId == seed.CompanyId &&
                         item.EntityType == "JournalEntry" &&
-                        item.EntityId == posted.Id &&
+                        item.EntityId == posted.JournalEntryId &&
                         item.EventType == "JOURNAL_POSTED",
                     cancellationToken);
             Assert.Equal("JV-2026-000001", postedAudit.DocumentNo);
@@ -98,7 +99,7 @@ public sealed class JournalStoreTests
 
             var lines = await verification.JournalEntryLines
                 .AsNoTracking()
-                .Where(line => line.CompanyId == seed.CompanyId && line.JournalEntryId == posted.Id)
+                .Where(line => line.CompanyId == seed.CompanyId && line.JournalEntryId == posted.JournalEntryId)
                 .OrderBy(line => line.LineNo)
                 .ToArrayAsync(cancellationToken);
             Assert.Equal(2, lines.Length);
@@ -250,6 +251,832 @@ public sealed class JournalStoreTests
     }
 
     [Fact]
+    public async Task PostingCommandPersistsRecoverableOutcomeAndRejectsDifferentMaterial()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalIdempotency_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var draft = Required(await service.CreateDraftAsync(actor, DraftCommand(seed), cancellationToken));
+            var commandId = Guid.Parse("91549940-14e0-429e-b5aa-693a6d05606f");
+
+            var first = Required(await service.PostAsync(
+                actor,
+                draft.Id,
+                commandId,
+                draft.RowVersion,
+                cancellationToken));
+            var retry = Required(await service.PostAsync(
+                actor,
+                draft.Id,
+                commandId,
+                draft.RowVersion,
+                cancellationToken));
+
+            Assert.Equal(first.JournalEntryId, retry.JournalEntryId);
+            Assert.Equal(first.JournalNo, retry.JournalNo);
+            Assert.Equal(first.Status, retry.Status);
+            Assert.Equal(first.RowVersion, retry.RowVersion);
+
+            var mismatch = await service.PostAsync(
+                actor,
+                draft.Id,
+                commandId,
+                first.RowVersion,
+                cancellationToken);
+            Assert.Equal(JournalOperationStatus.Conflict, mismatch.Status);
+            Assert.Contains(mismatch.Issues, issue => issue.Code == JournalIssueCodes.CommandIdReuseMismatch);
+
+            await using var verification = CreateContext(connectionString);
+            Assert.Equal(
+                1,
+                await verification.CommandExecutions.CountAsync(
+                    item => item.CompanyId == seed.CompanyId && item.CommandId == commandId,
+                    cancellationToken));
+            var command = await verification.CommandExecutions
+                .AsNoTracking()
+                .SingleAsync(
+                    item => item.CompanyId == seed.CompanyId && item.CommandId == commandId,
+                    cancellationToken);
+            Assert.Equal(FinancialCommandStates.Succeeded, command.Status);
+            Assert.Contains(first.JournalNo, command.ResultPayloadJson, StringComparison.Ordinal);
+            Assert.Contains(Convert.ToBase64String(first.RowVersion), command.ResultPayloadJson, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentDistinctJournalPostsAllocateUniqueContiguousOfficialNumbers()
+    {
+        const int concurrentPostCount = 16;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalSequenceStress_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var drafts = new JournalSnapshot[concurrentPostCount];
+
+            for (var index = 0; index < concurrentPostCount; index++)
+            {
+                drafts[index] = Required(await service.CreateDraftAsync(
+                    actor,
+                    DraftCommand(seed),
+                    cancellationToken));
+            }
+
+            var startGate = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var tasks = drafts
+                .Select((draft, index) => PostAfterGateAsync(
+                    connectionString,
+                    actor,
+                    draft,
+                    DeterministicCommandId(index),
+                    startGate.Task,
+                    cancellationToken))
+                .ToArray();
+
+            startGate.SetResult(true);
+            var results = await Task.WhenAll(tasks);
+            var posted = results.Select(Required).ToArray();
+
+            var actualNumbers = posted
+                .Select(item => item.JournalNo)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            var expectedNumbers = Enumerable
+                .Range(1, concurrentPostCount)
+                .Select(value => $"JV-2026-{value:D6}")
+                .ToArray();
+
+            Assert.Equal(concurrentPostCount, actualNumbers.Distinct(StringComparer.Ordinal).Count());
+            Assert.Equal(expectedNumbers, actualNumbers);
+
+            await using var verification = CreateContext(connectionString);
+            var sequence = await verification.DocumentSequences
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == 1,
+                    cancellationToken);
+
+            Assert.Equal(concurrentPostCount + 1, sequence.NextValue);
+            Assert.Equal(
+                concurrentPostCount,
+                await verification.JournalEntries.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.Status == (byte)JournalStatus.Posted,
+                    cancellationToken));
+            Assert.Equal(
+                concurrentPostCount,
+                await verification.CommandExecutions.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.Status == FinancialCommandStates.Succeeded,
+                    cancellationToken));
+            Assert.Equal(
+                concurrentPostCount,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EventType == "JOURNAL_POSTED",
+                    cancellationToken));
+
+            var postedTotals = await (
+                from line in verification.JournalEntryLines.AsNoTracking()
+                join journal in verification.JournalEntries.AsNoTracking()
+                    on line.JournalEntryId equals journal.Id
+                where
+                    line.CompanyId == seed.CompanyId &&
+                    journal.CompanyId == seed.CompanyId &&
+                    journal.Status == (byte)JournalStatus.Posted
+                select new
+                {
+                    line.Debit,
+                    line.Credit
+                })
+                .ToArrayAsync(cancellationToken);
+
+            Assert.Equal(concurrentPostCount * 2, postedTotals.Length);
+            Assert.Equal(100.000m * concurrentPostCount, postedTotals.Sum(line => line.Debit));
+            Assert.Equal(100.000m * concurrentPostCount, postedTotals.Sum(line => line.Credit));
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentSameCommandPostingCommitsOneFinancialEffect()
+    {
+        const int concurrentRetryCount = 12;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalCommandStress_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var draft = Required(await service.CreateDraftAsync(
+                actor,
+                DraftCommand(seed),
+                cancellationToken));
+            var commandId = Guid.Parse("cb887c32-aae2-4d3d-b042-eaac25129748");
+
+            var startGate = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var tasks = Enumerable
+                .Range(0, concurrentRetryCount)
+                .Select(_ => PostAfterGateAsync(
+                    connectionString,
+                    actor,
+                    draft,
+                    commandId,
+                    startGate.Task,
+                    cancellationToken))
+                .ToArray();
+
+            startGate.SetResult(true);
+            var results = await Task.WhenAll(tasks);
+            var posted = results.Select(Required).ToArray();
+            var authoritative = posted[0];
+
+            Assert.All(posted, item =>
+            {
+                Assert.Equal(authoritative.JournalEntryId, item.JournalEntryId);
+                Assert.Equal(authoritative.JournalNo, item.JournalNo);
+                Assert.Equal(authoritative.Status, item.Status);
+                Assert.Equal(authoritative.RowVersion, item.RowVersion);
+            });
+
+            await using var verification = CreateContext(connectionString);
+            var sequence = await verification.DocumentSequences
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == 1,
+                    cancellationToken);
+
+            Assert.Equal(2, sequence.NextValue);
+            Assert.Equal(
+                1,
+                await verification.CommandExecutions.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.CommandId == commandId &&
+                        item.Status == FinancialCommandStates.Succeeded,
+                    cancellationToken));
+            Assert.Equal(
+                1,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EntityId == draft.Id &&
+                        item.EventType == "JOURNAL_POSTED",
+                    cancellationToken));
+
+            var journal = await verification.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(
+                    item => item.CompanyId == seed.CompanyId && item.Id == draft.Id,
+                    cancellationToken);
+
+            Assert.Equal((byte)JournalStatus.Posted, journal.Status);
+            Assert.Equal(authoritative.JournalNo, journal.JournalNo);
+            Assert.Equal(100.000m, journal.TotalDebit);
+            Assert.Equal(100.000m, journal.TotalCredit);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task PreCommitFaultCheckpointsRollbackEveryFinancialWrite()
+    {
+        var checkpoints = new[]
+        {
+            JournalTransactionCheckpoint.BeforeSequenceAllocation,
+            JournalTransactionCheckpoint.AfterSequenceAllocationBeforeJournalWrite,
+            JournalTransactionCheckpoint.AfterJournalWriteBeforeAuditEvent,
+            JournalTransactionCheckpoint.BeforeCommit
+        };
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+
+        foreach (var checkpoint in checkpoints)
+        {
+            var databaseName = $"LedgerFlowJournalFault_{(int)checkpoint}_{Guid.NewGuid():N}";
+            var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+            try
+            {
+                var seed = await SeedAsync(connectionString, cancellationToken);
+                var service = CreateService(connectionString);
+                var actor = Actor(seed.CompanyId, seed.UserId);
+                var draft = Required(await service.CreateDraftAsync(
+                    actor,
+                    DraftCommand(seed),
+                    cancellationToken));
+                var commandId = FaultCommandId(checkpoint);
+                var faultStore = new EfJournalStore(
+                    connectionString,
+                    new ThrowOnceJournalTransactionFaultInjector(checkpoint));
+
+                var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => faultStore.PostDraftAsync(
+                        seed.CompanyId,
+                        draft.Id,
+                        seed.UserId,
+                        commandId,
+                        actor.CorrelationId,
+                        actor.OccurredAtUtc.AddMinutes(5),
+                        draft.RowVersion,
+                        cancellationToken));
+                Assert.Contains(
+                    checkpoint.ToString(),
+                    exception.Message,
+                    StringComparison.Ordinal);
+
+                await using var verification = CreateContext(connectionString);
+                var journal = await verification.JournalEntries
+                    .AsNoTracking()
+                    .SingleAsync(
+                        item => item.CompanyId == seed.CompanyId && item.Id == draft.Id,
+                        cancellationToken);
+
+                Assert.Equal((byte)JournalStatus.Draft, journal.Status);
+                Assert.Null(journal.JournalNo);
+                Assert.Null(journal.PostedByUserId);
+                Assert.Null(journal.PostedAtUtc);
+                Assert.True(journal.RowVersion.SequenceEqual(draft.RowVersion));
+
+                Assert.Equal(
+                    0,
+                    await verification.DocumentSequences.CountAsync(
+                        item =>
+                            item.CompanyId == seed.CompanyId &&
+                            item.FiscalYearId == seed.FiscalYearId &&
+                            item.DocumentType == 1,
+                        cancellationToken));
+                Assert.Equal(
+                    0,
+                    await verification.CommandExecutions.CountAsync(
+                        item =>
+                            item.CompanyId == seed.CompanyId &&
+                            item.CommandId == commandId,
+                        cancellationToken));
+                Assert.Equal(
+                    0,
+                    await verification.AuditEvents.CountAsync(
+                        item =>
+                            item.CompanyId == seed.CompanyId &&
+                            item.EntityId == draft.Id &&
+                            item.EventType == "JOURNAL_POSTED",
+                        cancellationToken));
+            }
+            finally
+            {
+                DropDatabase(masterConnectionString, databaseName);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CommittedPostingOutcomeIsRecoveredAfterInjectedResponseLossWithoutDuplicate()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalCommittedFault_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var setupService = CreateService(connectionString);
+            var draft = Required(await setupService.CreateDraftAsync(
+                actor,
+                DraftCommand(seed),
+                cancellationToken));
+            var commandId = Guid.Parse("d7be2163-b96a-437d-b232-3e7fb14a2c30");
+            var faultService = CreateService(
+                connectionString,
+                new ThrowOnceJournalTransactionFaultInjector(
+                    JournalTransactionCheckpoint.AfterCommitBeforeResponse));
+
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => faultService.PostAsync(
+                    actor,
+                    draft.Id,
+                    commandId,
+                    draft.RowVersion,
+                    cancellationToken));
+            Assert.Contains(
+                JournalTransactionCheckpoint.AfterCommitBeforeResponse.ToString(),
+                exception.Message,
+                StringComparison.Ordinal);
+
+            await using (var committed = CreateContext(connectionString))
+            {
+                var journal = await committed.JournalEntries
+                    .AsNoTracking()
+                    .SingleAsync(
+                        item => item.CompanyId == seed.CompanyId && item.Id == draft.Id,
+                        cancellationToken);
+                Assert.Equal((byte)JournalStatus.Posted, journal.Status);
+                Assert.Equal("JV-2026-000001", journal.JournalNo);
+
+                var command = await committed.CommandExecutions
+                    .AsNoTracking()
+                    .SingleAsync(
+                        item =>
+                            item.CompanyId == seed.CompanyId &&
+                            item.CommandId == commandId,
+                        cancellationToken);
+                Assert.Equal(FinancialCommandStates.Succeeded, command.Status);
+                Assert.NotNull(command.CompletedAtUtc);
+                Assert.Contains(
+                    "JV-2026-000001",
+                    command.ResultPayloadJson,
+                    StringComparison.Ordinal);
+
+                Assert.Equal(
+                    1,
+                    await committed.AuditEvents.CountAsync(
+                        item =>
+                            item.CompanyId == seed.CompanyId &&
+                            item.EntityId == draft.Id &&
+                            item.EventType == "JOURNAL_POSTED",
+                        cancellationToken));
+
+                var sequence = await committed.DocumentSequences
+                    .AsNoTracking()
+                    .SingleAsync(
+                        item =>
+                            item.CompanyId == seed.CompanyId &&
+                            item.FiscalYearId == seed.FiscalYearId &&
+                            item.DocumentType == 1,
+                        cancellationToken);
+                Assert.Equal(2, sequence.NextValue);
+            }
+
+            var recovered = Required(await CreateService(connectionString).PostAsync(
+                actor,
+                draft.Id,
+                commandId,
+                draft.RowVersion,
+                cancellationToken));
+            Assert.Equal("JV-2026-000001", recovered.JournalNo);
+            Assert.Equal(JournalStatus.Posted, recovered.Status);
+
+            await using var verification = CreateContext(connectionString);
+            Assert.Equal(
+                1,
+                await verification.CommandExecutions.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.CommandId == commandId,
+                    cancellationToken));
+            Assert.Equal(
+                1,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EntityId == draft.Id &&
+                        item.EventType == "JOURNAL_POSTED",
+                    cancellationToken));
+            var finalSequence = await verification.DocumentSequences
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == 1,
+                    cancellationToken);
+            Assert.Equal(2, finalSequence.NextValue);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ReversalFaultBeforeCommitRollsBackReversalSequenceAuditAndCommand()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowReversalFault_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var draft = Required(await service.CreateDraftAsync(
+                actor,
+                DraftCommand(seed),
+                cancellationToken));
+            var posted = Required(await service.PostAsync(
+                actor,
+                draft.Id,
+                Guid.Parse("12828c44-79d0-4555-b295-d61ce70ee7b1"),
+                draft.RowVersion,
+                cancellationToken));
+
+            var commandId = Guid.Parse("9b598903-80c8-4f73-b667-46a6c06bc707");
+            var faultStore = new EfJournalStore(
+                connectionString,
+                new ThrowOnceJournalTransactionFaultInjector(
+                    JournalTransactionCheckpoint.BeforeCommit));
+
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => faultStore.ReversePostedAsync(
+                    seed.CompanyId,
+                    draft.Id,
+                    seed.UserId,
+                    commandId,
+                    actor.CorrelationId,
+                    actor.OccurredAtUtc.AddMinutes(6),
+                    new DateOnly(2026, 12, 6),
+                    seed.FiscalYearId,
+                    seed.PeriodId,
+                    "Injected rollback verification",
+                    cancellationToken));
+            Assert.Contains(
+                JournalTransactionCheckpoint.BeforeCommit.ToString(),
+                exception.Message,
+                StringComparison.Ordinal);
+
+            await using var verification = CreateContext(connectionString);
+            var original = await verification.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(
+                    item => item.CompanyId == seed.CompanyId && item.Id == draft.Id,
+                    cancellationToken);
+            Assert.Equal((byte)JournalStatus.Posted, original.Status);
+            Assert.Equal(posted.JournalNo, original.JournalNo);
+            Assert.True(original.RowVersion.SequenceEqual(posted.RowVersion));
+
+            Assert.Equal(
+                0,
+                await verification.JournalEntries.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.ReversalOfJournalEntryId == draft.Id,
+                    cancellationToken));
+            Assert.Equal(
+                0,
+                await verification.DocumentSequences.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == 5,
+                    cancellationToken));
+            Assert.Equal(
+                0,
+                await verification.CommandExecutions.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.CommandId == commandId,
+                    cancellationToken));
+            Assert.Equal(
+                0,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EventType == "JOURNAL_REVERSED",
+                    cancellationToken));
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ReversalCommitsExactOppositeWithoutMutatingOriginalAndIsIdempotent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalReversal_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var draft = Required(await service.CreateDraftAsync(
+                actor,
+                DraftCommand(seed),
+                cancellationToken));
+            var posted = Required(await service.PostAsync(
+                actor,
+                draft.Id,
+                Guid.Parse("d8803d78-3d7a-4f18-8604-a4f3a6253256"),
+                draft.RowVersion,
+                cancellationToken));
+
+            var reversalCommandId = Guid.Parse("b48030df-ad10-4cbb-b090-6d464f7ab0f1");
+            var reversalCommand = new ReverseJournalCommand(
+                reversalCommandId,
+                new DateOnly(2026, 12, 6),
+                "Correct classification");
+            var reversed = Required(await service.ReverseAsync(
+                actor,
+                draft.Id,
+                reversalCommand,
+                cancellationToken));
+
+            Assert.Equal(draft.Id, reversed.OriginalJournalEntryId);
+            Assert.Equal("RX-2026-000001", reversed.JournalNo);
+            Assert.Equal(JournalStatus.Posted, reversed.Status);
+            Assert.Equal("Correct classification", reversed.Reason);
+            Assert.Equal(posted.TotalCredit, reversed.TotalDebit);
+            Assert.Equal(posted.TotalDebit, reversed.TotalCredit);
+
+            var retry = Required(await service.ReverseAsync(
+                actor,
+                draft.Id,
+                reversalCommand,
+                cancellationToken));
+            Assert.Equal(reversed.OriginalJournalEntryId, retry.OriginalJournalEntryId);
+            Assert.Equal(reversed.ReversalJournalEntryId, retry.ReversalJournalEntryId);
+            Assert.Equal(reversed.JournalNo, retry.JournalNo);
+            Assert.Equal(reversed.Status, retry.Status);
+            Assert.Equal(reversed.PostingDate, retry.PostingDate);
+            Assert.Equal(reversed.TotalDebit, retry.TotalDebit);
+            Assert.Equal(reversed.TotalCredit, retry.TotalCredit);
+            Assert.Equal(reversed.Reason, retry.Reason);
+            Assert.Equal(reversed.PostedByUserId, retry.PostedByUserId);
+            Assert.Equal(reversed.PostedAtUtc, retry.PostedAtUtc);
+            Assert.Equal(reversed.RowVersion, retry.RowVersion);
+
+            var second = await service.ReverseAsync(
+                actor,
+                draft.Id,
+                reversalCommand with { CommandId = Guid.NewGuid() },
+                cancellationToken);
+            Assert.Equal(JournalOperationStatus.Conflict, second.Status);
+            Assert.Contains(
+                second.Issues,
+                issue => issue.Code == JournalIssueCodes.JournalAlreadyReversed);
+
+            await using var verification = CreateContext(connectionString);
+            var original = await verification.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(
+                    item => item.CompanyId == seed.CompanyId && item.Id == draft.Id,
+                    cancellationToken);
+            var reversal = await verification.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.Id == reversed.ReversalJournalEntryId,
+                    cancellationToken);
+
+            Assert.Equal((byte)JournalStatus.Posted, original.Status);
+            Assert.Equal(posted.JournalNo, original.JournalNo);
+            Assert.Equal(posted.RowVersion, original.RowVersion);
+            Assert.Null(original.ReversalOfJournalEntryId);
+            Assert.Null(original.ReversalReason);
+
+            Assert.Equal((byte)JournalType.Reversal, reversal.JournalType);
+            Assert.Equal((byte)JournalStatus.Posted, reversal.Status);
+            Assert.Equal(original.Id, reversal.ReversalOfJournalEntryId);
+            Assert.Equal("Correct classification", reversal.ReversalReason);
+            Assert.Equal("RX-2026-000001", reversal.JournalNo);
+
+            var originalLines = await verification.JournalEntryLines
+                .AsNoTracking()
+                .Where(line => line.CompanyId == seed.CompanyId && line.JournalEntryId == original.Id)
+                .OrderBy(line => line.LineNo)
+                .ToArrayAsync(cancellationToken);
+            var reversalLines = await verification.JournalEntryLines
+                .AsNoTracking()
+                .Where(line => line.CompanyId == seed.CompanyId && line.JournalEntryId == reversal.Id)
+                .OrderBy(line => line.LineNo)
+                .ToArrayAsync(cancellationToken);
+
+            Assert.Equal(originalLines.Length, reversalLines.Length);
+            for (var index = 0; index < originalLines.Length; index++)
+            {
+                Assert.Equal(originalLines[index].LineNo, reversalLines[index].LineNo);
+                Assert.Equal(originalLines[index].AccountId, reversalLines[index].AccountId);
+                Assert.Equal(originalLines[index].PartyId, reversalLines[index].PartyId);
+                Assert.Equal(originalLines[index].Credit, reversalLines[index].Debit);
+                Assert.Equal(originalLines[index].Debit, reversalLines[index].Credit);
+                Assert.Equal(originalLines[index].Description, reversalLines[index].Description);
+                Assert.Equal(originalLines[index].ReferenceNo, reversalLines[index].ReferenceNo);
+                Assert.Null(reversalLines[index].SourceVoucherLineId);
+            }
+
+            Assert.Equal(
+                1,
+                await verification.JournalEntries.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.ReversalOfJournalEntryId == original.Id,
+                    cancellationToken));
+            Assert.Equal(
+                1,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EntityId == reversal.Id &&
+                        item.EventType == "JOURNAL_REVERSED" &&
+                        item.Reason == "Correct classification",
+                    cancellationToken));
+
+            var command = await verification.CommandExecutions
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.CommandId == reversalCommandId,
+                    cancellationToken);
+            Assert.Equal(FinancialCommandTypes.ReverseJournal, command.CommandType);
+            Assert.Equal(FinancialCommandStates.Succeeded, command.Status);
+            Assert.Contains("RX-2026-000001", command.ResultPayloadJson, StringComparison.Ordinal);
+
+            var reversalSequence = await verification.DocumentSequences
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == 5,
+                    cancellationToken);
+            Assert.Equal("RX-2026-", reversalSequence.Prefix);
+            Assert.Equal(2, reversalSequence.NextValue);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task PersistenceBoundaryRejectsReversalIntoLockedPeriodWithoutPartialState()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalReversalLocked_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var draft = Required(await service.CreateDraftAsync(
+                actor,
+                DraftCommand(seed),
+                cancellationToken));
+            await service.PostAsync(
+                actor,
+                draft.Id,
+                Guid.Parse("e1db6a77-5884-4547-a6ff-b58e33f322aa"),
+                draft.RowVersion,
+                cancellationToken);
+
+            await using (var context = CreateContext(connectionString))
+            {
+                var period = await context.AccountingPeriods.SingleAsync(
+                    item => item.Id == seed.PeriodId,
+                    cancellationToken);
+                period.Status = 2;
+                period.LockedAtUtc = actor.OccurredAtUtc.AddMinutes(3);
+                period.LockedByUserId = seed.UserId;
+                period.LockReason = "Close";
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            var commandId = Guid.Parse("133c6c79-bda1-4126-8a3f-9edab543106b");
+            var storeResult = await new EfJournalStore(connectionString).ReversePostedAsync(
+                seed.CompanyId,
+                draft.Id,
+                seed.UserId,
+                commandId,
+                actor.CorrelationId,
+                actor.OccurredAtUtc.AddMinutes(4),
+                new DateOnly(2026, 12, 6),
+                seed.FiscalYearId,
+                seed.PeriodId,
+                "Locked period attempt",
+                cancellationToken);
+
+            Assert.Equal(JournalReverseStoreStatus.PeriodLocked, storeResult.Status);
+            Assert.Contains(
+                storeResult.Issues,
+                issue => issue.Code == JournalIssueCodes.PeriodLocked);
+
+            await using var verification = CreateContext(connectionString);
+            Assert.Equal(
+                0,
+                await verification.JournalEntries.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.ReversalOfJournalEntryId == draft.Id,
+                    cancellationToken));
+            Assert.Equal(
+                0,
+                await verification.DocumentSequences.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == 5,
+                    cancellationToken));
+            Assert.Equal(
+                0,
+                await verification.CommandExecutions.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.CommandId == commandId,
+                    cancellationToken));
+            Assert.Equal(
+                0,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EventType == "JOURNAL_REVERSED",
+                    cancellationToken));
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
     public async Task PostedLedgerProjectionBalancesAndExcludesDraftJournals()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -313,7 +1140,7 @@ public sealed class JournalStoreTests
                 line => line.JournalEntryId == draftOnly.Id);
             Assert.All(
                 postedLines,
-                line => Assert.Equal(posted.Id, line.JournalEntryId));
+                line => Assert.Equal(posted.JournalEntryId, line.JournalEntryId));
 
             var totalDebit = postedLines.Sum(line => line.Debit);
             var totalCredit = postedLines.Sum(line => line.Credit);
@@ -328,12 +1155,45 @@ public sealed class JournalStoreTests
         }
     }
 
-    private static JournalService CreateService(string connectionString) =>
+    private static async Task<JournalResult<JournalPostOutcomeSnapshot>> PostAfterGateAsync(
+        string connectionString,
+        JournalActor actor,
+        JournalSnapshot draft,
+        Guid commandId,
+        Task startGate,
+        CancellationToken cancellationToken)
+    {
+        await startGate.WaitAsync(cancellationToken);
+        return await CreateService(connectionString).PostAsync(
+            actor,
+            draft.Id,
+            commandId,
+            draft.RowVersion,
+            cancellationToken);
+    }
+
+    private static Guid DeterministicCommandId(int index)
+    {
+        var bytes = Guid.Parse("7fe508e1-720e-4b74-a924-000000000000").ToByteArray();
+        BitConverter.GetBytes(index + 1).CopyTo(bytes, 12);
+        return new Guid(bytes);
+    }
+
+    private static JournalService CreateService(
+        string connectionString,
+        IJournalTransactionFaultInjector? faultInjector = null) =>
         new(
-            new EfJournalStore(connectionString),
+            new EfJournalStore(connectionString, faultInjector),
             new EfAccountStore(connectionString),
             new EfPartyStore(connectionString),
             new FiscalPeriodService(new EfFiscalPeriodStore(connectionString)));
+
+    private static Guid FaultCommandId(JournalTransactionCheckpoint checkpoint)
+    {
+        var bytes = Guid.Parse("f1117d10-7ced-4c41-bd68-000000000000").ToByteArray();
+        BitConverter.GetBytes((int)checkpoint + 1).CopyTo(bytes, 12);
+        return new Guid(bytes);
+    }
 
     private static JournalActor Actor(long companyId, long userId) =>
         new(
@@ -381,6 +1241,22 @@ public sealed class JournalStoreTests
         Assert.Equal(JournalOperationStatus.Success, result.Status);
         return result.Value
                ?? throw new InvalidOperationException("Journal result did not contain a Journal.");
+    }
+
+    private static JournalPostOutcomeSnapshot Required(
+        JournalResult<JournalPostOutcomeSnapshot> result)
+    {
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        return result.Value
+               ?? throw new InvalidOperationException("Journal result did not contain a posting outcome.");
+    }
+
+    private static JournalReversalOutcomeSnapshot Required(
+        JournalResult<JournalReversalOutcomeSnapshot> result)
+    {
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        return result.Value
+               ?? throw new InvalidOperationException("Journal result did not contain a reversal outcome.");
     }
 
     private static async Task<SeedState> SeedAsync(
@@ -529,6 +1405,28 @@ public sealed class JournalStoreTests
             connection);
         command.Parameters.AddWithValue("@DatabaseName", databaseName);
         command.ExecuteNonQuery();
+    }
+
+    private sealed class ThrowOnceJournalTransactionFaultInjector(
+        JournalTransactionCheckpoint targetCheckpoint) : IJournalTransactionFaultInjector
+    {
+        private int _triggered;
+
+        public ValueTask CheckpointAsync(
+            JournalTransactionCheckpoint checkpoint,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (checkpoint == targetCheckpoint &&
+                Interlocked.Exchange(ref _triggered, 1) == 0)
+            {
+                throw new InvalidOperationException(
+                    $"Injected journal transaction fault at {checkpoint}.");
+            }
+
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed record SeedState(

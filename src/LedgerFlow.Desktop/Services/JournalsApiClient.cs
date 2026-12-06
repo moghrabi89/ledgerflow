@@ -37,6 +37,8 @@ public interface IJournalsApiClient
 
 public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClient
 {
+    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
+
     public void SetAccessToken(string accessToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
@@ -106,11 +108,98 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        try
+        {
+            return await SendPostAsync(journalId, request, cancellationToken);
+        }
+        catch (HttpRequestException initialFailure) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await RecoverPostOutcomeAsync(
+                journalId,
+                request,
+                initialFailure,
+                cancellationToken);
+        }
+    }
+
+    private async Task<JournalPostResponse> SendPostAsync(
+        long journalId,
+        PostJournalRequest request,
+        CancellationToken cancellationToken)
+    {
         using var response = await httpClient.PostAsJsonAsync(
             $"/api/v1/journals/{journalId}/post",
             request,
             cancellationToken);
         return await ReadRequiredAsync<JournalPostResponse>(response, cancellationToken);
+    }
+
+    private async Task<JournalPostResponse> RecoverPostOutcomeAsync(
+        long journalId,
+        PostJournalRequest request,
+        HttpRequestException initialFailure,
+        CancellationToken cancellationToken)
+    {
+        HttpResponseMessage outcomeResponse;
+        try
+        {
+            outcomeResponse = await httpClient.GetAsync(
+                $"/api/v1/commands/{request.CommandId}",
+                cancellationToken);
+        }
+        catch (HttpRequestException recoveryFailure) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new JournalOutcomeUnknownException(
+                request.CommandId,
+                "The posting response and durable command outcome could not be reached.",
+                new AggregateException(initialFailure, recoveryFailure));
+        }
+
+        using (outcomeResponse)
+        {
+            if (outcomeResponse.StatusCode == HttpStatusCode.NotFound)
+            {
+                try
+                {
+                    return await SendPostAsync(journalId, request, cancellationToken);
+                }
+                catch (HttpRequestException retryFailure) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new JournalOutcomeUnknownException(
+                        request.CommandId,
+                        "The posting outcome remains unknown after a safe same-command retry.",
+                        new AggregateException(initialFailure, retryFailure));
+                }
+            }
+
+            if (!outcomeResponse.IsSuccessStatusCode)
+            {
+                throw new JournalOutcomeUnknownException(
+                    request.CommandId,
+                    "The durable financial-command outcome could not be confirmed.",
+                    await CreateExceptionAsync(outcomeResponse, cancellationToken));
+            }
+
+            var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
+                cancellationToken: cancellationToken)
+                ?? throw new JournalOutcomeUnknownException(
+                    request.CommandId,
+                    "The durable financial-command outcome response was empty.");
+
+            if (!string.Equals(outcome.CommandType, "PostManualJournal", StringComparison.Ordinal) ||
+                !string.Equals(outcome.Status, "Succeeded", StringComparison.Ordinal) ||
+                outcome.TargetEntityId != journalId)
+            {
+                throw new JournalOutcomeUnknownException(
+                    request.CommandId,
+                    "The durable command outcome does not match this Journal posting request.");
+            }
+
+            return outcome.Result.Deserialize<JournalPostResponse>(WebJsonOptions)
+                   ?? throw new JournalOutcomeUnknownException(
+                       request.CommandId,
+                       "The durable Journal posting result could not be decoded.");
+        }
     }
 
     private static async Task<T> ReadRequiredAsync<T>(
@@ -177,4 +266,18 @@ public sealed class JournalApiException(
     public string? CorrelationId { get; } = correlationId;
 
     public string ResponseBody { get; } = responseBody;
+}
+
+public sealed class JournalOutcomeUnknownException : Exception
+{
+    public JournalOutcomeUnknownException(
+        Guid commandId,
+        string message,
+        Exception? innerException = null)
+        : base(message, innerException)
+    {
+        CommandId = commandId;
+    }
+
+    public Guid CommandId { get; }
 }

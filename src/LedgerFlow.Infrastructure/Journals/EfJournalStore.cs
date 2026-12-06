@@ -1,8 +1,7 @@
 using System.Data;
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
@@ -13,10 +12,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Infrastructure.Journals;
 
-public sealed class EfJournalStore(string? connectionString) : IJournalStore
+public sealed class EfJournalStore(
+    string? connectionString,
+    IJournalTransactionFaultInjector? faultInjector = null) : IJournalStore
 {
+    private static readonly JsonSerializerOptions CommandResultJsonOptions = new(JsonSerializerDefaults.Web);
     private const byte ManualJournalDocumentType = 1;
+    private const byte ReversalDocumentType = 5;
     private readonly string? _connectionString = connectionString;
+    private readonly IJournalTransactionFaultInjector _faultInjector =
+        faultInjector ?? NoOpJournalTransactionFaultInjector.Instance;
 
     public async Task<JournalSnapshot?> GetAsync(
         long companyId,
@@ -259,6 +264,31 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
         return new JournalStoreWriteResult(JournalStoreWriteStatus.Success, null);
     }
 
+    public async Task<JournalPostStoreResult?> ResolvePostCommandAsync(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        await using var context = CreateContext();
+        var command = await context.CommandExecutions
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                candidate => candidate.CompanyId == companyId && candidate.CommandId == commandId,
+                cancellationToken);
+
+        if (command is null)
+        {
+            return null;
+        }
+
+        var requestHash = FinancialCommandRequestHash.ForManualJournalPost(journalId, expectedRowVersion);
+        return ResolveExistingPostCommand(command, journalId, requestHash);
+    }
+
     public async Task<JournalPostStoreResult> PostDraftAsync(
         long companyId,
         long journalId,
@@ -276,14 +306,15 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
             IsolationLevel.Serializable,
             cancellationToken);
 
-        if (await context.CommandExecutions.AnyAsync(
-                command => command.CompanyId == companyId && command.CommandId == commandId,
-                cancellationToken))
+        var requestHash = FinancialCommandRequestHash.ForManualJournalPost(journalId, expectedRowVersion);
+        var existingCommand = await LockCommandExecutionAsync(
+            context,
+            companyId,
+            commandId,
+            cancellationToken);
+        if (existingCommand is not null)
         {
-            return PostFailure(
-                JournalPostStoreStatus.CommandConflict,
-                JournalIssueCodes.CommandIdReuseMismatch,
-                "CommandId has already been used. Canonical retry recovery is hardened in the next reliability stage.");
+            return ResolveExistingPostCommand(existingCommand, journalId, requestHash);
         }
 
         var journal = await LockJournalAsync(context, companyId, journalId, cancellationToken);
@@ -323,13 +354,12 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
                 validationIssues);
         }
 
-        var requestHash = ComputeRequestHash(journalId, expectedRowVersion);
         var commandExecution = new CommandExecution
         {
             CompanyId = companyId,
             CommandId = commandId,
-            CommandType = "PostManualJournal",
-            TargetEntityType = "JournalEntry",
+            CommandType = FinancialCommandTypes.PostManualJournal,
+            TargetEntityType = FinancialCommandTargetTypes.JournalEntry,
             TargetEntityId = journalId,
             RequestHash = requestHash,
             Status = 0,
@@ -338,6 +368,10 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
         };
         context.CommandExecutions.Add(commandExecution);
         await context.SaveChangesAsync(cancellationToken);
+
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.BeforeSequenceAllocation,
+            cancellationToken);
 
         var sequence = await context.DocumentSequences
             .FromSql(
@@ -382,6 +416,11 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
                 $"D{sequence.Padding.ToString(CultureInfo.InvariantCulture)}",
                 CultureInfo.InvariantCulture));
 
+        await context.SaveChangesAsync(cancellationToken);
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.AfterSequenceAllocationBeforeJournalWrite,
+            cancellationToken);
+
         var totals = JournalRules.CalculateTotals(
             lines.Select(ToDefinition).ToArray());
 
@@ -406,6 +445,22 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
             postedAtUtc = occurredAtUtc
         });
 
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return PostFailure(
+                JournalPostStoreStatus.ConcurrencyConflict,
+                JournalIssueCodes.ConcurrencyConflict,
+                "Journal rowversion changed during posting.");
+        }
+
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.AfterJournalWriteBeforeAuditEvent,
+            cancellationToken);
+
         context.AuditEvents.Add(new AuditEvent
         {
             CompanyId = companyId,
@@ -419,28 +474,371 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
             AfterJson = afterJson,
             PayloadHash = requestHash
         });
+        await context.SaveChangesAsync(cancellationToken);
 
-        commandExecution.Status = 1;
-        commandExecution.ResultPayloadJson = afterJson;
+        var outcome = new JournalPostOutcomeSnapshot(
+            journal.Id,
+            journalNo,
+            JournalStatus.Posted,
+            journal.PostingDate,
+            totals.Debit,
+            totals.Credit,
+            userId,
+            occurredAtUtc,
+            journal.RowVersion.ToArray());
+
+        commandExecution.Status = FinancialCommandStates.Succeeded;
+        commandExecution.ResultPayloadJson = JsonSerializer.Serialize(
+            PersistedJournalPostOutcome.From(outcome),
+            CommandResultJsonOptions);
         commandExecution.CompletedAtUtc = occurredAtUtc;
+        await context.SaveChangesAsync(cancellationToken);
 
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return PostFailure(
-                JournalPostStoreStatus.ConcurrencyConflict,
-                JournalIssueCodes.ConcurrencyConflict,
-                "Journal rowversion changed during posting.");
-        }
-
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.BeforeCommit,
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.AfterCommitBeforeResponse,
+            cancellationToken);
 
         return new JournalPostStoreResult(
             JournalPostStoreStatus.Success,
-            await LoadSnapshotAsync(context, companyId, journalId, cancellationToken),
+            outcome,
+            []);
+    }
+
+    public async Task<JournalReverseStoreResult?> ResolveReverseCommandAsync(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        DateOnly postingDate,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+        var command = await context.CommandExecutions
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                candidate => candidate.CompanyId == companyId && candidate.CommandId == commandId,
+                cancellationToken);
+
+        if (command is null)
+        {
+            return null;
+        }
+
+        var requestHash = FinancialCommandRequestHash.ForJournalReversal(
+            journalId,
+            postingDate,
+            reason);
+        return ResolveExistingReverseCommand(command, journalId, requestHash);
+    }
+
+    public async Task<JournalReverseStoreResult> ReversePostedAsync(
+        long companyId,
+        long journalId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        DateOnly postingDate,
+        long fiscalYearId,
+        long accountingPeriodId,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        var requestHash = FinancialCommandRequestHash.ForJournalReversal(
+            journalId,
+            postingDate,
+            reason);
+        var existingCommand = await LockCommandExecutionAsync(
+            context,
+            companyId,
+            commandId,
+            cancellationToken);
+        if (existingCommand is not null)
+        {
+            return ResolveExistingReverseCommand(existingCommand, journalId, requestHash);
+        }
+
+        var original = await LockJournalAsync(context, companyId, journalId, cancellationToken);
+        if (original is null)
+        {
+            return new JournalReverseStoreResult(
+                JournalReverseStoreStatus.NotFound,
+                null,
+                []);
+        }
+
+        if ((JournalStatus)original.Status != JournalStatus.Posted)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.LifecycleConflict,
+                JournalIssueCodes.JournalNotPosted,
+                "Only a Posted Journal may be reversed.");
+        }
+
+        if ((JournalType)original.JournalType == JournalType.Reversal ||
+            original.ReversalOfJournalEntryId is not null)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.LifecycleConflict,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "A reversal Journal cannot be reversed again in V1.");
+        }
+
+        var existingReversal = await context.JournalEntries
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[JournalEntry] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [ReversalOfJournalEntryId] = {journalId}
+                 """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        if (existingReversal is not null)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.LifecycleConflict,
+                JournalIssueCodes.JournalAlreadyReversed,
+                "The Journal already has a committed reversal.");
+        }
+
+        var fiscalYear = await context.FiscalYears
+            .SingleOrDefaultAsync(
+                year => year.CompanyId == companyId && year.Id == fiscalYearId,
+                cancellationToken);
+        var period = await context.AccountingPeriods
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[AccountingPeriod] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {accountingPeriodId}
+                   AND [FiscalYearId] = {fiscalYearId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (fiscalYear is null || period is null)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.ValidationFailed,
+                JournalIssueCodes.PeriodNotFound,
+                "Reversal posting period was not found in the authenticated company.");
+        }
+
+        if (fiscalYear.Status != 0 ||
+            postingDate < fiscalYear.StartDate ||
+            postingDate > fiscalYear.EndDate ||
+            postingDate < period.StartDate ||
+            postingDate > period.EndDate)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.ValidationFailed,
+                JournalIssueCodes.PostingDateOutsidePeriod,
+                "Reversal posting date does not resolve to the selected fiscal period.");
+        }
+
+        if (period.Status == 2)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.PeriodLocked,
+                JournalIssueCodes.PeriodLocked,
+                "Reversal posting period is locked.");
+        }
+
+        var originalLines = await LoadLinesAsync(
+            context,
+            companyId,
+            journalId,
+            cancellationToken);
+        if (originalLines.Length < 2)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.ValidationFailed,
+                JournalIssueCodes.JournalTooFewLines,
+                "A Posted Journal must contain at least two lines before it can be reversed.");
+        }
+
+        var commandExecution = new CommandExecution
+        {
+            CompanyId = companyId,
+            CommandId = commandId,
+            CommandType = FinancialCommandTypes.ReverseJournal,
+            TargetEntityType = FinancialCommandTargetTypes.JournalEntry,
+            TargetEntityId = journalId,
+            RequestHash = requestHash,
+            Status = FinancialCommandStates.Pending,
+            CreatedByUserId = userId,
+            CreatedAtUtc = occurredAtUtc
+        };
+        context.CommandExecutions.Add(commandExecution);
+        await context.SaveChangesAsync(cancellationToken);
+
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.BeforeSequenceAllocation,
+            cancellationToken);
+
+        var sequence = await context.DocumentSequences
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[DocumentSequence] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [FiscalYearId] = {fiscalYearId}
+                   AND [DocumentType] = {ReversalDocumentType}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        long allocatedValue;
+        if (sequence is null)
+        {
+            allocatedValue = 1;
+            sequence = new DocumentSequence
+            {
+                CompanyId = companyId,
+                FiscalYearId = fiscalYearId,
+                DocumentType = ReversalDocumentType,
+                Prefix = $"RX-{fiscalYear.StartDate.Year.ToString(CultureInfo.InvariantCulture)}-",
+                NextValue = 2,
+                Padding = 6
+            };
+            context.DocumentSequences.Add(sequence);
+        }
+        else
+        {
+            allocatedValue = sequence.NextValue;
+            sequence.NextValue = checked(sequence.NextValue + 1);
+        }
+
+        var reversalNo = string.Concat(
+            sequence.Prefix,
+            allocatedValue.ToString(
+                $"D{sequence.Padding.ToString(CultureInfo.InvariantCulture)}",
+                CultureInfo.InvariantCulture));
+
+        await context.SaveChangesAsync(cancellationToken);
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.AfterSequenceAllocationBeforeJournalWrite,
+            cancellationToken);
+
+        var totalDebit = originalLines.Sum(line => line.Credit);
+        var totalCredit = originalLines.Sum(line => line.Debit);
+
+        var reversal = new JournalEntry
+        {
+            CompanyId = companyId,
+            JournalNo = reversalNo,
+            JournalType = (byte)JournalType.Reversal,
+            DocumentDate = postingDate,
+            PostingDate = postingDate,
+            FiscalYearId = fiscalYearId,
+            AccountingPeriodId = accountingPeriodId,
+            ReferenceNo = original.JournalNo,
+            Description = $"Reversal of {original.JournalNo ?? original.Id.ToString(CultureInfo.InvariantCulture)}",
+            Status = (byte)JournalStatus.Posted,
+            TotalDebit = totalDebit,
+            TotalCredit = totalCredit,
+            CreatedByUserId = userId,
+            CreatedAtUtc = occurredAtUtc,
+            PostedByUserId = userId,
+            PostedAtUtc = occurredAtUtc,
+            ReversalOfJournalEntryId = original.Id,
+            ReversalReason = reason
+        };
+        context.JournalEntries.Add(reversal);
+        await context.SaveChangesAsync(cancellationToken);
+
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.AfterJournalWriteBeforeAuditEvent,
+            cancellationToken);
+
+        var reversalLines = originalLines
+            .Select(line => new JournalEntryLine
+            {
+                CompanyId = companyId,
+                JournalEntryId = reversal.Id,
+                LineNo = line.LineNo,
+                AccountId = line.AccountId,
+                PartyId = line.PartyId,
+                SourceVoucherLineId = null,
+                Debit = line.Credit,
+                Credit = line.Debit,
+                Description = line.Description,
+                ReferenceNo = line.ReferenceNo,
+                CreatedAtUtc = occurredAtUtc
+            })
+            .ToArray();
+        context.JournalEntryLines.AddRange(reversalLines);
+
+        var afterJson = JsonSerializer.Serialize(new
+        {
+            reversalJournalEntryId = reversal.Id,
+            originalJournalEntryId = original.Id,
+            journalNo = reversalNo,
+            journalType = JournalType.Reversal.ToString(),
+            status = JournalStatus.Posted.ToString(),
+            postingDate,
+            totalDebit,
+            totalCredit,
+            reason,
+            lines = reversalLines.Select(ToDefinition).ToArray()
+        });
+
+        context.AuditEvents.Add(new AuditEvent
+        {
+            CompanyId = companyId,
+            UserId = userId,
+            EventType = "JOURNAL_REVERSED",
+            EntityType = "JournalEntry",
+            EntityId = reversal.Id,
+            DocumentNo = reversalNo,
+            OccurredAtUtc = occurredAtUtc,
+            CorrelationId = correlationId,
+            Reason = reason,
+            AfterJson = afterJson,
+            PayloadHash = requestHash
+        });
+        await context.SaveChangesAsync(cancellationToken);
+
+        var outcome = new JournalReversalOutcomeSnapshot(
+            original.Id,
+            reversal.Id,
+            reversalNo,
+            JournalStatus.Posted,
+            postingDate,
+            totalDebit,
+            totalCredit,
+            reason,
+            userId,
+            occurredAtUtc,
+            reversal.RowVersion.ToArray());
+
+        commandExecution.Status = FinancialCommandStates.Succeeded;
+        commandExecution.ResultPayloadJson = JsonSerializer.Serialize(
+            PersistedJournalReversalOutcome.From(outcome),
+            CommandResultJsonOptions);
+        commandExecution.CompletedAtUtc = occurredAtUtc;
+        await context.SaveChangesAsync(cancellationToken);
+
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.BeforeCommit,
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await _faultInjector.CheckpointAsync(
+            JournalTransactionCheckpoint.AfterCommitBeforeResponse,
+            cancellationToken);
+
+        return new JournalReverseStoreResult(
+            JournalReverseStoreStatus.Success,
+            outcome,
             []);
     }
 
@@ -682,6 +1080,21 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
             _ => false
         };
 
+    private static async Task<CommandExecution?> LockCommandExecutionAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        Guid commandId,
+        CancellationToken cancellationToken) =>
+        await context.CommandExecutions
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [core].[CommandExecution] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [CommandId] = {commandId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
     private static async Task<JournalEntry?> LockJournalAsync(
         LedgerFlowDbContext context,
         long companyId,
@@ -828,14 +1241,139 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
             Lines = lines.Select(ToDefinition).ToArray()
         });
 
-    private static byte[] ComputeRequestHash(long journalId, byte[] rowVersion)
+    private static JournalPostStoreResult ResolveExistingPostCommand(
+        CommandExecution command,
+        long journalId,
+        byte[] requestHash)
     {
-        var material = string.Concat(
-            "PostManualJournal|",
-            journalId.ToString(CultureInfo.InvariantCulture),
-            "|",
-            Convert.ToHexString(rowVersion));
-        return SHA256.HashData(Encoding.UTF8.GetBytes(material));
+        if (!string.Equals(command.CommandType, FinancialCommandTypes.PostManualJournal, StringComparison.Ordinal) ||
+            !string.Equals(command.TargetEntityType, FinancialCommandTargetTypes.JournalEntry, StringComparison.Ordinal) ||
+            command.TargetEntityId != journalId ||
+            !command.RequestHash.SequenceEqual(requestHash))
+        {
+            return PostFailure(
+                JournalPostStoreStatus.CommandConflict,
+                JournalIssueCodes.CommandIdReuseMismatch,
+                "CommandId was previously used with different material request data.");
+        }
+
+        if (command.Status != FinancialCommandStates.Succeeded ||
+            string.IsNullOrWhiteSpace(command.ResultPayloadJson) ||
+            command.CompletedAtUtc is null)
+        {
+            return PostFailure(
+                JournalPostStoreStatus.CommandConflict,
+                JournalIssueCodes.CommandInProgress,
+                "The financial command exists but its durable outcome is not yet available.");
+        }
+
+        var persisted = JsonSerializer.Deserialize<PersistedJournalPostOutcome>(
+            command.ResultPayloadJson,
+            CommandResultJsonOptions)
+            ?? throw new InvalidOperationException("Persisted Journal posting outcome is invalid.");
+
+        if (!string.Equals(persisted.Status, JournalStatus.Posted.ToString(), StringComparison.Ordinal) ||
+            persisted.RowVersion.Length != 8)
+        {
+            throw new InvalidOperationException("Persisted Journal posting outcome is inconsistent.");
+        }
+
+        return new JournalPostStoreResult(
+            JournalPostStoreStatus.Success,
+            persisted.ToSnapshot(),
+            []);
+    }
+
+    private static JournalReverseStoreResult ResolveExistingReverseCommand(
+        CommandExecution command,
+        long journalId,
+        byte[] requestHash)
+    {
+        if (!string.Equals(command.CommandType, FinancialCommandTypes.ReverseJournal, StringComparison.Ordinal) ||
+            !string.Equals(command.TargetEntityType, FinancialCommandTargetTypes.JournalEntry, StringComparison.Ordinal) ||
+            command.TargetEntityId != journalId ||
+            !command.RequestHash.SequenceEqual(requestHash))
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.CommandConflict,
+                JournalIssueCodes.CommandIdReuseMismatch,
+                "CommandId was previously used with different material request data.");
+        }
+
+        if (command.Status != FinancialCommandStates.Succeeded ||
+            string.IsNullOrWhiteSpace(command.ResultPayloadJson) ||
+            command.CompletedAtUtc is null)
+        {
+            return ReverseFailure(
+                JournalReverseStoreStatus.CommandConflict,
+                JournalIssueCodes.CommandInProgress,
+                "The financial command exists but its durable outcome is not yet available.");
+        }
+
+        var persisted = JsonSerializer.Deserialize<PersistedJournalReversalOutcome>(
+            command.ResultPayloadJson,
+            CommandResultJsonOptions)
+            ?? throw new InvalidOperationException("Persisted Journal reversal outcome is invalid.");
+
+        if (persisted.OriginalJournalEntryId != journalId ||
+            !string.Equals(persisted.Status, JournalStatus.Posted.ToString(), StringComparison.Ordinal) ||
+            persisted.RowVersion.Length != 8)
+        {
+            throw new InvalidOperationException("Persisted Journal reversal outcome is inconsistent.");
+        }
+
+        return new JournalReverseStoreResult(
+            JournalReverseStoreStatus.Success,
+            persisted.ToSnapshot(),
+            []);
+    }
+
+    private static JournalReverseStoreResult ReverseFailure(
+        JournalReverseStoreStatus status,
+        string code,
+        string message) =>
+        new(status, null, [new JournalIssue(code, message)]);
+
+    private sealed record PersistedJournalReversalOutcome(
+        long OriginalJournalEntryId,
+        long ReversalJournalEntryId,
+        string JournalNo,
+        string Status,
+        DateOnly PostingDate,
+        decimal TotalDebit,
+        decimal TotalCredit,
+        string Reason,
+        long PostedByUserId,
+        DateTime PostedAtUtc,
+        byte[] RowVersion)
+    {
+        public static PersistedJournalReversalOutcome From(JournalReversalOutcomeSnapshot outcome) =>
+            new(
+                outcome.OriginalJournalEntryId,
+                outcome.ReversalJournalEntryId,
+                outcome.JournalNo,
+                outcome.Status.ToString(),
+                outcome.PostingDate,
+                outcome.TotalDebit,
+                outcome.TotalCredit,
+                outcome.Reason,
+                outcome.PostedByUserId,
+                outcome.PostedAtUtc,
+                outcome.RowVersion.ToArray());
+
+        public JournalReversalOutcomeSnapshot ToSnapshot() =>
+            new(
+                OriginalJournalEntryId,
+                ReversalJournalEntryId,
+                JournalNo,
+                JournalStatus.Posted,
+                PostingDate,
+                TotalDebit,
+                TotalCredit,
+                Reason,
+                PostedByUserId,
+                PostedAtUtc,
+                RowVersion.ToArray());
     }
 
     private static JournalPostStoreResult PostFailure(
@@ -843,6 +1381,42 @@ public sealed class EfJournalStore(string? connectionString) : IJournalStore
         string code,
         string message) =>
         new(status, null, [new JournalIssue(code, message)]);
+
+    private sealed record PersistedJournalPostOutcome(
+        long JournalEntryId,
+        string JournalNo,
+        string Status,
+        DateOnly PostingDate,
+        decimal TotalDebit,
+        decimal TotalCredit,
+        long PostedByUserId,
+        DateTime PostedAtUtc,
+        byte[] RowVersion)
+    {
+        public static PersistedJournalPostOutcome From(JournalPostOutcomeSnapshot outcome) =>
+            new(
+                outcome.JournalEntryId,
+                outcome.JournalNo,
+                outcome.Status.ToString(),
+                outcome.PostingDate,
+                outcome.TotalDebit,
+                outcome.TotalCredit,
+                outcome.PostedByUserId,
+                outcome.PostedAtUtc,
+                outcome.RowVersion.ToArray());
+
+        public JournalPostOutcomeSnapshot ToSnapshot() =>
+            new(
+                JournalEntryId,
+                JournalNo,
+                JournalStatus.Posted,
+                PostingDate,
+                TotalDebit,
+                TotalCredit,
+                PostedByUserId,
+                PostedAtUtc,
+                RowVersion.ToArray());
+    }
 
     private LedgerFlowDbContext CreateContext()
     {

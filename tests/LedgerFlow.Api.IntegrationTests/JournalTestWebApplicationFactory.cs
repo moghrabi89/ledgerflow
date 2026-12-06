@@ -1,7 +1,10 @@
+using System.Text.Json;
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Contracts;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using Microsoft.AspNetCore.Hosting;
@@ -78,18 +81,25 @@ public sealed class JournalTestWebApplicationFactory : SecurityTestWebApplicatio
 
             services.RemoveAll<IJournalStore>();
             services.AddSingleton<IJournalStore>(JournalStore);
+
+            services.RemoveAll<IFinancialCommandStore>();
+            services.AddSingleton<IFinancialCommandStore>(JournalStore);
         });
     }
 }
 
-public sealed class TestJournalStore : IJournalStore
+public sealed class TestJournalStore : IJournalStore, IFinancialCommandStore
 {
+    private static readonly JsonSerializerOptions CommandResultJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly object _gate = new();
     private readonly Dictionary<long, JournalSnapshot> _journals = [];
-    private readonly HashSet<Guid> _commands = [];
+    private readonly Dictionary<Guid, TestCommandExecution> _commands = [];
+    private readonly Dictionary<Guid, TestReversalCommandExecution> _reversalCommands = [];
+    private readonly Dictionary<long, long> _reversalByOriginal = [];
     private long _nextJournalId = 1000;
     private long _rowVersion = 100;
     private long _nextJournalNumber = 1;
+    private long _nextReversalNumber = 1;
 
     public Task<JournalSnapshot?> GetAsync(
         long companyId,
@@ -229,6 +239,44 @@ public sealed class TestJournalStore : IJournalStore
         }
     }
 
+    public Task<JournalPostStoreResult?> ResolvePostCommandAsync(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            return Task.FromResult(ResolveCommand(companyId, journalId, commandId, expectedRowVersion));
+        }
+    }
+
+    public Task<FinancialCommandSnapshot?> GetAsync(
+        long companyId,
+        Guid commandId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            if (_commands.TryGetValue(commandId, out var command) && command.Snapshot.CompanyId == companyId)
+            {
+                return Task.FromResult<FinancialCommandSnapshot?>(
+                    command.Snapshot with { RequestHash = command.Snapshot.RequestHash.ToArray() });
+            }
+
+            return Task.FromResult<FinancialCommandSnapshot?>(
+                _reversalCommands.TryGetValue(commandId, out var reversal) &&
+                reversal.Snapshot.CompanyId == companyId
+                    ? reversal.Snapshot with { RequestHash = reversal.Snapshot.RequestHash.ToArray() }
+                    : null);
+        }
+    }
+
     public Task<JournalPostStoreResult> PostDraftAsync(
         long companyId,
         long journalId,
@@ -243,14 +291,10 @@ public sealed class TestJournalStore : IJournalStore
 
         lock (_gate)
         {
-            if (_commands.Contains(commandId))
+            var resolved = ResolveCommand(companyId, journalId, commandId, expectedRowVersion);
+            if (resolved is not null)
             {
-                return Task.FromResult(new JournalPostStoreResult(
-                    JournalPostStoreStatus.CommandConflict,
-                    null,
-                    [new JournalIssue(
-                        JournalIssueCodes.CommandIdReuseMismatch,
-                        "CommandId has already been used.")]));
+                return Task.FromResult(resolved);
             }
 
             if (!_journals.TryGetValue(journalId, out var existing) ||
@@ -282,7 +326,6 @@ public sealed class TestJournalStore : IJournalStore
                         "Journal rowversion is stale.")]));
             }
 
-            _commands.Add(commandId);
             var posted = existing with
             {
                 JournalNo = $"JV-2026-{(_nextJournalNumber++).ToString("D6", System.Globalization.CultureInfo.InvariantCulture)}",
@@ -293,12 +336,301 @@ public sealed class TestJournalStore : IJournalStore
             };
             _journals[journalId] = posted;
 
+            var outcome = new JournalPostOutcomeSnapshot(
+                posted.Id,
+                posted.JournalNo!,
+                posted.Status,
+                posted.PostingDate,
+                posted.TotalDebit,
+                posted.TotalCredit,
+                userId,
+                occurredAtUtc,
+                posted.RowVersion.ToArray());
+            var response = new JournalPostResponse(
+                outcome.JournalEntryId,
+                outcome.JournalNo,
+                outcome.Status.ToString(),
+                outcome.PostingDate,
+                outcome.TotalDebit,
+                outcome.TotalCredit,
+                outcome.PostedAtUtc,
+                Convert.ToBase64String(outcome.RowVersion));
+            var snapshot = new FinancialCommandSnapshot(
+                commandId,
+                companyId,
+                FinancialCommandTypes.PostManualJournal,
+                FinancialCommandTargetTypes.JournalEntry,
+                journalId,
+                FinancialCommandRequestHash.ForManualJournalPost(journalId, expectedRowVersion),
+                FinancialCommandStates.Succeeded,
+                JsonSerializer.Serialize(response, CommandResultJsonOptions),
+                userId,
+                occurredAtUtc,
+                occurredAtUtc);
+            _commands[commandId] = new TestCommandExecution(snapshot, outcome);
+
             return Task.FromResult(new JournalPostStoreResult(
                 JournalPostStoreStatus.Success,
-                Clone(posted),
+                CloneOutcome(outcome),
                 []));
         }
     }
+
+    public Task<JournalReverseStoreResult?> ResolveReverseCommandAsync(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        DateOnly postingDate,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            return Task.FromResult(
+                ResolveReversalCommand(companyId, journalId, commandId, postingDate, reason));
+        }
+    }
+
+    public Task<JournalReverseStoreResult> ReversePostedAsync(
+        long companyId,
+        long journalId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        DateOnly postingDate,
+        long fiscalYearId,
+        long accountingPeriodId,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var resolved = ResolveReversalCommand(
+                companyId,
+                journalId,
+                commandId,
+                postingDate,
+                reason);
+            if (resolved is not null)
+            {
+                return Task.FromResult(resolved);
+            }
+
+            if (!_journals.TryGetValue(journalId, out var original) ||
+                original.CompanyId != companyId)
+            {
+                return Task.FromResult(new JournalReverseStoreResult(
+                    JournalReverseStoreStatus.NotFound,
+                    null,
+                    []));
+            }
+
+            if (original.Status != JournalStatus.Posted)
+            {
+                return Task.FromResult(new JournalReverseStoreResult(
+                    JournalReverseStoreStatus.LifecycleConflict,
+                    null,
+                    [new JournalIssue(
+                        JournalIssueCodes.JournalNotPosted,
+                        "Only a Posted Journal may be reversed.")]));
+            }
+
+            if (original.JournalType == JournalType.Reversal)
+            {
+                return Task.FromResult(new JournalReverseStoreResult(
+                    JournalReverseStoreStatus.LifecycleConflict,
+                    null,
+                    [new JournalIssue(
+                        JournalIssueCodes.JournalReversalSourceInvalid,
+                        "A reversal Journal cannot be reversed again in V1.")]));
+            }
+
+            if (_reversalByOriginal.ContainsKey(journalId))
+            {
+                return Task.FromResult(new JournalReverseStoreResult(
+                    JournalReverseStoreStatus.LifecycleConflict,
+                    null,
+                    [new JournalIssue(
+                        JournalIssueCodes.JournalAlreadyReversed,
+                        "The Journal already has a committed reversal.")]));
+            }
+
+            var reversalId = ++_nextJournalId;
+            var reversalNo = $"RX-2026-{(_nextReversalNumber++).ToString("D6", System.Globalization.CultureInfo.InvariantCulture)}";
+            var reversalLines = original.Lines
+                .Select(line => new JournalLineSnapshot(
+                    line.Id,
+                    line.LineNo,
+                    line.AccountId,
+                    line.PartyId,
+                    line.Credit,
+                    line.Debit,
+                    line.Description,
+                    line.ReferenceNo))
+                .ToArray();
+            var reversal = new JournalSnapshot(
+                reversalId,
+                companyId,
+                reversalNo,
+                JournalType.Reversal,
+                postingDate,
+                postingDate,
+                fiscalYearId,
+                accountingPeriodId,
+                original.JournalNo,
+                $"Reversal of {original.JournalNo}",
+                JournalStatus.Posted,
+                reversalLines.Sum(line => line.Debit),
+                reversalLines.Sum(line => line.Credit),
+                userId,
+                occurredAtUtc,
+                userId,
+                occurredAtUtc,
+                NextRowVersion(),
+                reversalLines);
+            _journals[reversalId] = reversal;
+            _reversalByOriginal[journalId] = reversalId;
+
+            var outcome = new JournalReversalOutcomeSnapshot(
+                journalId,
+                reversalId,
+                reversalNo,
+                JournalStatus.Posted,
+                postingDate,
+                reversal.TotalDebit,
+                reversal.TotalCredit,
+                reason,
+                userId,
+                occurredAtUtc,
+                reversal.RowVersion.ToArray());
+            var response = new JournalReversalResponse(
+                outcome.OriginalJournalEntryId,
+                outcome.ReversalJournalEntryId,
+                outcome.JournalNo,
+                outcome.Status.ToString(),
+                outcome.PostingDate,
+                outcome.TotalDebit,
+                outcome.TotalCredit,
+                outcome.Reason,
+                outcome.PostedAtUtc,
+                Convert.ToBase64String(outcome.RowVersion));
+            var snapshot = new FinancialCommandSnapshot(
+                commandId,
+                companyId,
+                FinancialCommandTypes.ReverseJournal,
+                FinancialCommandTargetTypes.JournalEntry,
+                journalId,
+                FinancialCommandRequestHash.ForJournalReversal(journalId, postingDate, reason),
+                FinancialCommandStates.Succeeded,
+                JsonSerializer.Serialize(response, CommandResultJsonOptions),
+                userId,
+                occurredAtUtc,
+                occurredAtUtc);
+            _reversalCommands[commandId] = new TestReversalCommandExecution(snapshot, outcome);
+
+            return Task.FromResult(new JournalReverseStoreResult(
+                JournalReverseStoreStatus.Success,
+                CloneReversalOutcome(outcome),
+                []));
+        }
+    }
+
+    private JournalReverseStoreResult? ResolveReversalCommand(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        DateOnly postingDate,
+        string reason)
+    {
+        if (_commands.TryGetValue(commandId, out var postCommand) &&
+            postCommand.Snapshot.CompanyId == companyId)
+        {
+            return new JournalReverseStoreResult(
+                JournalReverseStoreStatus.CommandConflict,
+                null,
+                [new JournalIssue(
+                    JournalIssueCodes.CommandIdReuseMismatch,
+                    "CommandId was previously used with different material request data.")]);
+        }
+
+        if (!_reversalCommands.TryGetValue(commandId, out var command) ||
+            command.Snapshot.CompanyId != companyId)
+        {
+            return null;
+        }
+
+        var expectedHash = FinancialCommandRequestHash.ForJournalReversal(
+            journalId,
+            postingDate,
+            reason);
+        if (command.Snapshot.TargetEntityId != journalId ||
+            !command.Snapshot.RequestHash.SequenceEqual(expectedHash))
+        {
+            return new JournalReverseStoreResult(
+                JournalReverseStoreStatus.CommandConflict,
+                null,
+                [new JournalIssue(
+                    JournalIssueCodes.CommandIdReuseMismatch,
+                    "CommandId was previously used with different material request data.")]);
+        }
+
+        return new JournalReverseStoreResult(
+            JournalReverseStoreStatus.Success,
+            CloneReversalOutcome(command.Outcome),
+            []);
+    }
+
+    private static JournalReversalOutcomeSnapshot CloneReversalOutcome(
+        JournalReversalOutcomeSnapshot outcome) =>
+        outcome with { RowVersion = outcome.RowVersion.ToArray() };
+
+    private JournalPostStoreResult? ResolveCommand(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        byte[] expectedRowVersion)
+    {
+        if (_reversalCommands.TryGetValue(commandId, out var reversalCommand) &&
+            reversalCommand.Snapshot.CompanyId == companyId)
+        {
+            return new JournalPostStoreResult(
+                JournalPostStoreStatus.CommandConflict,
+                null,
+                [new JournalIssue(
+                    JournalIssueCodes.CommandIdReuseMismatch,
+                    "CommandId was previously used with different material request data.")]);
+        }
+
+        if (!_commands.TryGetValue(commandId, out var command) || command.Snapshot.CompanyId != companyId)
+        {
+            return null;
+        }
+
+        var expectedHash = FinancialCommandRequestHash.ForManualJournalPost(journalId, expectedRowVersion);
+        if (command.Snapshot.TargetEntityId != journalId ||
+            !command.Snapshot.RequestHash.SequenceEqual(expectedHash))
+        {
+            return new JournalPostStoreResult(
+                JournalPostStoreStatus.CommandConflict,
+                null,
+                [new JournalIssue(
+                    JournalIssueCodes.CommandIdReuseMismatch,
+                    "CommandId was previously used with different material request data.")]);
+        }
+
+        return new JournalPostStoreResult(
+            JournalPostStoreStatus.Success,
+            CloneOutcome(command.Outcome),
+            []);
+    }
+
+    private static JournalPostOutcomeSnapshot CloneOutcome(JournalPostOutcomeSnapshot outcome) =>
+        outcome with { RowVersion = outcome.RowVersion.ToArray() };
 
     private byte[] NextRowVersion()
     {
@@ -343,6 +675,14 @@ public sealed class TestJournalStore : IJournalStore
                     line.Description,
                     line.ReferenceNo))
                 .ToArray());
+
+    private sealed record TestCommandExecution(
+        FinancialCommandSnapshot Snapshot,
+        JournalPostOutcomeSnapshot Outcome);
+
+    private sealed record TestReversalCommandExecution(
+        FinancialCommandSnapshot Snapshot,
+        JournalReversalOutcomeSnapshot Outcome);
 
     private static JournalSnapshot Clone(JournalSnapshot journal) =>
         journal with
