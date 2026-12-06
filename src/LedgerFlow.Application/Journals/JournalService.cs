@@ -1,4 +1,5 @@
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
@@ -27,7 +28,11 @@ public static class JournalIssueCodes
     public const string JournalInvalidLineSide = "JOURNAL_INVALID_LINE_SIDE";
     public const string JournalAlreadyPosted = "JOURNAL_ALREADY_POSTED";
     public const string JournalAlreadyReversed = "JOURNAL_ALREADY_REVERSED";
+    public const string JournalNotPosted = "JOURNAL_NOT_POSTED";
+    public const string JournalReversalSourceInvalid = "JOURNAL_REVERSAL_SOURCE_INVALID";
+    public const string ReversalReasonRequired = "REVERSAL_REASON_REQUIRED";
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
+    public const string CommandInProgress = "COMMAND_IN_PROGRESS";
 }
 
 public sealed record JournalActor(
@@ -94,6 +99,35 @@ public sealed record JournalSnapshot(
     byte[] RowVersion,
     IReadOnlyList<JournalLineSnapshot> Lines);
 
+public sealed record JournalPostOutcomeSnapshot(
+    long JournalEntryId,
+    string JournalNo,
+    JournalStatus Status,
+    DateOnly PostingDate,
+    decimal TotalDebit,
+    decimal TotalCredit,
+    long PostedByUserId,
+    DateTime PostedAtUtc,
+    byte[] RowVersion);
+
+public sealed record ReverseJournalCommand(
+    Guid CommandId,
+    DateOnly PostingDate,
+    string Reason);
+
+public sealed record JournalReversalOutcomeSnapshot(
+    long OriginalJournalEntryId,
+    long ReversalJournalEntryId,
+    string JournalNo,
+    JournalStatus Status,
+    DateOnly PostingDate,
+    decimal TotalDebit,
+    decimal TotalCredit,
+    string Reason,
+    long PostedByUserId,
+    DateTime PostedAtUtc,
+    byte[] RowVersion);
+
 public sealed record JournalLineMutation(
     int LineNo,
     long AccountId,
@@ -140,7 +174,22 @@ public enum JournalPostStoreStatus
 
 public sealed record JournalPostStoreResult(
     JournalPostStoreStatus Status,
-    JournalSnapshot? Journal,
+    JournalPostOutcomeSnapshot? Outcome,
+    IReadOnlyList<JournalIssue> Issues);
+
+public enum JournalReverseStoreStatus
+{
+    Success = 0,
+    NotFound = 1,
+    LifecycleConflict = 2,
+    ValidationFailed = 3,
+    PeriodLocked = 4,
+    CommandConflict = 5
+}
+
+public sealed record JournalReverseStoreResult(
+    JournalReverseStoreStatus Status,
+    JournalReversalOutcomeSnapshot? Outcome,
     IReadOnlyList<JournalIssue> Issues);
 
 public interface IJournalStore
@@ -177,6 +226,13 @@ public interface IJournalStore
         byte[] expectedRowVersion,
         CancellationToken cancellationToken);
 
+    Task<JournalPostStoreResult?> ResolvePostCommandAsync(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken);
+
     Task<JournalPostStoreResult> PostDraftAsync(
         long companyId,
         long journalId,
@@ -185,6 +241,27 @@ public interface IJournalStore
         Guid correlationId,
         DateTime occurredAtUtc,
         byte[] expectedRowVersion,
+        CancellationToken cancellationToken);
+
+    Task<JournalReverseStoreResult?> ResolveReverseCommandAsync(
+        long companyId,
+        long journalId,
+        Guid commandId,
+        DateOnly postingDate,
+        string reason,
+        CancellationToken cancellationToken);
+
+    Task<JournalReverseStoreResult> ReversePostedAsync(
+        long companyId,
+        long journalId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        DateOnly postingDate,
+        long fiscalYearId,
+        long accountingPeriodId,
+        string reason,
         CancellationToken cancellationToken);
 }
 
@@ -415,7 +492,7 @@ public sealed class JournalService(
         };
     }
 
-    public async Task<JournalResult<JournalSnapshot>> PostAsync(
+    public async Task<JournalResult<JournalPostOutcomeSnapshot>> PostAsync(
         JournalActor actor,
         long journalId,
         Guid commandId,
@@ -427,13 +504,30 @@ public sealed class JournalService(
 
         if (!HasPermission(actor, PermissionKeys.JournalPost))
         {
-            return Forbidden<JournalSnapshot>();
+            return Forbidden<JournalPostOutcomeSnapshot>();
         }
 
         if (commandId == Guid.Empty)
         {
-            return Invalid<JournalSnapshot>(
+            return Invalid<JournalPostOutcomeSnapshot>(
                 [Issue(JournalIssueCodes.ValidationFailed, "CommandId is required.")]);
+        }
+
+        if (expectedRowVersion.Length != 8)
+        {
+            return Invalid<JournalPostOutcomeSnapshot>(
+                [Issue(JournalIssueCodes.ValidationFailed, "RowVersion must be an 8-byte SQL Server rowversion token.")]);
+        }
+
+        var resolvedCommand = await journalStore.ResolvePostCommandAsync(
+            actor.CompanyId,
+            journalId,
+            commandId,
+            expectedRowVersion,
+            cancellationToken);
+        if (resolvedCommand is not null)
+        {
+            return MapPostResult(resolvedCommand);
         }
 
         var preparation = await ValidateForPostingAsync(
@@ -444,7 +538,7 @@ public sealed class JournalService(
 
         if (preparation.Status != JournalOperationStatus.Success)
         {
-            return new JournalResult<JournalSnapshot>(
+            return new JournalResult<JournalPostOutcomeSnapshot>(
                 preparation.Status,
                 null,
                 preparation.Issues);
@@ -461,6 +555,106 @@ public sealed class JournalService(
             cancellationToken);
 
         return MapPostResult(result);
+    }
+
+    public async Task<JournalResult<JournalReversalOutcomeSnapshot>> ReverseAsync(
+        JournalActor actor,
+        long journalId,
+        ReverseJournalCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (!HasPermission(actor, PermissionKeys.JournalPost))
+        {
+            return Forbidden<JournalReversalOutcomeSnapshot>();
+        }
+
+        if (command.CommandId == Guid.Empty)
+        {
+            return Invalid<JournalReversalOutcomeSnapshot>(
+                [Issue(JournalIssueCodes.ValidationFailed, "CommandId is required.")]);
+        }
+
+        var reason = NormalizeOptional(command.Reason);
+        if (reason is null)
+        {
+            return Invalid<JournalReversalOutcomeSnapshot>(
+                [Issue(JournalIssueCodes.ReversalReasonRequired, "Reversal reason is required.")]);
+        }
+
+        if (reason.Length > 500)
+        {
+            return Invalid<JournalReversalOutcomeSnapshot>(
+                [Issue(JournalIssueCodes.ValidationFailed, "Reversal reason must not exceed 500 characters.")]);
+        }
+
+        if (command.PostingDate == default)
+        {
+            return Invalid<JournalReversalOutcomeSnapshot>(
+                [Issue(JournalIssueCodes.ValidationFailed, "Reversal posting date is required.")]);
+        }
+
+        var resolvedCommand = await journalStore.ResolveReverseCommandAsync(
+            actor.CompanyId,
+            journalId,
+            command.CommandId,
+            command.PostingDate,
+            reason,
+            cancellationToken);
+        if (resolvedCommand is not null)
+        {
+            return MapReverseResult(resolvedCommand);
+        }
+
+        var original = await journalStore.GetAsync(actor.CompanyId, journalId, cancellationToken);
+        if (original is null)
+        {
+            return NotFound<JournalReversalOutcomeSnapshot>();
+        }
+
+        if (original.Status != JournalStatus.Posted)
+        {
+            return Conflict<JournalReversalOutcomeSnapshot>(
+                Issue(JournalIssueCodes.JournalNotPosted, "Only a Posted Journal may be reversed."));
+        }
+
+        if (original.JournalType == JournalType.Reversal)
+        {
+            return Conflict<JournalReversalOutcomeSnapshot>(
+                Issue(
+                    JournalIssueCodes.JournalReversalSourceInvalid,
+                    "A reversal Journal cannot be reversed again in V1."));
+        }
+
+        var period = await fiscalPeriodService.ResolvePostingPeriodAsync(
+            actor.CompanyId,
+            command.PostingDate,
+            cancellationToken);
+        var periodFailure = MapPeriodFailure<JournalReversalOutcomeSnapshot>(period);
+        if (periodFailure is not null)
+        {
+            return periodFailure;
+        }
+
+        var resolvedPeriod = period.Value
+            ?? throw new InvalidOperationException("Successful reversal-period resolution did not return a period.");
+
+        var result = await journalStore.ReversePostedAsync(
+            actor.CompanyId,
+            journalId,
+            actor.UserId,
+            command.CommandId,
+            actor.CorrelationId,
+            actor.OccurredAtUtc,
+            command.PostingDate,
+            resolvedPeriod.FiscalYearId,
+            resolvedPeriod.Id,
+            reason,
+            cancellationToken);
+
+        return MapReverseResult(result);
     }
 
     public async Task<JournalResult<JournalPostingPreparation>> ValidateForPostingAsync(
@@ -888,40 +1082,71 @@ public sealed class JournalService(
             _ => throw new InvalidOperationException("Unknown journal store result.")
         };
 
-    private static JournalResult<JournalSnapshot> MapPostResult(
+    private static JournalResult<JournalPostOutcomeSnapshot> MapPostResult(
         JournalPostStoreResult result) =>
         result.Status switch
         {
-            JournalPostStoreStatus.Success when result.Journal is not null =>
-                Success(result.Journal),
+            JournalPostStoreStatus.Success when result.Outcome is not null =>
+                Success(result.Outcome),
             JournalPostStoreStatus.NotFound =>
-                NotFound<JournalSnapshot>(),
+                NotFound<JournalPostOutcomeSnapshot>(),
             JournalPostStoreStatus.ConcurrencyConflict =>
-                new JournalResult<JournalSnapshot>(
+                new JournalResult<JournalPostOutcomeSnapshot>(
                     JournalOperationStatus.ConcurrencyConflict,
                     null,
                     result.Issues),
             JournalPostStoreStatus.LifecycleConflict =>
-                new JournalResult<JournalSnapshot>(
+                new JournalResult<JournalPostOutcomeSnapshot>(
                     JournalOperationStatus.Conflict,
                     null,
                     result.Issues),
             JournalPostStoreStatus.ValidationFailed =>
-                new JournalResult<JournalSnapshot>(
+                new JournalResult<JournalPostOutcomeSnapshot>(
                     JournalOperationStatus.ValidationFailed,
                     null,
                     result.Issues),
             JournalPostStoreStatus.PeriodLocked =>
-                new JournalResult<JournalSnapshot>(
+                new JournalResult<JournalPostOutcomeSnapshot>(
                     JournalOperationStatus.PeriodLocked,
                     null,
                     result.Issues),
             JournalPostStoreStatus.CommandConflict =>
-                new JournalResult<JournalSnapshot>(
+                new JournalResult<JournalPostOutcomeSnapshot>(
                     JournalOperationStatus.Conflict,
                     null,
                     result.Issues),
             _ => throw new InvalidOperationException("Unknown journal posting store result.")
+        };
+
+    private static JournalResult<JournalReversalOutcomeSnapshot> MapReverseResult(
+        JournalReverseStoreResult result) =>
+        result.Status switch
+        {
+            JournalReverseStoreStatus.Success when result.Outcome is not null =>
+                Success(result.Outcome),
+            JournalReverseStoreStatus.NotFound =>
+                NotFound<JournalReversalOutcomeSnapshot>(),
+            JournalReverseStoreStatus.LifecycleConflict =>
+                new JournalResult<JournalReversalOutcomeSnapshot>(
+                    JournalOperationStatus.Conflict,
+                    null,
+                    result.Issues),
+            JournalReverseStoreStatus.ValidationFailed =>
+                new JournalResult<JournalReversalOutcomeSnapshot>(
+                    JournalOperationStatus.ValidationFailed,
+                    null,
+                    result.Issues),
+            JournalReverseStoreStatus.PeriodLocked =>
+                new JournalResult<JournalReversalOutcomeSnapshot>(
+                    JournalOperationStatus.PeriodLocked,
+                    null,
+                    result.Issues),
+            JournalReverseStoreStatus.CommandConflict =>
+                new JournalResult<JournalReversalOutcomeSnapshot>(
+                    JournalOperationStatus.Conflict,
+                    null,
+                    result.Issues),
+            _ => throw new InvalidOperationException("Unknown Journal reversal store result.")
         };
 
     private static JournalResult<JournalSnapshot>? ValidateMutableDraft(JournalSnapshot journal) =>

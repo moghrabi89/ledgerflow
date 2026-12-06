@@ -245,6 +245,161 @@ public sealed class JournalServiceTests
     }
 
     [Fact]
+    public async Task SuccessfulExistingCommandReturnsOriginalOutcomeBeforePostedLifecycleValidation()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted),
+            ResolvedPostCommand = new JournalPostStoreResult(
+                JournalPostStoreStatus.Success,
+                PostedOutcome(),
+                [])
+        };
+        var service = Service(journalStore, [], []);
+
+        var result = await service.PostAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            Guid.Parse("616c54a9-8315-40b3-b812-225f08f6ab11"),
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        Assert.Equal("JV-2026-000001", result.Value?.JournalNo);
+        Assert.Equal(1, journalStore.ResolvePostCalls);
+        Assert.Equal(0, journalStore.PostCalls);
+    }
+
+    [Fact]
+    public async Task ExistingCommandWithDifferentMaterialReturnsStableMismatchBeforeLifecycleValidation()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted),
+            ResolvedPostCommand = new JournalPostStoreResult(
+                JournalPostStoreStatus.CommandConflict,
+                null,
+                [new JournalIssue(
+                    JournalIssueCodes.CommandIdReuseMismatch,
+                    "CommandId was previously used with different material request data.")])
+        };
+        var service = Service(journalStore, [], []);
+
+        var result = await service.PostAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            Guid.Parse("fbf70cf1-8f90-446c-adc4-6871f0441e80"),
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Conflict, result.Status);
+        Assert.Contains(result.Issues, issue => issue.Code == JournalIssueCodes.CommandIdReuseMismatch);
+        Assert.Equal(0, journalStore.PostCalls);
+    }
+
+    [Fact]
+    public async Task ReversalRequiresReasonBeforePersistence()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted)
+        };
+        var service = Service(journalStore, [], []);
+
+        var result = await service.ReverseAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            new ReverseJournalCommand(
+                Guid.Parse("6b1c1c15-506f-4e48-b425-7693c2d64a77"),
+                new DateOnly(2026, 12, 6),
+                "   "),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.ValidationFailed, result.Status);
+        Assert.Contains(result.Issues, issue => issue.Code == JournalIssueCodes.ReversalReasonRequired);
+        Assert.Equal(0, journalStore.ReverseCalls);
+    }
+
+    [Fact]
+    public async Task ReversalRejectsLockedPostingPeriod()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted)
+        };
+        var service = Service(
+            journalStore,
+            [],
+            [],
+            periodStatus: AccountingPeriodStatus.Locked);
+
+        var result = await service.ReverseAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            new ReverseJournalCommand(
+                Guid.Parse("34aa3989-548b-4cd2-8bea-5672eb7b50ec"),
+                new DateOnly(2026, 12, 6),
+                "Correct classification"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.PeriodLocked, result.Status);
+        Assert.Contains(result.Issues, issue => issue.Code == JournalIssueCodes.PeriodLocked);
+        Assert.Equal(0, journalStore.ReverseCalls);
+    }
+
+    [Fact]
+    public async Task ReversalDelegatesWithResolvedPeriodAndNormalizedReason()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted)
+        };
+        var service = Service(journalStore, [], []);
+
+        var result = await service.ReverseAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            new ReverseJournalCommand(
+                Guid.Parse("f195f730-a080-4c06-bcd8-3f956e4ce7cb"),
+                new DateOnly(2026, 12, 6),
+                "  Correct classification  "),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        Assert.Equal(1, journalStore.ReverseCalls);
+        Assert.Equal("RX-2026-000001", result.Value?.JournalNo);
+        Assert.Equal("Correct classification", result.Value?.Reason);
+    }
+
+    [Fact]
+    public async Task SuccessfulExistingReversalCommandReturnsOriginalOutcomeBeforeLifecycleChecks()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted),
+            ResolvedReverseCommand = new JournalReverseStoreResult(
+                JournalReverseStoreStatus.Success,
+                ReversalOutcome(),
+                [])
+        };
+        var service = Service(journalStore, [], []);
+
+        var result = await service.ReverseAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            new ReverseJournalCommand(
+                Guid.Parse("84716ae2-2687-47e0-b60a-c0971d5464f2"),
+                new DateOnly(2026, 12, 6),
+                "Correct classification"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        Assert.Equal("RX-2026-000001", result.Value?.JournalNo);
+        Assert.Equal(1, journalStore.ResolveReverseCalls);
+        Assert.Equal(0, journalStore.ReverseCalls);
+    }
+
+    [Fact]
     public async Task BalancedEligibleManualJournalPassesPostingPreparation()
     {
         var journalStore = new RecordingJournalStore
@@ -395,6 +550,32 @@ public sealed class JournalServiceTests
 
     private static byte[] RowVersion() => BitConverter.GetBytes(1L);
 
+    private static JournalPostOutcomeSnapshot PostedOutcome() =>
+        new(
+            1,
+            "JV-2026-000001",
+            JournalStatus.Posted,
+            new DateOnly(2026, 12, 6),
+            100.000m,
+            100.000m,
+            10,
+            new DateTime(2026, 12, 6, 15, 30, 0, DateTimeKind.Utc),
+            BitConverter.GetBytes(2L));
+
+    private static JournalReversalOutcomeSnapshot ReversalOutcome() =>
+        new(
+            1,
+            2,
+            "RX-2026-000001",
+            JournalStatus.Posted,
+            new DateOnly(2026, 12, 6),
+            100.000m,
+            100.000m,
+            "Correct classification",
+            10,
+            new DateTime(2026, 12, 6, 16, 0, 0, DateTimeKind.Utc),
+            BitConverter.GetBytes(3L));
+
     private sealed class RecordingJournalStore : IJournalStore
     {
         public JournalSnapshot? Current { get; set; }
@@ -406,6 +587,16 @@ public sealed class JournalServiceTests
         public int DiscardCalls { get; private set; }
 
         public int PostCalls { get; private set; }
+
+        public int ResolvePostCalls { get; private set; }
+
+        public int ReverseCalls { get; private set; }
+
+        public int ResolveReverseCalls { get; private set; }
+
+        public JournalPostStoreResult? ResolvedPostCommand { get; set; }
+
+        public JournalReverseStoreResult? ResolvedReverseCommand { get; set; }
 
         public Task<JournalSnapshot?> GetAsync(
             long companyId,
@@ -492,6 +683,17 @@ public sealed class JournalServiceTests
                 new JournalStoreWriteResult(JournalStoreWriteStatus.Success, null));
         }
 
+        public Task<JournalPostStoreResult?> ResolvePostCommandAsync(
+            long companyId,
+            long journalId,
+            Guid commandId,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken)
+        {
+            ResolvePostCalls++;
+            return Task.FromResult(ResolvedPostCommand);
+        }
+
         public Task<JournalPostStoreResult> PostDraftAsync(
             long companyId,
             long journalId,
@@ -519,8 +721,64 @@ public sealed class JournalServiceTests
             };
 
             return Task.FromResult(
-                new JournalPostStoreResult(JournalPostStoreStatus.Success, Current, []));
+                new JournalPostStoreResult(
+                    JournalPostStoreStatus.Success,
+                    new JournalPostOutcomeSnapshot(
+                        Current.Id,
+                        Current.JournalNo!,
+                        Current.Status,
+                        Current.PostingDate,
+                        Current.TotalDebit,
+                        Current.TotalCredit,
+                        userId,
+                        occurredAtUtc,
+                        Current.RowVersion.ToArray()),
+                    []));
         }
+        public Task<JournalReverseStoreResult?> ResolveReverseCommandAsync(
+            long companyId,
+            long journalId,
+            Guid commandId,
+            DateOnly postingDate,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            ResolveReverseCalls++;
+            return Task.FromResult(ResolvedReverseCommand);
+        }
+
+        public Task<JournalReverseStoreResult> ReversePostedAsync(
+            long companyId,
+            long journalId,
+            long userId,
+            Guid commandId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            DateOnly postingDate,
+            long fiscalYearId,
+            long accountingPeriodId,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            ReverseCalls++;
+            return Task.FromResult(
+                new JournalReverseStoreResult(
+                    JournalReverseStoreStatus.Success,
+                    new JournalReversalOutcomeSnapshot(
+                        journalId,
+                        2,
+                        "RX-2026-000001",
+                        JournalStatus.Posted,
+                        postingDate,
+                        Current?.TotalCredit ?? 0m,
+                        Current?.TotalDebit ?? 0m,
+                        reason,
+                        userId,
+                        occurredAtUtc,
+                        BitConverter.GetBytes(3L)),
+                    []));
+        }
+
     }
 
     private sealed class LookupAccountStore(

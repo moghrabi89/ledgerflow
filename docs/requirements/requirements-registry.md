@@ -2,22 +2,22 @@
 
 | ID | Requirement | Verification expectation | Status |
 |---|---|---|---|
-| ACC-001 | Posted Journal balances | Unit + SQL integration + acceptance + reconciliation | Persistence diagnostic/constraints ready; posting workflow pending |
-| ACC-002 | Posted financial payload immutable | SQL/API mutation rejection | Audit append-only implemented; posted-financial guards pending posting workflow |
-| ACC-003 | AR control line requires valid Party | Integration + acceptance | Persistence ownership/diagnostic ready; posting rule pending |
-| ACC-004 | AP control line requires valid Party | Integration + acceptance | Persistence ownership/diagnostic ready; posting rule pending |
-| ACC-005 | Locked period rejects posting/reversal | Integration + acceptance | Fiscal eligibility resolver rejects locked periods; Journal/Voucher posting consumes this boundary in later posting stages |
-| ACC-006 | Official business number allocated server-side and unique | Concurrency integration | Filtered uniqueness + sequence persistence implemented; allocator workflow pending |
+| ACC-001 | Posted Journal balances | Unit + SQL integration + acceptance + reconciliation | Implemented for Manual Journal posting; application/API/SQL tests verify balanced posted effects and Posted-line projection |
+| ACC-002 | Posted financial payload immutable | SQL/API mutation rejection | Implemented; posted mutation/discard is rejected and reversal preserves the original Journal payload and rowversion |
+| ACC-003 | AR control line requires valid Party | Integration + acceptance | Implemented at application and persistence posting boundaries with same-company active Party-role validation |
+| ACC-004 | AP control line requires valid Party | Integration + acceptance | Implemented at application and persistence posting boundaries with same-company active Party-role validation |
+| ACC-005 | Locked period rejects posting/reversal | Integration + acceptance | Implemented; posting/reversal use the fiscal eligibility boundary and revalidate inside serializable persistence transactions |
+| ACC-006 | Official business number allocated server-side and unique | Concurrency integration | Implemented; Serializable allocation with UPDLOCK/HOLDLOCK, database uniqueness and SQL concurrency stress proves unique contiguous JV numbering |
 | ACC-007 | Voucher posts exactly one Journal | SQL integration | One-Journal uniqueness/link foundation implemented; posting workflow pending |
-| ACC-008 | Reversal creates exact opposite accounting effect | Acceptance + journal comparison | Persistence linkage implemented; reversal workflow pending |
+| ACC-008 | Reversal creates exact opposite accounting effect | Acceptance + journal comparison | Implemented; immutable-original reversal swaps debit/credit exactly, enforces one reversal in V1, allocates RX numbers and commits audit + durable command outcome atomically |
 | ACC-009 | Reports derive from Posted Journal lines | Report integration | Journal source-of-truth persisted; reporting workflow pending |
 | ACC-010 | JOD input/display policy is three decimals | Unit + API + DB + print | DB precision/JOD round-trip verified; API/UI/print pending |
-| REL-001 | Lost response cannot duplicate financial posting | Fault-injection integration | Durable CommandExecution boundary implemented; end-to-end retry workflow pending |
-| REL-002 | Same CommandId with different payload is rejected | API/SQL integration | CommandId uniqueness + RequestHash persistence verified; API mismatch mapping pending |
+| REL-001 | Lost response cannot duplicate financial posting | Fault-injection integration | Implemented; controlled post-commit response-loss injection recovers the durable original outcome with one command, one audit event and one consumed sequence value |
+| REL-002 | Same CommandId with different payload is rejected | API/SQL integration | Implemented with versioned canonical request hashes, durable same-command recovery and stable COMMAND_ID_REUSE_MISMATCH rejection |
 | REL-003 | Stale RowVersion is rejected | Concurrency integration | SQL/EF rowversion concurrency verified |
 | SEC-001 | Protected API authenticated by default | API integration | Implemented and CI-verified with fallback authorization and anonymous rejection |
 | SEC-002 | Permissions enforced server-side | API/application tests | Server-side permission requirement implemented and CI-verified; feature endpoints attach controlled permissions as they are introduced |
-| AUD-001 | Posting commits attributable audit event | Same-transaction integration | Append-only audit persistence implemented; same-transaction posting audit pending |
+| AUD-001 | Posting commits attributable audit event | Same-transaction integration | Implemented; posting/reversal audit events commit in the same transaction as the financial effect and are absent after injected pre-commit rollback |
 | API-001 | Expected API errors use RFC 9457-compatible Problem Details | Contract tests | Implemented / walking skeleton verified |
 | API-002 | Native OpenAPI 3.2.0 output passes validation/diff; OAS 3.2.1 is reference | CI contract gate | Implemented / walking skeleton verified |
 | CFG-001 | Company accounting policy is JOD with three-decimal business precision and is not mutable through ordinary settings updates | API + application tests | Company profile exposes the frozen policy; settings contract excludes monetary-policy mutation |

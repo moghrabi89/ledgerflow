@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using LedgerFlow.Api.Accounting;
+using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
 using LedgerFlow.Api.Journals;
@@ -7,6 +8,7 @@ using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Journals;
@@ -14,6 +16,7 @@ using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Infrastructure.Accounting;
+using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
 using LedgerFlow.Infrastructure.Journals;
@@ -68,6 +71,9 @@ builder.Services.AddSingleton<FiscalPeriodService>();
 builder.Services.AddSingleton<IJournalStore>(_ =>
     new EfJournalStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<JournalService>();
+builder.Services.AddSingleton<IFinancialCommandStore>(_ =>
+    new EfFinancialCommandStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<FinancialCommandService>();
 
 builder.Services
     .AddAuthentication(OpaqueBearerAuthenticationDefaults.Scheme)
@@ -162,6 +168,7 @@ app.MapAccountEndpoints();
 app.MapPartyEndpoints();
 app.MapFiscalPeriodEndpoints();
 app.MapJournalEndpoints();
+app.MapFinancialCommandEndpoints();
 app.MapOpenApi().AllowAnonymous();
 
 app.Run();

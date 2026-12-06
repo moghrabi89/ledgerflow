@@ -66,6 +66,17 @@ public static class JournalEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPost("/api/v1/journals/{id:long}/reverse", ReverseAsync)
+            .WithTags("Journals")
+            .RequireAuthorization(PermissionKeys.JournalPost)
+            .WithName("ReversePostedJournal")
+            .Produces<JournalReversalResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<IResult> GetAsync(
@@ -250,6 +261,39 @@ public static class JournalEndpoints
         return WriteFailure(httpContext, result);
     }
 
+    private static async Task<IResult> ReverseAsync(
+        long id,
+        ReverseJournalRequest request,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        JournalService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.ReverseAsync(
+            actor,
+            id,
+            new ReverseJournalCommand(
+                request.CommandId,
+                request.PostingDate,
+                request.Reason ?? string.Empty),
+            cancellationToken);
+
+        if (result.Status == JournalOperationStatus.Success && result.Value is not null)
+        {
+            return Results.Ok(ToReversalResponse(result.Value));
+        }
+
+        return WriteFailure(httpContext, result);
+    }
+
     private static JournalLineCommand[] ToCommands(
         IReadOnlyList<JournalLineRequest>? lines) =>
         (lines ?? [])
@@ -292,25 +336,47 @@ public static class JournalEndpoints
                     line.ReferenceNo))
                 .ToArray());
 
-    private static JournalPostResponse ToPostResponse(JournalSnapshot journal)
+    private static JournalPostResponse ToPostResponse(JournalPostOutcomeSnapshot outcome)
     {
-        if (journal.Status != JournalStatus.Posted ||
-            string.IsNullOrWhiteSpace(journal.JournalNo) ||
-            journal.PostedAtUtc is null)
+        if (outcome.Status != JournalStatus.Posted ||
+            string.IsNullOrWhiteSpace(outcome.JournalNo))
         {
             throw new InvalidOperationException(
                 "Successful Journal posting did not return authoritative Posted state.");
         }
 
         return new JournalPostResponse(
-            journal.Id,
-            journal.JournalNo,
-            journal.Status.ToString(),
-            journal.PostingDate,
-            journal.TotalDebit,
-            journal.TotalCredit,
-            journal.PostedAtUtc.Value,
-            Convert.ToBase64String(journal.RowVersion));
+            outcome.JournalEntryId,
+            outcome.JournalNo,
+            outcome.Status.ToString(),
+            outcome.PostingDate,
+            outcome.TotalDebit,
+            outcome.TotalCredit,
+            outcome.PostedAtUtc,
+            Convert.ToBase64String(outcome.RowVersion));
+    }
+
+    private static JournalReversalResponse ToReversalResponse(
+        JournalReversalOutcomeSnapshot outcome)
+    {
+        if (outcome.Status != JournalStatus.Posted ||
+            string.IsNullOrWhiteSpace(outcome.JournalNo))
+        {
+            throw new InvalidOperationException(
+                "Successful Journal reversal did not return authoritative Posted state.");
+        }
+
+        return new JournalReversalResponse(
+            outcome.OriginalJournalEntryId,
+            outcome.ReversalJournalEntryId,
+            outcome.JournalNo,
+            outcome.Status.ToString(),
+            outcome.PostingDate,
+            outcome.TotalDebit,
+            outcome.TotalCredit,
+            outcome.Reason,
+            outcome.PostedAtUtc,
+            Convert.ToBase64String(outcome.RowVersion));
     }
 
     private static IResult WriteFailure<T>(
