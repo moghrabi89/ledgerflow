@@ -15,7 +15,8 @@ public sealed class AcceptanceHarnessTests
             "0.1.0",
             schemaVersion,
             schemaVersion,
-            true);
+            true,
+            false);
 
         Assert.Equal("LedgerFlow", response.Product);
         Assert.Equal("1.0", response.ApiVersion);

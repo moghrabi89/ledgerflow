@@ -7,6 +7,7 @@ using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
 using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
+using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Reporting;
@@ -85,6 +86,7 @@ builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
 builder.Services.AddSingleton<CompanySettingsService>();
 builder.Services.AddSingleton<ISystemReadinessProbe>(_ =>
     new EfSystemReadinessProbe(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IMaintenanceModeState, ConfiguredMaintenanceModeState>();
 builder.Services.AddSingleton<IAccountStore>(_ =>
     new EfAccountStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<AccountMasterService>();
@@ -238,6 +240,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<MaintenanceModeMiddleware>();
 
 app.MapGet("/health/live", () => Results.Ok(new HealthResponse("Live")))
     .AllowAnonymous()
@@ -246,12 +249,16 @@ app.MapGet("/health/live", () => Results.Ok(new HealthResponse("Live")))
 
 app.MapGet(
         "/health/ready",
-        async (ISystemReadinessProbe readinessProbe, CancellationToken cancellationToken) =>
+        async (
+            ISystemReadinessProbe readinessProbe,
+            IMaintenanceModeState maintenanceMode,
+            CancellationToken cancellationToken) =>
         {
             var readiness = await readinessProbe.CheckAsync(cancellationToken);
-            var response = new HealthResponse(readiness.IsReady ? "Ready" : "NotReady");
+            var isReady = readiness.IsReady && !maintenanceMode.IsEnabled;
+            var response = new HealthResponse(isReady ? "Ready" : "NotReady");
 
-            IResult result = readiness.IsReady
+            IResult result = isReady
                 ? Results.Ok(response)
                 : Results.Json(response, statusCode: StatusCodes.Status503ServiceUnavailable);
             return result;
@@ -263,7 +270,10 @@ app.MapGet(
 
 app.MapGet(
         "/api/v1/system/version",
-        async (ISystemReadinessProbe readinessProbe, CancellationToken cancellationToken) =>
+        async (
+            ISystemReadinessProbe readinessProbe,
+            IMaintenanceModeState maintenanceMode,
+            CancellationToken cancellationToken) =>
         {
             var readiness = await readinessProbe.CheckAsync(cancellationToken);
             var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0.0";
@@ -275,7 +285,8 @@ app.MapGet(
                 "0.1.0",
                 readiness.ExpectedSchemaVersion,
                 readiness.AppliedSchemaVersion,
-                readiness.SchemaCompatible));
+                readiness.SchemaCompatible,
+                maintenanceMode.IsEnabled));
         })
     .WithName("SystemVersion")
     .Produces<SystemVersionResponse>(StatusCodes.Status200OK)

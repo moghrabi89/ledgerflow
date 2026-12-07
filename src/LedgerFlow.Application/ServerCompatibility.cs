@@ -42,6 +42,13 @@ public static class ServerCompatibility
                 $"Database schema mismatch. Expected {server.ExpectedSchemaVersion}, applied {server.AppliedSchemaVersion}.");
         }
 
+        if (server.MaintenanceMode)
+        {
+            return new ServerCompatibilityResult(
+                false,
+                "Server maintenance mode is active.");
+        }
+
         return new ServerCompatibilityResult(true, "Server API and database schema are compatible.");
     }
 }

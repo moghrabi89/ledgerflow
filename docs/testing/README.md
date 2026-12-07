@@ -12,3 +12,4 @@ Current output evidence:
 - [Security administration validation](security-administration-validation.md)
 - [Audit and period administration validation](audit-period-administration-validation.md)
 - [Company settings and system health validation](company-health-operations-validation.md)
+- [Administration and operations validation](administration-operations-validation.md)

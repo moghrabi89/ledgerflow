@@ -153,7 +153,8 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<SystemOperationsTest
                     "2.0.0",
                     TestSystemReadinessProbe.SchemaVersion,
                     TestSystemReadinessProbe.SchemaVersion,
-                    true)));
+                    true,
+                    false)));
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));

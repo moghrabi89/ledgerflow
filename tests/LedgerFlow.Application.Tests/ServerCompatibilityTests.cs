@@ -52,6 +52,17 @@ public sealed class ServerCompatibilityTests
         Assert.Contains("schema mismatch", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void EvaluateRejectsMaintenanceMode()
+    {
+        var server = Compatible("1.0") with { MaintenanceMode = true };
+
+        var result = ServerCompatibility.Evaluate(1, server);
+
+        Assert.False(result.IsCompatible);
+        Assert.Contains("maintenance", result.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static SystemVersionResponse Compatible(string apiVersion) =>
         new(
             "LedgerFlow",
@@ -60,5 +71,6 @@ public sealed class ServerCompatibilityTests
             "0.1.0",
             SchemaVersion,
             SchemaVersion,
-            true);
+            true,
+            false);
 }

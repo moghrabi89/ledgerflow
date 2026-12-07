@@ -7,4 +7,5 @@ public sealed record SystemVersionResponse(
     string MinimumDesktopVersion,
     string ExpectedSchemaVersion,
     string AppliedSchemaVersion,
-    bool SchemaCompatible);
+    bool SchemaCompatible,
+    bool MaintenanceMode);
