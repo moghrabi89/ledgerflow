@@ -491,6 +491,8 @@ public sealed class TestJournalStore : IJournalStore, IFinancialCommandStore
                 occurredAtUtc,
                 userId,
                 occurredAtUtc,
+                journalId,
+                reason,
                 NextRowVersion(),
                 reversalLines);
             _journals[reversalId] = reversal;
@@ -661,6 +663,8 @@ public sealed class TestJournalStore : IJournalStore, IFinancialCommandStore
             mutation.TotalCredit,
             createdByUserId,
             createdAtUtc,
+            null,
+            null,
             null,
             null,
             rowVersion,

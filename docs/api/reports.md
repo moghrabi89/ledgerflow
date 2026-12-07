@@ -64,6 +64,41 @@ Reconciliation is cumulative over all Posted/Reversed history. For each configur
 - AR/AP reconciliation includes configured control accounts even when their current movement is zero.
 - Reconciliation does not hide orphaned or wrong-role control postings; they fail the report as an integrity fault.
 
-## Deliberately not implemented in this slice
+## Print-model output foundation
 
-Report UI, printing/export, and performance-baseline evidence remain separate work. Printing/preview/export belongs to P10; the remaining P09 scope is the representative report-performance baseline and final integrated closure.
+Dedicated immutable report print models are available from the same canonical report query path:
+
+- `GET /api/v1/reports/general-journal/print-model`
+- `GET /api/v1/reports/general-ledger/print-model`
+- `GET /api/v1/reports/trial-balance/print-model`
+- `GET /api/v1/reports/account-statement/print-model`
+- `GET /api/v1/reports/customer-statement/print-model`
+- `GET /api/v1/reports/supplier-statement/print-model`
+- `GET /api/v1/reports/reconciliation/ar/print-model`
+- `GET /api/v1/reports/reconciliation/ap/print-model`
+
+The print model wraps the already-approved report result with immutable company/output context: Company identity, JOD policy, report type, generated timestamp and generating UserId. It does not recalculate balances, totals or accounting lines.
+
+`Reports.Print` is enforced independently from `Reports.View`. Internally, View/Print/Export are recognized as authorized report-read purposes, while each HTTP surface retains its own policy.
+
+WPF `FixedDocument` rendering and report template adapters are now implemented downstream of these immutable models. Official Receipt/Payment/Journal print models and templates are documented separately. Physical printer behavior, PDF export and persistent reprint audit remain separate output work; no printer-success or PDF claim is made here.
+
+## Export-model authorization
+
+PDF/report export uses the same canonical server-approved report projection but a separate authorization purpose.
+
+Dedicated endpoints are available:
+
+- `GET /api/v1/reports/general-journal/export-model`
+- `GET /api/v1/reports/general-ledger/export-model`
+- `GET /api/v1/reports/trial-balance/export-model`
+- `GET /api/v1/reports/account-statement/export-model`
+- `GET /api/v1/reports/customer-statement/export-model`
+- `GET /api/v1/reports/supplier-statement/export-model`
+- `GET /api/v1/reports/reconciliation/ar/export-model`
+- `GET /api/v1/reports/reconciliation/ap/export-model`
+
+These endpoints require `Reports.Export` and return the same immutable model shape used by the downstream template layer. `Reports.Export` does not imply `Reports.Print` or `Reports.View`, and the application service enforces the requested output purpose in addition to the HTTP policy.
+
+The Desktop converts the approved model into the same PrintLayoutDocument/FixedDocument visual path used by preview and then exports that exact visual to PDF. No export endpoint recalculates report totals.
+

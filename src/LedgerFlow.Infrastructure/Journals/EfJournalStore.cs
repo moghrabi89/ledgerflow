@@ -990,6 +990,8 @@ public sealed class EfJournalStore(
             journal.CreatedAtUtc,
             journal.PostedByUserId,
             journal.PostedAtUtc,
+            journal.ReversalOfJournalEntryId,
+            journal.ReversalReason,
             journal.RowVersion,
             lines.Select(line => new JournalLineSnapshot(
                     line.Id,

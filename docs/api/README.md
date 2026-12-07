@@ -9,3 +9,9 @@ Implemented contracts:
 - [Parties](parties.md)
 - [Fiscal years and accounting periods](fiscal-periods.md)
 - [Financial reports](reports.md)
+- [Accounting document output](accounting-output.md)
+
+## Persistent output audit
+
+Official Voucher/Journal delivery confirmation is documented in [Accounting Document Output API](accounting-output.md), including the `/api/v1/output-audit/*` routes, stable DeliveryId idempotency, reprint classification and PDF artifact SHA-256 evidence.
+

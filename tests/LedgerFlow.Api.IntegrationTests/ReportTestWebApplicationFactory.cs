@@ -1,3 +1,4 @@
+using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Parties;
@@ -10,6 +11,7 @@ namespace LedgerFlow.Api.IntegrationTests;
 public sealed class ReportTestWebApplicationFactory : SecurityTestWebApplicationFactory
 {
     public TestPostedJournalReadStore ReportStore { get; } = new();
+    public TestReportCompanySettingsStore CompanyStore { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -19,7 +21,58 @@ public sealed class ReportTestWebApplicationFactory : SecurityTestWebApplication
         {
             services.RemoveAll<IPostedJournalReadStore>();
             services.AddSingleton<IPostedJournalReadStore>(ReportStore);
+            services.RemoveAll<ICompanySettingsStore>();
+            services.AddSingleton<ICompanySettingsStore>(CompanyStore);
         });
+    }
+}
+
+public sealed class TestReportCompanySettingsStore : ICompanySettingsStore
+{
+    private static readonly CompanyProfileSnapshot Company =
+        new(
+            1,
+            "LFT",
+            "LedgerFlow Test Company",
+            "شركة ليدجرفلو التجريبية",
+            "TAX-TEST",
+            "REG-TEST",
+            "JOD",
+            3,
+            true,
+            new byte[8]);
+
+    public Task<CompanyProfileSnapshot?> GetCompanyAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<CompanyProfileSnapshot?>(
+            companyId == Company.Id ? Company : null);
+    }
+
+    public Task<CompanySettingsSnapshot?> GetSettingsAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<CompanySettingsSnapshot?>(null);
+    }
+
+    public Task<CompanySettingsStoreUpdateResult> UpdateSettingsAsync(
+        long companyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        CompanySettingsMutation mutation,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(
+            new CompanySettingsStoreUpdateResult(
+                CompanySettingsStoreUpdateStatus.NotFound,
+                null));
     }
 }
 

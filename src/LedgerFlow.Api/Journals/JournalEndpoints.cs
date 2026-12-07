@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Journals;
+using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Journals;
@@ -23,6 +25,17 @@ public static class JournalEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/api/v1/journals/{id:long}/print-model", PrintModelAsync)
+            .WithTags("Journals")
+            .RequireAuthorization(PermissionKeys.JournalView)
+            .WithName("JournalPrintModel")
+            .Produces<JournalDocumentPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         endpoints.MapPost("/api/v1/journals", CreateAsync)
             .WithTags("Journals")
@@ -77,6 +90,25 @@ public static class JournalEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<IResult> PrintModelAsync(
+        long id,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        AccountingDocumentPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!AccountingDocumentPrintHttp.TryActor(principal, out var actor))
+        {
+            return AccountingDocumentPrintHttp.AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.JournalAsync(actor, id, cancellationToken);
+        return result.Status == AccountingDocumentPrintOperationStatus.Success &&
+               result.Value is not null
+            ? Results.Ok(AccountingDocumentPrintHttp.ToResponse(result.Value))
+            : AccountingDocumentPrintHttp.WriteFailure(httpContext, result);
     }
 
     private static async Task<IResult> GetAsync(

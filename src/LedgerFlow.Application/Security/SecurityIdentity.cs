@@ -17,6 +17,8 @@ public static class PermissionKeys
     public const string JournalEditDraft = "Journal.EditDraft";
     public const string JournalPost = "Journal.Post";
     public const string ReportsView = "Reports.View";
+    public const string ReportsPrint = "Reports.Print";
+    public const string ReportsExport = "Reports.Export";
     public const string ReceiptCreate = "Receipt.Create";
     public const string ReceiptPost = "Receipt.Post";
     public const string ReceiptPrint = "Receipt.Print";

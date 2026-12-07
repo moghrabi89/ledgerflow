@@ -97,6 +97,8 @@ public sealed record JournalSnapshot(
     DateTime CreatedAtUtc,
     long? PostedByUserId,
     DateTime? PostedAtUtc,
+    long? ReversalOfJournalEntryId,
+    string? ReversalReason,
     byte[] RowVersion,
     IReadOnlyList<JournalLineSnapshot> Lines);
 
