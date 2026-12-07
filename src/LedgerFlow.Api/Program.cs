@@ -143,8 +143,25 @@ builder.Services.AddAuthorizationBuilder()
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptCreate)))
     .AddPolicy(
         PermissionKeys.ReceiptPost,
-        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptPost)));
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptPost)))
+    .AddPolicy(
+        PermissionKeys.PaymentCreate,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PaymentCreate)))
+    .AddPolicy(
+        PermissionKeys.PaymentPost,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PaymentPost)))
+    .AddPolicy(
+        PermissionPolicyNames.VoucherDraftMutation,
+        policy => policy.AddRequirements(new AnyPermissionRequirement(
+            PermissionKeys.ReceiptCreate,
+            PermissionKeys.PaymentCreate)))
+    .AddPolicy(
+        PermissionPolicyNames.VoucherPost,
+        policy => policy.AddRequirements(new AnyPermissionRequirement(
+            PermissionKeys.ReceiptPost,
+            PermissionKeys.PaymentPost)));
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, AnyPermissionAuthorizationHandler>();
 
 var app = builder.Build();
 

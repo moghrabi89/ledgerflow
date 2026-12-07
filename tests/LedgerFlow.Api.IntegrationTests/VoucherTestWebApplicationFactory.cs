@@ -101,6 +101,7 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
     private long _nextLineId = 1200;
     private long _nextJournalId = 1500;
     private long _nextReceiptNumber = 1;
+    private long _nextPaymentNumber = 1;
     private long _nextReversalNumber = 1;
     private long _rowVersion = 100;
 
@@ -187,7 +188,7 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     null));
             }
 
-            if (existing.VoucherType != VoucherType.Receipt)
+            if (existing.VoucherType != mutation.VoucherType)
             {
                 return Task.FromResult(new VoucherStoreWriteResult(
                     VoucherStoreWriteStatus.TypeMismatch,
@@ -244,13 +245,6 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     null));
             }
 
-            if (existing.VoucherType != VoucherType.Receipt)
-            {
-                return Task.FromResult(new VoucherStoreWriteResult(
-                    VoucherStoreWriteStatus.TypeMismatch,
-                    null));
-            }
-
             if (existing.Status != VoucherStatus.Draft)
             {
                 return Task.FromResult(new VoucherStoreWriteResult(
@@ -277,6 +271,35 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
         long voucherId,
         Guid commandId,
         byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        ResolvePostCommandAsync(
+            VoucherType.Receipt,
+            companyId,
+            voucherId,
+            commandId,
+            expectedRowVersion,
+            cancellationToken);
+
+    public Task<VoucherPostStoreResult?> ResolvePaymentPostCommandAsync(
+        long companyId,
+        long voucherId,
+        Guid commandId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        ResolvePostCommandAsync(
+            VoucherType.Payment,
+            companyId,
+            voucherId,
+            commandId,
+            expectedRowVersion,
+            cancellationToken);
+
+    private Task<VoucherPostStoreResult?> ResolvePostCommandAsync(
+        VoucherType voucherType,
+        long companyId,
+        long voucherId,
+        Guid commandId,
+        byte[] expectedRowVersion,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -290,11 +313,56 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
             }
 
             return Task.FromResult<VoucherPostStoreResult?>(
-                ResolveCommand(command, voucherId, expectedRowVersion));
+                ResolveCommand(
+                    command,
+                    voucherId,
+                    expectedRowVersion,
+                    voucherType));
         }
     }
 
     public Task<VoucherPostStoreResult> PostReceiptAsync(
+        long companyId,
+        long voucherId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        PostVoucherAsync(
+            VoucherType.Receipt,
+            companyId,
+            voucherId,
+            userId,
+            commandId,
+            correlationId,
+            occurredAtUtc,
+            expectedRowVersion,
+            cancellationToken);
+
+    public Task<VoucherPostStoreResult> PostPaymentAsync(
+        long companyId,
+        long voucherId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        PostVoucherAsync(
+            VoucherType.Payment,
+            companyId,
+            voucherId,
+            userId,
+            commandId,
+            correlationId,
+            occurredAtUtc,
+            expectedRowVersion,
+            cancellationToken);
+
+    private Task<VoucherPostStoreResult> PostVoucherAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         long userId,
@@ -312,7 +380,11 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                 existingCommand.CompanyId == companyId)
             {
                 return Task.FromResult(
-                    ResolveCommand(existingCommand, voucherId, expectedRowVersion));
+                    ResolveCommand(
+                        existingCommand,
+                        voucherId,
+                        expectedRowVersion,
+                        voucherType));
             }
 
             if (!_vouchers.TryGetValue(voucherId, out var voucher) ||
@@ -324,7 +396,7 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     []));
             }
 
-            if (voucher.VoucherType != VoucherType.Receipt)
+            if (voucher.VoucherType != voucherType)
             {
                 return Task.FromResult(new VoucherPostStoreResult(
                     VoucherPostStoreStatus.TypeMismatch,
@@ -334,12 +406,15 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
 
             if (voucher.Status != VoucherStatus.Draft)
             {
+                var voucherName = voucherType == VoucherType.Receipt
+                    ? "Receipt"
+                    : "Payment";
                 return Task.FromResult(new VoucherPostStoreResult(
                     VoucherPostStoreStatus.LifecycleConflict,
                     null,
                     [new VoucherIssue(
                         VoucherIssueCodes.VoucherAlreadyPosted,
-                        "Only a Draft Receipt may be posted.")]));
+                        $"Only a Draft {voucherName} may be posted.")]));
             }
 
             if (!voucher.RowVersion.SequenceEqual(expectedRowVersion))
@@ -352,7 +427,11 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                         "Voucher rowversion is stale.")]));
             }
 
-            var voucherNo = $"RV-2026-{(_nextReceiptNumber++).ToString("D6", System.Globalization.CultureInfo.InvariantCulture)}";
+            var sequence = voucherType == VoucherType.Receipt
+                ? _nextReceiptNumber++
+                : _nextPaymentNumber++;
+            var prefix = voucherType == VoucherType.Receipt ? "RV" : "PV";
+            var voucherNo = $"{prefix}-2026-{sequence.ToString("D6", System.Globalization.CultureInfo.InvariantCulture)}";
             var journalId = ++_nextJournalId;
             var posted = voucher with
             {
@@ -387,15 +466,24 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                 outcome.PostedAtUtc,
                 Convert.ToBase64String(outcome.RowVersion));
 
+            var commandType = voucherType == VoucherType.Receipt
+                ? FinancialCommandTypes.PostReceiptVoucher
+                : FinancialCommandTypes.PostPaymentVoucher;
+            var requestHash = voucherType == VoucherType.Receipt
+                ? FinancialCommandRequestHash.ForReceiptVoucherPost(
+                    voucherId,
+                    expectedRowVersion)
+                : FinancialCommandRequestHash.ForPaymentVoucherPost(
+                    voucherId,
+                    expectedRowVersion);
+
             _commands[commandId] = new FinancialCommandSnapshot(
                 commandId,
                 companyId,
-                FinancialCommandTypes.PostReceiptVoucher,
+                commandType,
                 FinancialCommandTargetTypes.Voucher,
                 voucherId,
-                FinancialCommandRequestHash.ForReceiptVoucherPost(
-                    voucherId,
-                    expectedRowVersion),
+                requestHash,
                 FinancialCommandStates.Succeeded,
                 JsonSerializer.Serialize(response, CommandJsonOptions),
                 userId,
@@ -410,6 +498,7 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
     }
 
     public Task<VoucherReverseStoreResult?> ResolveReverseCommandAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         Guid commandId,
@@ -434,11 +523,13 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     voucherId,
                     expectedRowVersion,
                     postingDate,
-                    reason));
+                    reason,
+                    voucherType));
         }
     }
 
-    public Task<VoucherReverseStoreResult> ReverseReceiptAsync(
+    public Task<VoucherReverseStoreResult> ReverseAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         long userId,
@@ -465,7 +556,8 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                         voucherId,
                         expectedRowVersion,
                         postingDate,
-                        reason));
+                        reason,
+                        voucherType));
             }
 
             if (!_vouchers.TryGetValue(voucherId, out var voucher) ||
@@ -477,16 +569,17 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     []));
             }
 
-            if (voucher.VoucherType != VoucherType.Receipt)
+            if (voucher.VoucherType != voucherType)
             {
                 return Task.FromResult(new VoucherReverseStoreResult(
                     VoucherReverseStoreStatus.TypeMismatch,
                     null,
                     [new VoucherIssue(
                         VoucherIssueCodes.VoucherTypeMismatch,
-                        "The Voucher is not a Receipt.")]));
+                        "Voucher type does not match the reversal command.")]));
             }
 
+            var displayName = voucherType == VoucherType.Receipt ? "Receipt" : "Payment";
             if (voucher.Status == VoucherStatus.Reversed)
             {
                 return Task.FromResult(new VoucherReverseStoreResult(
@@ -494,7 +587,7 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     null,
                     [new VoucherIssue(
                         VoucherIssueCodes.VoucherAlreadyReversed,
-                        "The Receipt Voucher is already Reversed.")]));
+                        $"The {displayName} Voucher is already Reversed.")]));
             }
 
             if (voucher.Status != VoucherStatus.Posted ||
@@ -506,7 +599,7 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                     null,
                     [new VoucherIssue(
                         VoucherIssueCodes.VoucherNotPosted,
-                        "Only a Posted Receipt Voucher may be reversed.")]));
+                        $"Only a Posted {displayName} Voucher may be reversed.")]));
             }
 
             if (!voucher.RowVersion.SequenceEqual(expectedRowVersion))
@@ -560,17 +653,28 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
                 outcome.ReversedAtUtc,
                 Convert.ToBase64String(outcome.RowVersion));
 
-            _commands[commandId] = new FinancialCommandSnapshot(
-                commandId,
-                companyId,
-                FinancialCommandTypes.ReverseReceiptVoucher,
-                FinancialCommandTargetTypes.Voucher,
-                voucherId,
-                FinancialCommandRequestHash.ForReceiptVoucherReversal(
+            var commandType = voucherType == VoucherType.Receipt
+                ? FinancialCommandTypes.ReverseReceiptVoucher
+                : FinancialCommandTypes.ReversePaymentVoucher;
+            var requestHash = voucherType == VoucherType.Receipt
+                ? FinancialCommandRequestHash.ForReceiptVoucherReversal(
                     voucherId,
                     expectedRowVersion,
                     postingDate,
-                    reason),
+                    reason)
+                : FinancialCommandRequestHash.ForPaymentVoucherReversal(
+                    voucherId,
+                    expectedRowVersion,
+                    postingDate,
+                    reason);
+
+            _commands[commandId] = new FinancialCommandSnapshot(
+                commandId,
+                companyId,
+                commandType,
+                FinancialCommandTargetTypes.Voucher,
+                voucherId,
+                requestHash,
                 FinancialCommandStates.Succeeded,
                 JsonSerializer.Serialize(response, CommandJsonOptions),
                 userId,
@@ -589,17 +693,24 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
         long voucherId,
         byte[] expectedRowVersion,
         DateOnly postingDate,
-        string reason)
+        string reason,
+        VoucherType voucherType)
     {
-        var requestHash = FinancialCommandRequestHash.ForReceiptVoucherReversal(
-            voucherId,
-            expectedRowVersion,
-            postingDate,
-            reason);
-        if (!string.Equals(
-                command.CommandType,
-                FinancialCommandTypes.ReverseReceiptVoucher,
-                StringComparison.Ordinal) ||
+        var requestHash = voucherType == VoucherType.Receipt
+            ? FinancialCommandRequestHash.ForReceiptVoucherReversal(
+                voucherId,
+                expectedRowVersion,
+                postingDate,
+                reason)
+            : FinancialCommandRequestHash.ForPaymentVoucherReversal(
+                voucherId,
+                expectedRowVersion,
+                postingDate,
+                reason);
+        var commandType = voucherType == VoucherType.Receipt
+            ? FinancialCommandTypes.ReverseReceiptVoucher
+            : FinancialCommandTypes.ReversePaymentVoucher;
+        if (!string.Equals(command.CommandType, commandType, StringComparison.Ordinal) ||
             !string.Equals(
                 command.TargetEntityType,
                 FinancialCommandTargetTypes.Voucher,
@@ -617,9 +728,9 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
 
         var response = JsonSerializer.Deserialize<VoucherReversalResponse>(
             command.ResultPayloadJson
-            ?? throw new InvalidOperationException("Receipt reversal command result is missing."),
+            ?? throw new InvalidOperationException("Voucher reversal command result is missing."),
             CommandJsonOptions)
-            ?? throw new InvalidOperationException("Receipt reversal command result is invalid.");
+            ?? throw new InvalidOperationException("Voucher reversal command result is invalid.");
 
         return new VoucherReverseStoreResult(
             VoucherReverseStoreStatus.Success,
@@ -644,14 +755,22 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
     private static VoucherPostStoreResult ResolveCommand(
         FinancialCommandSnapshot command,
         long voucherId,
-        byte[] expectedRowVersion)
+        byte[] expectedRowVersion,
+        VoucherType voucherType)
     {
-        var requestHash = FinancialCommandRequestHash.ForReceiptVoucherPost(
-            voucherId,
-            expectedRowVersion);
+        var requestHash = voucherType == VoucherType.Receipt
+            ? FinancialCommandRequestHash.ForReceiptVoucherPost(
+                voucherId,
+                expectedRowVersion)
+            : FinancialCommandRequestHash.ForPaymentVoucherPost(
+                voucherId,
+                expectedRowVersion);
+        var commandType = voucherType == VoucherType.Receipt
+            ? FinancialCommandTypes.PostReceiptVoucher
+            : FinancialCommandTypes.PostPaymentVoucher;
         if (!string.Equals(
                 command.CommandType,
-                FinancialCommandTypes.PostReceiptVoucher,
+                commandType,
                 StringComparison.Ordinal) ||
             !string.Equals(
                 command.TargetEntityType,
@@ -670,9 +789,9 @@ public sealed class TestVoucherStore : IVoucherDraftStore, IVoucherReversalStore
 
         var response = JsonSerializer.Deserialize<VoucherPostResponse>(
             command.ResultPayloadJson
-            ?? throw new InvalidOperationException("Receipt command result is missing."),
+            ?? throw new InvalidOperationException("Voucher command result is missing."),
             CommandJsonOptions)
-            ?? throw new InvalidOperationException("Receipt command result is invalid.");
+            ?? throw new InvalidOperationException("Voucher command result is invalid.");
 
         return new VoucherPostStoreResult(
             VoucherPostStoreStatus.Success,

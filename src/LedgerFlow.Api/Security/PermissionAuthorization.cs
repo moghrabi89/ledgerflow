@@ -34,3 +34,54 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
         return Task.CompletedTask;
     }
 }
+
+
+public static class PermissionPolicyNames
+{
+    public const string VoucherDraftMutation = "Voucher.DraftMutation";
+    public const string VoucherPost = "Voucher.Post";
+}
+
+public sealed class AnyPermissionRequirement : IAuthorizationRequirement
+{
+    public AnyPermissionRequirement(params string[] permissions)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+
+        Permissions = permissions
+            .Where(permission => !string.IsNullOrWhiteSpace(permission))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (Permissions.Count == 0)
+        {
+            throw new ArgumentException(
+                "At least one permission is required.",
+                nameof(permissions));
+        }
+    }
+
+    public IReadOnlyList<string> Permissions { get; }
+}
+
+public sealed class AnyPermissionAuthorizationHandler
+    : AuthorizationHandler<AnyPermissionRequirement>
+{
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        AnyPermissionRequirement requirement)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(requirement);
+
+        if (requirement.Permissions.Any(
+                permission => context.User.HasClaim(
+                    LedgerFlowClaimTypes.Permission,
+                    permission)))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+}

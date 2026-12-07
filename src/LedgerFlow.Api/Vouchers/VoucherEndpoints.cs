@@ -25,10 +25,20 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        endpoints.MapPut("/api/v1/vouchers/{id:long}", ReplaceReceiptAsync)
+        endpoints.MapPost("/api/v1/payments", CreatePaymentAsync)
             .WithTags("Vouchers")
-            .RequireAuthorization(PermissionKeys.ReceiptCreate)
-            .WithName("ReplaceReceiptDraft")
+            .RequireAuthorization(PermissionKeys.PaymentCreate)
+            .WithName("CreatePaymentDraft")
+            .Produces<VoucherResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPut("/api/v1/vouchers/{id:long}", ReplaceVoucherAsync)
+            .WithTags("Vouchers")
+            .RequireAuthorization(PermissionPolicyNames.VoucherDraftMutation)
+            .WithName("ReplaceVoucherDraft")
             .Produces<VoucherResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -36,10 +46,10 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        endpoints.MapPost("/api/v1/vouchers/{id:long}/discard", DiscardReceiptAsync)
+        endpoints.MapPost("/api/v1/vouchers/{id:long}/discard", DiscardVoucherAsync)
             .WithTags("Vouchers")
-            .RequireAuthorization(PermissionKeys.ReceiptCreate)
-            .WithName("DiscardReceiptDraft")
+            .RequireAuthorization(PermissionPolicyNames.VoucherDraftMutation)
+            .WithName("DiscardVoucherDraft")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -47,10 +57,10 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        endpoints.MapPost("/api/v1/vouchers/{id:long}/post", PostReceiptAsync)
+        endpoints.MapPost("/api/v1/vouchers/{id:long}/post", PostVoucherAsync)
             .WithTags("Vouchers")
-            .RequireAuthorization(PermissionKeys.ReceiptPost)
-            .WithName("PostReceiptVoucher")
+            .RequireAuthorization(PermissionPolicyNames.VoucherPost)
+            .WithName("PostVoucher")
             .Produces<VoucherPostResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -58,10 +68,10 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        endpoints.MapPost("/api/v1/vouchers/{id:long}/reverse", ReverseReceiptAsync)
+        endpoints.MapPost("/api/v1/vouchers/{id:long}/reverse", ReverseVoucherAsync)
             .WithTags("Vouchers")
-            .RequireAuthorization(PermissionKeys.ReceiptPost)
-            .WithName("ReverseReceiptVoucher")
+            .RequireAuthorization(PermissionPolicyNames.VoucherPost)
+            .WithName("ReverseVoucher")
             .Produces<VoucherReversalResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -112,7 +122,49 @@ public static class VoucherEndpoints
         return WriteFailure(httpContext, result);
     }
 
-    private static async Task<IResult> ReplaceReceiptAsync(
+    private static async Task<IResult> CreatePaymentAsync(
+        CreatePaymentDraftRequest request,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        VoucherDraftService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        if (!TryPaymentMethod(request.PaymentMethod, out var paymentMethod))
+        {
+            return ValidationFailed(
+                httpContext,
+                [new VoucherIssue(VoucherIssueCodes.ValidationFailed, "PaymentMethod is invalid.")]);
+        }
+
+        var command = new CreatePaymentDraftCommand(
+            request.VoucherDate,
+            request.PostingDate,
+            request.CashBankAccountId,
+            request.PrimaryPartyId,
+            request.CounterpartyName,
+            request.ReferenceNo,
+            paymentMethod,
+            request.Description ?? string.Empty,
+            ToCommands(request.Lines));
+
+        var result = await service.CreatePaymentDraftAsync(actor, command, cancellationToken);
+        if (result.Status == VoucherOperationStatus.Success && result.Value is not null)
+        {
+            return Results.Json(ToResponse(result.Value), statusCode: StatusCodes.Status201Created);
+        }
+
+        return WriteFailure(httpContext, result);
+    }
+
+    private static async Task<IResult> ReplaceVoucherAsync(
         long id,
         ReplaceVoucherDraftRequest request,
         ClaimsPrincipal principal,
@@ -144,7 +196,7 @@ public static class VoucherEndpoints
                 [new VoucherIssue(VoucherIssueCodes.ValidationFailed, "PaymentMethod is invalid.")]);
         }
 
-        var command = new ReplaceReceiptDraftCommand(
+        var command = new ReplaceVoucherDraftCommand(
             request.VoucherDate,
             request.PostingDate,
             request.CashBankAccountId,
@@ -156,13 +208,13 @@ public static class VoucherEndpoints
             ToCommands(request.Lines),
             rowVersion);
 
-        var result = await service.ReplaceReceiptDraftAsync(actor, id, command, cancellationToken);
+        var result = await service.ReplaceVoucherDraftAsync(actor, id, command, cancellationToken);
         return result.Status == VoucherOperationStatus.Success && result.Value is not null
             ? Results.Ok(ToResponse(result.Value))
             : WriteFailure(httpContext, result);
     }
 
-    private static async Task<IResult> DiscardReceiptAsync(
+    private static async Task<IResult> DiscardVoucherAsync(
         long id,
         VoucherDraftDiscardRequest request,
         ClaimsPrincipal principal,
@@ -187,13 +239,13 @@ public static class VoucherEndpoints
                     "RowVersion must be a valid Base64 SQL Server rowversion token.")]);
         }
 
-        var result = await service.DiscardReceiptDraftAsync(actor, id, rowVersion, cancellationToken);
+        var result = await service.DiscardVoucherDraftAsync(actor, id, rowVersion, cancellationToken);
         return result.Status == VoucherOperationStatus.Success
             ? Results.NoContent()
             : WriteFailure(httpContext, result);
     }
 
-    private static async Task<IResult> PostReceiptAsync(
+    private static async Task<IResult> PostVoucherAsync(
         long id,
         PostVoucherRequest request,
         ClaimsPrincipal principal,
@@ -218,7 +270,7 @@ public static class VoucherEndpoints
                     "RowVersion must be a valid Base64 SQL Server rowversion token.")]);
         }
 
-        var result = await service.PostReceiptAsync(
+        var result = await service.PostVoucherAsync(
             actor,
             id,
             request.CommandId,
@@ -243,7 +295,7 @@ public static class VoucherEndpoints
         return WritePostFailure(httpContext, result);
     }
 
-    private static async Task<IResult> ReverseReceiptAsync(
+    private static async Task<IResult> ReverseVoucherAsync(
         long id,
         ReverseVoucherRequest request,
         ClaimsPrincipal principal,
@@ -268,10 +320,10 @@ public static class VoucherEndpoints
                     "RowVersion must be a valid Base64 SQL Server rowversion token.")]);
         }
 
-        var result = await service.ReverseReceiptAsync(
+        var result = await service.ReverseVoucherAsync(
             actor,
             id,
-            new ReverseReceiptVoucherCommand(
+            new ReverseVoucherCommand(
                 request.CommandId,
                 request.PostingDate,
                 request.Reason ?? string.Empty,
@@ -351,7 +403,7 @@ public static class VoucherEndpoints
             ? result.Issues[0].Code
             : VoucherIssueCodes.ValidationFailed;
         var detail = result.Issues.Count == 0
-            ? "The Receipt Voucher operation could not be completed."
+            ? "The Voucher operation could not be completed."
             : string.Join(" ", result.Issues.Select(issue => issue.Message));
 
         return result.Status switch
@@ -362,7 +414,7 @@ public static class VoucherEndpoints
                 context,
                 StatusCodes.Status400BadRequest,
                 code,
-                "Receipt Voucher validation failed",
+                "Voucher validation failed",
                 detail,
                 result.Issues),
             VoucherOperationStatus.ConcurrencyConflict => Problem(
@@ -376,7 +428,7 @@ public static class VoucherEndpoints
                 context,
                 StatusCodes.Status409Conflict,
                 code,
-                "Receipt Voucher state conflict",
+                "Voucher state conflict",
                 detail,
                 result.Issues),
             _ => throw new InvalidOperationException("Unknown Voucher operation result.")
@@ -391,7 +443,7 @@ public static class VoucherEndpoints
             ? result.Issues[0].Code
             : VoucherIssueCodes.ValidationFailed;
         var detail = result.Issues.Count == 0
-            ? "The Receipt posting operation could not be completed."
+            ? "The Voucher posting operation could not be completed."
             : string.Join(" ", result.Issues.Select(issue => issue.Message));
 
         return result.Status switch
@@ -402,7 +454,7 @@ public static class VoucherEndpoints
                 context,
                 StatusCodes.Status400BadRequest,
                 code,
-                "Receipt posting validation failed",
+                "Voucher posting validation failed",
                 detail,
                 result.Issues),
             VoucherOperationStatus.PeriodLocked => Problem(
@@ -423,7 +475,7 @@ public static class VoucherEndpoints
                 context,
                 StatusCodes.Status409Conflict,
                 code,
-                "Receipt posting conflict",
+                "Voucher posting conflict",
                 detail,
                 result.Issues),
             _ => throw new InvalidOperationException("Unknown Voucher posting result.")
@@ -438,7 +490,7 @@ public static class VoucherEndpoints
             ? result.Issues[0].Code
             : VoucherIssueCodes.ValidationFailed;
         var detail = result.Issues.Count == 0
-            ? "The Receipt reversal operation could not be completed."
+            ? "The Voucher reversal operation could not be completed."
             : string.Join(" ", result.Issues.Select(issue => issue.Message));
 
         return result.Status switch
@@ -449,7 +501,7 @@ public static class VoucherEndpoints
                 context,
                 StatusCodes.Status400BadRequest,
                 code,
-                "Receipt reversal validation failed",
+                "Voucher reversal validation failed",
                 detail,
                 result.Issues),
             VoucherOperationStatus.PeriodLocked => Problem(
@@ -470,11 +522,11 @@ public static class VoucherEndpoints
                 context,
                 StatusCodes.Status409Conflict,
                 code,
-                "Receipt reversal conflict",
+                "Voucher reversal conflict",
                 detail,
                 result.Issues),
             _ => throw new InvalidOperationException(
-                "Unknown Receipt reversal result.")
+                "Unknown Voucher reversal result.")
         };
     }
 
@@ -546,8 +598,8 @@ public static class VoucherEndpoints
             context,
             StatusCodes.Status404NotFound,
             VoucherIssueCodes.ResourceNotFound,
-            "Receipt Voucher not found",
-            "The Receipt Voucher is not available in the authenticated company.");
+            "Voucher not found",
+            "The Voucher is not available in the authenticated company.");
 
     private static IResult ValidationFailed(
         HttpContext context,

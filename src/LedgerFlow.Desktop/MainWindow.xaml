@@ -59,6 +59,9 @@
             <TabItem Header="Receipts">
                 <ContentControl x:Name="ReceiptsHost" />
             </TabItem>
+            <TabItem Header="Payments">
+                <ContentControl x:Name="PaymentsHost" />
+            </TabItem>
         </TabControl>
 
         <StackPanel Grid.Row="3"

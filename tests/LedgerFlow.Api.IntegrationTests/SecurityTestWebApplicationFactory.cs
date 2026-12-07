@@ -40,7 +40,7 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
 
         _users = new Dictionary<long, SecurityUser>
         {
-            [1] = User(1, 1, "accountant1", "Accountant 1", activeHash, true, null, PermissionKeys.JournalView, PermissionKeys.JournalCreate, PermissionKeys.JournalEditDraft, PermissionKeys.JournalPost, PermissionKeys.ReceiptCreate, PermissionKeys.ReceiptPost, "Reports.View", PermissionKeys.SettingsManage, PermissionKeys.AccountsView, PermissionKeys.AccountsCreate, PermissionKeys.AccountsEdit, PermissionKeys.PartiesView, PermissionKeys.PartiesCreate, PermissionKeys.PartiesEdit, PermissionKeys.PartiesDeactivate, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen),
+            [1] = User(1, 1, "accountant1", "Accountant 1", activeHash, true, null, PermissionKeys.JournalView, PermissionKeys.JournalCreate, PermissionKeys.JournalEditDraft, PermissionKeys.JournalPost, PermissionKeys.ReceiptCreate, PermissionKeys.ReceiptPost, PermissionKeys.PaymentCreate, PermissionKeys.PaymentPost, "Reports.View", PermissionKeys.SettingsManage, PermissionKeys.AccountsView, PermissionKeys.AccountsCreate, PermissionKeys.AccountsEdit, PermissionKeys.PartiesView, PermissionKeys.PartiesCreate, PermissionKeys.PartiesEdit, PermissionKeys.PartiesDeactivate, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen),
             [2] = User(2, 1, "disabled1", "Disabled User", secondaryHash, false, null, "Reports.View"),
             [3] = User(3, 1, "locked1", "Locked User", secondaryHash, true, DateTime.UtcNow.AddMinutes(30), "Reports.View"),
             [4] = User(4, 1, "lockme", "Lock Me", secondaryHash, true, null, "Reports.View"),

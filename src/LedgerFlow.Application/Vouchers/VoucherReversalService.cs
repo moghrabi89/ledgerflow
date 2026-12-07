@@ -4,7 +4,7 @@ using LedgerFlow.Domain.Vouchers;
 
 namespace LedgerFlow.Application.Vouchers;
 
-public sealed record ReverseReceiptVoucherCommand(
+public sealed record ReverseVoucherCommand(
     Guid CommandId,
     DateOnly PostingDate,
     string Reason,
@@ -46,6 +46,7 @@ public sealed record VoucherReverseStoreResult(
 public interface IVoucherReversalStore
 {
     Task<VoucherReverseStoreResult?> ResolveReverseCommandAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         Guid commandId,
@@ -54,7 +55,8 @@ public interface IVoucherReversalStore
         string reason,
         CancellationToken cancellationToken);
 
-    Task<VoucherReverseStoreResult> ReverseReceiptAsync(
+    Task<VoucherReverseStoreResult> ReverseAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         long userId,
@@ -74,20 +76,15 @@ public sealed class VoucherReversalService(
     IVoucherReversalStore reversalStore,
     FiscalPeriodService fiscalPeriodService)
 {
-    public async Task<VoucherResult<VoucherReversalOutcomeSnapshot>> ReverseReceiptAsync(
+    public async Task<VoucherResult<VoucherReversalOutcomeSnapshot>> ReverseVoucherAsync(
         VoucherActor actor,
         long voucherId,
-        ReverseReceiptVoucherCommand command,
+        ReverseVoucherCommand command,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(command.RowVersion);
-
-        if (!actor.Permissions.Contains(PermissionKeys.ReceiptPost))
-        {
-            return Forbidden();
-        }
 
         if (command.CommandId == Guid.Empty)
         {
@@ -109,7 +106,7 @@ public sealed class VoucherReversalService(
             return Invalid(
                 new VoucherIssue(
                     VoucherIssueCodes.ValidationFailed,
-                    "Receipt reversal reason is required."));
+                    "Voucher reversal reason is required."));
         }
 
         if (reason.Length > 500)
@@ -117,7 +114,7 @@ public sealed class VoucherReversalService(
             return Invalid(
                 new VoucherIssue(
                     VoucherIssueCodes.ValidationFailed,
-                    "Receipt reversal reason must not exceed 500 characters."));
+                    "Voucher reversal reason must not exceed 500 characters."));
         }
 
         if (command.PostingDate == default)
@@ -125,10 +122,26 @@ public sealed class VoucherReversalService(
             return Invalid(
                 new VoucherIssue(
                     VoucherIssueCodes.ValidationFailed,
-                    "Receipt reversal posting date is required."));
+                    "Voucher reversal posting date is required."));
+        }
+
+        var voucher = await voucherStore.GetAsync(
+            actor.CompanyId,
+            voucherId,
+            cancellationToken);
+        if (voucher is null)
+        {
+            return NotFound();
+        }
+
+        var behavior = ReversalBehavior(voucher.VoucherType);
+        if (!actor.Permissions.Contains(behavior.RequiredPermission))
+        {
+            return Forbidden();
         }
 
         var resolvedCommand = await reversalStore.ResolveReverseCommandAsync(
+            behavior.VoucherType,
             actor.CompanyId,
             voucherId,
             command.CommandId,
@@ -141,29 +154,12 @@ public sealed class VoucherReversalService(
             return MapStoreResult(resolvedCommand);
         }
 
-        var voucher = await voucherStore.GetAsync(
-            actor.CompanyId,
-            voucherId,
-            cancellationToken);
-        if (voucher is null)
-        {
-            return NotFound();
-        }
-
-        if (voucher.VoucherType != VoucherType.Receipt)
-        {
-            return Conflict(
-                new VoucherIssue(
-                    VoucherIssueCodes.VoucherTypeMismatch,
-                    "The Voucher is not a Receipt."));
-        }
-
         if (voucher.Status == VoucherStatus.Reversed)
         {
             return Conflict(
                 new VoucherIssue(
                     VoucherIssueCodes.VoucherAlreadyReversed,
-                    "The Receipt Voucher is already Reversed."));
+                    $"The {behavior.DisplayName} Voucher is already Reversed."));
         }
 
         if (voucher.Status != VoucherStatus.Posted)
@@ -171,7 +167,7 @@ public sealed class VoucherReversalService(
             return Conflict(
                 new VoucherIssue(
                     VoucherIssueCodes.VoucherNotPosted,
-                    "Only a Posted Receipt Voucher may be reversed."));
+                    $"Only a Posted {behavior.DisplayName} Voucher may be reversed."));
         }
 
         if (!voucher.RowVersion.SequenceEqual(command.RowVersion))
@@ -184,7 +180,7 @@ public sealed class VoucherReversalService(
             return Invalid(
                 new VoucherIssue(
                     VoucherIssueCodes.VoucherReversalSourceInvalid,
-                    "The Posted Receipt does not have a valid canonical Journal link."));
+                    $"The Posted {behavior.DisplayName} does not have a valid canonical Journal link."));
         }
 
         var period = await fiscalPeriodService.ResolvePostingPeriodAsync(
@@ -198,25 +194,26 @@ public sealed class VoucherReversalService(
                 FiscalPeriodOperationStatus.NotFound =>
                     Invalid(new VoucherIssue(
                         VoucherIssueCodes.PeriodNotFound,
-                        "Receipt reversal date does not belong to an accounting period.")),
+                        $"{behavior.DisplayName} reversal date does not belong to an accounting period.")),
                 FiscalPeriodOperationStatus.PeriodLocked =>
                     PeriodLocked(new VoucherIssue(
                         VoucherIssueCodes.PeriodLocked,
-                        "Receipt reversal posting period is locked.")),
+                        $"{behavior.DisplayName} reversal posting period is locked.")),
                 _ =>
                     Conflict(new VoucherIssue(
                         VoucherIssueCodes.PostingDateOutsidePeriod,
                         period.Errors.Count > 0
                             ? string.Join(" ", period.Errors)
-                            : "Receipt reversal date cannot resolve to one eligible fiscal period."))
+                            : $"{behavior.DisplayName} reversal date cannot resolve to one eligible fiscal period."))
             };
         }
 
         var resolvedPeriod = period.Value
             ?? throw new InvalidOperationException(
-                "Successful Receipt reversal period resolution did not return a period.");
+                $"Successful {behavior.DisplayName} reversal period resolution did not return a period.");
 
-        return MapStoreResult(await reversalStore.ReverseReceiptAsync(
+        return MapStoreResult(await reversalStore.ReverseAsync(
+            behavior.VoucherType,
             actor.CompanyId,
             voucherId,
             actor.UserId,
@@ -230,6 +227,20 @@ public sealed class VoucherReversalService(
             reason,
             cancellationToken));
     }
+
+    private static VoucherReversalBehavior ReversalBehavior(VoucherType voucherType) =>
+        voucherType switch
+        {
+            VoucherType.Receipt => new(
+                VoucherType.Receipt,
+                "Receipt",
+                PermissionKeys.ReceiptPost),
+            VoucherType.Payment => new(
+                VoucherType.Payment,
+                "Payment",
+                PermissionKeys.PaymentPost),
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
 
     private static VoucherResult<VoucherReversalOutcomeSnapshot> MapStoreResult(
         VoucherReverseStoreResult result) =>
@@ -262,7 +273,7 @@ public sealed class VoucherReversalService(
                     null,
                     result.Issues),
             _ => throw new InvalidOperationException(
-                "Unknown Receipt reversal store result.")
+                "Unknown Voucher reversal store result.")
         };
 
     private static string? NormalizeOptional(string? value)
@@ -300,4 +311,9 @@ public sealed class VoucherReversalService(
             [new VoucherIssue(
                 VoucherIssueCodes.ConcurrencyConflict,
                 "Voucher rowversion is stale.")]);
+
+    private sealed record VoucherReversalBehavior(
+        VoucherType VoucherType,
+        string DisplayName,
+        string RequiredPermission);
 }

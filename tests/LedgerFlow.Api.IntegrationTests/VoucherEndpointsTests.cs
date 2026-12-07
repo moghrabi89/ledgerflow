@@ -288,6 +288,223 @@ public sealed class VoucherEndpointsTests : IClassFixture<VoucherTestWebApplicat
     }
 
     [Fact]
+    public async Task PaymentDraftLifecyclePostingAndCommandRecoveryFollowContract()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+
+        using var createResponse = await client.PostAsJsonAsync(
+            "/api/v1/payments",
+            PaymentDraftRequest(125.000m),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content.ReadFromJsonAsync<VoucherResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment draft response was empty.");
+
+        Assert.Equal("Payment", created.VoucherType);
+        Assert.Equal("Draft", created.Status);
+        Assert.Null(created.VoucherNo);
+        Assert.Equal(125.000m, created.Amount);
+
+        using var receiptOnly = await AuthenticatedClientAsync(
+            "receipt-drafter",
+            "Secondary-2026!",
+            cancellationToken);
+        using var crossTypeUpdate = await receiptOnly.PutAsJsonAsync(
+            $"/api/v1/vouchers/{created.Id}",
+            new ReplaceVoucherDraftRequest(
+                created.VoucherDate,
+                created.PostingDate,
+                created.CashBankAccountId,
+                created.PrimaryPartyId,
+                created.CounterpartyName,
+                created.ReferenceNo,
+                created.PaymentMethod,
+                created.Description,
+                created.Lines.Select(line => new VoucherLineRequest(
+                    line.LineNo,
+                    line.AccountId,
+                    line.PartyId,
+                    line.Amount,
+                    line.Description,
+                    line.ReferenceNo)).ToArray(),
+                created.RowVersion),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, crossTypeUpdate.StatusCode);
+
+        var replacement = new ReplaceVoucherDraftRequest(
+            created.VoucherDate,
+            created.PostingDate,
+            created.CashBankAccountId,
+            created.PrimaryPartyId,
+            created.CounterpartyName,
+            "PAY-UPDATED",
+            "BankTransfer",
+            "Updated customer refund payment",
+            [
+                new VoucherLineRequest(
+                    1,
+                    120,
+                    500,
+                    150.000m,
+                    "Customer refund",
+                    null)
+            ],
+            created.RowVersion);
+
+        using var updateResponse = await client.PutAsJsonAsync(
+            $"/api/v1/vouchers/{created.Id}",
+            replacement,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        var updated = await updateResponse.Content.ReadFromJsonAsync<VoucherResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Updated Payment draft response was empty.");
+        Assert.Equal(150.000m, updated.Amount);
+        Assert.NotEqual(created.RowVersion, updated.RowVersion);
+
+        var commandId = Guid.Parse("dbf7d250-8d78-48b0-88d7-f1ee708c87b2");
+        var request = new PostVoucherRequest(commandId, updated.RowVersion);
+        using var firstResponse = await client.PostAsJsonAsync(
+            $"/api/v1/vouchers/{updated.Id}/post",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<VoucherPostResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment post response was empty.");
+
+        Assert.StartsWith("PV-2026-", first.VoucherNo, StringComparison.Ordinal);
+        Assert.Equal(first.VoucherNo, first.JournalNo);
+        Assert.Equal("Posted", first.Status);
+        Assert.Equal(150.000m, first.Amount);
+
+        using var retryResponse = await client.PostAsJsonAsync(
+            $"/api/v1/vouchers/{updated.Id}/post",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+        var retry = await retryResponse.Content.ReadFromJsonAsync<VoucherPostResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment retry response was empty.");
+        Assert.Equal(first, retry);
+
+        using var outcomeResponse = await client.GetAsync(
+            $"/api/v1/commands/{commandId}",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, outcomeResponse.StatusCode);
+        var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment command outcome was empty.");
+        Assert.Equal("PostPaymentVoucher", outcome.CommandType);
+        Assert.Equal("Voucher", outcome.TargetEntityType);
+        Assert.Equal(updated.Id, outcome.TargetEntityId);
+        Assert.Equal(first, outcome.Result.Deserialize<VoucherPostResponse>(WebJsonOptions));
+
+        using var discardCreateResponse = await client.PostAsJsonAsync(
+            "/api/v1/payments",
+            PaymentDraftRequest(25.000m),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, discardCreateResponse.StatusCode);
+        var discardDraft = await discardCreateResponse.Content.ReadFromJsonAsync<VoucherResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment discard draft response was empty.");
+
+        using var discardResponse = await client.PostAsJsonAsync(
+            $"/api/v1/vouchers/{discardDraft.Id}/discard",
+            new VoucherDraftDiscardRequest(discardDraft.RowVersion),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, discardResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task PaymentReversalIsIdempotentRecoverableAndUsesPaymentCommandType()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var accountant = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+
+        using var createResponse = await accountant.PostAsJsonAsync(
+            "/api/v1/payments",
+            PaymentDraftRequest(225.000m),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var draft = await createResponse.Content.ReadFromJsonAsync<VoucherResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment draft response was empty.");
+
+        using var postResponse = await accountant.PostAsJsonAsync(
+            $"/api/v1/vouchers/{draft.Id}/post",
+            new PostVoucherRequest(Guid.NewGuid(), draft.RowVersion),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, postResponse.StatusCode);
+        var posted = await postResponse.Content.ReadFromJsonAsync<VoucherPostResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment post response was empty.");
+
+        var commandId = Guid.Parse("1e0988a4-6d6f-45ab-9361-3188a6235444");
+        var request = new ReverseVoucherRequest(
+            commandId,
+            new DateOnly(2026, 12, 7),
+            "Supplier payment correction",
+            posted.RowVersion);
+
+        using var firstResponse = await accountant.PostAsJsonAsync(
+            $"/api/v1/vouchers/{draft.Id}/reverse",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<VoucherReversalResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment reversal response was empty.");
+
+        Assert.Equal("Reversed", first.Status);
+        Assert.Equal(posted.VoucherNo, first.VoucherNo);
+        Assert.Equal(posted.JournalEntryId, first.OriginalJournalEntryId);
+        Assert.StartsWith("RX-2026-", first.ReversalJournalNo, StringComparison.Ordinal);
+        Assert.Equal(225.000m, first.TotalDebit);
+        Assert.Equal(225.000m, first.TotalCredit);
+
+        using var retryResponse = await accountant.PostAsJsonAsync(
+            $"/api/v1/vouchers/{draft.Id}/reverse",
+            request,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+        var retry = await retryResponse.Content.ReadFromJsonAsync<VoucherReversalResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment reversal retry response was empty.");
+        Assert.Equal(first, retry);
+
+        using var outcomeResponse = await accountant.GetAsync(
+            $"/api/v1/commands/{commandId}",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, outcomeResponse.StatusCode);
+        var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Payment reversal command outcome was empty.");
+        Assert.Equal("ReversePaymentVoucher", outcome.CommandType);
+        Assert.Equal("Voucher", outcome.TargetEntityType);
+        Assert.Equal(draft.Id, outcome.TargetEntityId);
+        Assert.Equal(first, outcome.Result.Deserialize<VoucherReversalResponse>(WebJsonOptions));
+
+        using var mismatchResponse = await accountant.PostAsJsonAsync(
+            $"/api/v1/vouchers/{draft.Id}/reverse",
+            request with { Reason = "Different payment reversal material" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, mismatchResponse.StatusCode);
+        Assert.Contains(
+            "COMMAND_ID_REUSE_MISMATCH",
+            await mismatchResponse.Content.ReadAsStringAsync(cancellationToken),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ReceiptPermissionsAndBatchBoundaryAreEnforced()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -342,7 +559,8 @@ public sealed class VoucherEndpointsTests : IClassFixture<VoucherTestWebApplicat
         Assert.True(paths.TryGetProperty("/api/v1/vouchers/{id}/reverse", out var reverse));
         Assert.True(reverse.TryGetProperty("post", out _));
 
-        Assert.False(paths.TryGetProperty("/api/v1/payments", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/payments", out var payments));
+        Assert.True(payments.TryGetProperty("post", out _));
     }
 
     private static async Task<VoucherResponse> CreateDraftAsync(
@@ -397,6 +615,26 @@ public sealed class VoucherEndpointsTests : IClassFixture<VoucherTestWebApplicat
                     500,
                     amount,
                     "Settlement against customer balance",
+                    null)
+            ]);
+
+    private static CreatePaymentDraftRequest PaymentDraftRequest(decimal amount) =>
+        new(
+            new DateOnly(2026, 12, 7),
+            new DateOnly(2026, 12, 7),
+            110,
+            null,
+            "Customer refund",
+            "PAY-88421",
+            "BankTransfer",
+            "Customer refund payment",
+            [
+                new VoucherLineRequest(
+                    1,
+                    120,
+                    500,
+                    amount,
+                    "Customer refund",
                     null)
             ]);
 }

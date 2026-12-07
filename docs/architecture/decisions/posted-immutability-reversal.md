@@ -31,4 +31,4 @@ The original Posted Journal remains the immutable historical fact. The correctin
 
 ## Verification
 
-Application, API and SQL Server integration tests verify required reason, eligible-period enforcement, exact opposite lines, original rowversion immutability, one reversal per original, `RX-*` allocation, audit attribution, CommandExecution recovery and rejection of different command material.
+Application, API, WPF ViewModel and SQL Server integration tests verify required reason, eligible-period enforcement, exact opposite lines, original rowversion immutability, one reversal per original, `RX-*` allocation, audit attribution, CommandExecution recovery and rejection of different command material. Voucher-linked reversal is shared by Receipt and Payment while requiring the matching source Journal type and type-specific command identity.

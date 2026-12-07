@@ -232,6 +232,453 @@ public sealed class VoucherDraftStoreTests
     }
 
     [Fact]
+    public async Task PaymentPostingCreatesCanonicalSupplierAndDirectExpenseJournals()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowPaymentPost_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var store = new EfVoucherDraftStore(connectionString);
+
+            var supplierDraft = Required(await store.CreateDraftAsync(
+                seed.CompanyId,
+                seed.UserId,
+                Guid.NewGuid(),
+                OccurredAt(),
+                SupplierPaymentMutation(seed, 750.000m),
+                cancellationToken));
+            var supplierCommandId =
+                Guid.Parse("8cf4dc5e-2b0f-40e4-b7fd-8746aa12351d");
+            var supplierPosted = Required(await store.PostPaymentAsync(
+                seed.CompanyId,
+                supplierDraft.Id,
+                seed.UserId,
+                supplierCommandId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(5),
+                supplierDraft.RowVersion,
+                cancellationToken));
+
+            var supplierRetry = Required(await store.PostPaymentAsync(
+                seed.CompanyId,
+                supplierDraft.Id,
+                seed.UserId,
+                supplierCommandId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(6),
+                supplierDraft.RowVersion,
+                cancellationToken));
+            Assert.Equal(supplierPosted.VoucherNo, supplierRetry.VoucherNo);
+            Assert.Equal(supplierPosted.JournalEntryId, supplierRetry.JournalEntryId);
+
+            var supplierMismatch = await store.PostPaymentAsync(
+                seed.CompanyId,
+                supplierDraft.Id,
+                seed.UserId,
+                supplierCommandId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(7),
+                supplierPosted.RowVersion,
+                cancellationToken);
+            Assert.Equal(VoucherPostStoreStatus.CommandConflict, supplierMismatch.Status);
+            Assert.Contains(
+                supplierMismatch.Issues,
+                issue => issue.Code == VoucherIssueCodes.CommandIdReuseMismatch);
+
+            var expenseDraft = Required(await store.CreateDraftAsync(
+                seed.CompanyId,
+                seed.UserId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(8),
+                DirectExpensePaymentMutation(seed, 125.375m),
+                cancellationToken));
+            var expensePosted = Required(await store.PostPaymentAsync(
+                seed.CompanyId,
+                expenseDraft.Id,
+                seed.UserId,
+                Guid.Parse("e98e590d-7416-405e-b916-a4ae79558a43"),
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(9),
+                expenseDraft.RowVersion,
+                cancellationToken));
+
+            Assert.Equal("PV-2026-000001", supplierPosted.VoucherNo);
+            Assert.Equal(supplierPosted.VoucherNo, supplierPosted.JournalNo);
+            Assert.Equal("PV-2026-000002", expensePosted.VoucherNo);
+            Assert.Equal(expensePosted.VoucherNo, expensePosted.JournalNo);
+
+            await using var verification = CreateContext(connectionString);
+            var paymentJournals = await verification.JournalEntries
+                .AsNoTracking()
+                .Where(item =>
+                    item.CompanyId == seed.CompanyId &&
+                    item.JournalType == (byte)JournalType.Payment)
+                .OrderBy(item => item.Id)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, paymentJournals.Length);
+            Assert.All(
+                paymentJournals,
+                journal => Assert.Equal((byte)JournalStatus.Posted, journal.Status));
+
+            var supplierLines = await verification.JournalEntryLines
+                .AsNoTracking()
+                .Where(line =>
+                    line.CompanyId == seed.CompanyId &&
+                    line.JournalEntryId == supplierPosted.JournalEntryId)
+                .OrderBy(line => line.LineNo)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, supplierLines.Length);
+
+            var supplierApLine = Assert.Single(
+                supplierLines,
+                line => line.AccountId == seed.ApAccountId);
+            Assert.Equal(750.000m, supplierApLine.Debit);
+            Assert.Equal(0m, supplierApLine.Credit);
+            Assert.Equal(seed.SupplierPartyId, supplierApLine.PartyId);
+            Assert.NotNull(supplierApLine.SourceVoucherLineId);
+
+            var supplierCashLine = Assert.Single(
+                supplierLines,
+                line => line.AccountId == seed.CashAccountId);
+            Assert.Equal(0m, supplierCashLine.Debit);
+            Assert.Equal(750.000m, supplierCashLine.Credit);
+            Assert.Null(supplierCashLine.PartyId);
+            Assert.Null(supplierCashLine.SourceVoucherLineId);
+            Assert.Equal(0m, supplierLines.Sum(line => line.Debit - line.Credit));
+
+            var supplierStatementLines = await (
+                from line in verification.JournalEntryLines.AsNoTracking()
+                join journal in verification.JournalEntries.AsNoTracking()
+                    on new { line.CompanyId, Id = line.JournalEntryId }
+                    equals new { journal.CompanyId, journal.Id }
+                where
+                    line.CompanyId == seed.CompanyId &&
+                    journal.Status == (byte)JournalStatus.Posted &&
+                    line.PartyId == seed.SupplierPartyId
+                orderby journal.PostingDate, journal.Id, line.LineNo
+                select new
+                {
+                    journal.JournalNo,
+                    line.AccountId,
+                    line.Debit,
+                    line.Credit
+                })
+                .ToArrayAsync(cancellationToken);
+            var supplierStatementLine = Assert.Single(supplierStatementLines);
+            Assert.Equal(supplierPosted.VoucherNo, supplierStatementLine.JournalNo);
+            Assert.Equal(seed.ApAccountId, supplierStatementLine.AccountId);
+            Assert.Equal(750.000m, supplierStatementLine.Debit);
+            Assert.Equal(0m, supplierStatementLine.Credit);
+
+            Assert.Equal(
+                0m,
+                await PostedControlToPartyReconciliationDifferenceAsync(
+                    verification,
+                    seed.CompanyId,
+                    seed.ApAccountId,
+                    cancellationToken));
+
+            var expenseLines = await verification.JournalEntryLines
+                .AsNoTracking()
+                .Where(line =>
+                    line.CompanyId == seed.CompanyId &&
+                    line.JournalEntryId == expensePosted.JournalEntryId)
+                .OrderBy(line => line.LineNo)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, expenseLines.Length);
+
+            var expenseLine = Assert.Single(
+                expenseLines,
+                line => line.AccountId == seed.ExpenseAccountId);
+            Assert.Equal(125.375m, expenseLine.Debit);
+            Assert.Equal(0m, expenseLine.Credit);
+            Assert.Null(expenseLine.PartyId);
+            Assert.NotNull(expenseLine.SourceVoucherLineId);
+
+            var expenseCashLine = Assert.Single(
+                expenseLines,
+                line => line.AccountId == seed.CashAccountId);
+            Assert.Equal(0m, expenseCashLine.Debit);
+            Assert.Equal(125.375m, expenseCashLine.Credit);
+            Assert.Null(expenseCashLine.PartyId);
+            Assert.Null(expenseCashLine.SourceVoucherLineId);
+            Assert.Equal(0m, expenseLines.Sum(line => line.Debit - line.Credit));
+
+            Assert.Equal(
+                750.000m,
+                await PostedAccountPartyBalanceAsync(
+                    verification,
+                    seed.CompanyId,
+                    seed.ApAccountId,
+                    seed.SupplierPartyId,
+                    cancellationToken));
+            Assert.Equal(
+                125.375m,
+                await PostedAccountBalanceAsync(
+                    verification,
+                    seed.CompanyId,
+                    seed.ExpenseAccountId,
+                    cancellationToken));
+            Assert.Equal(
+                0m,
+                await PostedTrialBalanceDifferenceAsync(
+                    verification,
+                    seed.CompanyId,
+                    cancellationToken));
+
+            var sequence = await verification.DocumentSequences
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.FiscalYearId == seed.FiscalYearId &&
+                        item.DocumentType == (byte)FinancialDocumentType.PaymentVoucher,
+                    cancellationToken);
+            Assert.Equal("PV-2026-", sequence.Prefix);
+            Assert.Equal(3, sequence.NextValue);
+
+            var supplierCommand = await verification.CommandExecutions
+                .AsNoTracking()
+                .SingleAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.CommandId == supplierCommandId,
+                    cancellationToken);
+            Assert.Equal(
+                FinancialCommandTypes.PostPaymentVoucher,
+                supplierCommand.CommandType);
+            Assert.Equal(FinancialCommandStates.Succeeded, supplierCommand.Status);
+
+            Assert.Equal(
+                2,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EventType == "PAYMENT_POSTED",
+                    cancellationToken));
+
+            var postedVouchers = await verification.Vouchers
+                .AsNoTracking()
+                .Where(item =>
+                    item.CompanyId == seed.CompanyId &&
+                    item.VoucherType == "P" &&
+                    item.Status == (byte)VoucherStatus.Posted)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, postedVouchers.Length);
+            Assert.All(postedVouchers, voucher => Assert.NotNull(voucher.JournalEntryId));
+            Assert.Equal(
+                postedVouchers.Length,
+                postedVouchers.Select(voucher => voucher.JournalEntryId).Distinct().Count());
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task PaymentReversalRestoresSupplierAndCashEffectsAndIsIdempotent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowPaymentReverse_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var store = new EfVoucherDraftStore(connectionString);
+            var draft = Required(await store.CreateDraftAsync(
+                seed.CompanyId,
+                seed.UserId,
+                Guid.NewGuid(),
+                OccurredAt(),
+                SupplierPaymentMutation(seed, 750.000m),
+                cancellationToken));
+            var posted = Required(await store.PostPaymentAsync(
+                seed.CompanyId,
+                draft.Id,
+                seed.UserId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(2),
+                draft.RowVersion,
+                cancellationToken));
+
+            await using (var before = CreateContext(connectionString))
+            {
+                Assert.Equal(
+                    750.000m,
+                    await PostedAccountPartyBalanceAsync(
+                        before,
+                        seed.CompanyId,
+                        seed.ApAccountId,
+                        seed.SupplierPartyId,
+                        cancellationToken));
+                Assert.Equal(
+                    -750.000m,
+                    await PostedAccountBalanceAsync(
+                        before,
+                        seed.CompanyId,
+                        seed.CashAccountId,
+                        cancellationToken));
+            }
+
+            var commandId = Guid.Parse("45455dd4-7e77-47d0-bd28-9020b7c55c5d");
+            var first = Required(await store.ReverseAsync(
+                VoucherType.Payment,
+                seed.CompanyId,
+                draft.Id,
+                seed.UserId,
+                commandId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(3),
+                posted.RowVersion,
+                new DateOnly(2026, 12, 7),
+                seed.FiscalYearId,
+                seed.PeriodId,
+                "Supplier payment correction",
+                cancellationToken));
+            var retry = Required(await store.ReverseAsync(
+                VoucherType.Payment,
+                seed.CompanyId,
+                draft.Id,
+                seed.UserId,
+                commandId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(4),
+                posted.RowVersion,
+                new DateOnly(2026, 12, 7),
+                seed.FiscalYearId,
+                seed.PeriodId,
+                "Supplier payment correction",
+                cancellationToken));
+
+            Assert.Equal(first.VoucherId, retry.VoucherId);
+            Assert.Equal(first.ReversalJournalEntryId, retry.ReversalJournalEntryId);
+            Assert.Equal(first.ReversalJournalNo, retry.ReversalJournalNo);
+            Assert.StartsWith("RX-2026-", first.ReversalJournalNo, StringComparison.Ordinal);
+
+            var mismatch = await store.ReverseAsync(
+                VoucherType.Payment,
+                seed.CompanyId,
+                draft.Id,
+                seed.UserId,
+                commandId,
+                Guid.NewGuid(),
+                OccurredAt().AddMinutes(5),
+                posted.RowVersion,
+                new DateOnly(2026, 12, 7),
+                seed.FiscalYearId,
+                seed.PeriodId,
+                "Different payment correction",
+                cancellationToken);
+            Assert.Equal(VoucherReverseStoreStatus.CommandConflict, mismatch.Status);
+            Assert.Contains(
+                mismatch.Issues,
+                issue => issue.Code == VoucherIssueCodes.CommandIdReuseMismatch);
+
+            await using var verification = CreateContext(connectionString);
+            var voucher = await verification.Vouchers
+                .AsNoTracking()
+                .SingleAsync(item => item.Id == draft.Id, cancellationToken);
+            Assert.Equal((byte)VoucherStatus.Reversed, voucher.Status);
+            Assert.Equal(posted.VoucherNo, voucher.VoucherNo);
+            Assert.Equal(posted.JournalEntryId, voucher.JournalEntryId);
+
+            var original = await verification.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(item => item.Id == posted.JournalEntryId, cancellationToken);
+            Assert.Equal((byte)JournalType.Payment, original.JournalType);
+            Assert.Equal((byte)JournalStatus.Posted, original.Status);
+
+            var reversal = await verification.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(item => item.Id == first.ReversalJournalEntryId, cancellationToken);
+            Assert.Equal((byte)JournalType.Reversal, reversal.JournalType);
+            Assert.Equal((byte)JournalStatus.Posted, reversal.Status);
+            Assert.Equal(posted.JournalEntryId, reversal.ReversalOfJournalEntryId);
+
+            Assert.Equal(
+                0m,
+                await PostedAccountPartyBalanceAsync(
+                    verification,
+                    seed.CompanyId,
+                    seed.ApAccountId,
+                    seed.SupplierPartyId,
+                    cancellationToken));
+            Assert.Equal(
+                0m,
+                await PostedAccountBalanceAsync(
+                    verification,
+                    seed.CompanyId,
+                    seed.CashAccountId,
+                    cancellationToken));
+
+            var supplierStatementAfterReversal = await (
+                from line in verification.JournalEntryLines.AsNoTracking()
+                join journal in verification.JournalEntries.AsNoTracking()
+                    on new { line.CompanyId, Id = line.JournalEntryId }
+                    equals new { journal.CompanyId, journal.Id }
+                where
+                    line.CompanyId == seed.CompanyId &&
+                    journal.Status == (byte)JournalStatus.Posted &&
+                    line.PartyId == seed.SupplierPartyId
+                orderby journal.PostingDate, journal.Id, line.LineNo
+                select line.Debit - line.Credit)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, supplierStatementAfterReversal.Length);
+            Assert.Equal(0m, supplierStatementAfterReversal.Sum());
+
+            Assert.Equal(
+                0m,
+                await PostedControlToPartyReconciliationDifferenceAsync(
+                    verification,
+                    seed.CompanyId,
+                    seed.ApAccountId,
+                    cancellationToken));
+            Assert.Equal(
+                0m,
+                await PostedTrialBalanceDifferenceAsync(
+                    verification,
+                    seed.CompanyId,
+                    cancellationToken));
+
+            var command = await verification.CommandExecutions
+                .AsNoTracking()
+                .SingleAsync(
+                    item => item.CompanyId == seed.CompanyId && item.CommandId == commandId,
+                    cancellationToken);
+            Assert.Equal(FinancialCommandTypes.ReversePaymentVoucher, command.CommandType);
+            Assert.Equal(FinancialCommandStates.Succeeded, command.Status);
+
+            Assert.Equal(
+                1,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EntityId == draft.Id &&
+                        item.EventType == "PAYMENT_REVERSED",
+                    cancellationToken));
+            Assert.Equal(
+                1,
+                await verification.AuditEvents.CountAsync(
+                    item =>
+                        item.CompanyId == seed.CompanyId &&
+                        item.EventType == "JOURNAL_REVERSED",
+                    cancellationToken));
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
     public async Task ReceiptPostingCommandIsIdempotentAndRejectsDifferentMaterial()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -786,7 +1233,8 @@ public sealed class VoucherDraftStoreTests
                 directJournalReverse.Issues,
                 issue => issue.Code == JournalIssueCodes.VoucherLinkedJournalRequiresVoucherReversal);
 
-            var reversed = Required(await store.ReverseReceiptAsync(
+            var reversed = Required(await store.ReverseAsync(
+                    VoucherType.Receipt,
                 seed.CompanyId,
                 draft.Id,
                 seed.UserId,
@@ -968,7 +1416,8 @@ public sealed class VoucherDraftStoreTests
                 cancellationToken));
             var commandId = Guid.Parse("a1bd6885-a346-48ee-b157-9f746e37cead");
 
-            var first = Required(await store.ReverseReceiptAsync(
+            var first = Required(await store.ReverseAsync(
+                    VoucherType.Receipt,
                 seed.CompanyId,
                 firstDraft.Id,
                 seed.UserId,
@@ -981,7 +1430,8 @@ public sealed class VoucherDraftStoreTests
                 seed.PeriodId,
                 "Correction",
                 cancellationToken));
-            var retry = Required(await store.ReverseReceiptAsync(
+            var retry = Required(await store.ReverseAsync(
+                    VoucherType.Receipt,
                 seed.CompanyId,
                 firstDraft.Id,
                 seed.UserId,
@@ -1000,7 +1450,8 @@ public sealed class VoucherDraftStoreTests
             Assert.Equal(first.ReversalJournalNo, retry.ReversalJournalNo);
             Assert.Equal(first.RowVersion, retry.RowVersion);
 
-            var mismatch = await store.ReverseReceiptAsync(
+            var mismatch = await store.ReverseAsync(
+                    VoucherType.Receipt,
                 seed.CompanyId,
                 firstDraft.Id,
                 seed.UserId,
@@ -1037,7 +1488,8 @@ public sealed class VoucherDraftStoreTests
                 await locking.SaveChangesAsync(cancellationToken);
             }
 
-            var locked = await store.ReverseReceiptAsync(
+            var locked = await store.ReverseAsync(
+                    VoucherType.Receipt,
                 seed.CompanyId,
                 secondDraft.Id,
                 seed.UserId,
@@ -1103,7 +1555,8 @@ public sealed class VoucherDraftStoreTests
                     FinancialTransactionCheckpoint.BeforeCommit));
 
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => faultStore.ReverseReceiptAsync(
+                () => faultStore.ReverseAsync(
+                    VoucherType.Receipt,
                     seed.CompanyId,
                     draft.Id,
                     seed.UserId,
@@ -1178,7 +1631,8 @@ public sealed class VoucherDraftStoreTests
                     FinancialTransactionCheckpoint.AfterCommitBeforeResponse));
 
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => faultStore.ReverseReceiptAsync(
+                () => faultStore.ReverseAsync(
+                    VoucherType.Receipt,
                     seed.CompanyId,
                     draft.Id,
                     seed.UserId,
@@ -1197,7 +1651,8 @@ public sealed class VoucherDraftStoreTests
                 StringComparison.Ordinal);
 
             var recovered = Required(await new EfVoucherDraftStore(recoveryConnectionString)
-                .ReverseReceiptAsync(
+                .ReverseAsync(
+                    VoucherType.Receipt,
                     seed.CompanyId,
                     draft.Id,
                     seed.UserId,
@@ -1334,6 +1789,54 @@ public sealed class VoucherDraftStoreTests
                     null)
             ]);
 
+    private static VoucherDraftMutation SupplierPaymentMutation(
+        Seed seed,
+        decimal amount) =>
+        new(
+            VoucherType.Payment,
+            new DateOnly(2026, 12, 7),
+            new DateOnly(2026, 12, 7),
+            seed.CashAccountId,
+            seed.SupplierPartyId,
+            "Supplier A",
+            "PAY-SUPPLIER",
+            PaymentMethod.BankTransfer,
+            "Supplier settlement",
+            amount,
+            [
+                new VoucherLineMutation(
+                    1,
+                    seed.ApAccountId,
+                    seed.SupplierPartyId,
+                    amount,
+                    "Supplier settlement",
+                    null)
+            ]);
+
+    private static VoucherDraftMutation DirectExpensePaymentMutation(
+        Seed seed,
+        decimal amount) =>
+        new(
+            VoucherType.Payment,
+            new DateOnly(2026, 12, 7),
+            new DateOnly(2026, 12, 7),
+            seed.CashAccountId,
+            null,
+            "Office expense",
+            "PAY-EXPENSE",
+            PaymentMethod.BankTransfer,
+            "Direct office expense",
+            amount,
+            [
+                new VoucherLineMutation(
+                    1,
+                    seed.ExpenseAccountId,
+                    null,
+                    amount,
+                    "Office expense",
+                    null)
+            ]);
+
     private static async Task<Seed> SeedAsync(
         string connectionString,
         CancellationToken cancellationToken)
@@ -1444,7 +1947,43 @@ public sealed class VoucherDraftStoreTests
             CreatedByUserId = user.Id,
             CreatedAtUtc = DateTime.UtcNow
         };
-        context.Accounts.AddRange(cash, ar, otherIncome);
+        var ap = new Account
+        {
+            CompanyId = company.Id,
+            Code = "2100",
+            NameEn = "Accounts Payable",
+            AccountClass = (byte)AccountClass.Liability,
+            NormalBalance = "C",
+            IsPostingAccount = true,
+            IsActive = true,
+            RequiresParty = true,
+            PartyRoleRequirement = (byte)PartyRoleRequirement.SupplierOrBoth,
+            IsCashAccount = false,
+            IsBankAccount = false,
+            IsControlAccount = true,
+            ControlAccountType = (byte)ControlAccountType.AccountsPayable,
+            CreatedByUserId = user.Id,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        var expense = new Account
+        {
+            CompanyId = company.Id,
+            Code = "5100",
+            NameEn = "Office Expense",
+            AccountClass = (byte)AccountClass.Expense,
+            NormalBalance = "D",
+            IsPostingAccount = true,
+            IsActive = true,
+            RequiresParty = false,
+            PartyRoleRequirement = (byte)PartyRoleRequirement.None,
+            IsCashAccount = false,
+            IsBankAccount = false,
+            IsControlAccount = false,
+            ControlAccountType = (byte)ControlAccountType.None,
+            CreatedByUserId = user.Id,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        context.Accounts.AddRange(cash, ar, otherIncome, ap, expense);
         await context.SaveChangesAsync(cancellationToken);
 
         var customer = new Party
@@ -1458,7 +1997,18 @@ public sealed class VoucherDraftStoreTests
             CreatedByUserId = user.Id,
             CreatedAtUtc = DateTime.UtcNow
         };
-        context.Parties.Add(customer);
+        var supplier = new Party
+        {
+            CompanyId = company.Id,
+            PartyCode = "S0001",
+            PartyType = 2,
+            NameEn = "Supplier A",
+            DefaultPayableAccountId = ap.Id,
+            IsActive = true,
+            CreatedByUserId = user.Id,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        context.Parties.AddRange(customer, supplier);
         await context.SaveChangesAsync(cancellationToken);
 
         return new Seed(
@@ -1469,7 +2019,10 @@ public sealed class VoucherDraftStoreTests
             cash.Id,
             ar.Id,
             otherIncome.Id,
-            customer.Id);
+            customer.Id,
+            ap.Id,
+            expense.Id,
+            supplier.Id);
     }
 
     private static async Task<decimal> PostedAccountBalanceAsync(
@@ -1507,6 +2060,33 @@ public sealed class VoucherDraftStoreTests
                 line.PartyId == partyId
             select line.Debit - line.Credit)
             .SumAsync(cancellationToken);
+
+    private static async Task<decimal> PostedControlToPartyReconciliationDifferenceAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        long controlAccountId,
+        CancellationToken cancellationToken)
+    {
+        var controlBalance = await PostedAccountBalanceAsync(
+            context,
+            companyId,
+            controlAccountId,
+            cancellationToken);
+        var partySubledgerBalance = await (
+            from line in context.JournalEntryLines.AsNoTracking()
+            join journal in context.JournalEntries.AsNoTracking()
+                on new { line.CompanyId, Id = line.JournalEntryId }
+                equals new { journal.CompanyId, journal.Id }
+            where
+                line.CompanyId == companyId &&
+                journal.Status == (byte)JournalStatus.Posted &&
+                line.AccountId == controlAccountId &&
+                line.PartyId != null
+            select line.Debit - line.Credit)
+            .SumAsync(cancellationToken);
+
+        return controlBalance - partySubledgerBalance;
+    }
 
     private static async Task<decimal> PostedTrialBalanceDifferenceAsync(
         LedgerFlowDbContext context,
@@ -1638,5 +2218,8 @@ public sealed class VoucherDraftStoreTests
         long CashAccountId,
         long ArAccountId,
         long OtherIncomeAccountId,
-        long CustomerPartyId);
+        long CustomerPartyId,
+        long ApAccountId,
+        long ExpenseAccountId,
+        long SupplierPartyId);
 }

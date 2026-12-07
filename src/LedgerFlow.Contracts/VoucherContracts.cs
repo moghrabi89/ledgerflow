@@ -19,6 +19,17 @@ public sealed record CreateReceiptDraftRequest(
     string Description,
     IReadOnlyList<VoucherLineRequest> Lines);
 
+public sealed record CreatePaymentDraftRequest(
+    DateOnly VoucherDate,
+    DateOnly PostingDate,
+    long CashBankAccountId,
+    long? PrimaryPartyId,
+    string? CounterpartyName,
+    string? ReferenceNo,
+    string PaymentMethod,
+    string Description,
+    IReadOnlyList<VoucherLineRequest> Lines);
+
 public sealed record ReplaceVoucherDraftRequest(
     DateOnly VoucherDate,
     DateOnly PostingDate,
