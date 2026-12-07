@@ -22,6 +22,7 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
 
         var query = context.Parties
             .AsNoTracking()
+            .TagWith("LedgerFlow.Parties.SearchParties")
             .Where(party => party.CompanyId == companyId);
 
         if (criteria.PartyType is { } partyType)

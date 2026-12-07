@@ -8,12 +8,21 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LedgerFlow.Api.IntegrationTests;
 
 public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebApplicationFactory>
 {
+    private static readonly string[] ExpectedAnonymousRoutes =
+    [
+        "api/v1/auth/login",
+        "health/live",
+        "health/ready",
+        "openapi/{documentName}.json"
+    ];
+
     private readonly SecurityTestWebApplicationFactory _factory;
 
     public SecurityFoundationTests(SecurityTestWebApplicationFactory factory)
@@ -203,6 +212,108 @@ public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebAppli
     }
 
     [Fact]
+    public async Task LoginBurstIsRateLimitedWithoutDisclosingSubmittedCredentials()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new SecurityTestWebApplicationFactory
+        {
+            LoginRateLimitPermitLimit = 5,
+            LoginRateLimitWindowSeconds = 60
+        };
+        using var client = factory.CreateClient();
+        const string submittedCredential = "Rate-Limit-Secret-2026!";
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var response = await client.PostAsJsonAsync(
+                "/api/v1/auth/login",
+                new LoginRequest($"unknown-{attempt}", submittedCredential, "RATE-LIMIT-TEST"),
+                cancellationToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        using var limited = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest("unknown-over-limit", submittedCredential, "RATE-LIMIT-TEST"),
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        var body = await limited.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("AUTH_RATE_LIMITED", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(submittedCredential, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown-over-limit", body, StringComparison.Ordinal);
+        Assert.True(limited.Headers.RetryAfter is not null);
+    }
+
+    [Fact]
+    public async Task InvalidBearerCredentialReturnsGenericProblemWithoutEchoingTheCredential()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+        const string sensitiveCredential = "Very-Sensitive-Bearer-Credential";
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", sensitiveCredential);
+
+        using var response = await client.GetAsync("/api/v1/system/version", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.DoesNotContain(sensitiveCredential, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("SHA256", body, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("AUTHENTICATION_REQUIRED", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnonymousSurfaceIsExplicitAndLimited()
+    {
+        var actual = _factory.Services
+            .GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(endpoint => NormalizeRoute(endpoint.RoutePattern.RawText))
+            .Where(route => route.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(ExpectedAnonymousRoutes, actual);
+    }
+
+    [Fact]
+    public void MutatingApiEndpointsRequireAnExplicitAuthorizationPolicy()
+    {
+        var endpoints = _factory.Services
+            .GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => NormalizeRoute(endpoint.RoutePattern.RawText)
+                .StartsWith("api/v1/", StringComparison.Ordinal))
+            .ToArray();
+
+        foreach (var endpoint in endpoints)
+        {
+            var route = NormalizeRoute(endpoint.RoutePattern.RawText);
+            var methods = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
+
+            if (!methods.Any(IsMutationMethod) ||
+                route is "api/v1/auth/login" or "api/v1/auth/logout")
+            {
+                continue;
+            }
+
+            var hasExplicitPolicy = endpoint.Metadata
+                .OfType<IAuthorizeData>()
+                .Any(authorize => !string.IsNullOrWhiteSpace(authorize.Policy));
+
+            Assert.True(
+                hasExplicitPolicy,
+                $"Mutating endpoint '{string.Join(",", methods)} {route}' must declare an explicit authorization policy.");
+        }
+    }
+
+    [Fact]
     public async Task AuthenticatedUnknownRouteStillReturnsProblemDetails404()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -241,4 +352,10 @@ public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebAppli
         var claims = permissions.Select(permission => new Claim(LedgerFlowClaimTypes.Permission, permission));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "integration-test"));
     }
+
+    private static string NormalizeRoute(string? rawText) =>
+        (rawText ?? string.Empty).TrimStart('/');
+
+    private static bool IsMutationMethod(string method) =>
+        method is "POST" or "PUT" or "PATCH" or "DELETE";
 }

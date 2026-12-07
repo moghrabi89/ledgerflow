@@ -7,6 +7,9 @@ namespace LedgerFlow.Desktop.Services;
 
 public sealed class ServerHealthClient
 {
+    private static readonly string DesktopVersion =
+        typeof(ServerHealthClient).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
     private readonly HttpClient _httpClient;
 
     public ServerHealthClient(HttpClient httpClient)
@@ -33,7 +36,7 @@ public sealed class ServerHealthClient
                 return Unreachable("The server version response was empty.");
             }
 
-            var compatibility = ServerCompatibility.Evaluate(1, version);
+            var compatibility = ServerCompatibility.Evaluate(1, DesktopVersion, version);
             if (!compatibility.IsCompatible)
             {
                 return new ServerProbeResult(true, compatibility, compatibility.Message);

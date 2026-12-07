@@ -21,6 +21,7 @@ public sealed class EfAccountStore(string? connectionString) : IAccountStore
 
         var query = context.Accounts
             .AsNoTracking()
+            .TagWith("LedgerFlow.Accounting.SearchAccounts")
             .Where(account => account.CompanyId == companyId);
 
         if (criteria.ActiveOnly)

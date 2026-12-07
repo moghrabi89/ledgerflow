@@ -103,7 +103,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
         {
             return await SendPostAsync(voucherId, request, cancellationToken);
         }
-        catch (HttpRequestException initialFailure) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception initialFailure) when (FinancialCommandTransportFailure.IsAmbiguous(initialFailure, cancellationToken))
         {
             return await RecoverPostOutcomeAsync(
                 voucherId,
@@ -128,7 +128,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
     private async Task<VoucherPostResponse> RecoverPostOutcomeAsync(
         long voucherId,
         PostVoucherRequest request,
-        HttpRequestException initialFailure,
+        Exception initialFailure,
         CancellationToken cancellationToken)
     {
         HttpResponseMessage outcomeResponse;
@@ -138,7 +138,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
                 $"/api/v1/commands/{request.CommandId}",
                 cancellationToken);
         }
-        catch (HttpRequestException recoveryFailure) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception recoveryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(recoveryFailure, cancellationToken))
         {
             throw new PaymentOutcomeUnknownException(
                 request.CommandId,
@@ -154,7 +154,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
                 {
                     return await SendPostAsync(voucherId, request, cancellationToken);
                 }
-                catch (HttpRequestException retryFailure) when (!cancellationToken.IsCancellationRequested)
+                catch (Exception retryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(retryFailure, cancellationToken))
                 {
                     throw new PaymentOutcomeUnknownException(
                         request.CommandId,
@@ -205,7 +205,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
         {
             return await SendReverseAsync(voucherId, request, cancellationToken);
         }
-        catch (HttpRequestException initialFailure) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception initialFailure) when (FinancialCommandTransportFailure.IsAmbiguous(initialFailure, cancellationToken))
         {
             return await RecoverReverseOutcomeAsync(
                 voucherId,
@@ -230,7 +230,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
     private async Task<VoucherReversalResponse> RecoverReverseOutcomeAsync(
         long voucherId,
         ReverseVoucherRequest request,
-        HttpRequestException initialFailure,
+        Exception initialFailure,
         CancellationToken cancellationToken)
     {
         HttpResponseMessage outcomeResponse;
@@ -240,7 +240,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
                 $"/api/v1/commands/{request.CommandId}",
                 cancellationToken);
         }
-        catch (HttpRequestException recoveryFailure) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception recoveryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(recoveryFailure, cancellationToken))
         {
             throw new PaymentOutcomeUnknownException(
                 request.CommandId,
@@ -256,7 +256,7 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
                 {
                     return await SendReverseAsync(voucherId, request, cancellationToken);
                 }
-                catch (HttpRequestException retryFailure) when (!cancellationToken.IsCancellationRequested)
+                catch (Exception retryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(retryFailure, cancellationToken))
                 {
                     throw new PaymentOutcomeUnknownException(
                         request.CommandId,

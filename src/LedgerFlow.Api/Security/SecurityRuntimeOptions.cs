@@ -3,7 +3,9 @@ namespace LedgerFlow.Api.Security;
 public sealed record SecurityRuntimeOptions(
     TimeSpan SessionLifetime,
     int MaxFailedAccessAttempts,
-    TimeSpan LockoutDuration)
+    TimeSpan LockoutDuration,
+    int LoginRateLimitPermitLimit,
+    TimeSpan LoginRateLimitWindow)
 {
     public static SecurityRuntimeOptions FromConfiguration(IConfiguration configuration)
     {
@@ -21,10 +23,20 @@ public sealed record SecurityRuntimeOptions(
             configuration.GetValue("Security:LockoutMinutes", 15),
             1,
             1440);
+        var loginRateLimitPermitLimit = Math.Clamp(
+            configuration.GetValue("Security:LoginRateLimitPermitLimit", 30),
+            5,
+            600);
+        var loginRateLimitWindowSeconds = Math.Clamp(
+            configuration.GetValue("Security:LoginRateLimitWindowSeconds", 60),
+            10,
+            600);
 
         return new SecurityRuntimeOptions(
             TimeSpan.FromMinutes(sessionMinutes),
             maxFailedAttempts,
-            TimeSpan.FromMinutes(lockoutMinutes));
+            TimeSpan.FromMinutes(lockoutMinutes),
+            loginRateLimitPermitLimit,
+            TimeSpan.FromSeconds(loginRateLimitWindowSeconds));
     }
 }

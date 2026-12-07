@@ -50,6 +50,65 @@ public sealed class JournalsApiClientTests
     }
 
     [Fact]
+    public async Task TimeoutRecoversSucceededOutcomeWithoutSecondPosting()
+    {
+        var commandId = Guid.Parse("3cebc0db-921b-4b26-8cd8-7d8996e0064e");
+        var request = new PostJournalRequest(commandId, Convert.ToBase64String(BitConverter.GetBytes(7L)));
+        var expected = PostedResponse();
+        var handler = new ScriptedHandler((message, call, cancellationToken) =>
+        {
+            if (call == 1)
+            {
+                Assert.Equal(HttpMethod.Post, message.Method);
+                throw new TaskCanceledException("Simulated HTTP timeout after dispatch.");
+            }
+
+            Assert.Equal(HttpMethod.Get, message.Method);
+            Assert.Equal($"/api/v1/commands/{commandId}", message.RequestUri?.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new FinancialCommandOutcomeResponse(
+                    commandId,
+                    "PostManualJournal",
+                    "Succeeded",
+                    "JournalEntry",
+                    expected.JournalEntryId,
+                    JsonSerializer.SerializeToElement(expected, WebJsonOptions),
+                    expected.PostedAtUtc))
+            });
+        });
+        using var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://ledgerflow.test") };
+        var client = new JournalsApiClient(httpClient);
+
+        var actual = await client.PostAsync(1001, request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task CallerCancellationDoesNotStartOutcomeRecovery()
+    {
+        var commandId = Guid.Parse("894c127f-67d7-487c-8393-02d1908d508f");
+        var request = new PostJournalRequest(commandId, Convert.ToBase64String(BitConverter.GetBytes(7L)));
+        using var cancellation = new CancellationTokenSource();
+        var handler = new ScriptedHandler((message, call, cancellationToken) =>
+        {
+            Assert.Equal(1, call);
+            Assert.Equal(HttpMethod.Post, message.Method);
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellationToken);
+        });
+        using var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://ledgerflow.test") };
+        var client = new JournalsApiClient(httpClient);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.PostAsync(1001, request, cancellation.Token));
+
+        Assert.Equal(1, handler.CallCount);
+    }
+
+    [Fact]
     public async Task MissingOutcomeResubmitsExactSameCommandMaterialOnce()
     {
         var commandId = Guid.Parse("b5480f44-ee58-4469-bc00-b9985910bf2c");

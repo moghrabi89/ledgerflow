@@ -58,6 +58,53 @@ public sealed class PaymentsApiClientTests
     }
 
     [Fact]
+    public async Task TimeoutRecoversSucceededPaymentOutcomeWithoutSecondPosting()
+    {
+        var commandId = Guid.Parse("7db5b22a-03cb-4610-a0ea-c5dc9ad5fcbc");
+        var request = new PostVoucherRequest(
+            commandId,
+            Convert.ToBase64String(BitConverter.GetBytes(7L)));
+        var expected = PostedResponse();
+        var handler = new ScriptedHandler((message, call, cancellationToken) =>
+        {
+            if (call == 1)
+            {
+                Assert.Equal(HttpMethod.Post, message.Method);
+                Assert.Equal("/api/v1/vouchers/901/post", message.RequestUri?.AbsolutePath);
+                throw new TaskCanceledException("Simulated Payment posting timeout after dispatch.");
+            }
+
+            Assert.Equal(HttpMethod.Get, message.Method);
+            Assert.Equal($"/api/v1/commands/{commandId}", message.RequestUri?.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new FinancialCommandOutcomeResponse(
+                    commandId,
+                    "PostPaymentVoucher",
+                    "Succeeded",
+                    "Voucher",
+                    expected.VoucherId,
+                    JsonSerializer.SerializeToElement(expected, WebJsonOptions),
+                    expected.PostedAtUtc))
+            });
+        });
+
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://ledgerflow.test")
+        };
+        var client = new PaymentsApiClient(httpClient);
+
+        var actual = await client.PostAsync(
+            901,
+            request,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
     public async Task MissingPaymentOutcomeResubmitsExactSameCommandMaterialOnce()
     {
         var commandId = Guid.Parse("06963380-78f3-49f1-8f82-ff384dc20e20");
@@ -167,6 +214,56 @@ public sealed class PaymentsApiClientTests
                 Assert.Equal(HttpMethod.Post, message.Method);
                 Assert.Equal("/api/v1/vouchers/901/reverse", message.RequestUri?.AbsolutePath);
                 throw new HttpRequestException("Simulated reversal response loss.");
+            }
+
+            Assert.Equal(HttpMethod.Get, message.Method);
+            Assert.Equal($"/api/v1/commands/{commandId}", message.RequestUri?.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new FinancialCommandOutcomeResponse(
+                    commandId,
+                    "ReversePaymentVoucher",
+                    "Succeeded",
+                    "Voucher",
+                    expected.VoucherId,
+                    JsonSerializer.SerializeToElement(expected, WebJsonOptions),
+                    expected.ReversedAtUtc))
+            });
+        });
+
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://ledgerflow.test")
+        };
+        var client = new PaymentsApiClient(httpClient);
+
+        var actual = await client.ReverseAsync(
+            901,
+            request,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task TimeoutRecoversSucceededPaymentReversalWithoutSecondReversal()
+    {
+        var commandId = Guid.Parse("fb12933f-b39a-4500-ae6c-51cc399f4454");
+        var request = new ReverseVoucherRequest(
+            commandId,
+            new DateOnly(2026, 12, 7),
+            "Correction",
+            Convert.ToBase64String(BitConverter.GetBytes(10L)));
+        var expected = ReversedResponse();
+
+        var handler = new ScriptedHandler((message, call, cancellationToken) =>
+        {
+            if (call == 1)
+            {
+                Assert.Equal(HttpMethod.Post, message.Method);
+                Assert.Equal("/api/v1/vouchers/901/reverse", message.RequestUri?.AbsolutePath);
+                throw new TaskCanceledException("Simulated Payment reversal timeout after dispatch.");
             }
 
             Assert.Equal(HttpMethod.Get, message.Method);
