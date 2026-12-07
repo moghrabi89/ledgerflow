@@ -19,3 +19,8 @@ Release acceptance evidence:
 
 - [Accounting acceptance matrix](accounting-acceptance-matrix.json)
 - [Accounting acceptance validation](accounting-acceptance-validation.md)
+
+User acceptance readiness:
+
+- [User acceptance evidence matrix](user-acceptance-matrix.json)
+- [User acceptance protocol](user-acceptance-protocol.md)

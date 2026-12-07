@@ -156,7 +156,7 @@
                     <TextBlock Grid.Row="2"
                                Grid.Column="3"
                                VerticalAlignment="Center"
-                               Text="Customer" />
+                               Text="Supplier" />
                     <ComboBox Grid.Row="2"
                               Grid.Column="4"
                               ItemsSource="{Binding SupplierParties}"
@@ -164,7 +164,7 @@
                               DisplayMemberPath="DisplayName"
                               SelectedValue="{Binding PrimaryPartyId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               IsTextSearchEnabled="True"
-                              AutomationProperties.Name="Payment Primary Customer" />
+                              AutomationProperties.Name="Payment Primary Supplier" />
 
                     <TextBlock Grid.Row="2"
                                Grid.Column="6"
