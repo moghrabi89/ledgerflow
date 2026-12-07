@@ -1,3 +1,5 @@
+using System.Net.Http;
+
 namespace LedgerFlow.Desktop.Services;
 
 internal static class FinancialCommandTransportFailure
