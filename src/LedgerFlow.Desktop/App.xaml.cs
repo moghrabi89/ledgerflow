@@ -36,6 +36,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<PartiesViewModel>();
         builder.Services.AddSingleton<IFiscalPeriodsApiClient, FiscalPeriodsApiClient>();
         builder.Services.AddSingleton<FiscalPeriodsViewModel>();
+        builder.Services.AddSingleton<IAuditViewerApiClient, AuditViewerApiClient>();
+        builder.Services.AddSingleton<AuditViewerViewModel>();
         builder.Services.AddSingleton<IJournalsApiClient, JournalsApiClient>();
         builder.Services.AddSingleton<JournalWorkspaceViewModel>();
         builder.Services.AddSingleton<IReceiptsApiClient, ReceiptsApiClient>();

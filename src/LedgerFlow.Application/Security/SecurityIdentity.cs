@@ -5,6 +5,7 @@ public static class PermissionKeys
     public const string SettingsManage = "Settings.Manage";
     public const string UsersManage = "Users.Manage";
     public const string RolesManage = "Roles.Manage";
+    public const string AuditView = "Audit.View";
     public const string AccountsView = "Accounts.View";
     public const string AccountsCreate = "Accounts.Create";
     public const string AccountsEdit = "Accounts.Edit";
@@ -33,6 +34,7 @@ public static class PermissionKeys
         SettingsManage,
         UsersManage,
         RolesManage,
+        AuditView,
         AccountsView,
         AccountsCreate,
         AccountsEdit,

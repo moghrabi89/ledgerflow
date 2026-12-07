@@ -157,6 +157,75 @@ public sealed class FiscalPeriodEndpointsTests : IClassFixture<FiscalPeriodTestW
     }
 
     [Fact]
+    public async Task PeriodAdministrationEnforcesAuthenticationPermissionAndCompanyScope()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var companyTwo = await AuthenticatedClientAsync(
+            "period-admin2",
+            "Company2-Period-2026!",
+            cancellationToken);
+
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        using var create = await companyTwo.PostAsJsonAsync(
+            "/api/v1/fiscal-years",
+            new CreateFiscalYearRequest(
+                $"C2{suffix}",
+                new DateOnly(2050, 1, 1),
+                new DateOnly(2050, 12, 31),
+                false),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+
+        var year = await create.Content.ReadFromJsonAsync<FiscalYearResponse>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Company-two fiscal-year response was empty.");
+
+        using var generate = await companyTwo.PostAsync(
+            $"/api/v1/fiscal-years/{year.Id}/periods",
+            null,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, generate.StatusCode);
+
+        var periods = await generate.Content.ReadFromJsonAsync<AccountingPeriodResponse[]>(
+            cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Company-two period response was empty.");
+        var period = periods[0];
+
+        using var anonymous = _factory.CreateClient();
+        using var anonymousLock = await anonymous.PostAsJsonAsync(
+            $"/api/v1/periods/{period.Id}/lock",
+            new PeriodStateChangeRequest(period.RowVersion, "Anonymous attempt"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousLock.StatusCode);
+
+        using var limited = await AuthenticatedClientAsync(
+            "limited1",
+            "Secondary-2026!",
+            cancellationToken);
+        using var forbiddenLock = await limited.PostAsJsonAsync(
+            $"/api/v1/periods/{period.Id}/lock",
+            new PeriodStateChangeRequest(period.RowVersion, "No permission"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenLock.StatusCode);
+
+        using var companyOne = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+        using var crossCompanyLock = await companyOne.PostAsJsonAsync(
+            $"/api/v1/periods/{period.Id}/lock",
+            new PeriodStateChangeRequest(period.RowVersion, "Cross-company attempt"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, crossCompanyLock.StatusCode);
+
+        using var validLock = await companyTwo.PostAsJsonAsync(
+            $"/api/v1/periods/{period.Id}/lock",
+            new PeriodStateChangeRequest(period.RowVersion, "Company two month close"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, validLock.StatusCode);
+    }
+
+    [Fact]
     public async Task OpenApiMatchesDocumentedFiscalPeriodSurface()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

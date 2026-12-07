@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
+using LedgerFlow.Api.Audit;
 using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
@@ -13,6 +14,7 @@ using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Vouchers;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
+using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -25,6 +27,7 @@ using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
+using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -72,6 +75,9 @@ builder.Services.AddSingleton<IUserIdentityStore>(_ =>
 builder.Services.AddSingleton<ISecurityAdministrationStore>(_ =>
     new EfSecurityAdministrationStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<SecurityAdministrationService>();
+builder.Services.AddSingleton<IAuditQueryStore>(_ =>
+    new EfAuditQueryStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<AuditViewerService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -127,6 +133,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.RolesManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.RolesManage)))
+    .AddPolicy(
+        PermissionKeys.AuditView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.AuditView)))
     .AddPolicy(
         PermissionPolicyNames.UserRoleAdministration,
         policy =>
@@ -251,6 +260,7 @@ app.MapGet("/api/v1/system/version", () =>
 
 app.MapAuthenticationEndpoints();
 app.MapSecurityAdministrationEndpoints();
+app.MapAuditViewerEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

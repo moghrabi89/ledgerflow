@@ -57,7 +57,9 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
             [9] = User(9, 1, "report-printer", "Report Printer", secondaryHash, true, null, PermissionKeys.ReportsPrint),
             [10] = User(10, 1, "report-exporter", "Report Exporter", secondaryHash, true, null, PermissionKeys.ReportsExport),
             [11] = User(11, 1, "security-admin", "Security Admin", passwordHasher.HashPassword("Admin-Security-2026!"), true, null, PermissionKeys.UsersManage, PermissionKeys.RolesManage),
-            [12] = User(12, 1, "users-admin", "Users Admin", passwordHasher.HashPassword("Users-Security-2026!"), true, null, PermissionKeys.UsersManage)
+            [12] = User(12, 1, "users-admin", "Users Admin", passwordHasher.HashPassword("Users-Security-2026!"), true, null, PermissionKeys.UsersManage),
+            [13] = User(13, 1, "auditor1", "Auditor 1", passwordHasher.HashPassword("Audit-Security-2026!"), true, null, PermissionKeys.AuditView),
+            [14] = User(14, 2, "period-admin2", "Period Admin 2", passwordHasher.HashPassword("Company2-Period-2026!"), true, null, PermissionKeys.SettingsManage, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen, PermissionKeys.AuditView)
         };
     }
 
