@@ -9,4 +9,3 @@ Controlled operational references:
 - [Migration rehearsal and rollback recovery](migration-rehearsal.md)
 - [Controlled maintenance mode](maintenance-mode.md)
 - [HTTPS deployment](https-deployment.md)
-
