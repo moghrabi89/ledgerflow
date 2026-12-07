@@ -3,6 +3,8 @@ namespace LedgerFlow.Application.Security;
 public static class PermissionKeys
 {
     public const string SettingsManage = "Settings.Manage";
+    public const string UsersManage = "Users.Manage";
+    public const string RolesManage = "Roles.Manage";
     public const string AccountsView = "Accounts.View";
     public const string AccountsCreate = "Accounts.Create";
     public const string AccountsEdit = "Accounts.Edit";
@@ -25,6 +27,35 @@ public static class PermissionKeys
     public const string PaymentCreate = "Payment.Create";
     public const string PaymentPost = "Payment.Post";
     public const string PaymentPrint = "Payment.Print";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        SettingsManage,
+        UsersManage,
+        RolesManage,
+        AccountsView,
+        AccountsCreate,
+        AccountsEdit,
+        PartiesView,
+        PartiesCreate,
+        PartiesEdit,
+        PartiesDeactivate,
+        PeriodsLock,
+        PeriodsReopen,
+        JournalView,
+        JournalCreate,
+        JournalEditDraft,
+        JournalPost,
+        ReportsView,
+        ReportsPrint,
+        ReportsExport,
+        ReceiptCreate,
+        ReceiptPost,
+        ReceiptPrint,
+        PaymentCreate,
+        PaymentPost,
+        PaymentPrint
+    ];
 }
 
 public sealed record SecurityUser(

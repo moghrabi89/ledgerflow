@@ -38,6 +38,7 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
 
 public static class PermissionPolicyNames
 {
+    public const string UserRoleAdministration = "Users.Manage+Roles.Manage";
     public const string VoucherDraftMutation = "Voucher.DraftMutation";
     public const string VoucherPost = "Voucher.Post";
     public const string VoucherOutput = "Voucher.Output";
