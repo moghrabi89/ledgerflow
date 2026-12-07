@@ -62,9 +62,13 @@ The API reads the SQL Server connection from standard configuration key Connecti
 
 The runtime SQL principal is expected to be a member of the least-privilege ledgerflow_app database role established by the persistence foundation. Migration/setup credentials are separate and are not used by normal API requests.
 
-## Initial user provisioning
+## User and role administration
 
-The security foundation intentionally does not expose user/role administration endpoints. Initial-user provisioning and ongoing user administration must use a controlled administrative workflow that creates hashes through the same supported password-hashing abstraction. Direct reversible password storage or hand-built password hashing is prohibited.
+User, role and permission administration is exposed only through the authenticated, company-scoped administration API. User mutation requires `Users.Manage`; role/permission mutation requires `Roles.Manage`; assigning roles to a user requires both permissions.
+
+Create/reset operations produce password hashes through the same supported PasswordHasher abstraction used by authentication. Plain passwords and password hashes are excluded from response contracts and audit payloads.
+
+Ordinary administration blocks self-deactivation and self-role reassignment, rejects cross-company role references, protects system-role permission assignments, and uses SQL Server rowversion for mutable user/role state.
 
 ## Verification evidence
 

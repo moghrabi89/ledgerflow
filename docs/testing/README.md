@@ -9,3 +9,4 @@ Current output evidence:
 - [Accounting output template validation](accounting-output-template-validation.md)
 - [Printer and PDF delivery validation](output-delivery-validation.md)
 - [Reprint audit validation](reprint-audit-validation.md)
+- [Security administration validation](security-administration-validation.md)

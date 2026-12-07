@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using LedgerFlow.Api.Accounting;
+using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
@@ -11,6 +12,7 @@ using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Vouchers;
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -22,6 +24,7 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
 using LedgerFlow.Infrastructure.Accounting;
+using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -66,6 +69,9 @@ builder.Services.AddSingleton<IPasswordHashService, AspNetPasswordHashService>()
 builder.Services.AddSingleton<OpaqueSessionStore>();
 builder.Services.AddSingleton<IUserIdentityStore>(_ =>
     new EfSecurityIdentityStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<ISecurityAdministrationStore>(_ =>
+    new EfSecurityAdministrationStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<SecurityAdministrationService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -115,6 +121,19 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.SettingsManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SettingsManage)))
+    .AddPolicy(
+        PermissionKeys.UsersManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.UsersManage)))
+    .AddPolicy(
+        PermissionKeys.RolesManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.RolesManage)))
+    .AddPolicy(
+        PermissionPolicyNames.UserRoleAdministration,
+        policy =>
+        {
+            policy.AddRequirements(new PermissionRequirement(PermissionKeys.UsersManage));
+            policy.AddRequirements(new PermissionRequirement(PermissionKeys.RolesManage));
+        })
     .AddPolicy(
         PermissionKeys.AccountsView,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.AccountsView)))
@@ -231,6 +250,7 @@ app.MapGet("/api/v1/system/version", () =>
     .ProducesProblem(StatusCodes.Status401Unauthorized);
 
 app.MapAuthenticationEndpoints();
+app.MapSecurityAdministrationEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

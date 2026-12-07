@@ -1,4 +1,5 @@
 using LedgerFlow.Api.Security;
+using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -13,9 +14,12 @@ public class SecurityTestWebApplicationFactory : WebApplicationFactory<Program>
     {
         var passwordHasher = new AspNetPasswordHashService();
         Store = new TestSecurityIdentityStore(passwordHasher);
+        AdministrationStore = new TestSecurityAdministrationStore();
     }
 
     public TestSecurityIdentityStore Store { get; }
+
+    public TestSecurityAdministrationStore AdministrationStore { get; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -23,6 +27,8 @@ public class SecurityTestWebApplicationFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IUserIdentityStore>();
             services.AddSingleton<IUserIdentityStore>(Store);
+            services.RemoveAll<ISecurityAdministrationStore>();
+            services.AddSingleton<ISecurityAdministrationStore>(AdministrationStore);
         });
     }
 }
@@ -49,7 +55,9 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
             [7] = User(7, 2, "shared", "Shared Two", secondaryHash, true, null, "Reports.View"),
             [8] = User(8, 1, "receipt-drafter", "Receipt Drafter", secondaryHash, true, null, PermissionKeys.ReceiptCreate),
             [9] = User(9, 1, "report-printer", "Report Printer", secondaryHash, true, null, PermissionKeys.ReportsPrint),
-            [10] = User(10, 1, "report-exporter", "Report Exporter", secondaryHash, true, null, PermissionKeys.ReportsExport)
+            [10] = User(10, 1, "report-exporter", "Report Exporter", secondaryHash, true, null, PermissionKeys.ReportsExport),
+            [11] = User(11, 1, "security-admin", "Security Admin", passwordHasher.HashPassword("Admin-Security-2026!"), true, null, PermissionKeys.UsersManage, PermissionKeys.RolesManage),
+            [12] = User(12, 1, "users-admin", "Users Admin", passwordHasher.HashPassword("Users-Security-2026!"), true, null, PermissionKeys.UsersManage)
         };
     }
 
@@ -195,4 +203,150 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
             0,
             lockoutEndUtc,
             permissions);
+}
+
+
+public sealed class TestSecurityAdministrationStore : ISecurityAdministrationStore
+{
+    private static readonly byte[] Version = BitConverter.GetBytes(1L);
+
+    public Task<IReadOnlyList<AdministrationUserSnapshot>> ListUsersAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<AdministrationUserSnapshot> users =
+        [
+            User(11, companyId, "security-admin", "Security Admin"),
+            User(12, companyId, "users-admin", "Users Admin")
+        ];
+        return Task.FromResult(users);
+    }
+
+    public Task<IReadOnlyList<AdministrationRoleSnapshot>> ListRolesAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<AdministrationRoleSnapshot> roles =
+        [
+            new(30, companyId, "Operations", false, [PermissionKeys.ReportsView], Version.ToArray())
+        ];
+        return Task.FromResult(roles);
+    }
+
+    public Task<SecurityAdministrationUserStoreResult> CreateUserAsync(
+        SecurityAdministrationActor actor,
+        string username,
+        string displayName,
+        string passwordHash,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(new SecurityAdministrationUserStoreResult(
+            SecurityAdministrationStoreStatus.Succeeded,
+            User(20, actor.CompanyId, username, displayName)));
+    }
+
+    public Task<SecurityAdministrationUserStoreResult> SetUserStateAsync(
+        SecurityAdministrationActor actor,
+        long userId,
+        bool isActive,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (userId == actor.UserId && !isActive)
+        {
+            return Task.FromResult(new SecurityAdministrationUserStoreResult(
+                SecurityAdministrationStoreStatus.SelfModificationBlocked,
+                null));
+        }
+
+        return Task.FromResult(new SecurityAdministrationUserStoreResult(
+            SecurityAdministrationStoreStatus.Succeeded,
+            User(userId, actor.CompanyId, "managed-user", "Managed User") with { IsActive = isActive }));
+    }
+
+    public Task<SecurityAdministrationUserStoreResult> ResetUserPasswordAsync(
+        SecurityAdministrationActor actor,
+        long userId,
+        string passwordHash,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(new SecurityAdministrationUserStoreResult(
+            SecurityAdministrationStoreStatus.Succeeded,
+            User(userId, actor.CompanyId, "managed-user", "Managed User")));
+    }
+
+    public Task<SecurityAdministrationUserStoreResult> ReplaceUserRolesAsync(
+        SecurityAdministrationActor actor,
+        long userId,
+        IReadOnlyList<long> roleIds,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (userId == actor.UserId)
+        {
+            return Task.FromResult(new SecurityAdministrationUserStoreResult(
+                SecurityAdministrationStoreStatus.SelfModificationBlocked,
+                null));
+        }
+
+        return Task.FromResult(new SecurityAdministrationUserStoreResult(
+            SecurityAdministrationStoreStatus.Succeeded,
+            User(userId, actor.CompanyId, "managed-user", "Managed User") with { RoleIds = roleIds }));
+    }
+
+    public Task<SecurityAdministrationRoleStoreResult> CreateRoleAsync(
+        SecurityAdministrationActor actor,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(new SecurityAdministrationRoleStoreResult(
+            SecurityAdministrationStoreStatus.Succeeded,
+            new AdministrationRoleSnapshot(30, actor.CompanyId, name, false, [], Version.ToArray())));
+    }
+
+    public Task<SecurityAdministrationRoleStoreResult> ReplaceRolePermissionsAsync(
+        SecurityAdministrationActor actor,
+        long roleId,
+        IReadOnlyList<string> permissionKeys,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(new SecurityAdministrationRoleStoreResult(
+            SecurityAdministrationStoreStatus.Succeeded,
+            new AdministrationRoleSnapshot(
+                roleId,
+                actor.CompanyId,
+                "Operations",
+                false,
+                permissionKeys,
+                BitConverter.GetBytes(2L))));
+    }
+
+    private static AdministrationUserSnapshot User(
+        long id,
+        long companyId,
+        string username,
+        string displayName) =>
+        new(
+            id,
+            companyId,
+            username,
+            displayName,
+            true,
+            null,
+            [],
+            Version.ToArray());
 }
