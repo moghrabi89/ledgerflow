@@ -1,3 +1,4 @@
+using System.Globalization;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Operations;
@@ -22,8 +23,26 @@ public class SecurityTestWebApplicationFactory : WebApplicationFactory<Program>
 
     public TestSecurityAdministrationStore AdministrationStore { get; }
 
+    public int? LoginRateLimitPermitLimit { get; init; }
+
+    public int? LoginRateLimitWindowSeconds { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (LoginRateLimitPermitLimit is { } permitLimit)
+        {
+            builder.UseSetting(
+                "Security:LoginRateLimitPermitLimit",
+                permitLimit.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (LoginRateLimitWindowSeconds is { } windowSeconds)
+        {
+            builder.UseSetting(
+                "Security:LoginRateLimitWindowSeconds",
+                windowSeconds.ToString(CultureInfo.InvariantCulture));
+        }
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IUserIdentityStore>();

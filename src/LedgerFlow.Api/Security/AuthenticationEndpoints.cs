@@ -15,6 +15,7 @@ public static class AuthenticationEndpoints
 
         group.MapPost("/login", LoginAsync)
             .AllowAnonymous()
+            .RequireRateLimiting(SecurityRateLimitPolicies.Login)
             .WithName("Login")
             .Produces<LoginResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)

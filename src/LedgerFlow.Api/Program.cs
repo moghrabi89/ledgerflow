@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Threading.RateLimiting;
 using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.Audit;
@@ -43,6 +45,7 @@ using LedgerFlow.Infrastructure.Vouchers;
 using LedgerFlow.Reporting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -71,6 +74,42 @@ var ledgerFlowConnectionString = builder.Configuration.GetConnectionString("Ledg
 
 builder.Services.AddSingleton(securityOptions);
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers["Retry-After"] =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+                    .ToString(CultureInfo.InvariantCulture);
+        }
+
+        await Results.Problem(
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Too many authentication attempts",
+                detail: "Authentication attempts are temporarily limited. Retry later.",
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = "AUTH_RATE_LIMITED",
+                    ["traceId"] = context.HttpContext.TraceIdentifier
+                })
+            .ExecuteAsync(context.HttpContext);
+    };
+
+    options.AddPolicy(
+        SecurityRateLimitPolicies.Login,
+        httpContext => RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = securityOptions.LoginRateLimitPermitLimit,
+                Window = securityOptions.LoginRateLimitWindow,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 builder.Services.AddSingleton<IPasswordHashService, AspNetPasswordHashService>();
 builder.Services.AddSingleton<OpaqueSessionStore>();
 builder.Services.AddSingleton<IUserIdentityStore>(_ =>
@@ -238,6 +277,7 @@ var app = builder.Build();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<MaintenanceModeMiddleware>();

@@ -10,8 +10,8 @@ Status vocabulary:
 
 | ASVS area | V1 status | LedgerFlow evidence / rationale |
 |---|---|---|
-| V4 API and Web Service | Verified | Protected-by-default fallback policy, explicit anonymous endpoints, bounded auth request fields, security errors and API integration tests. |
-| V6 Authentication | Verified | Microsoft PasswordHasher, dummy verification for absent/ambiguous usernames, disabled-account rejection, configurable failed-attempt lockout and SQL-backed state tests. |
+| V4 API and Web Service | Verified | Protected-by-default fallback policy, executable anonymous-surface inventory, explicit authorization policies on state-changing business endpoints, bounded auth request fields, security errors and API integration tests. |
+| V6 Authentication | Verified | Microsoft PasswordHasher, dummy verification for absent/ambiguous usernames, disabled-account rejection, configurable failed-attempt lockout, per-client login rate limiting and SQL-backed state tests. |
 | V7 Session Management | Verified | 256-bit opaque bearer, absolute expiry, server-side lookup, logout revocation, account-state revalidation on every request and revocation tests. |
 | V8 Authorization | Verified | Server-side permission requirement/handler, effective permissions loaded from same-company roles, default-deny authentication and authorization-service tests. |
 | V9 Self-contained Tokens | N/A | V1 deliberately uses opaque server sessions, not JWT/self-contained tokens. A future self-contained token requires a new architecture/security review. |
@@ -39,10 +39,13 @@ Status vocabulary:
 | Disabled account cannot authenticate | Verified | API integration test. |
 | Locked account cannot authenticate | Verified | API integration test. |
 | Failed attempts create lockout state | Verified | API integration test and SQL-backed identity-store test. |
+| Login request bursts are bounded independently of account identity | Verified | Per-client fixed-window limiter plus API 429/non-disclosure test. |
+| Anonymous route inventory is fail-closed | Verified | Runtime endpoint metadata test allows only health, login and controlled OpenAPI endpoints. |
+| State-changing business endpoints declare explicit permission policies | Verified | Runtime endpoint metadata test rejects mutating API routes that rely only on fallback authentication. |
 | Permissions are resolved from same-company roles | Verified | SQL-backed cross-company-role exclusion test. |
 | Permission requirement fails without effective permission | Verified | ASP.NET Core authorization-service test. |
 | HTTPS certificate trust and real LAN path | Implemented, external verification required | Deployment runbook; repository automation cannot truthfully substitute for the target network. |
 
 ## Reopen conditions
 
-Reassess this matrix and the threat model before introducing JWT/self-contained tokens, OAuth/OIDC, multi-company login selection, public Internet exposure, browser/WebView authentication, distributed API instances, binary upload/import, or a new credential store.
+Reassess this matrix and the threat model before introducing JWT/self-contained tokens, OAuth/OIDC, multi-company login selection, public Internet exposure, browser/WebView authentication, distributed API instances, binary upload/import, a reverse proxy that changes the trusted client-IP boundary, or a new credential store.
