@@ -1093,6 +1093,8 @@ public sealed class ReportPerformanceBaselineTests
                 1,
                 false,
                 ControlAccountType.None);
+            bank.IsBankAccount = true;
+
             var receivable = Account(
                 companyId,
                 userId,
