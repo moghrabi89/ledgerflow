@@ -15,6 +15,14 @@ namespace LedgerFlow.Api.IntegrationTests;
 
 public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebApplicationFactory>
 {
+    private static readonly string[] ExpectedAnonymousRoutes =
+    [
+        "api/v1/auth/login",
+        "health/live",
+        "health/ready",
+        "openapi/{documentName}.json"
+    ];
+
     private readonly SecurityTestWebApplicationFactory _factory;
 
     public SecurityFoundationTests(SecurityTestWebApplicationFactory factory)
@@ -213,26 +221,26 @@ public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebAppli
             LoginRateLimitWindowSeconds = 60
         };
         using var client = factory.CreateClient();
-        const string submittedPassword = "Rate-Limit-Secret-2026!";
+        const string submittedCredential = "Rate-Limit-Secret-2026!";
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
             using var response = await client.PostAsJsonAsync(
                 "/api/v1/auth/login",
-                new LoginRequest($"unknown-{attempt}", submittedPassword, "RATE-LIMIT-TEST"),
+                new LoginRequest($"unknown-{attempt}", submittedCredential, "RATE-LIMIT-TEST"),
                 cancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
         using var limited = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new LoginRequest("unknown-over-limit", submittedPassword, "RATE-LIMIT-TEST"),
+            new LoginRequest("unknown-over-limit", submittedCredential, "RATE-LIMIT-TEST"),
             cancellationToken);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         var body = await limited.Content.ReadAsStringAsync(cancellationToken);
         Assert.Contains("AUTH_RATE_LIMITED", body, StringComparison.Ordinal);
-        Assert.DoesNotContain(submittedPassword, body, StringComparison.Ordinal);
+        Assert.DoesNotContain(submittedCredential, body, StringComparison.Ordinal);
         Assert.DoesNotContain("unknown-over-limit", body, StringComparison.Ordinal);
         Assert.True(limited.Headers.RetryAfter is not null);
     }
@@ -270,15 +278,7 @@ public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebAppli
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        var expected = new[]
-        {
-            "api/v1/auth/login",
-            "health/live",
-            "health/ready",
-            "openapi/{documentName}.json"
-        }.Order(StringComparer.Ordinal).ToArray();
-
-        Assert.Equal(expected, actual);
+        Assert.Equal(ExpectedAnonymousRoutes, actual);
     }
 
     [Fact]
