@@ -107,4 +107,3 @@ The next official print model reads prior print audit evidence and sets `Context
 PDF audit requires the Desktop-computed SHA-256 of the completed PDF artifact. The audit row stores the stored-document identity, output kind, trace identity, application version, optional client machine, artifact hash evidence and DeliveryId.
 
 Cancelled/failed printer attempts do not create a successful output audit event. If local output succeeds but audit confirmation is temporarily unavailable, the Desktop workflow retains the pending audit material and retries the audit only; it does not print/export the document again.
-

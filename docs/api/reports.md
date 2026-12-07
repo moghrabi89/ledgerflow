@@ -101,4 +101,3 @@ Dedicated endpoints are available:
 These endpoints require `Reports.Export` and return the same immutable model shape used by the downstream template layer. `Reports.Export` does not imply `Reports.Print` or `Reports.View`, and the application service enforces the requested output purpose in addition to the HTTP policy.
 
 The Desktop converts the approved model into the same PrintLayoutDocument/FixedDocument visual path used by preview and then exports that exact visual to PDF. No export endpoint recalculates report totals.
-
