@@ -56,6 +56,9 @@
             <TabItem Header="Audit">
                 <ContentControl x:Name="AuditHost" />
             </TabItem>
+            <TabItem Header="Company Settings">
+                <ContentControl x:Name="CompanySettingsHost" />
+            </TabItem>
             <TabItem Header="Journals">
                 <ContentControl x:Name="JournalsHost" />
             </TabItem>

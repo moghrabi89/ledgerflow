@@ -11,3 +11,5 @@ Current output evidence:
 - [Reprint audit validation](reprint-audit-validation.md)
 - [Security administration validation](security-administration-validation.md)
 - [Audit and period administration validation](audit-period-administration-validation.md)
+- [Company settings and system health validation](company-health-operations-validation.md)
+- [Administration and operations validation](administration-operations-validation.md)

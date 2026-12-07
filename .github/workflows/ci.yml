@@ -129,7 +129,7 @@ jobs:
                   Get-Content artifacts/api-stderr.log -ErrorAction SilentlyContinue
                   throw "LedgerFlow.Api exited before becoming ready."
                 }
-                $response = Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/ready" -UseBasicParsing -TimeoutSec 2
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/live" -UseBasicParsing -TimeoutSec 2
                 if ($response.StatusCode -eq 200) {
                   $ready = $true
                   break
@@ -144,6 +144,17 @@ jobs:
             }
 
             Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/live" -UseBasicParsing -TimeoutSec 5 | Out-Null
+            $readiness = Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/ready" -UseBasicParsing -TimeoutSec 5 -SkipHttpErrorCheck
+            if ($readiness.StatusCode -ne 503) {
+              throw "Unconfigured runtime readiness must fail closed: expected 503, got $($readiness.StatusCode)."
+            }
+            if ($readiness.Content -notmatch '"status"\s*:\s*"NotReady"') {
+              throw "Unconfigured readiness response did not return the minimal NotReady contract."
+            }
+            if ($readiness.Content -match '(?i)(connection|sql|database|server=)') {
+              throw "Anonymous readiness response leaked infrastructure detail."
+            }
+
             $protected = Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/system/version" -UseBasicParsing -TimeoutSec 5 -SkipHttpErrorCheck
             if ($protected.StatusCode -ne 401) {
               throw "Protected API endpoint accepted anonymous access: expected 401, got $($protected.StatusCode)."
@@ -175,6 +186,7 @@ jobs:
             "environment_independent_tests=passed"
             "architecture_tests=passed"
             "api_runtime_probe=passed"
+            "readiness_fail_closed_probe=passed"
             "anonymous_protected_endpoint=passed"
             "security_identity_tests=passed"
             "openapi_3_2_validation=passed"

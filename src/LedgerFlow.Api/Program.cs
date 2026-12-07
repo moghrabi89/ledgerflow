@@ -7,6 +7,7 @@ using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
 using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
+using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Reporting;
@@ -19,6 +20,7 @@ using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Journals;
+using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Reporting;
@@ -32,6 +34,7 @@ using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
 using LedgerFlow.Infrastructure.Journals;
+using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Parties;
 using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Reporting;
@@ -81,6 +84,9 @@ builder.Services.AddSingleton<AuditViewerService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
+builder.Services.AddSingleton<ISystemReadinessProbe>(_ =>
+    new EfSystemReadinessProbe(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IMaintenanceModeState, ConfiguredMaintenanceModeState>();
 builder.Services.AddSingleton<IAccountStore>(_ =>
     new EfAccountStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<AccountMasterService>();
@@ -234,26 +240,54 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<MaintenanceModeMiddleware>();
 
 app.MapGet("/health/live", () => Results.Ok(new HealthResponse("Live")))
     .AllowAnonymous()
     .WithName("LiveHealth")
     .Produces<HealthResponse>(StatusCodes.Status200OK);
 
-app.MapGet("/health/ready", () => Results.Ok(new HealthResponse("Ready")))
+app.MapGet(
+        "/health/ready",
+        async (
+            ISystemReadinessProbe readinessProbe,
+            IMaintenanceModeState maintenanceMode,
+            CancellationToken cancellationToken) =>
+        {
+            var readiness = await readinessProbe.CheckAsync(cancellationToken);
+            var isReady = readiness.IsReady && !maintenanceMode.IsEnabled;
+            var response = new HealthResponse(isReady ? "Ready" : "NotReady");
+
+            IResult result = isReady
+                ? Results.Ok(response)
+                : Results.Json(response, statusCode: StatusCodes.Status503ServiceUnavailable);
+            return result;
+        })
     .AllowAnonymous()
     .WithName("ReadyHealth")
-    .Produces<HealthResponse>(StatusCodes.Status200OK);
+    .Produces<HealthResponse>(StatusCodes.Status200OK)
+    .Produces<HealthResponse>(StatusCodes.Status503ServiceUnavailable);
 
-app.MapGet("/api/v1/system/version", () =>
-    {
-        var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0.0";
-        return Results.Ok(new SystemVersionResponse(
-            "LedgerFlow",
-            "1.0",
-            assemblyVersion,
-            "0.1.0"));
-    })
+app.MapGet(
+        "/api/v1/system/version",
+        async (
+            ISystemReadinessProbe readinessProbe,
+            IMaintenanceModeState maintenanceMode,
+            CancellationToken cancellationToken) =>
+        {
+            var readiness = await readinessProbe.CheckAsync(cancellationToken);
+            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0.0";
+
+            return Results.Ok(new SystemVersionResponse(
+                "LedgerFlow",
+                "1.0",
+                assemblyVersion,
+                "0.1.0",
+                readiness.ExpectedSchemaVersion,
+                readiness.AppliedSchemaVersion,
+                readiness.SchemaCompatible,
+                maintenanceMode.IsEnabled));
+        })
     .WithName("SystemVersion")
     .Produces<SystemVersionResponse>(StatusCodes.Status200OK)
     .ProducesProblem(StatusCodes.Status401Unauthorized);

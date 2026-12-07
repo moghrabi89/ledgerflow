@@ -27,6 +27,28 @@ public static class ServerCompatibility
                 $"API major version mismatch. Expected {expectedApiMajor}, received {version.Major}.");
         }
 
-        return new ServerCompatibilityResult(true, "Server API is compatible.");
+        if (string.IsNullOrWhiteSpace(server.ExpectedSchemaVersion) ||
+            string.IsNullOrWhiteSpace(server.AppliedSchemaVersion))
+        {
+            return new ServerCompatibilityResult(
+                false,
+                "Database schema compatibility evidence is incomplete.");
+        }
+
+        if (!server.SchemaCompatible)
+        {
+            return new ServerCompatibilityResult(
+                false,
+                $"Database schema mismatch. Expected {server.ExpectedSchemaVersion}, applied {server.AppliedSchemaVersion}.");
+        }
+
+        if (server.MaintenanceMode)
+        {
+            return new ServerCompatibilityResult(
+                false,
+                "Server maintenance mode is active.");
+        }
+
+        return new ServerCompatibilityResult(true, "Server API and database schema are compatible.");
     }
 }

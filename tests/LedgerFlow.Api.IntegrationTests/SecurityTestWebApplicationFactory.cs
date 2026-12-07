@@ -1,5 +1,6 @@
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Administration;
+using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,6 +30,8 @@ public class SecurityTestWebApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<IUserIdentityStore>(Store);
             services.RemoveAll<ISecurityAdministrationStore>();
             services.AddSingleton<ISecurityAdministrationStore>(AdministrationStore);
+            services.RemoveAll<ISystemReadinessProbe>();
+            services.AddSingleton<ISystemReadinessProbe>(new TestSystemReadinessProbe());
         });
     }
 }

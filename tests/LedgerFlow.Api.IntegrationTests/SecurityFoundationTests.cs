@@ -43,6 +43,13 @@ public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebAppli
 
         using var versionResponse = await client.GetAsync("/api/v1/system/version", cancellationToken);
         Assert.Equal(HttpStatusCode.OK, versionResponse.StatusCode);
+        var version = await versionResponse.Content.ReadFromJsonAsync<SystemVersionResponse>(
+            cancellationToken: cancellationToken);
+        Assert.NotNull(version);
+        Assert.True(version.SchemaCompatible);
+        Assert.Equal(
+            TestSystemReadinessProbe.SchemaVersion,
+            version.AppliedSchemaVersion);
 
         var desktopClient = new ServerHealthClient(client);
         var probe = await desktopClient.ProbeAsync(cancellationToken);
