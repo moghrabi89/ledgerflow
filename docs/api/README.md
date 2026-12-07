@@ -8,3 +8,4 @@ Implemented contracts:
 - [Chart of Accounts](accounts.md)
 - [Parties](parties.md)
 - [Fiscal years and accounting periods](fiscal-periods.md)
+- [Financial reports](reports.md)

@@ -6,6 +6,7 @@ using LedgerFlow.Api.Foundation;
 using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Parties;
+using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Vouchers;
 using LedgerFlow.Application.Accounting;
@@ -14,6 +15,7 @@ using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
@@ -23,8 +25,10 @@ using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Parties;
+using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Vouchers;
+using LedgerFlow.Reporting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
@@ -74,6 +78,9 @@ builder.Services.AddSingleton<FiscalPeriodService>();
 builder.Services.AddSingleton<IJournalStore>(_ =>
     new EfJournalStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<JournalService>();
+builder.Services.AddSingleton<IPostedJournalReadStore>(_ =>
+    new EfPostedJournalReadStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<LedgerReportingService>();
 builder.Services.AddSingleton<IFinancialCommandStore>(_ =>
     new EfFinancialCommandStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<FinancialCommandService>();
@@ -139,6 +146,9 @@ builder.Services.AddAuthorizationBuilder()
         PermissionKeys.JournalPost,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.JournalPost)))
     .AddPolicy(
+        PermissionKeys.ReportsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReportsView)))
+    .AddPolicy(
         PermissionKeys.ReceiptCreate,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptCreate)))
     .AddPolicy(
@@ -200,6 +210,7 @@ app.MapAccountEndpoints();
 app.MapPartyEndpoints();
 app.MapFiscalPeriodEndpoints();
 app.MapJournalEndpoints();
+app.MapReportEndpoints();
 app.MapFinancialCommandEndpoints();
 app.MapVoucherEndpoints();
 app.MapOpenApi().AllowAnonymous();
