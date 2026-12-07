@@ -112,6 +112,49 @@ jobs:
         shell: pwsh
         run: dotnet format LedgerFlow.sln --verify-no-changes --no-restore
 
+      - name: Validate scheduled backup plan
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          $dailyJson = & ./tools/backup-ledgerflow.ps1 `
+            -ServerInstance "localhost\SQLEXPRESS" `
+            -DatabaseName "LedgerFlow" `
+            -DestinationDirectory "C:\LedgerFlowBackups\Staging" `
+            -BackupClass Daily `
+            -PlanOnly
+          $daily = $dailyJson | ConvertFrom-Json
+
+          if ($daily.BackupClass -ne "Daily") { throw "Daily backup class was not preserved." }
+          if ($daily.CopyOnly) { throw "Normal Daily backup must not be COPY_ONLY." }
+          if ($daily.Sql -notmatch "BACKUP DATABASE \[LedgerFlow\]") { throw "Backup SQL was not generated." }
+          if ($daily.Sql -notmatch "WITH CHECKSUM, INIT, STATS = 5") { throw "Backup SQL is missing required CHECKSUM/INIT options." }
+          if ($daily.Sql -notmatch "RESTORE VERIFYONLY") { throw "Backup plan is missing immediate media verification." }
+          if ($daily.Sql -match "COPY_ONLY") { throw "Daily backup unexpectedly uses COPY_ONLY." }
+          if ($daily.BackupPath -notmatch "LedgerFlow_Daily_.*\.bak$") { throw "Daily backup filename is not deterministic." }
+
+          $preMigrationJson = & ./tools/backup-ledgerflow.ps1 `
+            -ServerInstance "localhost\SQLEXPRESS" `
+            -DatabaseName "LedgerFlow" `
+            -DestinationDirectory "C:\LedgerFlowBackups\Staging" `
+            -BackupClass PreMigration `
+            -PlanOnly
+          $preMigration = $preMigrationJson | ConvertFrom-Json
+
+          if (-not $preMigration.CopyOnly) { throw "PreMigration backup must be COPY_ONLY." }
+          if ($preMigration.Sql -notmatch "COPY_ONLY") { throw "PreMigration SQL is missing COPY_ONLY." }
+          if ($preMigration.Verification -ne "RESTORE VERIFYONLY WITH CHECKSUM") { throw "Verification contract changed unexpectedly." }
+
+          $adversarialJson = & ./tools/backup-ledgerflow.ps1 `
+            -ServerInstance "localhost\SQLEXPRESS" `
+            -DatabaseName "Ledger]Flow" `
+            -DestinationDirectory "C:\LedgerFlowBackups\Staging" `
+            -BackupClass Daily `
+            -PlanOnly
+          $adversarial = $adversarialJson | ConvertFrom-Json
+          if ($adversarial.Sql -notmatch "BACKUP DATABASE \[Ledger\]\]Flow\]") {
+            throw "Database identifier quoting is not fail-safe."
+          }
+
       - name: Runtime API and OpenAPI probe
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
@@ -191,6 +234,7 @@ jobs:
             "security_identity_tests=passed"
             "openapi_3_2_validation=passed"
             "database_tests=dedicated-persistence-sql-job"
+            "backup_plan_validation=passed"
           ) | Set-Content artifacts/build-test-evidence.txt
 
       - name: Upload build and test evidence
@@ -235,6 +279,7 @@ jobs:
           echo "LEDGERFLOW_DB_ADMIN_CREDENTIAL=$DB_ADMIN_CREDENTIAL" >> "$GITHUB_ENV"
           echo "LEDGERFLOW_TEST_CONNECTION=Server=127.0.0.1,1433;Database=master;User Id=sa;Password=$DB_ADMIN_CREDENTIAL;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
           echo "LEDGERFLOW_DESIGN_CONNECTION=Server=127.0.0.1,1433;Database=LedgerFlowDesignProbe;User Id=sa;Password=$DB_ADMIN_CREDENTIAL;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "LEDGERFLOW_TEST_BACKUP_DIRECTORY=/var/opt/mssql/data" >> "$GITHUB_ENV"
 
           docker run --name ledgerflow-sql \
             -e ACCEPT_EULA=Y \
@@ -336,6 +381,9 @@ jobs:
             echo "business_code_collation=Latin1_General_100_BIN2"
             echo "initial_migration=20261206102910_InitialLedgerSchema"
             echo "integrity_migration=20261206110000_AddPersistenceIntegrityGuards"
+            echo "recovery_assurance=actual-full-backup-isolated-restore"
+            echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
+            echo "migration_rehearsal=pre-migration-copy-only+upgrade+diagnostics+application-read+rollback-restore"
           } > artifacts/database-persistence-evidence.txt
 
       - name: Upload persistence evidence

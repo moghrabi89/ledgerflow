@@ -13,3 +13,4 @@ Current output evidence:
 - [Audit and period administration validation](audit-period-administration-validation.md)
 - [Company settings and system health validation](company-health-operations-validation.md)
 - [Administration and operations validation](administration-operations-validation.md)
+- [Recovery assurance validation](recovery-assurance-validation.md)
