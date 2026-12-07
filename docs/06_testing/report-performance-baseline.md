@@ -26,7 +26,7 @@ The workload covers:
 - Accounts Receivable reconciliation;
 - Accounts Payable reconciliation.
 
-Concurrency and write-path capacity are intentionally not claimed here; those belong to the later system hardening stage.
+Concurrency and write-path capacity are intentionally not claimed by this report-specific baseline. They are covered separately by the system capacity baseline in `docs/testing/system-capacity-baseline.md`, while this document remains the report-query reference baseline.
 
 ## Measurement policy
 
@@ -72,6 +72,6 @@ A GitHub Actions calibration run on the declared workload recorded the following
 | AR reconciliation | 1 control-account row | 24.000 ms |
 | AP reconciliation | 1 control-account row | 20.040 ms |
 
-The same run captured 14 tagged SQL query plans. SQL Server emitted missing-index suggestions primarily for JournalEntry Company/date/status access paths and one lower-impact JournalEntryLine projection. The measured workload nevertheless completed with low latency and exact accounting results, so this reporting stage does not introduce a speculative schema migration. Those plan signals remain explicit input to the later performance-hardening stage, where larger and concurrent workloads are measured.
+The same run captured 14 tagged SQL query plans. SQL Server emitted missing-index suggestions primarily for JournalEntry Company/date/status access paths and one lower-impact JournalEntryLine projection. The measured workload nevertheless completed with low latency and exact accounting results, so this reporting stage does not introduce a speculative schema migration. Those plan signals remain explicit input to the system capacity baseline. No schema/index migration is introduced merely because SQL Server emitted a suggestion; any future index change requires measured evidence showing that the representative workload benefits after accounting correctness and concurrency behavior remain intact.
 
 The final closure authority is the GitHub Actions artifact from the exact accepted commit/main SHA. Its JSON timing record and captured `.sqlplan` files supersede this calibration table if runner variance changes the measured values.
