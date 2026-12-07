@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
+using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
@@ -34,6 +36,28 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapGet("/api/v1/receipts/{id:long}/print-model", ReceiptPrintModelAsync)
+            .WithTags("Vouchers")
+            .RequireAuthorization(PermissionKeys.ReceiptPrint)
+            .WithName("ReceiptPrintModel")
+            .Produces<VoucherDocumentPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/payments/{id:long}/print-model", PaymentPrintModelAsync)
+            .WithTags("Vouchers")
+            .RequireAuthorization(PermissionKeys.PaymentPrint)
+            .WithName("PaymentPrintModel")
+            .Produces<VoucherDocumentPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         endpoints.MapPut("/api/v1/vouchers/{id:long}", ReplaceVoucherAsync)
             .WithTags("Vouchers")
@@ -78,6 +102,44 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<IResult> ReceiptPrintModelAsync(
+        long id,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        AccountingDocumentPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!AccountingDocumentPrintHttp.TryActor(principal, out var actor))
+        {
+            return AccountingDocumentPrintHttp.AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.ReceiptAsync(actor, id, cancellationToken);
+        return result.Status == AccountingDocumentPrintOperationStatus.Success &&
+               result.Value is not null
+            ? Results.Ok(AccountingDocumentPrintHttp.ToResponse(result.Value))
+            : AccountingDocumentPrintHttp.WriteFailure(httpContext, result);
+    }
+
+    private static async Task<IResult> PaymentPrintModelAsync(
+        long id,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        AccountingDocumentPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!AccountingDocumentPrintHttp.TryActor(principal, out var actor))
+        {
+            return AccountingDocumentPrintHttp.AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.PaymentAsync(actor, id, cancellationToken);
+        return result.Status == AccountingDocumentPrintOperationStatus.Success &&
+               result.Value is not null
+            ? Results.Ok(AccountingDocumentPrintHttp.ToResponse(result.Value))
+            : AccountingDocumentPrintHttp.WriteFailure(httpContext, result);
     }
 
     private static async Task<IResult> CreateReceiptAsync(

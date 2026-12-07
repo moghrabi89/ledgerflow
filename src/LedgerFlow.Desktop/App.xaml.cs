@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Windows;
+using LedgerFlow.Desktop.Printing;
 using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,11 @@ public partial class App : System.Windows.Application
         });
         builder.Services.AddSingleton<ServerHealthClient>();
         builder.Services.AddSingleton<NavigationService>();
+        builder.Services.AddTransient<IPrintDialogAdapter, WpfPrintDialogAdapter>();
+        builder.Services.AddTransient<PhysicalPrinterService>();
+        builder.Services.AddSingleton<IFixedDocumentPdfExporter, FixedDocumentPdfExporter>();
+        builder.Services.AddSingleton<IOutputDeliveryAuditApiClient, OutputDeliveryAuditApiClient>();
+        builder.Services.AddTransient<OutputDeliveryWorkflow>();
         builder.Services.AddSingleton<IAccountsApiClient, AccountsApiClient>();
         builder.Services.AddSingleton<ChartOfAccountsViewModel>();
         builder.Services.AddSingleton<IPartiesApiClient, PartiesApiClient>();

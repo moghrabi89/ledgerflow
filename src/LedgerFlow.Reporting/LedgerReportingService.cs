@@ -244,7 +244,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!actor.Permissions.Contains(PermissionKeys.ReportsView))
+        if (!HasReportAccess(actor))
         {
             return Forbidden<GeneralJournalReport>();
         }
@@ -301,7 +301,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!actor.Permissions.Contains(PermissionKeys.ReportsView))
+        if (!HasReportAccess(actor))
         {
             return Forbidden<GeneralLedgerReport>();
         }
@@ -420,7 +420,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!actor.Permissions.Contains(PermissionKeys.ReportsView))
+        if (!HasReportAccess(actor))
         {
             return Forbidden<TrialBalanceReport>();
         }
@@ -606,7 +606,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!actor.Permissions.Contains(PermissionKeys.ReportsView))
+        if (!HasReportAccess(actor))
         {
             return Forbidden<PartyStatementReport>();
         }
@@ -736,7 +736,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
     {
         ArgumentNullException.ThrowIfNull(actor);
 
-        if (!actor.Permissions.Contains(PermissionKeys.ReportsView))
+        if (!HasReportAccess(actor))
         {
             return Forbidden<ControlAccountReconciliationReport>();
         }
@@ -1026,4 +1026,9 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
 
     private static ReportResult<T> IntegrityFault<T>(ReportIssue issue) =>
         new(ReportOperationStatus.IntegrityFault, default, [issue]);
+    private static bool HasReportAccess(ReportActor actor) =>
+        actor.Permissions.Contains(PermissionKeys.ReportsView) ||
+        actor.Permissions.Contains(PermissionKeys.ReportsPrint) ||
+        actor.Permissions.Contains(PermissionKeys.ReportsExport);
+
 }

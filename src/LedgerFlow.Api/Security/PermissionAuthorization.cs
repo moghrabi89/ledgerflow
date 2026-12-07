@@ -40,6 +40,7 @@ public static class PermissionPolicyNames
 {
     public const string VoucherDraftMutation = "Voucher.DraftMutation";
     public const string VoucherPost = "Voucher.Post";
+    public const string VoucherOutput = "Voucher.Output";
 }
 
 public sealed class AnyPermissionRequirement : IAuthorizationRequirement

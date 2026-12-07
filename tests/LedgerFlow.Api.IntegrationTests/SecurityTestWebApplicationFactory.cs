@@ -40,14 +40,16 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
 
         _users = new Dictionary<long, SecurityUser>
         {
-            [1] = User(1, 1, "accountant1", "Accountant 1", activeHash, true, null, PermissionKeys.JournalView, PermissionKeys.JournalCreate, PermissionKeys.JournalEditDraft, PermissionKeys.JournalPost, PermissionKeys.ReceiptCreate, PermissionKeys.ReceiptPost, PermissionKeys.PaymentCreate, PermissionKeys.PaymentPost, "Reports.View", PermissionKeys.SettingsManage, PermissionKeys.AccountsView, PermissionKeys.AccountsCreate, PermissionKeys.AccountsEdit, PermissionKeys.PartiesView, PermissionKeys.PartiesCreate, PermissionKeys.PartiesEdit, PermissionKeys.PartiesDeactivate, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen),
+            [1] = User(1, 1, "accountant1", "Accountant 1", activeHash, true, null, PermissionKeys.JournalView, PermissionKeys.JournalCreate, PermissionKeys.JournalEditDraft, PermissionKeys.JournalPost, PermissionKeys.ReceiptCreate, PermissionKeys.ReceiptPost, PermissionKeys.ReceiptPrint, PermissionKeys.PaymentCreate, PermissionKeys.PaymentPost, PermissionKeys.PaymentPrint, PermissionKeys.ReportsView, PermissionKeys.ReportsPrint, PermissionKeys.ReportsExport, PermissionKeys.SettingsManage, PermissionKeys.AccountsView, PermissionKeys.AccountsCreate, PermissionKeys.AccountsEdit, PermissionKeys.PartiesView, PermissionKeys.PartiesCreate, PermissionKeys.PartiesEdit, PermissionKeys.PartiesDeactivate, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen),
             [2] = User(2, 1, "disabled1", "Disabled User", secondaryHash, false, null, "Reports.View"),
             [3] = User(3, 1, "locked1", "Locked User", secondaryHash, true, DateTime.UtcNow.AddMinutes(30), "Reports.View"),
             [4] = User(4, 1, "lockme", "Lock Me", secondaryHash, true, null, "Reports.View"),
             [5] = User(5, 1, "limited1", "Limited User", secondaryHash, true, null, PermissionKeys.JournalView, PermissionKeys.AccountsView, PermissionKeys.PartiesView),
             [6] = User(6, 1, "shared", "Shared One", secondaryHash, true, null, "Reports.View"),
             [7] = User(7, 2, "shared", "Shared Two", secondaryHash, true, null, "Reports.View"),
-            [8] = User(8, 1, "receipt-drafter", "Receipt Drafter", secondaryHash, true, null, PermissionKeys.ReceiptCreate)
+            [8] = User(8, 1, "receipt-drafter", "Receipt Drafter", secondaryHash, true, null, PermissionKeys.ReceiptCreate),
+            [9] = User(9, 1, "report-printer", "Report Printer", secondaryHash, true, null, PermissionKeys.ReportsPrint),
+            [10] = User(10, 1, "report-exporter", "Report Exporter", secondaryHash, true, null, PermissionKeys.ReportsExport)
         };
     }
 

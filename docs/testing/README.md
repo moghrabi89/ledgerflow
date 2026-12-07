@@ -1,3 +1,12 @@
 # Testing
 
 Testing is evidence for accounting correctness, reliability, security and operability. Governance and SDK-baseline checks are active now. Unit, architecture, SQL integration, API contract, accounting acceptance, concurrency, fault-injection, migration, restore, WPF and print checks are added when their implementation surfaces exist.
+
+Current output evidence:
+
+- [Report print-model validation](report-print-model-validation.md)
+- [FixedDocument rendering validation](fixed-document-rendering-validation.md)
+- [Accounting output template validation](accounting-output-template-validation.md)
+- [Printer and PDF delivery validation](output-delivery-validation.md)
+- [Reprint audit validation](reprint-audit-validation.md)
+

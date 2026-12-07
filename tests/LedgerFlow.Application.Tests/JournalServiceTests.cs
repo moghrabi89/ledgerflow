@@ -524,6 +524,8 @@ public sealed class JournalServiceTests
             status == JournalStatus.Draft
                 ? null
                 : new DateTime(2026, 12, 6, 15, 30, 0, DateTimeKind.Utc),
+            null,
+            null,
             RowVersion(),
             lines ??
             [
@@ -668,6 +670,8 @@ public sealed class JournalServiceTests
                 mutation.TotalCredit,
                 userId,
                 occurredAtUtc,
+                null,
+                null,
                 null,
                 null,
                 RowVersion(),

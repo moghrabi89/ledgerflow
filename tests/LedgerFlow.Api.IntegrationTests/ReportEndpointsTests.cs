@@ -419,6 +419,134 @@ public sealed class ReportEndpointsTests : IClassFixture<ReportTestWebApplicatio
         Assert.True(apReconciliation.TryGetProperty("get", out _));
     }
 
+    [Fact]
+    public async Task ReportPrintModelServiceEnforcesPrintPermissionAtApplicationBoundary()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new ReportPrintModelService(
+            new LedgerFlow.Application.Foundation.CompanySettingsService(
+                new TestReportCompanySettingsStore()),
+            new LedgerReportingService(new TestPostedJournalReadStore()),
+            TimeProvider.System);
+
+        var result = await service.GeneralJournalAsync(
+            new ReportPrintActor(
+                1,
+                1,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.ReportsView
+                }),
+            new GeneralJournalQuery(
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 3)),
+            cancellationToken);
+
+        Assert.Equal(ReportOperationStatus.Forbidden, result.Status);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
+    public async Task GeneralJournalPrintModelMatchesCanonicalReportAndPreservesOutputContext()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+
+        var report = await client.GetFromJsonAsync<GeneralJournalReportResponse>(
+            "/api/v1/reports/general-journal?fromDate=2026-12-01&toDate=2026-12-03",
+            cancellationToken);
+        var printModel = await client.GetFromJsonAsync<GeneralJournalPrintModelResponse>(
+            "/api/v1/reports/general-journal/print-model?fromDate=2026-12-01&toDate=2026-12-03",
+            cancellationToken);
+
+        Assert.NotNull(report);
+        Assert.NotNull(printModel);
+        Assert.Equal(1, printModel.Context.CompanyId);
+        Assert.Equal("LFT", printModel.Context.CompanyCode);
+        Assert.Equal("LedgerFlow Test Company", printModel.Context.CompanyNameEn);
+        Assert.Equal("شركة ليدجرفلو التجريبية", printModel.Context.CompanyNameAr);
+        Assert.Equal("JOD", printModel.Context.BaseCurrencyCode);
+        Assert.Equal(3, printModel.Context.CurrencyScale);
+        Assert.Equal(ReportPrintModelTypes.GeneralJournal, printModel.Context.ReportType);
+        Assert.Equal(1, printModel.Context.GeneratedByUserId);
+        Assert.NotEqual(default, printModel.Context.GeneratedAtUtc);
+
+        Assert.Equal(report.FromDate, printModel.Report.FromDate);
+        Assert.Equal(report.ToDate, printModel.Report.ToDate);
+        Assert.Equal(report.TotalDebit, printModel.Report.TotalDebit);
+        Assert.Equal(report.TotalCredit, printModel.Report.TotalCredit);
+        Assert.Equal(report.Lines.Count, printModel.Report.Lines.Count);
+        Assert.Equal(report.Lines[1].AccountNameAr, printModel.Report.Lines[1].AccountNameAr);
+        Assert.Equal(report.Lines[1].PartyNameAr, printModel.Report.Lines[1].PartyNameAr);
+        Assert.Equal(180.000m, printModel.Report.TotalDebit);
+        Assert.Equal(180.000m, printModel.Report.TotalCredit);
+    }
+
+    [Fact]
+    public async Task ReportPrintPermissionIsIndependentAndPrintModelPathsAreInOpenApi()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using (var printer = await AuthenticatedClientAsync(
+                   "report-printer",
+                   "Secondary-2026!",
+                   cancellationToken))
+        {
+            using var printResponse = await printer.GetAsync(
+                "/api/v1/reports/general-journal/print-model?fromDate=2026-12-01&toDate=2026-12-03",
+                cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, printResponse.StatusCode);
+
+            using var viewResponse = await printer.GetAsync(
+                "/api/v1/reports/general-journal?fromDate=2026-12-01&toDate=2026-12-03",
+                cancellationToken);
+            Assert.Equal(HttpStatusCode.Forbidden, viewResponse.StatusCode);
+        }
+
+        using (var limited = await AuthenticatedClientAsync(
+                   "limited1",
+                   "Secondary-2026!",
+                   cancellationToken))
+        {
+            using var forbidden = await limited.GetAsync(
+                "/api/v1/reports/general-journal/print-model?fromDate=2026-12-01&toDate=2026-12-03",
+                cancellationToken);
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+
+        using var openApiClient = _factory.CreateClient();
+        using var openApi = await openApiClient.GetAsync(
+            "/openapi/v1.json",
+            cancellationToken);
+        openApi.EnsureSuccessStatusCode();
+        await using var stream = await openApi.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(
+            stream,
+            cancellationToken: cancellationToken);
+        var paths = document.RootElement.GetProperty("paths");
+
+        var expectedPaths = new[]
+        {
+            "/api/v1/reports/general-journal/print-model",
+            "/api/v1/reports/general-ledger/print-model",
+            "/api/v1/reports/trial-balance/print-model",
+            "/api/v1/reports/account-statement/print-model",
+            "/api/v1/reports/customer-statement/print-model",
+            "/api/v1/reports/supplier-statement/print-model",
+            "/api/v1/reports/reconciliation/ar/print-model",
+            "/api/v1/reports/reconciliation/ap/print-model"
+        };
+
+        foreach (var path in expectedPaths)
+        {
+            Assert.True(paths.TryGetProperty(path, out var printModelPath), path);
+            Assert.True(printModelPath.TryGetProperty("get", out _), path);
+        }
+    }
+
     private async Task<HttpClient> AuthenticatedClientAsync(
         string username,
         string password,

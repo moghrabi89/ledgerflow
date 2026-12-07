@@ -6,6 +6,7 @@ using LedgerFlow.Api.Foundation;
 using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Parties;
+using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Vouchers;
@@ -15,6 +16,7 @@ using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
@@ -25,6 +27,7 @@ using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Parties;
+using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Vouchers;
@@ -81,6 +84,7 @@ builder.Services.AddSingleton<JournalService>();
 builder.Services.AddSingleton<IPostedJournalReadStore>(_ =>
     new EfPostedJournalReadStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<LedgerReportingService>();
+builder.Services.AddSingleton<ReportPrintModelService>();
 builder.Services.AddSingleton<IFinancialCommandStore>(_ =>
     new EfFinancialCommandStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<FinancialCommandService>();
@@ -90,6 +94,11 @@ builder.Services.AddSingleton<IVoucherReversalStore>(_ =>
     new EfVoucherDraftStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<VoucherDraftService>();
 builder.Services.AddSingleton<VoucherReversalService>();
+builder.Services.AddSingleton<IAccountingDocumentPrintSource, AccountingDocumentPrintSource>();
+builder.Services.AddSingleton<IOutputDeliveryAuditStore>(_ =>
+    new EfOutputDeliveryAuditStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<OutputDeliveryAuditService>();
+builder.Services.AddSingleton<AccountingDocumentPrintModelService>();
 
 builder.Services
     .AddAuthentication(OpaqueBearerAuthenticationDefaults.Scheme)
@@ -149,17 +158,29 @@ builder.Services.AddAuthorizationBuilder()
         PermissionKeys.ReportsView,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReportsView)))
     .AddPolicy(
+        PermissionKeys.ReportsPrint,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReportsPrint)))
+    .AddPolicy(
+        PermissionKeys.ReportsExport,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReportsExport)))
+    .AddPolicy(
         PermissionKeys.ReceiptCreate,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptCreate)))
     .AddPolicy(
         PermissionKeys.ReceiptPost,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptPost)))
     .AddPolicy(
+        PermissionKeys.ReceiptPrint,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.ReceiptPrint)))
+    .AddPolicy(
         PermissionKeys.PaymentCreate,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PaymentCreate)))
     .AddPolicy(
         PermissionKeys.PaymentPost,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PaymentPost)))
+    .AddPolicy(
+        PermissionKeys.PaymentPrint,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PaymentPrint)))
     .AddPolicy(
         PermissionPolicyNames.VoucherDraftMutation,
         policy => policy.AddRequirements(new AnyPermissionRequirement(
@@ -169,7 +190,12 @@ builder.Services.AddAuthorizationBuilder()
         PermissionPolicyNames.VoucherPost,
         policy => policy.AddRequirements(new AnyPermissionRequirement(
             PermissionKeys.ReceiptPost,
-            PermissionKeys.PaymentPost)));
+            PermissionKeys.PaymentPost)))
+    .AddPolicy(
+        PermissionPolicyNames.VoucherOutput,
+        policy => policy.AddRequirements(new AnyPermissionRequirement(
+            PermissionKeys.ReceiptPrint,
+            PermissionKeys.PaymentPrint)));
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddSingleton<IAuthorizationHandler, AnyPermissionAuthorizationHandler>();
 
@@ -213,6 +239,7 @@ app.MapJournalEndpoints();
 app.MapReportEndpoints();
 app.MapFinancialCommandEndpoints();
 app.MapVoucherEndpoints();
+app.MapOutputDeliveryAuditEndpoints();
 app.MapOpenApi().AllowAnonymous();
 
 app.Run();

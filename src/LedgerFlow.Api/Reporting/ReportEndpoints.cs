@@ -95,6 +95,171 @@ public static class ReportEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/general-journal/print-model", GeneralJournalPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("GeneralJournalPrintModel")
+            .Produces<GeneralJournalPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/general-ledger/print-model", GeneralLedgerPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("GeneralLedgerPrintModel")
+            .Produces<GeneralLedgerPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/trial-balance/print-model", TrialBalancePrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("TrialBalancePrintModel")
+            .Produces<TrialBalancePrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/account-statement/print-model", AccountStatementPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("AccountStatementPrintModel")
+            .Produces<AccountStatementPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/customer-statement/print-model", CustomerStatementPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("CustomerStatementPrintModel")
+            .Produces<PartyStatementPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/supplier-statement/print-model", SupplierStatementPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("SupplierStatementPrintModel")
+            .Produces<PartyStatementPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/reconciliation/ar/print-model", AccountsReceivableReconciliationPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("AccountsReceivableReconciliationPrintModel")
+            .Produces<ControlAccountReconciliationPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/reconciliation/ap/print-model", AccountsPayableReconciliationPrintModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsPrint)
+            .WithName("AccountsPayableReconciliationPrintModel")
+            .Produces<ControlAccountReconciliationPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+
+        endpoints.MapGet("/api/v1/reports/general-journal/export-model", GeneralJournalExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("GeneralJournalExportModel")
+            .Produces<GeneralJournalPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/general-ledger/export-model", GeneralLedgerExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("GeneralLedgerExportModel")
+            .Produces<GeneralLedgerPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/trial-balance/export-model", TrialBalanceExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("TrialBalanceExportModel")
+            .Produces<TrialBalancePrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/account-statement/export-model", AccountStatementExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("AccountStatementExportModel")
+            .Produces<AccountStatementPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/customer-statement/export-model", CustomerStatementExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("CustomerStatementExportModel")
+            .Produces<PartyStatementPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/supplier-statement/export-model", SupplierStatementExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("SupplierStatementExportModel")
+            .Produces<PartyStatementPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/reconciliation/ar/export-model", AccountsReceivableReconciliationExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("AccountsReceivableReconciliationExportModel")
+            .Produces<ControlAccountReconciliationPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/reconciliation/ap/export-model", AccountsPayableReconciliationExportModelAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsExport)
+            .WithName("AccountsPayableReconciliationExportModel")
+            .Produces<ControlAccountReconciliationPrintModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 
     private static async Task<IResult> GeneralJournalAsync(
@@ -280,6 +445,423 @@ public static class ReportEndpoints
             ? Results.Ok(ToResponse(result.Value))
             : WriteFailure(context, result);
     }
+
+
+    private static async Task<IResult> GeneralJournalPrintModelAsync(
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.GeneralJournalAsync(
+            actor,
+            new GeneralJournalQuery(fromDate, toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new GeneralJournalPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> GeneralLedgerPrintModelAsync(
+        long accountId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.GeneralLedgerAsync(
+            actor,
+            new GeneralLedgerQuery(accountId, fromDate, toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new GeneralLedgerPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> TrialBalancePrintModelAsync(
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.TrialBalanceAsync(
+            actor,
+            new TrialBalanceQuery(fromDate, toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new TrialBalancePrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> AccountStatementPrintModelAsync(
+        long accountId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.AccountStatementAsync(
+            actor,
+            new AccountStatementQuery(accountId, fromDate, toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new AccountStatementPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> CustomerStatementPrintModelAsync(
+        long partyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.CustomerStatementAsync(
+            actor,
+            new PartyStatementQuery(partyId, fromDate, toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new PartyStatementPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> SupplierStatementPrintModelAsync(
+        long partyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.SupplierStatementAsync(
+            actor,
+            new PartyStatementQuery(partyId, fromDate, toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new PartyStatementPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> AccountsReceivableReconciliationPrintModelAsync(
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.AccountsReceivableReconciliationAsync(
+            actor,
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new ControlAccountReconciliationPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> AccountsPayableReconciliationPrintModelAsync(
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.AccountsPayableReconciliationAsync(
+            actor,
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new ControlAccountReconciliationPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> GeneralJournalExportModelAsync(
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.GeneralJournalAsync(
+            actor,
+            new GeneralJournalQuery(fromDate, toDate),
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new GeneralJournalPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> GeneralLedgerExportModelAsync(
+        long accountId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.GeneralLedgerAsync(
+            actor,
+            new GeneralLedgerQuery(accountId, fromDate, toDate),
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new GeneralLedgerPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> TrialBalanceExportModelAsync(
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.TrialBalanceAsync(
+            actor,
+            new TrialBalanceQuery(fromDate, toDate),
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new TrialBalancePrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> AccountStatementExportModelAsync(
+        long accountId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.AccountStatementAsync(
+            actor,
+            new AccountStatementQuery(accountId, fromDate, toDate),
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new AccountStatementPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> CustomerStatementExportModelAsync(
+        long partyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.CustomerStatementAsync(
+            actor,
+            new PartyStatementQuery(partyId, fromDate, toDate),
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new PartyStatementPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> SupplierStatementExportModelAsync(
+        long partyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.SupplierStatementAsync(
+            actor,
+            new PartyStatementQuery(partyId, fromDate, toDate),
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new PartyStatementPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> AccountsReceivableReconciliationExportModelAsync(
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.AccountsReceivableReconciliationAsync(
+            actor,
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new ControlAccountReconciliationPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static async Task<IResult> AccountsPayableReconciliationExportModelAsync(
+        ClaimsPrincipal principal,
+        HttpContext context,
+        ReportPrintModelService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryPrintActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.AccountsPayableReconciliationAsync(
+            actor,
+            cancellationToken,
+            ReportOutputPurpose.Export);
+
+        return result.Status == ReportOperationStatus.Success && result.Value is not null
+            ? Results.Ok(new ControlAccountReconciliationPrintModelResponse(
+                ToResponse(result.Value.Context),
+                ToResponse(result.Value.Report)))
+            : WriteFailure(context, result);
+    }
+
+    private static ReportPrintContextResponse ToResponse(ReportPrintContext context) =>
+        new(
+            context.CompanyId,
+            context.CompanyCode,
+            context.CompanyNameEn,
+            context.CompanyNameAr,
+            context.BaseCurrencyCode,
+            context.CurrencyScale,
+            context.ReportType,
+            context.GeneratedAtUtc,
+            context.GeneratedByUserId);
 
     private static GeneralJournalReportResponse ToResponse(
         GeneralJournalReport report) =>
@@ -483,6 +1065,37 @@ public static class ReportEndpoints
                 issue?.Message ?? "The reporting projection failed an integrity check."),
             _ => throw new InvalidOperationException("Unknown report operation result.")
         };
+    }
+
+    private static bool TryPrintActor(
+        ClaimsPrincipal principal,
+        out ReportPrintActor actor)
+    {
+        actor = default!;
+
+        var companyValue = principal.FindFirst(LedgerFlowClaimTypes.CompanyId)?.Value;
+        var userValue = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!long.TryParse(
+                companyValue,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var companyId) ||
+            !long.TryParse(
+                userValue,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var userId))
+        {
+            return false;
+        }
+
+        actor = new ReportPrintActor(
+            companyId,
+            userId,
+            principal.FindAll(LedgerFlowClaimTypes.Permission)
+                .Select(claim => claim.Value)
+                .ToHashSet(StringComparer.Ordinal));
+        return true;
     }
 
     private static bool TryActor(
