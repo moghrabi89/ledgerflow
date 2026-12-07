@@ -58,6 +58,53 @@ public sealed class ReceiptsApiClientTests
     }
 
     [Fact]
+    public async Task TimeoutRecoversSucceededReceiptOutcomeWithoutSecondPosting()
+    {
+        var commandId = Guid.Parse("45628c4f-b3fa-488c-b939-57d7f0860aaf");
+        var request = new PostVoucherRequest(
+            commandId,
+            Convert.ToBase64String(BitConverter.GetBytes(7L)));
+        var expected = PostedResponse();
+        var handler = new ScriptedHandler((message, call, cancellationToken) =>
+        {
+            if (call == 1)
+            {
+                Assert.Equal(HttpMethod.Post, message.Method);
+                Assert.Equal("/api/v1/vouchers/901/post", message.RequestUri?.AbsolutePath);
+                throw new TaskCanceledException("Simulated Receipt posting timeout after dispatch.");
+            }
+
+            Assert.Equal(HttpMethod.Get, message.Method);
+            Assert.Equal($"/api/v1/commands/{commandId}", message.RequestUri?.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new FinancialCommandOutcomeResponse(
+                    commandId,
+                    "PostReceiptVoucher",
+                    "Succeeded",
+                    "Voucher",
+                    expected.VoucherId,
+                    JsonSerializer.SerializeToElement(expected, WebJsonOptions),
+                    expected.PostedAtUtc))
+            });
+        });
+
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://ledgerflow.test")
+        };
+        var client = new ReceiptsApiClient(httpClient);
+
+        var actual = await client.PostAsync(
+            901,
+            request,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
     public async Task MissingReceiptOutcomeResubmitsExactSameCommandMaterialOnce()
     {
         var commandId = Guid.Parse("06963380-78f3-49f1-8f82-ff384dc20e20");
@@ -167,6 +214,56 @@ public sealed class ReceiptsApiClientTests
                 Assert.Equal(HttpMethod.Post, message.Method);
                 Assert.Equal("/api/v1/vouchers/901/reverse", message.RequestUri?.AbsolutePath);
                 throw new HttpRequestException("Simulated reversal response loss.");
+            }
+
+            Assert.Equal(HttpMethod.Get, message.Method);
+            Assert.Equal($"/api/v1/commands/{commandId}", message.RequestUri?.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new FinancialCommandOutcomeResponse(
+                    commandId,
+                    "ReverseReceiptVoucher",
+                    "Succeeded",
+                    "Voucher",
+                    expected.VoucherId,
+                    JsonSerializer.SerializeToElement(expected, WebJsonOptions),
+                    expected.ReversedAtUtc))
+            });
+        });
+
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://ledgerflow.test")
+        };
+        var client = new ReceiptsApiClient(httpClient);
+
+        var actual = await client.ReverseAsync(
+            901,
+            request,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task TimeoutRecoversSucceededReceiptReversalWithoutSecondReversal()
+    {
+        var commandId = Guid.Parse("dc452bc0-0bb5-48c7-83c9-14e673f68d39");
+        var request = new ReverseVoucherRequest(
+            commandId,
+            new DateOnly(2026, 12, 7),
+            "Correction",
+            Convert.ToBase64String(BitConverter.GetBytes(10L)));
+        var expected = ReversedResponse();
+
+        var handler = new ScriptedHandler((message, call, cancellationToken) =>
+        {
+            if (call == 1)
+            {
+                Assert.Equal(HttpMethod.Post, message.Method);
+                Assert.Equal("/api/v1/vouchers/901/reverse", message.RequestUri?.AbsolutePath);
+                throw new TaskCanceledException("Simulated Receipt reversal timeout after dispatch.");
             }
 
             Assert.Equal(HttpMethod.Get, message.Method);

@@ -112,7 +112,7 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
         {
             return await SendPostAsync(journalId, request, cancellationToken);
         }
-        catch (HttpRequestException initialFailure) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception initialFailure) when (FinancialCommandTransportFailure.IsAmbiguous(initialFailure, cancellationToken))
         {
             return await RecoverPostOutcomeAsync(
                 journalId,
@@ -137,7 +137,7 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
     private async Task<JournalPostResponse> RecoverPostOutcomeAsync(
         long journalId,
         PostJournalRequest request,
-        HttpRequestException initialFailure,
+        Exception initialFailure,
         CancellationToken cancellationToken)
     {
         HttpResponseMessage outcomeResponse;
@@ -147,7 +147,7 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
                 $"/api/v1/commands/{request.CommandId}",
                 cancellationToken);
         }
-        catch (HttpRequestException recoveryFailure) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception recoveryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(recoveryFailure, cancellationToken))
         {
             throw new JournalOutcomeUnknownException(
                 request.CommandId,
@@ -163,7 +163,7 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
                 {
                     return await SendPostAsync(journalId, request, cancellationToken);
                 }
-                catch (HttpRequestException retryFailure) when (!cancellationToken.IsCancellationRequested)
+                catch (Exception retryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(retryFailure, cancellationToken))
                 {
                     throw new JournalOutcomeUnknownException(
                         request.CommandId,

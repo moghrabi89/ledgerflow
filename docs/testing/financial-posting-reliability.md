@@ -54,21 +54,21 @@ Concurrent retries can cross the application preparation boundary. A retry may o
 
 **Failure/rollback behavior:** an uncommitted transaction cannot leave a successful durable command result.
 
-## Lost-response recovery
+## Ambiguous transport recovery
 
-**Objective:** recover a committed posting after the caller loses the response.
+**Objective:** recover a committed posting after the caller loses the response or an HTTP timeout occurs after dispatch while preserving explicit caller cancellation.
 
 **Inputs / prerequisite baseline:** durable command outcome and command-result API.
 
 **Requirements covered:** REL-001.
 
-**Implementation tasks:** recover committed result after ambiguous transport failure; safe exact-request retry only when no durable result exists; explicit unknown-outcome exception when neither result nor safe retry can be confirmed.
+**Implementation tasks:** recover committed result after ambiguous transport failure; classify network failures and non-caller timeout/cancellation as recoverable ambiguity; preserve explicit caller cancellation without automatic recovery; safe exact-request retry only when no durable result exists; explicit unknown-outcome exception when neither result nor safe retry can be confirmed.
 
 **Database impact:** no schema change.
 
 **API impact:** read-only command outcome endpoint.
 
-**Desktop impact:** lost-response recovery is implemented in the Journal API client.
+**Desktop impact:** ambiguous transport recovery is implemented consistently in the Journal, Receipt and Payment API clients for posting and Voucher reversal flows.
 
 **Security impact:** authenticated creator-only command result.
 
@@ -76,11 +76,11 @@ Concurrent retries can cross the application preparation boundary. A retry may o
 
 **Documentation impact:** ADR-013.
 
-**Tests required:** lost-response client integration and committed-result recovery.
+**Tests required:** lost-response and timeout client integration, committed-result recovery, exact same-command retry behavior, and caller-cancellation non-recovery.
 
 **Artifacts produced:** desktop recovery logic and API tests.
 
-**Known risks:** prolonged database/API unavailability can delay recovery; it does not authorize a new command identity.
+**Known risks:** prolonged database/API unavailability can delay recovery; a caller may still receive an explicit unknown-outcome result when the durable lookup cannot be reached; neither condition authorizes a new command identity.
 
 **Closure evidence:** retained on the stage pull request against the exact closure candidate.
 
@@ -102,7 +102,7 @@ Concurrent retries can cross the application preparation boundary. A retry may o
 
 **Reconciliation effect:** one committed command remains one posting.
 
-**Failure/rollback behavior:** committed result is recoverable; unknown state is surfaced explicitly rather than guessed.
+**Failure/rollback behavior:** committed result is recoverable after network loss or non-caller timeout; caller-requested cancellation remains cancellation; unknown state is surfaced explicitly rather than guessed.
 
 ## Sequence concurrency
 

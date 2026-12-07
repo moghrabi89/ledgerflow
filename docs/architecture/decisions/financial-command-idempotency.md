@@ -13,7 +13,7 @@ Financial commands use a company-scoped `CommandId`, a versioned canonical SHA-2
 
 For Manual Journal posting, material request identity includes the command type, target entity type, Journal identifier and the submitted pre-post SQL Server rowversion. Receipt and Payment posting use distinct command types plus Voucher identifier and pre-post rowversion. Receipt and Payment reversal likewise use distinct command types plus Voucher identifier, source rowversion, reversal posting date and normalized reason. A retry with the same `CommandId` and identical material returns the original persisted outcome. The same `CommandId` with different material is rejected with `COMMAND_ID_REUSE_MISMATCH`.
 
-The authenticated command creator can query the durable result through `GET /api/v1/commands/{commandId}`. The desktop client uses this outcome query after an ambiguous network failure and may safely resubmit only the exact same command identifier and material when no durable outcome exists yet.
+The authenticated command creator can query the durable result through `GET /api/v1/commands/{commandId}`. The desktop client uses this outcome query after an ambiguous transport failure, including a network error or a non-caller HTTP timeout/cancellation, and may safely resubmit only the exact same command identifier and material when no durable outcome exists yet. Explicit caller cancellation is not converted into recovery or retry.
 
 ## Consequences
 
