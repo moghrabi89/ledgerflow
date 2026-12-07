@@ -6,8 +6,12 @@ public sealed record ServerCompatibilityResult(bool IsCompatible, string Message
 
 public static class ServerCompatibility
 {
-    public static ServerCompatibilityResult Evaluate(int expectedApiMajor, SystemVersionResponse server)
+    public static ServerCompatibilityResult Evaluate(
+        int expectedApiMajor,
+        string desktopVersion,
+        SystemVersionResponse server)
     {
+        ArgumentNullException.ThrowIfNull(desktopVersion);
         ArgumentNullException.ThrowIfNull(server);
 
         if (!string.Equals(server.Product, "LedgerFlow", StringComparison.Ordinal))
@@ -15,16 +19,44 @@ public static class ServerCompatibility
             return new ServerCompatibilityResult(false, "The connected server is not LedgerFlow.");
         }
 
-        if (!Version.TryParse(server.ApiVersion, out var version))
+        if (!Version.TryParse(server.ApiVersion, out var apiVersion))
         {
             return new ServerCompatibilityResult(false, "The server reported an invalid API version.");
         }
 
-        if (version.Major != expectedApiMajor)
+        if (apiVersion.Major != expectedApiMajor)
         {
             return new ServerCompatibilityResult(
                 false,
-                $"API major version mismatch. Expected {expectedApiMajor}, received {version.Major}.");
+                $"API major version mismatch. Expected {expectedApiMajor}, received {apiVersion.Major}.");
+        }
+
+        if (!Version.TryParse(server.ServerVersion, out _))
+        {
+            return new ServerCompatibilityResult(
+                false,
+                "The server reported an invalid application version.");
+        }
+
+        if (!Version.TryParse(desktopVersion, out var currentDesktopVersion))
+        {
+            return new ServerCompatibilityResult(
+                false,
+                "The Desktop application version is invalid.");
+        }
+
+        if (!Version.TryParse(server.MinimumDesktopVersion, out var minimumDesktopVersion))
+        {
+            return new ServerCompatibilityResult(
+                false,
+                "The server reported an invalid minimum Desktop version.");
+        }
+
+        if (currentDesktopVersion < minimumDesktopVersion)
+        {
+            return new ServerCompatibilityResult(
+                false,
+                $"Desktop upgrade required. Current {currentDesktopVersion}, minimum supported {minimumDesktopVersion}.");
         }
 
         if (string.IsNullOrWhiteSpace(server.ExpectedSchemaVersion) ||
@@ -49,6 +81,8 @@ public static class ServerCompatibility
                 "Server maintenance mode is active.");
         }
 
-        return new ServerCompatibilityResult(true, "Server API and database schema are compatible.");
+        return new ServerCompatibilityResult(
+            true,
+            "Desktop, server API and database schema are compatible.");
     }
 }

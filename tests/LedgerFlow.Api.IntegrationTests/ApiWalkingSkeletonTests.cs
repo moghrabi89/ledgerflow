@@ -129,6 +129,64 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<SystemOperationsTest
         Assert.Contains("mismatch", result.Compatibility.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task DesktopServerHealthClientRejectsServerMinimumAboveDesktopAssemblyVersion()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = new HttpClient(new MinimumDesktopVersionHandler())
+        {
+            BaseAddress = new Uri("https://ledgerflow.test")
+        };
+        var desktopClient = new ServerHealthClient(client);
+
+        var result = await desktopClient.ProbeAsync(cancellationToken);
+
+        Assert.True(result.IsReachable);
+        Assert.False(result.Compatibility.IsCompatible);
+        Assert.Contains("upgrade required", result.Compatibility.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class MinimumDesktopVersionHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath;
+
+            if (path is "/health/live" or "/health/ready")
+            {
+                return Task.FromResult(Json(HttpStatusCode.OK, new HealthResponse("Healthy")));
+            }
+
+            if (path == "/api/v1/system/version")
+            {
+                return Task.FromResult(Json(
+                    HttpStatusCode.OK,
+                    new SystemVersionResponse(
+                        "LedgerFlow",
+                        "1.0",
+                        "1.0.0",
+                        "99.0.0",
+                        TestSystemReadinessProbe.SchemaVersion,
+                        TestSystemReadinessProbe.SchemaVersion,
+                        true,
+                        false)));
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private static HttpResponseMessage Json<T>(HttpStatusCode statusCode, T value) =>
+            new(statusCode)
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(value),
+                    Encoding.UTF8,
+                    "application/json")
+            };
+    }
+
     private sealed class IncompatibleServerHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

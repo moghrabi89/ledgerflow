@@ -7,7 +7,7 @@ public sealed class ArchitectureBoundaryTests
     private static readonly DirectoryInfo RepositoryRoot = FindRepositoryRoot();
 
     [Fact]
-    public void SolutionContainsTheControlledWalkingSkeletonProjects()
+    public void SolutionContainsTheControlledProjects()
     {
         var solution = File.ReadAllText(Path.Combine(RepositoryRoot.FullName, "LedgerFlow.sln"));
         var expected = new[]
@@ -95,6 +95,79 @@ public sealed class ArchitectureBoundaryTests
                 Assert.Equal("LedgerFlow.Infrastructure", Path.GetFileNameWithoutExtension(projectPath));
             }
         }
+    }
+
+    [Fact]
+    public void ProductionProjectReferencesMatchApprovedModuleGraph()
+    {
+        var expected = new Dictionary<string, string[]>
+        {
+            ["LedgerFlow.Domain"] = [],
+            ["LedgerFlow.Contracts"] = [],
+            ["LedgerFlow.Application"] = ["LedgerFlow.Contracts", "LedgerFlow.Domain"],
+            ["LedgerFlow.Infrastructure"] =
+                ["LedgerFlow.Application", "LedgerFlow.Contracts", "LedgerFlow.Domain"],
+            ["LedgerFlow.Reporting"] =
+                ["LedgerFlow.Application", "LedgerFlow.Contracts", "LedgerFlow.Domain"],
+            ["LedgerFlow.Api"] =
+                ["LedgerFlow.Application", "LedgerFlow.Contracts", "LedgerFlow.Infrastructure", "LedgerFlow.Reporting"],
+            ["LedgerFlow.Desktop"] =
+                ["LedgerFlow.Application", "LedgerFlow.Contracts"]
+        };
+
+        foreach (var (project, allowedReferences) in expected)
+        {
+            var actualReferences = ProjectReferences($"src/{project}/{project}.csproj")
+                .Select(reference => Path.GetFileNameWithoutExtension(reference))
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+            Assert.Equal(
+                allowedReferences.Order(StringComparer.Ordinal).ToArray(),
+                actualReferences);
+        }
+    }
+
+    [Fact]
+    public void ProductionProjectsMatchApprovedDotNet11RuntimeMatrix()
+    {
+        foreach (var projectPath in Directory.EnumerateFiles(
+                     PathAt("src"),
+                     "*.csproj",
+                     SearchOption.AllDirectories))
+        {
+            var projectName = Path.GetFileNameWithoutExtension(projectPath);
+            var document = XDocument.Load(projectPath);
+            var targetFramework = document
+                .Descendants("TargetFramework")
+                .Single()
+                .Value;
+
+            var expectedFramework = projectName == "LedgerFlow.Desktop"
+                ? "net11.0-windows"
+                : "net11.0";
+
+            Assert.Equal(expectedFramework, targetFramework);
+        }
+
+        var desktop = XDocument.Load(PathAt("src/LedgerFlow.Desktop/LedgerFlow.Desktop.csproj"));
+        Assert.Equal(
+            "true",
+            desktop.Descendants("UseWPF").Single().Value,
+            ignoreCase: true);
+
+        var api = XDocument.Load(PathAt("src/LedgerFlow.Api/LedgerFlow.Api.csproj"));
+        Assert.Contains(
+            api.Descendants("PackageReference"),
+            reference => string.Equals(
+                reference.Attribute("Include")?.Value,
+                "Microsoft.Extensions.Hosting.WindowsServices",
+                StringComparison.Ordinal));
+
+        var globalJson = File.ReadAllText(PathAt("global.json"));
+        Assert.Contains("\"version\": \"11.0.100\"", globalJson, StringComparison.Ordinal);
+        Assert.Contains("\"rollForward\": \"disable\"", globalJson, StringComparison.Ordinal);
+        Assert.Contains("\"allowPrerelease\": false", globalJson, StringComparison.Ordinal);
     }
 
     private static string[] ProjectReferences(string relativeProject)
