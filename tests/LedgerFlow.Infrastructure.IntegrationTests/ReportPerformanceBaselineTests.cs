@@ -212,9 +212,28 @@ public sealed class ReportPerformanceBaselineTests
                         operation.Execute));
             }
 
-            var plans = await CaptureTaggedPlansAsync(
-                connectionString,
-                cancellationToken);
+            var plans = new List<CachedQueryPlan>();
+            foreach (var operation in operations)
+            {
+                await operation.Execute();
+
+                var observedPlans = await CaptureTaggedPlansAsync(
+                    connectionString,
+                    cancellationToken);
+                foreach (var observedPlan in observedPlans)
+                {
+                    if (plans.Any(plan =>
+                            string.Equals(
+                                plan.QueryText,
+                                observedPlan.QueryText,
+                                StringComparison.Ordinal)))
+                    {
+                        continue;
+                    }
+
+                    plans.Add(observedPlan);
+                }
+            }
 
             Assert.Contains(
                 plans,
