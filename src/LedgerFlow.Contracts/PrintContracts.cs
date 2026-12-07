@@ -149,4 +149,3 @@ public sealed record OutputDeliveryAuditResponse(
     string DocumentNo,
     DateTime OccurredAtUtc,
     string TraceIdentity);
-
