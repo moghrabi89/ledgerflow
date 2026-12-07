@@ -8,6 +8,7 @@ using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Infrastructure.Accounting;
+using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Parties;
@@ -520,10 +521,10 @@ public sealed class JournalStoreTests
     {
         var checkpoints = new[]
         {
-            JournalTransactionCheckpoint.BeforeSequenceAllocation,
-            JournalTransactionCheckpoint.AfterSequenceAllocationBeforeJournalWrite,
-            JournalTransactionCheckpoint.AfterJournalWriteBeforeAuditEvent,
-            JournalTransactionCheckpoint.BeforeCommit
+            FinancialTransactionCheckpoint.BeforeSequenceAllocation,
+            FinancialTransactionCheckpoint.AfterSequenceAllocationBeforeFinancialWrite,
+            FinancialTransactionCheckpoint.AfterFinancialWriteBeforeAuditEvent,
+            FinancialTransactionCheckpoint.BeforeCommit
         };
         var cancellationToken = TestContext.Current.CancellationToken;
         var masterConnectionString = RequiredTestConnectionString();
@@ -545,7 +546,7 @@ public sealed class JournalStoreTests
                 var commandId = FaultCommandId(checkpoint);
                 var faultStore = new EfJournalStore(
                     connectionString,
-                    new ThrowOnceJournalTransactionFaultInjector(checkpoint));
+                    new ThrowOnceFinancialTransactionFaultInjector(checkpoint));
 
                 var exception = await Assert.ThrowsAsync<InvalidOperationException>(
                     () => faultStore.PostDraftAsync(
@@ -626,8 +627,8 @@ public sealed class JournalStoreTests
             var commandId = Guid.Parse("d7be2163-b96a-437d-b232-3e7fb14a2c30");
             var faultService = CreateService(
                 connectionString,
-                new ThrowOnceJournalTransactionFaultInjector(
-                    JournalTransactionCheckpoint.AfterCommitBeforeResponse));
+                new ThrowOnceFinancialTransactionFaultInjector(
+                    FinancialTransactionCheckpoint.AfterCommitBeforeResponse));
 
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => faultService.PostAsync(
@@ -637,7 +638,7 @@ public sealed class JournalStoreTests
                     draft.RowVersion,
                     cancellationToken));
             Assert.Contains(
-                JournalTransactionCheckpoint.AfterCommitBeforeResponse.ToString(),
+                FinancialTransactionCheckpoint.AfterCommitBeforeResponse.ToString(),
                 exception.Message,
                 StringComparison.Ordinal);
 
@@ -753,8 +754,8 @@ public sealed class JournalStoreTests
             var commandId = Guid.Parse("9b598903-80c8-4f73-b667-46a6c06bc707");
             var faultStore = new EfJournalStore(
                 connectionString,
-                new ThrowOnceJournalTransactionFaultInjector(
-                    JournalTransactionCheckpoint.BeforeCommit));
+                new ThrowOnceFinancialTransactionFaultInjector(
+                    FinancialTransactionCheckpoint.BeforeCommit));
 
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => faultStore.ReversePostedAsync(
@@ -770,7 +771,7 @@ public sealed class JournalStoreTests
                     "Injected rollback verification",
                     cancellationToken));
             Assert.Contains(
-                JournalTransactionCheckpoint.BeforeCommit.ToString(),
+                FinancialTransactionCheckpoint.BeforeCommit.ToString(),
                 exception.Message,
                 StringComparison.Ordinal);
 
@@ -1181,14 +1182,14 @@ public sealed class JournalStoreTests
 
     private static JournalService CreateService(
         string connectionString,
-        IJournalTransactionFaultInjector? faultInjector = null) =>
+        IFinancialTransactionFaultInjector? faultInjector = null) =>
         new(
             new EfJournalStore(connectionString, faultInjector),
             new EfAccountStore(connectionString),
             new EfPartyStore(connectionString),
             new FiscalPeriodService(new EfFiscalPeriodStore(connectionString)));
 
-    private static Guid FaultCommandId(JournalTransactionCheckpoint checkpoint)
+    private static Guid FaultCommandId(FinancialTransactionCheckpoint checkpoint)
     {
         var bytes = Guid.Parse("f1117d10-7ced-4c41-bd68-000000000000").ToByteArray();
         BitConverter.GetBytes((int)checkpoint + 1).CopyTo(bytes, 12);
@@ -1407,13 +1408,13 @@ public sealed class JournalStoreTests
         command.ExecuteNonQuery();
     }
 
-    private sealed class ThrowOnceJournalTransactionFaultInjector(
-        JournalTransactionCheckpoint targetCheckpoint) : IJournalTransactionFaultInjector
+    private sealed class ThrowOnceFinancialTransactionFaultInjector(
+        FinancialTransactionCheckpoint targetCheckpoint) : IFinancialTransactionFaultInjector
     {
         private int _triggered;
 
         public ValueTask CheckpointAsync(
-            JournalTransactionCheckpoint checkpoint,
+            FinancialTransactionCheckpoint checkpoint,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();

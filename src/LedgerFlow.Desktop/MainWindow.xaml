@@ -38,7 +38,7 @@
                                    FontWeight="SemiBold"
                                    Foreground="#FF303030" />
                         <TextBlock Margin="0,12,0,0"
-                                   Text="Use the Chart of Accounts workspace to manage the account hierarchy through the authenticated server boundary."
+                                   Text="Use the accounting workspaces to manage master data and controlled financial posting through the authenticated server boundary."
                                    TextWrapping="Wrap"
                                    Foreground="#FF555555" />
                     </StackPanel>
@@ -55,6 +55,9 @@
             </TabItem>
             <TabItem Header="Journals">
                 <ContentControl x:Name="JournalsHost" />
+            </TabItem>
+            <TabItem Header="Receipts">
+                <ContentControl x:Name="ReceiptsHost" />
             </TabItem>
         </TabControl>
 

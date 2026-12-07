@@ -1,0 +1,297 @@
+using System.Globalization;
+using LedgerFlow.Application.Journals;
+using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.Journals;
+using LedgerFlow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace LedgerFlow.Infrastructure.FinancialCommands;
+
+internal enum FinancialReversalPersistenceStatus
+{
+    Success = 0,
+    NotFound = 1,
+    LifecycleConflict = 2,
+    ValidationFailed = 3,
+    PeriodLocked = 4
+}
+
+internal sealed record FinancialReversalPersistenceIssue(
+    string Code,
+    string Message);
+
+internal sealed record FinancialReversalWrite(
+    JournalEntry OriginalJournal,
+    JournalEntry ReversalJournal,
+    JournalEntryLine[] ReversalLines,
+    decimal TotalDebit,
+    decimal TotalCredit);
+
+internal sealed record FinancialReversalPersistenceResult(
+    FinancialReversalPersistenceStatus Status,
+    FinancialReversalWrite? Write,
+    FinancialReversalPersistenceIssue? Issue);
+
+internal static class FinancialReversalPersistence
+{
+    public static async Task<FinancialReversalPersistenceResult> CreateAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        long journalId,
+        long userId,
+        DateTime occurredAtUtc,
+        DateOnly postingDate,
+        long fiscalYearId,
+        long accountingPeriodId,
+        string reason,
+        IFinancialTransactionFaultInjector faultInjector,
+        bool rejectVoucherLinkedSource,
+        JournalType? requiredSourceType,
+        string? requiredSourceJournalNo,
+        decimal? requiredSourceAmount,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(faultInjector);
+
+        var original = await context.JournalEntries
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[JournalEntry] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {journalId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (original is null)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.NotFound,
+                JournalIssueCodes.ResourceNotFound,
+                "The Journal was not found in the authenticated company.");
+        }
+
+        if ((JournalStatus)original.Status != JournalStatus.Posted)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalNotPosted,
+                "Only a Posted Journal may be reversed.");
+        }
+
+        if ((JournalType)original.JournalType == JournalType.Reversal ||
+            original.ReversalOfJournalEntryId is not null)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "A reversal Journal cannot be reversed again in V1.");
+        }
+
+        if (rejectVoucherLinkedSource &&
+            await context.Vouchers
+                .AsNoTracking()
+                .AnyAsync(
+                    voucher =>
+                        voucher.CompanyId == companyId &&
+                        voucher.JournalEntryId == journalId,
+                    cancellationToken))
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.VoucherLinkedJournalRequiresVoucherReversal,
+                "A Voucher-generated Journal must be reversed through its Voucher workflow.");
+        }
+
+        if (requiredSourceType is { } expectedType &&
+            (JournalType)original.JournalType != expectedType)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "The linked source Journal type does not match the Voucher workflow.");
+        }
+
+        if (requiredSourceJournalNo is not null &&
+            !string.Equals(original.JournalNo, requiredSourceJournalNo, StringComparison.Ordinal))
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "The linked source Journal number does not match the Voucher number.");
+        }
+
+        if (requiredSourceAmount is { } expectedAmount &&
+            (original.TotalDebit != expectedAmount || original.TotalCredit != expectedAmount))
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "The linked source Journal total does not match the Voucher amount.");
+        }
+
+        var existingReversal = await context.JournalEntries
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[JournalEntry] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [ReversalOfJournalEntryId] = {journalId}
+                 """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        if (existingReversal is not null)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalAlreadyReversed,
+                "The Journal already has a committed reversal.");
+        }
+
+        var fiscalYear = await context.FiscalYears
+            .SingleOrDefaultAsync(
+                year => year.CompanyId == companyId && year.Id == fiscalYearId,
+                cancellationToken);
+        var period = await context.AccountingPeriods
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[AccountingPeriod] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {accountingPeriodId}
+                   AND [FiscalYearId] = {fiscalYearId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (fiscalYear is null || period is null)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.PeriodNotFound,
+                "Reversal posting period was not found in the authenticated company.");
+        }
+
+        if (fiscalYear.Status != 0 ||
+            postingDate < fiscalYear.StartDate ||
+            postingDate > fiscalYear.EndDate ||
+            postingDate < period.StartDate ||
+            postingDate > period.EndDate)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.PostingDateOutsidePeriod,
+                "Reversal posting date does not resolve to the selected fiscal period.");
+        }
+
+        if (period.Status == 2)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.PeriodLocked,
+                JournalIssueCodes.PeriodLocked,
+                "Reversal posting period is locked.");
+        }
+
+        var originalLines = await context.JournalEntryLines
+            .AsNoTracking()
+            .Where(line => line.CompanyId == companyId && line.JournalEntryId == journalId)
+            .OrderBy(line => line.LineNo)
+            .ThenBy(line => line.Id)
+            .ToArrayAsync(cancellationToken);
+        if (originalLines.Length < 2)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.JournalTooFewLines,
+                "A Posted Journal must contain at least two lines before it can be reversed.");
+        }
+
+        var originalDebit = originalLines.Sum(line => line.Debit);
+        var originalCredit = originalLines.Sum(line => line.Credit);
+        if (originalDebit != original.TotalDebit ||
+            originalCredit != original.TotalCredit ||
+            originalDebit != originalCredit)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "The Posted Journal line totals are inconsistent with its immutable header.");
+        }
+
+        await faultInjector.CheckpointAsync(
+            FinancialTransactionCheckpoint.BeforeSequenceAllocation,
+            cancellationToken);
+
+        var reversalNo = await FinancialPostingPersistence.AllocateDocumentNumberAsync(
+            context,
+            companyId,
+            fiscalYearId,
+            FinancialDocumentType.Reversal,
+            "RX",
+            cancellationToken);
+
+        await faultInjector.CheckpointAsync(
+            FinancialTransactionCheckpoint.AfterSequenceAllocationBeforeFinancialWrite,
+            cancellationToken);
+
+        var totalDebit = originalCredit;
+        var totalCredit = originalDebit;
+        var reversal = new JournalEntry
+        {
+            CompanyId = companyId,
+            JournalNo = reversalNo,
+            JournalType = (byte)JournalType.Reversal,
+            DocumentDate = postingDate,
+            PostingDate = postingDate,
+            FiscalYearId = fiscalYearId,
+            AccountingPeriodId = accountingPeriodId,
+            ReferenceNo = original.JournalNo,
+            Description = $"Reversal of {original.JournalNo ?? original.Id.ToString(CultureInfo.InvariantCulture)}",
+            Status = (byte)JournalStatus.Posted,
+            TotalDebit = totalDebit,
+            TotalCredit = totalCredit,
+            CreatedByUserId = userId,
+            CreatedAtUtc = occurredAtUtc,
+            PostedByUserId = userId,
+            PostedAtUtc = occurredAtUtc,
+            ReversalOfJournalEntryId = original.Id,
+            ReversalReason = reason
+        };
+        context.JournalEntries.Add(reversal);
+        await context.SaveChangesAsync(cancellationToken);
+
+        var reversalLines = originalLines
+            .Select(line => new JournalEntryLine
+            {
+                CompanyId = companyId,
+                JournalEntryId = reversal.Id,
+                LineNo = line.LineNo,
+                AccountId = line.AccountId,
+                PartyId = line.PartyId,
+                SourceVoucherLineId = null,
+                Debit = line.Credit,
+                Credit = line.Debit,
+                Description = line.Description,
+                ReferenceNo = line.ReferenceNo,
+                CreatedAtUtc = occurredAtUtc
+            })
+            .ToArray();
+        context.JournalEntryLines.AddRange(reversalLines);
+
+        return new FinancialReversalPersistenceResult(
+            FinancialReversalPersistenceStatus.Success,
+            new FinancialReversalWrite(
+                original,
+                reversal,
+                reversalLines,
+                totalDebit,
+                totalCredit),
+            null);
+    }
+
+    private static FinancialReversalPersistenceResult Failure(
+        FinancialReversalPersistenceStatus status,
+        string code,
+        string message) =>
+        new(status, null, new FinancialReversalPersistenceIssue(code, message));
+}
