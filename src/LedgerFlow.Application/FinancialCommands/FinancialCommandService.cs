@@ -8,7 +8,9 @@ public static class FinancialCommandTypes
 {
     public const string PostManualJournal = "PostManualJournal";
     public const string PostReceiptVoucher = "PostReceiptVoucher";
+    public const string PostPaymentVoucher = "PostPaymentVoucher";
     public const string ReverseReceiptVoucher = "ReverseReceiptVoucher";
+    public const string ReversePaymentVoucher = "ReversePaymentVoucher";
     public const string ReverseJournal = "ReverseJournal";
 }
 
@@ -130,6 +132,30 @@ public static class FinancialCommandRequestHash
         return SHA256.HashData(Encoding.UTF8.GetBytes(material));
     }
 
+    public static byte[] ForPaymentVoucherPost(long voucherId, byte[] rowVersion)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(voucherId, 1);
+        ArgumentNullException.ThrowIfNull(rowVersion);
+        if (rowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "Payment Voucher posting requires an 8-byte SQL Server rowversion token.",
+                nameof(rowVersion));
+        }
+
+        var material = string.Concat(
+            "LedgerFlow|FinancialCommand|v1|",
+            FinancialCommandTypes.PostPaymentVoucher,
+            "|",
+            FinancialCommandTargetTypes.Voucher,
+            "|",
+            voucherId.ToString(CultureInfo.InvariantCulture),
+            "|",
+            Convert.ToHexString(rowVersion));
+
+        return SHA256.HashData(Encoding.UTF8.GetBytes(material));
+    }
+
     public static byte[] ForReceiptVoucherReversal(
         long voucherId,
         byte[] rowVersion,
@@ -155,6 +181,45 @@ public static class FinancialCommandRequestHash
         var material = string.Concat(
             "LedgerFlow|FinancialCommand|v1|",
             FinancialCommandTypes.ReverseReceiptVoucher,
+            "|",
+            FinancialCommandTargetTypes.Voucher,
+            "|",
+            voucherId.ToString(CultureInfo.InvariantCulture),
+            "|",
+            Convert.ToHexString(rowVersion),
+            "|",
+            postingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            "|",
+            encodedReason);
+
+        return SHA256.HashData(Encoding.UTF8.GetBytes(material));
+    }
+
+    public static byte[] ForPaymentVoucherReversal(
+        long voucherId,
+        byte[] rowVersion,
+        DateOnly postingDate,
+        string reason)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(voucherId, 1);
+        ArgumentNullException.ThrowIfNull(rowVersion);
+        if (rowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "Payment Voucher reversal requires an 8-byte SQL Server rowversion token.",
+                nameof(rowVersion));
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("Payment Voucher reversal reason is required.", nameof(reason));
+        }
+
+        var normalizedReason = reason.Trim();
+        var encodedReason = Convert.ToBase64String(Encoding.UTF8.GetBytes(normalizedReason));
+        var material = string.Concat(
+            "LedgerFlow|FinancialCommand|v1|",
+            FinancialCommandTypes.ReversePaymentVoucher,
             "|",
             FinancialCommandTargetTypes.Voucher,
             "|",

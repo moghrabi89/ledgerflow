@@ -11,7 +11,7 @@ A financial write may commit successfully while the HTTP response is lost. Retry
 
 Financial commands use a company-scoped `CommandId`, a versioned canonical SHA-256 `RequestHash`, and a durable successful outcome stored in `core.CommandExecution` inside the same database transaction as the financial effect.
 
-For Manual Journal posting, material request identity includes the command type, target entity type, Journal identifier and the submitted pre-post SQL Server rowversion. A retry with the same `CommandId` and identical material returns the original persisted posting outcome. The same `CommandId` with different material is rejected with `COMMAND_ID_REUSE_MISMATCH`.
+For Manual Journal posting, material request identity includes the command type, target entity type, Journal identifier and the submitted pre-post SQL Server rowversion. Receipt and Payment posting use distinct command types plus Voucher identifier and pre-post rowversion. Receipt and Payment reversal likewise use distinct command types plus Voucher identifier, source rowversion, reversal posting date and normalized reason. A retry with the same `CommandId` and identical material returns the original persisted outcome. The same `CommandId` with different material is rejected with `COMMAND_ID_REUSE_MISMATCH`.
 
 The authenticated command creator can query the durable result through `GET /api/v1/commands/{commandId}`. The desktop client uses this outcome query after an ambiguous network failure and may safely resubmit only the exact same command identifier and material when no durable outcome exists yet.
 

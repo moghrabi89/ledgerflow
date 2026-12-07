@@ -43,10 +43,13 @@ public sealed class EfVoucherDraftStore(
     {
         ArgumentNullException.ThrowIfNull(mutation);
 
-        if (mutation.VoucherType != VoucherType.Receipt)
+        if (!Enum.IsDefined(mutation.VoucherType))
         {
             return new VoucherStoreWriteResult(VoucherStoreWriteStatus.TypeMismatch, null);
         }
+
+        var voucherTypeCode = VoucherTypeCode(mutation.VoucherType);
+        var voucherAuditPrefix = VoucherAuditPrefix(mutation.VoucherType);
 
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -54,7 +57,7 @@ public sealed class EfVoucherDraftStore(
         var voucher = new Voucher
         {
             CompanyId = companyId,
-            VoucherType = "R",
+            VoucherType = voucherTypeCode,
             VoucherNo = null,
             VoucherDate = mutation.VoucherDate,
             PostingDate = mutation.PostingDate,
@@ -85,7 +88,7 @@ public sealed class EfVoucherDraftStore(
         {
             CompanyId = companyId,
             UserId = userId,
-            EventType = "RECEIPT_DRAFT_CREATED",
+            EventType = $"{voucherAuditPrefix}_DRAFT_CREATED",
             EntityType = "Voucher",
             EntityId = voucher.Id,
             OccurredAtUtc = occurredAtUtc,
@@ -114,10 +117,13 @@ public sealed class EfVoucherDraftStore(
         ArgumentNullException.ThrowIfNull(mutation);
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
 
-        if (mutation.VoucherType != VoucherType.Receipt)
+        if (!Enum.IsDefined(mutation.VoucherType))
         {
             return new VoucherStoreWriteResult(VoucherStoreWriteStatus.TypeMismatch, null);
         }
+
+        var voucherTypeCode = VoucherTypeCode(mutation.VoucherType);
+        var voucherAuditPrefix = VoucherAuditPrefix(mutation.VoucherType);
 
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -128,7 +134,7 @@ public sealed class EfVoucherDraftStore(
             return new VoucherStoreWriteResult(VoucherStoreWriteStatus.NotFound, null);
         }
 
-        if (!string.Equals(voucher.VoucherType, "R", StringComparison.Ordinal))
+        if (!string.Equals(voucher.VoucherType, voucherTypeCode, StringComparison.Ordinal))
         {
             return new VoucherStoreWriteResult(VoucherStoreWriteStatus.TypeMismatch, null);
         }
@@ -174,7 +180,7 @@ public sealed class EfVoucherDraftStore(
         {
             CompanyId = companyId,
             UserId = userId,
-            EventType = "RECEIPT_DRAFT_EDITED",
+            EventType = $"{voucherAuditPrefix}_DRAFT_EDITED",
             EntityType = "Voucher",
             EntityId = voucherId,
             OccurredAtUtc = occurredAtUtc,
@@ -219,10 +225,8 @@ public sealed class EfVoucherDraftStore(
             return new VoucherStoreWriteResult(VoucherStoreWriteStatus.NotFound, null);
         }
 
-        if (!string.Equals(voucher.VoucherType, "R", StringComparison.Ordinal))
-        {
-            return new VoucherStoreWriteResult(VoucherStoreWriteStatus.TypeMismatch, null);
-        }
+        var voucherType = VoucherTypeFromCode(voucher.VoucherType);
+        var voucherAuditPrefix = VoucherAuditPrefix(voucherType);
 
         if ((VoucherStatus)voucher.Status != VoucherStatus.Draft)
         {
@@ -248,7 +252,7 @@ public sealed class EfVoucherDraftStore(
         {
             CompanyId = companyId,
             UserId = userId,
-            EventType = "RECEIPT_DRAFT_DISCARDED",
+            EventType = $"{voucherAuditPrefix}_DRAFT_DISCARDED",
             EntityType = "Voucher",
             EntityId = voucherId,
             OccurredAtUtc = occurredAtUtc,
@@ -269,7 +273,36 @@ public sealed class EfVoucherDraftStore(
         return new VoucherStoreWriteResult(VoucherStoreWriteStatus.Success, null);
     }
 
-    public async Task<VoucherPostStoreResult?> ResolvePostCommandAsync(
+    public Task<VoucherPostStoreResult?> ResolvePostCommandAsync(
+        long companyId,
+        long voucherId,
+        Guid commandId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        ResolvePostCommandAsync(
+            VoucherType.Receipt,
+            companyId,
+            voucherId,
+            commandId,
+            expectedRowVersion,
+            cancellationToken);
+
+    public Task<VoucherPostStoreResult?> ResolvePaymentPostCommandAsync(
+        long companyId,
+        long voucherId,
+        Guid commandId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        ResolvePostCommandAsync(
+            VoucherType.Payment,
+            companyId,
+            voucherId,
+            commandId,
+            expectedRowVersion,
+            cancellationToken);
+
+    private async Task<VoucherPostStoreResult?> ResolvePostCommandAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         Guid commandId,
@@ -277,6 +310,8 @@ public sealed class EfVoucherDraftStore(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        var behavior = PostingBehavior(voucherType);
 
         await using var context = CreateContext();
         var command = await context.CommandExecutions
@@ -290,13 +325,59 @@ public sealed class EfVoucherDraftStore(
             return null;
         }
 
-        var requestHash = FinancialCommandRequestHash.ForReceiptVoucherPost(
+        var requestHash = VoucherPostRequestHash(
+            voucherType,
             voucherId,
             expectedRowVersion);
-        return ResolveExistingPostCommand(command, voucherId, requestHash);
+        return ResolveExistingPostCommand(
+            command,
+            voucherId,
+            requestHash,
+            behavior);
     }
 
-    public async Task<VoucherPostStoreResult> PostReceiptAsync(
+    public Task<VoucherPostStoreResult> PostReceiptAsync(
+        long companyId,
+        long voucherId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        PostVoucherAsync(
+            VoucherType.Receipt,
+            companyId,
+            voucherId,
+            userId,
+            commandId,
+            correlationId,
+            occurredAtUtc,
+            expectedRowVersion,
+            cancellationToken);
+
+    public Task<VoucherPostStoreResult> PostPaymentAsync(
+        long companyId,
+        long voucherId,
+        long userId,
+        Guid commandId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        PostVoucherAsync(
+            VoucherType.Payment,
+            companyId,
+            voucherId,
+            userId,
+            commandId,
+            correlationId,
+            occurredAtUtc,
+            expectedRowVersion,
+            cancellationToken);
+
+    private async Task<VoucherPostStoreResult> PostVoucherAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         long userId,
@@ -308,12 +389,15 @@ public sealed class EfVoucherDraftStore(
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
 
+        var behavior = PostingBehavior(voucherType);
+
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
 
-        var requestHash = FinancialCommandRequestHash.ForReceiptVoucherPost(
+        var requestHash = VoucherPostRequestHash(
+            voucherType,
             voucherId,
             expectedRowVersion);
         var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
@@ -323,7 +407,11 @@ public sealed class EfVoucherDraftStore(
             cancellationToken);
         if (existingCommand is not null)
         {
-            return ResolveExistingPostCommand(existingCommand, voucherId, requestHash);
+            return ResolveExistingPostCommand(
+                existingCommand,
+                voucherId,
+                requestHash,
+                behavior);
         }
 
         var voucher = await LockVoucherAsync(context, companyId, voucherId, cancellationToken);
@@ -335,14 +423,17 @@ public sealed class EfVoucherDraftStore(
                 []);
         }
 
-        if (!string.Equals(voucher.VoucherType, "R", StringComparison.Ordinal))
+        if (!string.Equals(
+                voucher.VoucherType,
+                behavior.DatabaseCode,
+                StringComparison.Ordinal))
         {
             return new VoucherPostStoreResult(
                 VoucherPostStoreStatus.TypeMismatch,
                 null,
                 [new VoucherIssue(
                     VoucherIssueCodes.VoucherTypeMismatch,
-                    "The Voucher is not a Receipt.")]);
+                    $"The Voucher is not a {behavior.DisplayName}.")]);
         }
 
         if ((VoucherStatus)voucher.Status != VoucherStatus.Draft)
@@ -350,7 +441,7 @@ public sealed class EfVoucherDraftStore(
             return PostFailure(
                 VoucherPostStoreStatus.LifecycleConflict,
                 VoucherIssueCodes.VoucherAlreadyPosted,
-                "Only a Draft Receipt may be posted.");
+                $"Only a Draft {behavior.DisplayName} may be posted.");
         }
 
         if (!voucher.RowVersion.SequenceEqual(expectedRowVersion))
@@ -370,6 +461,7 @@ public sealed class EfVoucherDraftStore(
             context,
             voucher,
             voucherLines,
+            behavior,
             cancellationToken);
         if (preparation.Issues.Count > 0)
         {
@@ -385,7 +477,7 @@ public sealed class EfVoucherDraftStore(
         {
             CompanyId = companyId,
             CommandId = commandId,
-            CommandType = FinancialCommandTypes.PostReceiptVoucher,
+            CommandType = behavior.CommandType,
             TargetEntityType = FinancialCommandTargetTypes.Voucher,
             TargetEntityId = voucherId,
             RequestHash = requestHash,
@@ -404,8 +496,8 @@ public sealed class EfVoucherDraftStore(
             context,
             companyId,
             preparation.FiscalYearId,
-            FinancialDocumentType.ReceiptVoucher,
-            "RV",
+            behavior.DocumentType,
+            behavior.PrefixCode,
             cancellationToken);
 
         await _faultInjector.CheckpointAsync(
@@ -416,7 +508,7 @@ public sealed class EfVoucherDraftStore(
         {
             CompanyId = companyId,
             JournalNo = voucherNo,
-            JournalType = (byte)JournalType.Receipt,
+            JournalType = (byte)behavior.JournalType,
             DocumentDate = voucher.VoucherDate,
             PostingDate = voucher.PostingDate,
             FiscalYearId = preparation.FiscalYearId,
@@ -440,6 +532,7 @@ public sealed class EfVoucherDraftStore(
             journal.Id,
             voucher,
             voucherLines,
+            behavior.VoucherType,
             occurredAtUtc);
         context.JournalEntryLines.AddRange(journalLines);
 
@@ -472,6 +565,7 @@ public sealed class EfVoucherDraftStore(
         {
             voucherId = voucher.Id,
             voucherNo,
+            voucherType = behavior.DisplayName,
             status = VoucherStatus.Posted.ToString(),
             amount = voucher.Amount,
             journalEntryId = journal.Id,
@@ -484,7 +578,7 @@ public sealed class EfVoucherDraftStore(
         {
             CompanyId = companyId,
             UserId = userId,
-            EventType = "RECEIPT_POSTED",
+            EventType = behavior.PostedAuditEventType,
             EntityType = "Voucher",
             EntityId = voucher.Id,
             DocumentNo = voucherNo,
@@ -529,6 +623,7 @@ public sealed class EfVoucherDraftStore(
     }
 
     public async Task<VoucherReverseStoreResult?> ResolveReverseCommandAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         Guid commandId,
@@ -538,6 +633,8 @@ public sealed class EfVoucherDraftStore(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        var behavior = ReversalBehavior(voucherType);
 
         await using var context = CreateContext();
         var command = await context.CommandExecutions
@@ -551,15 +648,21 @@ public sealed class EfVoucherDraftStore(
             return null;
         }
 
-        var requestHash = FinancialCommandRequestHash.ForReceiptVoucherReversal(
+        var requestHash = VoucherReversalRequestHash(
+            voucherType,
             voucherId,
             expectedRowVersion,
             postingDate,
             reason);
-        return ResolveExistingReverseCommand(command, voucherId, requestHash);
+        return ResolveExistingReverseCommand(
+            command,
+            voucherId,
+            requestHash,
+            behavior);
     }
 
-    public async Task<VoucherReverseStoreResult> ReverseReceiptAsync(
+    public async Task<VoucherReverseStoreResult> ReverseAsync(
+        VoucherType voucherType,
         long companyId,
         long voucherId,
         long userId,
@@ -575,12 +678,15 @@ public sealed class EfVoucherDraftStore(
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
 
+        var behavior = ReversalBehavior(voucherType);
+
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
 
-        var requestHash = FinancialCommandRequestHash.ForReceiptVoucherReversal(
+        var requestHash = VoucherReversalRequestHash(
+            voucherType,
             voucherId,
             expectedRowVersion,
             postingDate,
@@ -592,7 +698,11 @@ public sealed class EfVoucherDraftStore(
             cancellationToken);
         if (existingCommand is not null)
         {
-            return ResolveExistingReverseCommand(existingCommand, voucherId, requestHash);
+            return ResolveExistingReverseCommand(
+                existingCommand,
+                voucherId,
+                requestHash,
+                behavior);
         }
 
         var voucher = await LockVoucherAsync(context, companyId, voucherId, cancellationToken);
@@ -604,12 +714,12 @@ public sealed class EfVoucherDraftStore(
                 []);
         }
 
-        if (!string.Equals(voucher.VoucherType, "R", StringComparison.Ordinal))
+        if (!string.Equals(voucher.VoucherType, behavior.DatabaseCode, StringComparison.Ordinal))
         {
             return ReverseFailure(
                 VoucherReverseStoreStatus.TypeMismatch,
                 VoucherIssueCodes.VoucherTypeMismatch,
-                "The Voucher is not a Receipt.");
+                $"The Voucher is not a {behavior.DisplayName}.");
         }
 
         if ((VoucherStatus)voucher.Status == VoucherStatus.Reversed)
@@ -617,7 +727,7 @@ public sealed class EfVoucherDraftStore(
             return ReverseFailure(
                 VoucherReverseStoreStatus.LifecycleConflict,
                 VoucherIssueCodes.VoucherAlreadyReversed,
-                "The Receipt Voucher is already Reversed.");
+                $"The {behavior.DisplayName} Voucher is already Reversed.");
         }
 
         if ((VoucherStatus)voucher.Status != VoucherStatus.Posted)
@@ -625,7 +735,7 @@ public sealed class EfVoucherDraftStore(
             return ReverseFailure(
                 VoucherReverseStoreStatus.LifecycleConflict,
                 VoucherIssueCodes.VoucherNotPosted,
-                "Only a Posted Receipt Voucher may be reversed.");
+                $"Only a Posted {behavior.DisplayName} Voucher may be reversed.");
         }
 
         if (!voucher.RowVersion.SequenceEqual(expectedRowVersion))
@@ -642,14 +752,14 @@ public sealed class EfVoucherDraftStore(
             return ReverseFailure(
                 VoucherReverseStoreStatus.ValidationFailed,
                 VoucherIssueCodes.VoucherReversalSourceInvalid,
-                "The Posted Receipt does not have a valid canonical Journal link.");
+                $"The Posted {behavior.DisplayName} does not have a valid canonical Journal link.");
         }
 
         var commandExecution = new CommandExecution
         {
             CompanyId = companyId,
             CommandId = commandId,
-            CommandType = FinancialCommandTypes.ReverseReceiptVoucher,
+            CommandType = behavior.CommandType,
             TargetEntityType = FinancialCommandTargetTypes.Voucher,
             TargetEntityId = voucherId,
             RequestHash = requestHash,
@@ -672,7 +782,7 @@ public sealed class EfVoucherDraftStore(
             reason,
             _faultInjector,
             rejectVoucherLinkedSource: false,
-            requiredSourceType: JournalType.Receipt,
+            requiredSourceType: behavior.SourceJournalType,
             requiredSourceJournalNo: voucher.VoucherNo,
             requiredSourceAmount: voucher.Amount,
             cancellationToken: cancellationToken);
@@ -705,7 +815,7 @@ public sealed class EfVoucherDraftStore(
 
         var write = reversalResult.Write
             ?? throw new InvalidOperationException(
-                "Successful Receipt reversal did not return a write model.");
+                $"Successful {behavior.DisplayName} reversal did not return a write model.");
         var reversal = write.ReversalJournal;
 
         context.Entry(voucher).Property(entry => entry.RowVersion).OriginalValue = expectedRowVersion;
@@ -755,6 +865,7 @@ public sealed class EfVoucherDraftStore(
         {
             voucherId = voucher.Id,
             voucherNo = voucher.VoucherNo,
+            voucherType = behavior.DisplayName,
             status = VoucherStatus.Reversed.ToString(),
             amount = voucher.Amount,
             originalJournalEntryId,
@@ -784,7 +895,7 @@ public sealed class EfVoucherDraftStore(
             {
                 CompanyId = companyId,
                 UserId = userId,
-                EventType = "RECEIPT_REVERSED",
+                EventType = behavior.ReversedAuditEventType,
                 EntityType = "Voucher",
                 EntityId = voucher.Id,
                 DocumentNo = voucher.VoucherNo,
@@ -805,7 +916,7 @@ public sealed class EfVoucherDraftStore(
             reversal.Id,
             reversal.JournalNo
                 ?? throw new InvalidOperationException(
-                    "Receipt reversal Journal number was not allocated."),
+                    $"{behavior.DisplayName} reversal Journal number was not allocated."),
             postingDate,
             write.TotalDebit,
             write.TotalCredit,
@@ -936,15 +1047,17 @@ public sealed class EfVoucherDraftStore(
         LedgerFlowDbContext context,
         Voucher voucher,
         VoucherLine[] voucherLines,
+        VoucherPostingBehavior behavior,
         CancellationToken cancellationToken)
     {
         var issues = new List<VoucherIssue>();
+        var voucherName = behavior.DisplayName;
 
         if (voucherLines.Length == 0)
         {
             issues.Add(new VoucherIssue(
                 VoucherIssueCodes.ValidationFailed,
-                "A Receipt must contain at least one allocation line."));
+                $"A {voucherName} must contain at least one allocation line."));
         }
 
         var calculatedAmount = voucherLines.Sum(line => line.Amount);
@@ -952,7 +1065,7 @@ public sealed class EfVoucherDraftStore(
         {
             issues.Add(new VoucherIssue(
                 VoucherIssueCodes.VoucherAmountMismatch,
-                "Receipt allocation line total does not equal the Voucher amount."));
+                $"{voucherName} allocation line total does not equal the Voucher amount."));
         }
 
         var periodCandidates = await (
@@ -978,8 +1091,8 @@ public sealed class EfVoucherDraftStore(
             issues.Add(new VoucherIssue(
                 VoucherIssueCodes.PeriodNotFound,
                 periodCandidates.Length == 0
-                    ? "Receipt posting date does not belong to an accounting period."
-                    : "Receipt posting date resolves to more than one accounting period."));
+                    ? $"{voucherName} posting date does not belong to an accounting period."
+                    : $"{voucherName} posting date resolves to more than one accounting period."));
         }
         else
         {
@@ -993,14 +1106,14 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.PostingDateOutsidePeriod,
-                    "Receipt posting date does not resolve to an open fiscal year."));
+                    $"{voucherName} posting date does not resolve to an open fiscal year."));
             }
 
             if (candidate.Period.Status == 2)
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.PeriodLocked,
-                    "Receipt posting period is locked."));
+                    $"{voucherName} posting period is locked."));
             }
         }
 
@@ -1041,7 +1154,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.CashBankAccountInvalid,
-                    "Receipt CashBankAccountId must reference a Cash or Bank account."));
+                    $"{voucherName} CashBankAccountId must reference a Cash or Bank account."));
             }
         }
 
@@ -1075,11 +1188,23 @@ public sealed class EfVoucherDraftStore(
                         "Primary Party is inactive."));
                 }
 
-                if ((PartyType)primaryParty.PartyType is not (PartyType.Customer or PartyType.Both))
+                var primaryPartyType = (PartyType)primaryParty.PartyType;
+                var validPrimaryRole = behavior.VoucherType switch
                 {
+                    VoucherType.Receipt =>
+                        primaryPartyType is PartyType.Customer or PartyType.Both,
+                    VoucherType.Payment =>
+                        primaryPartyType is PartyType.Supplier or PartyType.Both,
+                    _ => false
+                };
+                if (!validPrimaryRole)
+                {
+                    var expectedRole = behavior.VoucherType == VoucherType.Receipt
+                        ? "Customer or Both"
+                        : "Supplier or Both";
                     issues.Add(new VoucherIssue(
                         VoucherIssueCodes.PartyInvalidRole,
-                        "Receipt Primary Party must be Customer or Both."));
+                        $"{voucherName} Primary Party must be {expectedRole}."));
                 }
             }
         }
@@ -1090,7 +1215,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.ResourceNotFound,
-                    "Receipt allocation Account was not found in the authenticated company.",
+                    $"{voucherName} allocation Account was not found in the authenticated company.",
                     line.LineNo));
                 continue;
             }
@@ -1099,7 +1224,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.AccountInactive,
-                    "Receipt allocation Account is inactive.",
+                    $"{voucherName} allocation Account is inactive.",
                     line.LineNo));
             }
 
@@ -1107,7 +1232,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.AccountNotPosting,
-                    "Receipt allocation Account is not a posting account.",
+                    $"{voucherName} allocation Account is not a posting account.",
                     line.LineNo));
             }
 
@@ -1122,7 +1247,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.AccountInvalidControlType,
-                    "Receipt allocation Account has inconsistent Party/control-account configuration.",
+                    $"{voucherName} allocation Account has inconsistent Party/control-account configuration.",
                     line.LineNo));
             }
 
@@ -1130,7 +1255,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.AccountPartyRequired,
-                    "Receipt allocation Account requires a Party.",
+                    $"{voucherName} allocation Account requires a Party.",
                     line.LineNo));
                 continue;
             }
@@ -1144,7 +1269,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.ResourceNotFound,
-                    "Receipt allocation Party was not found in the authenticated company.",
+                    $"{voucherName} allocation Party was not found in the authenticated company.",
                     line.LineNo));
                 continue;
             }
@@ -1153,7 +1278,7 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.PartyInactive,
-                    "Receipt allocation Party is inactive.",
+                    $"{voucherName} allocation Party is inactive.",
                     line.LineNo));
             }
 
@@ -1161,18 +1286,21 @@ public sealed class EfVoucherDraftStore(
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.PartyInvalidRole,
-                    "Receipt allocation Party role is incompatible with the Account requirement.",
+                    $"{voucherName} allocation Party role is incompatible with the Account requirement.",
                     line.LineNo));
             }
         }
 
         var generatedDefinition = new JournalDraftDefinition(
-            JournalType.Receipt,
+            behavior.JournalType,
             voucher.VoucherDate,
             voucher.PostingDate,
             voucher.ReferenceNo,
             voucher.Description,
-            BuildJournalDefinitions(voucher, voucherLines));
+            BuildJournalDefinitions(
+                voucher,
+                voucherLines,
+                behavior.VoucherType));
 
         foreach (var error in JournalRules.ValidateForPosting(generatedDefinition))
         {
@@ -1189,33 +1317,65 @@ public sealed class EfVoucherDraftStore(
 
     private static List<JournalLineDefinition> BuildJournalDefinitions(
         Voucher voucher,
-        IReadOnlyList<VoucherLine> voucherLines)
+        IReadOnlyList<VoucherLine> voucherLines,
+        VoucherType voucherType)
     {
-        var lines = new List<JournalLineDefinition>
+        if (voucherType == VoucherType.Receipt)
         {
-            new(
-                1,
-                voucher.CashBankAccountId,
-                null,
-                voucher.Amount,
-                0m,
-                voucher.Description,
-                voucher.ReferenceNo)
-        };
-
-        lines.AddRange(
-            voucherLines
-                .OrderBy(line => line.LineNo)
-                .Select((line, index) => new JournalLineDefinition(
-                    index + 2,
-                    line.AccountId,
-                    line.PartyId,
+            var receiptLines = new List<JournalLineDefinition>
+            {
+                new(
+                    1,
+                    voucher.CashBankAccountId,
+                    null,
+                    voucher.Amount,
                     0m,
-                    line.Amount,
-                    line.Description,
-                    line.ReferenceNo)));
+                    voucher.Description,
+                    voucher.ReferenceNo)
+            };
 
-        return lines;
+            receiptLines.AddRange(
+                voucherLines
+                    .OrderBy(line => line.LineNo)
+                    .Select((line, index) => new JournalLineDefinition(
+                        index + 2,
+                        line.AccountId,
+                        line.PartyId,
+                        0m,
+                        line.Amount,
+                        line.Description,
+                        line.ReferenceNo)));
+
+            return receiptLines;
+        }
+
+        if (voucherType != VoucherType.Payment)
+        {
+            throw new InvalidOperationException("Unknown Voucher type.");
+        }
+
+        var paymentLines = voucherLines
+            .OrderBy(line => line.LineNo)
+            .Select((line, index) => new JournalLineDefinition(
+                index + 1,
+                line.AccountId,
+                line.PartyId,
+                line.Amount,
+                0m,
+                line.Description,
+                line.ReferenceNo))
+            .ToList();
+
+        paymentLines.Add(new JournalLineDefinition(
+            paymentLines.Count + 1,
+            voucher.CashBankAccountId,
+            null,
+            0m,
+            voucher.Amount,
+            voucher.Description,
+            voucher.ReferenceNo));
+
+        return paymentLines;
     }
 
     private static JournalEntryLine[] BuildJournalLines(
@@ -1223,45 +1383,89 @@ public sealed class EfVoucherDraftStore(
         long journalId,
         Voucher voucher,
         IReadOnlyList<VoucherLine> voucherLines,
+        VoucherType voucherType,
         DateTime occurredAtUtc)
     {
-        var lines = new List<JournalEntryLine>
+        if (voucherType == VoucherType.Receipt)
         {
-            new()
+            var receiptLines = new List<JournalEntryLine>
             {
-                CompanyId = companyId,
-                JournalEntryId = journalId,
-                LineNo = 1,
-                AccountId = voucher.CashBankAccountId,
-                PartyId = null,
-                SourceVoucherLineId = null,
-                Debit = voucher.Amount,
-                Credit = 0m,
-                Description = voucher.Description,
-                ReferenceNo = voucher.ReferenceNo,
-                CreatedAtUtc = occurredAtUtc
-            }
-        };
-
-        lines.AddRange(
-            voucherLines
-                .OrderBy(line => line.LineNo)
-                .Select((line, index) => new JournalEntryLine
+                new()
                 {
                     CompanyId = companyId,
                     JournalEntryId = journalId,
-                    LineNo = index + 2,
-                    AccountId = line.AccountId,
-                    PartyId = line.PartyId,
-                    SourceVoucherLineId = line.Id,
-                    Debit = 0m,
-                    Credit = line.Amount,
-                    Description = line.Description,
-                    ReferenceNo = line.ReferenceNo,
+                    LineNo = 1,
+                    AccountId = voucher.CashBankAccountId,
+                    PartyId = null,
+                    SourceVoucherLineId = null,
+                    Debit = voucher.Amount,
+                    Credit = 0m,
+                    Description = voucher.Description,
+                    ReferenceNo = voucher.ReferenceNo,
                     CreatedAtUtc = occurredAtUtc
-                }));
+                }
+            };
 
-        return lines.ToArray();
+            receiptLines.AddRange(
+                voucherLines
+                    .OrderBy(line => line.LineNo)
+                    .Select((line, index) => new JournalEntryLine
+                    {
+                        CompanyId = companyId,
+                        JournalEntryId = journalId,
+                        LineNo = index + 2,
+                        AccountId = line.AccountId,
+                        PartyId = line.PartyId,
+                        SourceVoucherLineId = line.Id,
+                        Debit = 0m,
+                        Credit = line.Amount,
+                        Description = line.Description,
+                        ReferenceNo = line.ReferenceNo,
+                        CreatedAtUtc = occurredAtUtc
+                    }));
+
+            return receiptLines.ToArray();
+        }
+
+        if (voucherType != VoucherType.Payment)
+        {
+            throw new InvalidOperationException("Unknown Voucher type.");
+        }
+
+        var paymentLines = voucherLines
+            .OrderBy(line => line.LineNo)
+            .Select((line, index) => new JournalEntryLine
+            {
+                CompanyId = companyId,
+                JournalEntryId = journalId,
+                LineNo = index + 1,
+                AccountId = line.AccountId,
+                PartyId = line.PartyId,
+                SourceVoucherLineId = line.Id,
+                Debit = line.Amount,
+                Credit = 0m,
+                Description = line.Description,
+                ReferenceNo = line.ReferenceNo,
+                CreatedAtUtc = occurredAtUtc
+            })
+            .ToList();
+
+        paymentLines.Add(new JournalEntryLine
+        {
+            CompanyId = companyId,
+            JournalEntryId = journalId,
+            LineNo = paymentLines.Count + 1,
+            AccountId = voucher.CashBankAccountId,
+            PartyId = null,
+            SourceVoucherLineId = null,
+            Debit = 0m,
+            Credit = voucher.Amount,
+            Description = voucher.Description,
+            ReferenceNo = voucher.ReferenceNo,
+            CreatedAtUtc = occurredAtUtc
+        });
+
+        return paymentLines.ToArray();
     }
 
     private static PartyRoleRequirement RequiredPartyRole(Account account)
@@ -1324,11 +1528,12 @@ public sealed class EfVoucherDraftStore(
     private static VoucherPostStoreResult ResolveExistingPostCommand(
         CommandExecution command,
         long voucherId,
-        byte[] requestHash)
+        byte[] requestHash,
+        VoucherPostingBehavior behavior)
     {
         if (!string.Equals(
                 command.CommandType,
-                FinancialCommandTypes.PostReceiptVoucher,
+                behavior.CommandType,
                 StringComparison.Ordinal) ||
             !string.Equals(
                 command.TargetEntityType,
@@ -1357,17 +1562,20 @@ public sealed class EfVoucherDraftStore(
             command.ResultPayloadJson,
             CommandResultJsonOptions)
             ?? throw new InvalidOperationException(
-                "Persisted Receipt posting outcome is invalid.");
+                $"Persisted {behavior.DisplayName} posting outcome is invalid.");
 
         if (!string.Equals(
                 persisted.Status,
                 VoucherStatus.Posted.ToString(),
                 StringComparison.Ordinal) ||
             persisted.RowVersion.Length != 8 ||
-            !string.Equals(persisted.VoucherNo, persisted.JournalNo, StringComparison.Ordinal))
+            !string.Equals(persisted.VoucherNo, persisted.JournalNo, StringComparison.Ordinal) ||
+            !persisted.VoucherNo.StartsWith(
+                $"{behavior.PrefixCode}-",
+                StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                "Persisted Receipt posting outcome is inconsistent.");
+                $"Persisted {behavior.DisplayName} posting outcome is inconsistent.");
         }
 
         return new VoucherPostStoreResult(
@@ -1376,14 +1584,80 @@ public sealed class EfVoucherDraftStore(
             []);
     }
 
+    private static VoucherPostingBehavior PostingBehavior(VoucherType voucherType) =>
+        voucherType switch
+        {
+            VoucherType.Receipt => new VoucherPostingBehavior(
+                VoucherType.Receipt,
+                "R",
+                "Receipt",
+                FinancialCommandTypes.PostReceiptVoucher,
+                FinancialDocumentType.ReceiptVoucher,
+                "RV",
+                JournalType.Receipt,
+                "RECEIPT_POSTED"),
+            VoucherType.Payment => new VoucherPostingBehavior(
+                VoucherType.Payment,
+                "P",
+                "Payment",
+                FinancialCommandTypes.PostPaymentVoucher,
+                FinancialDocumentType.PaymentVoucher,
+                "PV",
+                JournalType.Payment,
+                "PAYMENT_POSTED"),
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
+
+    private static byte[] VoucherPostRequestHash(
+        VoucherType voucherType,
+        long voucherId,
+        byte[] expectedRowVersion) =>
+        voucherType switch
+        {
+            VoucherType.Receipt =>
+                FinancialCommandRequestHash.ForReceiptVoucherPost(
+                    voucherId,
+                    expectedRowVersion),
+            VoucherType.Payment =>
+                FinancialCommandRequestHash.ForPaymentVoucherPost(
+                    voucherId,
+                    expectedRowVersion),
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
+
+    private static string VoucherTypeCode(VoucherType voucherType) =>
+        voucherType switch
+        {
+            VoucherType.Receipt => "R",
+            VoucherType.Payment => "P",
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
+
+    private static VoucherType VoucherTypeFromCode(string voucherType) =>
+        voucherType switch
+        {
+            "R" => VoucherType.Receipt,
+            "P" => VoucherType.Payment,
+            _ => throw new InvalidOperationException("Unknown persisted Voucher type.")
+        };
+
+    private static string VoucherAuditPrefix(VoucherType voucherType) =>
+        voucherType switch
+        {
+            VoucherType.Receipt => "RECEIPT",
+            VoucherType.Payment => "PAYMENT",
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
+
     private static VoucherReverseStoreResult ResolveExistingReverseCommand(
         CommandExecution command,
         long voucherId,
-        byte[] requestHash)
+        byte[] requestHash,
+        VoucherReversalBehavior behavior)
     {
         if (!string.Equals(
                 command.CommandType,
-                FinancialCommandTypes.ReverseReceiptVoucher,
+                behavior.CommandType,
                 StringComparison.Ordinal) ||
             !string.Equals(
                 command.TargetEntityType,
@@ -1412,7 +1686,7 @@ public sealed class EfVoucherDraftStore(
             command.ResultPayloadJson,
             CommandResultJsonOptions)
             ?? throw new InvalidOperationException(
-                "Persisted Receipt reversal outcome is invalid.");
+                $"Persisted {behavior.DisplayName} reversal outcome is invalid.");
 
         if (persisted.VoucherId != voucherId ||
             !string.Equals(
@@ -1423,7 +1697,7 @@ public sealed class EfVoucherDraftStore(
             !persisted.ReversalJournalNo.StartsWith("RX-", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                "Persisted Receipt reversal outcome is inconsistent.");
+                $"Persisted {behavior.DisplayName} reversal outcome is inconsistent.");
         }
 
         return new VoucherReverseStoreResult(
@@ -1431,6 +1705,49 @@ public sealed class EfVoucherDraftStore(
             persisted.ToSnapshot(),
             []);
     }
+
+    private static VoucherReversalBehavior ReversalBehavior(VoucherType voucherType) =>
+        voucherType switch
+        {
+            VoucherType.Receipt => new(
+                VoucherType.Receipt,
+                "R",
+                "Receipt",
+                FinancialCommandTypes.ReverseReceiptVoucher,
+                JournalType.Receipt,
+                "RECEIPT_REVERSED"),
+            VoucherType.Payment => new(
+                VoucherType.Payment,
+                "P",
+                "Payment",
+                FinancialCommandTypes.ReversePaymentVoucher,
+                JournalType.Payment,
+                "PAYMENT_REVERSED"),
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
+
+    private static byte[] VoucherReversalRequestHash(
+        VoucherType voucherType,
+        long voucherId,
+        byte[] expectedRowVersion,
+        DateOnly postingDate,
+        string reason) =>
+        voucherType switch
+        {
+            VoucherType.Receipt =>
+                FinancialCommandRequestHash.ForReceiptVoucherReversal(
+                    voucherId,
+                    expectedRowVersion,
+                    postingDate,
+                    reason),
+            VoucherType.Payment =>
+                FinancialCommandRequestHash.ForPaymentVoucherReversal(
+                    voucherId,
+                    expectedRowVersion,
+                    postingDate,
+                    reason),
+            _ => throw new InvalidOperationException("Unknown Voucher type.")
+        };
 
     private static VoucherReverseStoreResult ReverseFailure(
         VoucherReverseStoreStatus status,
@@ -1443,6 +1760,24 @@ public sealed class EfVoucherDraftStore(
         string code,
         string message) =>
         new(status, null, [new VoucherIssue(code, message)]);
+
+    private sealed record VoucherReversalBehavior(
+        VoucherType VoucherType,
+        string DatabaseCode,
+        string DisplayName,
+        string CommandType,
+        JournalType SourceJournalType,
+        string ReversedAuditEventType);
+
+    private sealed record VoucherPostingBehavior(
+        VoucherType VoucherType,
+        string DatabaseCode,
+        string DisplayName,
+        string CommandType,
+        FinancialDocumentType DocumentType,
+        string PrefixCode,
+        JournalType JournalType,
+        string PostedAuditEventType);
 
     private sealed record VoucherPostingPreparation(
         long FiscalYearId,

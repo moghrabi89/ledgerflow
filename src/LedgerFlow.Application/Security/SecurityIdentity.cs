@@ -19,6 +19,9 @@ public static class PermissionKeys
     public const string ReceiptCreate = "Receipt.Create";
     public const string ReceiptPost = "Receipt.Post";
     public const string ReceiptPrint = "Receipt.Print";
+    public const string PaymentCreate = "Payment.Create";
+    public const string PaymentPost = "Payment.Post";
+    public const string PaymentPrint = "Payment.Print";
 }
 
 public sealed record SecurityUser(

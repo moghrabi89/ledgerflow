@@ -4,6 +4,8 @@ This document records the implementation and verification contract for the finan
 
 ## Command idempotency hardening
 
+Concurrent retries can cross the application preparation boundary. A retry may observe no durable command outcome, then another identical retry can commit before the first retry finishes lifecycle/master-data preparation. Manual Journal posting therefore re-resolves the same CommandId and canonical request material before returning a preparation failure. If the identical command completed during that window, the durable successful outcome wins; different material remains a stable conflict. This closes the pre-transaction race without weakening lifecycle, rowversion, validation, or accounting rules.
+
 **Objective:** prevent duplicate financial effects when a financial command is retried.
 
 **Inputs / prerequisite baseline:** Manual Journal posting, SQL Server `rowversion`, `core.CommandExecution`, server-side Journal numbering and the accepted idempotent-financial-command ADR.

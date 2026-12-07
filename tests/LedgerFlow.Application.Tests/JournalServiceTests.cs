@@ -271,6 +271,33 @@ public sealed class JournalServiceTests
     }
 
     [Fact]
+    public async Task ConcurrentRetryCompletedDuringPreparationReturnsDurableOutcome()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Posted),
+            ResolvedPostCommandAfterGet = new JournalPostStoreResult(
+                JournalPostStoreStatus.Success,
+                PostedOutcome(),
+                [])
+        };
+        var service = Service(journalStore, [], []);
+
+        var result = await service.PostAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            Guid.Parse("26f2e2e1-84dc-4cb0-ac79-06155a3ac72d"),
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        Assert.Equal("JV-2026-000001", result.Value?.JournalNo);
+        Assert.Equal(2, journalStore.ResolvePostCalls);
+        Assert.Equal(1, journalStore.GetCalls);
+        Assert.Equal(0, journalStore.PostCalls);
+    }
+
+    [Fact]
     public async Task ExistingCommandWithDifferentMaterialReturnsStableMismatchBeforeLifecycleValidation()
     {
         var journalStore = new RecordingJournalStore
@@ -582,6 +609,8 @@ public sealed class JournalServiceTests
 
         public int CreateCalls { get; private set; }
 
+        public int GetCalls { get; private set; }
+
         public int ReplaceCalls { get; private set; }
 
         public int DiscardCalls { get; private set; }
@@ -596,18 +625,23 @@ public sealed class JournalServiceTests
 
         public JournalPostStoreResult? ResolvedPostCommand { get; set; }
 
+        public JournalPostStoreResult? ResolvedPostCommandAfterGet { get; set; }
+
         public JournalReverseStoreResult? ResolvedReverseCommand { get; set; }
 
         public Task<JournalSnapshot?> GetAsync(
             long companyId,
             long journalId,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(
+            CancellationToken cancellationToken)
+        {
+            GetCalls++;
+            return Task.FromResult(
                 Current is { CompanyId: var storedCompanyId, Id: var storedId } &&
                 storedCompanyId == companyId &&
                 storedId == journalId
                     ? Current
                     : null);
+        }
 
         public Task<JournalStoreWriteResult> CreateDraftAsync(
             long companyId,
@@ -691,7 +725,10 @@ public sealed class JournalServiceTests
             CancellationToken cancellationToken)
         {
             ResolvePostCalls++;
-            return Task.FromResult(ResolvedPostCommand);
+            return Task.FromResult(
+                GetCalls > 0 && ResolvedPostCommandAfterGet is not null
+                    ? ResolvedPostCommandAfterGet
+                    : ResolvedPostCommand);
         }
 
         public Task<JournalPostStoreResult> PostDraftAsync(

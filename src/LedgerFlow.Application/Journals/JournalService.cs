@@ -539,6 +539,17 @@ public sealed class JournalService(
 
         if (preparation.Status != JournalOperationStatus.Success)
         {
+            var completedDuringPreparation = await journalStore.ResolvePostCommandAsync(
+                actor.CompanyId,
+                journalId,
+                commandId,
+                expectedRowVersion,
+                cancellationToken);
+            if (completedDuringPreparation is not null)
+            {
+                return MapPostResult(completedDuringPreparation);
+            }
+
             return new JournalResult<JournalPostOutcomeSnapshot>(
                 preparation.Status,
                 null,
