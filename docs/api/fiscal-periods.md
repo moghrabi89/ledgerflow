@@ -112,3 +112,15 @@ The Desktop Fiscal Periods workspace provides:
 - typed fiscal-period API client.
 
 The current Desktop shell still relies on the later session/sign-in workflow to supply bearer credentials to protected typed API clients. The server remains authoritative and rejects unauthorized calls.
+
+
+## Administration validation
+
+The operational administration gate additionally verifies the protected mutation matrix:
+
+- anonymous lock/reopen request -> 401;
+- authenticated principal without the relevant period permission -> 403;
+- cross-company period identifier -> 404/not disclosed;
+- authorized Company-scoped mutation -> success.
+
+These checks complement the existing rowversion, reason, audit and posting-eligibility tests.

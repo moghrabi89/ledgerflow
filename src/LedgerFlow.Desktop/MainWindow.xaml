@@ -53,6 +53,9 @@
             <TabItem Header="Fiscal Periods">
                 <ContentControl x:Name="FiscalPeriodsHost" />
             </TabItem>
+            <TabItem Header="Audit">
+                <ContentControl x:Name="AuditHost" />
+            </TabItem>
             <TabItem Header="Journals">
                 <ContentControl x:Name="JournalsHost" />
             </TabItem>

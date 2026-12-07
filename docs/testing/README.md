@@ -10,3 +10,4 @@ Current output evidence:
 - [Printer and PDF delivery validation](output-delivery-validation.md)
 - [Reprint audit validation](reprint-audit-validation.md)
 - [Security administration validation](security-administration-validation.md)
+- [Audit and period administration validation](audit-period-administration-validation.md)
