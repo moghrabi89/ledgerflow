@@ -4,4 +4,7 @@ public sealed record SystemVersionResponse(
     string Product,
     string ApiVersion,
     string ServerVersion,
-    string MinimumDesktopVersion);
+    string MinimumDesktopVersion,
+    string ExpectedSchemaVersion,
+    string AppliedSchemaVersion,
+    bool SchemaCompatible);

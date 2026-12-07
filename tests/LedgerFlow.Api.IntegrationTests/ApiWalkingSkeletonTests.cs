@@ -9,11 +9,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace LedgerFlow.Api.IntegrationTests;
 
-public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiWalkingSkeletonTests : IClassFixture<SystemOperationsTestWebApplicationFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly SystemOperationsTestWebApplicationFactory _factory;
 
-    public ApiWalkingSkeletonTests(WebApplicationFactory<Program> factory)
+    public ApiWalkingSkeletonTests(SystemOperationsTestWebApplicationFactory factory)
     {
         _factory = factory;
     }
@@ -28,6 +28,27 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
         using var response = await client.GetAsync(path, cancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReadyHealthFailsClosedWithoutAConfiguredDatabase()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var unconfiguredFactory = new WebApplicationFactory<Program>();
+        using var client = unconfiguredFactory.CreateClient();
+
+        using var response = await client.GetAsync("/health/ready", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var health = await response.Content.ReadFromJsonAsync<HealthResponse>(
+            cancellationToken: cancellationToken);
+        Assert.NotNull(health);
+        Assert.Equal("NotReady", health.Status);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.DoesNotContain("connection", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sql", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("database", body, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -125,7 +146,14 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<WebApplicationFactor
             {
                 return Task.FromResult(Json(
                     HttpStatusCode.OK,
-                    new SystemVersionResponse("LedgerFlow", "2.0", "2.0.0", "2.0.0")));
+                    new SystemVersionResponse(
+                    "LedgerFlow",
+                    "2.0",
+                    "2.0.0",
+                    "2.0.0",
+                    TestSystemReadinessProbe.SchemaVersion,
+                    TestSystemReadinessProbe.SchemaVersion,
+                    true)));
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));

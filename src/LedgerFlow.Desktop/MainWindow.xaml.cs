@@ -12,6 +12,7 @@ public partial class MainWindow : Window
         PartiesViewModel partiesViewModel,
         FiscalPeriodsViewModel fiscalPeriodsViewModel,
         AuditViewerViewModel auditViewerViewModel,
+        CompanySettingsViewModel companySettingsViewModel,
         JournalWorkspaceViewModel journalWorkspaceViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
         PaymentWorkspaceViewModel paymentWorkspaceViewModel)
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
         PartiesHost.Content = new PartiesView(partiesViewModel);
         FiscalPeriodsHost.Content = new FiscalPeriodsView(fiscalPeriodsViewModel);
         AuditHost.Content = new AuditViewerView(auditViewerViewModel);
+        CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);
         JournalsHost.Content = new JournalWorkspaceView(journalWorkspaceViewModel);
         ReceiptsHost.Content = new ReceiptWorkspaceView(receiptWorkspaceViewModel);
         PaymentsHost.Content = new PaymentWorkspaceView(paymentWorkspaceViewModel);

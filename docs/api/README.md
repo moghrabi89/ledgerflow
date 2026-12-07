@@ -5,6 +5,7 @@ The API is the authoritative application boundary between WPF and accounting dat
 Implemented contracts:
 
 - [Company and accounting settings](company-settings.md)
+- [System health and version](system-health.md)
 - [Security administration](security-administration.md)
 - [Audit viewer](audit-viewer.md)
 - [Chart of Accounts](accounts.md)

@@ -64,3 +64,10 @@ Expected validation failures use RFC 9457-compatible Problem Details with:
 ```
 
 Validation includes fiscal start month/day, non-negative retention years, time-zone presence/length, and the required 8-byte rowversion token.
+
+
+## Desktop administration workspace
+
+The WPF Company Settings workspace reads the authenticated company profile and editable settings through the API boundary. It does not connect to SQL Server directly and it does not expose BaseCurrencyCode or CurrencyScale as editable values.
+
+Saving retains the server-issued opaque rowVersion. Concurrency conflicts, authorization failures, and validation failures remain server-authoritative and are surfaced to the operator without silently overwriting newer state.

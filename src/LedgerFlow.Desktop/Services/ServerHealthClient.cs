@@ -24,12 +24,6 @@ public sealed class ServerHealthClient
                 return Unreachable($"Live health check returned {(int)live.StatusCode}.");
             }
 
-            using var ready = await _httpClient.GetAsync("/health/ready", cancellationToken);
-            if (!ready.IsSuccessStatusCode)
-            {
-                return Unreachable($"Ready health check returned {(int)ready.StatusCode}.");
-            }
-
             var version = await _httpClient.GetFromJsonAsync<SystemVersionResponse>(
                 "/api/v1/system/version",
                 cancellationToken);
@@ -40,6 +34,20 @@ public sealed class ServerHealthClient
             }
 
             var compatibility = ServerCompatibility.Evaluate(1, version);
+            if (!compatibility.IsCompatible)
+            {
+                return new ServerProbeResult(true, compatibility, compatibility.Message);
+            }
+
+            using var ready = await _httpClient.GetAsync("/health/ready", cancellationToken);
+            if (!ready.IsSuccessStatusCode)
+            {
+                return new ServerProbeResult(
+                    true,
+                    new ServerCompatibilityResult(false, "Server is live but not ready."),
+                    $"Ready health check returned {(int)ready.StatusCode}.");
+            }
+
             return new ServerProbeResult(true, compatibility, compatibility.Message);
         }
         catch (HttpRequestException exception)
