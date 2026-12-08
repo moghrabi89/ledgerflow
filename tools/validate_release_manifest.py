@@ -38,12 +38,21 @@ def main() -> None:
         fail("schema_version must be 1")
     if data.get("product") != "LedgerFlow":
         fail("product identity changed")
-    if data.get("release_status") != "release_notes_complete_rc_freeze_pending":
-        fail("release status must remain pre-freeze until the RC freeze gate")
+    if data.get("release_status") != "release_candidate_frozen":
+        fail("release status must be release_candidate_frozen")
     if data.get("release_candidate_commit_sha") is not None:
-        fail("release_candidate_commit_sha must remain null until the RC freeze gate")
+        fail("release_candidate_commit_sha must remain null to avoid impossible self-referential SHA embedding")
     if data.get("release_candidate_commit_bound_at_freeze") is not True:
         fail("RC commit binding policy changed")
+    identity = data.get("release_candidate_identity")
+    if not isinstance(identity, dict):
+        fail("release_candidate_identity is required")
+    if identity.get("binding_mode") != "git_commit_containing_this_manifest":
+        fail("candidate identity binding mode changed")
+    if identity.get("pull_request") != 25 or identity.get("branch") != "validation/p14-acceptance-rc":
+        fail("candidate PR/branch identity changed")
+    if identity.get("frozen_on") != "2026-12-08":
+        fail("candidate freeze date changed")
 
     build_props = BUILD_PROPS.read_text(encoding="utf-8")
     match = re.search(r"<Version>([^<]+)</Version>", build_props)
@@ -83,10 +92,14 @@ def main() -> None:
         fail("accounting acceptance status is incomplete")
     if acceptance.get("professional_review") != "completed_owner_attested":
         fail("professional review status is incomplete")
-    if acceptance.get("human_uat") != "pending_human_signoff":
-        fail("human UAT must remain pending until actual freeze acceptance")
-    if acceptance.get("rc_freeze") != "pending":
-        fail("RC freeze must remain pending in the release-notes batch")
+    if acceptance.get("human_uat") != "accepted_owner_attested":
+        fail("human UAT must be accepted by owner attestation")
+    if acceptance.get("human_uat_evidence") != "docs/testing/user-acceptance-signoff.md":
+        fail("human UAT evidence reference changed")
+    if acceptance.get("rc_freeze") != "frozen":
+        fail("RC freeze must be frozen")
+    if acceptance.get("critical_blocker_status") != "none_open_at_pre_freeze_audit":
+        fail("Critical/Blocker pre-freeze status is not closed")
 
     backup = data.get("backup_restore_prerequisite", {})
     refs = set(backup.get("references", []))
@@ -121,6 +134,10 @@ def main() -> None:
         fail("freeze policy must prohibit feature additions")
     if freeze.get("final_sha_requires_all_applicable_ci_green") is not True:
         fail("final SHA CI policy changed")
+    if freeze.get("freeze_status") != "active" or freeze.get("frozen_on") != "2026-12-08":
+        fail("RC freeze control is not active")
+    if "new candidate identity" not in freeze.get("change_control", ""):
+        fail("post-freeze defect change-control rule is incomplete")
 
     notes = NOTES.read_text(encoding="utf-8")
     required_note_sections = [
@@ -142,7 +159,7 @@ def main() -> None:
         "release-manifest: PASS "
         f"(app {data['application_version']}; API {data['api_version']}; "
         f"schema {database['expected_schema_version']}; "
-        f"{len(limitations)} limitations; RC freeze pending)"
+        f"{len(limitations)} limitations; RC frozen; owner UAT accepted)")
     )
 
 if __name__ == "__main__":

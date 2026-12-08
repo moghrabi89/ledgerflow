@@ -91,7 +91,7 @@ jobs:
         shell: pwsh
         run: python tools/validate_acceptance_matrix.py
 
-      - name: Validate UAT readiness contract
+      - name: Validate UAT acceptance contract
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
         run: python tools/validate_uat_readiness.py

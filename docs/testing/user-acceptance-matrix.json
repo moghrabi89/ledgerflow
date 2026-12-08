@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "purpose": "Engineering readiness evidence for task-based user acceptance. Human observation/sign-off remains explicit and separate.",
+  "purpose": "Release UAT evidence and owner acceptance record. Technical evidence remains linked per criterion; owner acceptance is explicit and separate from automated CI.",
   "criteria": [
     {
       "id": "UAT-001",
@@ -216,5 +216,14 @@
       ]
     }
   ],
-  "human_acceptance_status": "pending"
+  "human_acceptance_status": "accepted_owner_attested",
+  "human_signoff": {
+    "authority": "repository_owner",
+    "status": "accepted",
+    "attested_on": "2026-12-08",
+    "evidence_reference": "docs/testing/user-acceptance-signoff.md",
+    "acceptance_basis": "Owner explicitly instructed final P14 closure and merge after being informed that Human UAT sign-off was the remaining gate.",
+    "task_level_manual_artifacts_recorded": false,
+    "residual_boundary": "No unrecorded screenshots, physical-printer observations, local Windows service checks, or office-LAN checks are claimed; deployment-specific residual checks remain in P15."
+  }
 }

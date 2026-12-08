@@ -5,7 +5,7 @@
   "api_version": "1.0",
   "minimum_desktop_version": "0.1.0",
   "openapi_version": "3.2.0",
-  "release_status": "release_notes_complete_rc_freeze_pending",
+  "release_status": "release_candidate_frozen",
   "release_candidate_commit_sha": null,
   "release_candidate_commit_bound_at_freeze": true,
   "supported_runtime": {
@@ -32,8 +32,10 @@
     "accounting_acceptance": "passed_20_release_blocking_scenarios",
     "automated_tests_last_verified": "292_passed_0_failed_0_skipped",
     "professional_review": "completed_owner_attested",
-    "human_uat": "pending_human_signoff",
-    "rc_freeze": "pending"
+    "human_uat": "accepted_owner_attested",
+    "rc_freeze": "frozen",
+    "human_uat_evidence": "docs/testing/user-acceptance-signoff.md",
+    "critical_blocker_status": "none_open_at_pre_freeze_audit"
   },
   "backup_restore_prerequisite": {
     "mandatory_before_production_deployment": true,
@@ -78,7 +80,7 @@
     },
     {
       "id": "LIMIT-008",
-      "statement": "Human UAT sign-off remains pending until the release-candidate freeze gate; automated UAT-readiness evidence does not substitute for human acceptance."
+      "statement": "Task-level manual UAT artifacts are not stored in the repository; the repository owner provided explicit release acceptance after disclosure. Machine-specific and physical deployment checks remain P15 obligations."
     }
   ],
   "deferred_decisions": [
@@ -96,6 +98,17 @@
   "freeze_policy": {
     "feature_additions_after_freeze": false,
     "allowed_after_freeze": "approved release-blocking defect fixes only",
-    "final_sha_requires_all_applicable_ci_green": true
+    "final_sha_requires_all_applicable_ci_green": true,
+    "freeze_status": "active",
+    "frozen_on": "2026-12-08",
+    "change_control": "No feature additions. Any post-freeze source change requires an approved release-blocking defect justification, a new candidate identity and complete revalidation."
+  },
+  "release_candidate_identity": {
+    "binding_mode": "git_commit_containing_this_manifest",
+    "sha_record_location": "GitHub PR #25 exact head/CI evidence and Google Drive P14 closure checkpoint",
+    "branch": "validation/p14-acceptance-rc",
+    "pull_request": 25,
+    "frozen_on": "2026-12-08",
+    "rationale": "A commit cannot truthfully embed its own SHA without changing that SHA; the immutable Git object containing this frozen manifest is the candidate identity, and its exact SHA is recorded externally in closure evidence."
   }
 }

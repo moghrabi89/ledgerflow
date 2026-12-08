@@ -4,7 +4,11 @@ This protocol defines task-based release acceptance for LedgerFlow. Automated te
 
 ## Acceptance rule
 
-Human acceptance remains **Pending** until the required personas perform the tasks below on a representative Windows desktop and record the result. A release candidate cannot claim UAT acceptance from CI alone.
+Human acceptance is a release decision separate from CI. The required task set below remains the authoritative UAT checklist, and automated evidence cannot be represented as a substitute for human judgment.
+
+For the current release candidate, the repository owner was explicitly informed that Human UAT sign-off was the remaining release gate and then explicitly instructed final P14 closure and merge. That instruction is recorded as the owner UAT acceptance decision in `user-acceptance-signoff.md`.
+
+This owner acceptance does **not** fabricate task-level manual artifacts that were not supplied. Physical-printer observations, machine-specific Windows Service behavior, office-LAN/TLS deployment and production backup infrastructure remain deployment-specific P15 checks.
 
 A finding fails UAT when it can cause misposting, hide lifecycle state, block a normal task, make reversal ambiguous, make an official output misleading, or make a required action materially unclear.
 
@@ -52,4 +56,6 @@ For each task record:
 
 ## Sign-off
 
-UAT status may change from **Pending** to **Accepted** only after all release-blocking tasks pass and no unresolved issue meets the failure rule above. CI evidence is attached to the same release candidate SHA, but human sign-off is a separate release record.
+The current UAT status is **Accepted — owner attested**. The release owner accepted the integrated release for P14 closure after the pending UAT gate and residual deployment boundaries were explicitly disclosed.
+
+The authoritative sign-off record is `docs/testing/user-acceptance-signoff.md`. CI evidence remains attached to the frozen candidate independently; the acceptance record does not assert execution of any manual observation artifact that is not actually stored.

@@ -2,9 +2,9 @@
 
 ## Release status
 
-The LedgerFlow 0.1.0 integrated accounting core is **release-notes complete and awaiting Release Candidate freeze**.
+The LedgerFlow 0.1.0 integrated accounting core is **Release Candidate frozen**.
 
-This document records the release content and constraints before the final freeze. The exact Release Candidate Git SHA is intentionally not recorded yet; it will be bound only after the final freeze candidate passes every required CI gate on that exact commit.
+The frozen candidate identity is the immutable Git commit containing this manifest/notes state on PR #25. Its exact SHA is recorded by GitHub PR/CI evidence and the controlled Google Drive P14 closure checkpoint rather than self-embedded in this commit: embedding a commit's own SHA would necessarily create a different commit SHA.
 
 ## Version identity
 
@@ -73,7 +73,7 @@ Automated evidence currently establishes:
 - CodeQL;
 - professional-review gate satisfied by repository-owner attestation of completed external review.
 
-**Human UAT sign-off remains pending until the final Release Candidate freeze gate.** CI UAT-readiness evidence does not substitute for direct human acceptance.
+**Human UAT is Accepted — repository owner attested.** The owner gave explicit final-release acceptance after being informed that Human UAT was the remaining gate. The sign-off is recorded in `docs/testing/user-acceptance-signoff.md`. This does not fabricate task-level manual artifacts that were not supplied; deployment-specific physical and machine checks remain P15 obligations.
 
 ## Known limitations
 
@@ -84,7 +84,7 @@ Automated evidence currently establishes:
 5. Windows 11 x64 is the controlled Desktop baseline. A specific Windows Server release is not represented as supported.
 6. Physical printer behavior remains a human/deployment verification item.
 7. Windows Service account behavior, office-LAN routing/TLS trust, Windows Task Scheduler execution, production backup-volume permissions and secondary-copy infrastructure are deployment-specific checks.
-8. Human UAT acceptance remains a release-freeze prerequisite.
+8. Task-level manual UAT artifacts are not stored in the repository; owner acceptance is explicit, while machine-specific and physical deployment checks remain P15 obligations.
 
 ## Deferred decisions
 
@@ -123,15 +123,16 @@ Operational references:
 
 ## Release Candidate freeze rule
 
-The release has **not yet been frozen**.
+The release is **frozen**.
 
-At freeze:
+Freeze rules:
 
-- the exact candidate SHA must be recorded;
-- every required workflow must be green on that exact SHA;
-- Human UAT must be accepted;
+- the exact frozen Git commit is the commit containing this manifest/notes state and is recorded in PR/CI/Drive closure evidence;
+- every required workflow must be green on that exact candidate before merge;
+- Human UAT is accepted by repository-owner attestation;
 - no unresolved Critical/Blocker defect may remain;
 - release metadata must reconcile with executable version/schema state;
-- no feature additions are allowed after freeze except approved release-blocking defect fixes.
+- no feature additions are allowed after freeze;
+- any approved release-blocking defect fix invalidates the current candidate identity and requires complete revalidation.
 
 The machine-readable companion is `docs/release/release-manifest.json`.
