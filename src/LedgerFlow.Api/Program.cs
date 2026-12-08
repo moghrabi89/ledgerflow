@@ -125,6 +125,9 @@ builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
 builder.Services.AddSingleton<CompanySettingsService>();
 builder.Services.AddSingleton<ISystemReadinessProbe>(_ =>
     new EfSystemReadinessProbe(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IApplicationReleaseStore>(_ =>
+    new EfApplicationReleaseStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<ApplicationReleaseService>();
 builder.Services.AddSingleton<IMaintenanceModeState, ConfiguredMaintenanceModeState>();
 builder.Services.AddSingleton<IAccountStore>(_ =>
     new EfAccountStore(ledgerFlowConnectionString));
@@ -344,6 +347,7 @@ app.MapReportEndpoints();
 app.MapFinancialCommandEndpoints();
 app.MapVoucherEndpoints();
 app.MapOutputDeliveryAuditEndpoints();
+app.MapApplicationReleaseEndpoints();
 app.MapOpenApi().AllowAnonymous();
 
 app.Run();
