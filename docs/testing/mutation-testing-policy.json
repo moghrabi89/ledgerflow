@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "policy": "targeted-high-value-mutants",
+  "minimum_mutation_score_percent": 100,
+  "notes": [
+    "A mutant killed by compilation failure is invalid and fails the gate.",
+    "Every declared mutant must compile and then be killed by the selected tests.",
+    "Tax, FX and valuation mutants are activated when those production modules are introduced."
+  ],
+  "mutations": [
+    {
+      "id": "journal-balance-equality",
+      "path": "src/LedgerFlow.Domain/Journals/JournalTypes.cs",
+      "occurrence": 1,
+      "search": "public bool IsBalanced => Debit == Credit;",
+      "replace": "public bool IsBalanced => Debit != Credit;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~JournalRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "journal-jod-scale",
+      "path": "src/LedgerFlow.Domain/Journals/JournalTypes.cs",
+      "occurrence": 1,
+      "search": "public const int CurrencyScale = 3;",
+      "replace": "public const int CurrencyScale = 4;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~JournalRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "receipt-jod-precision-predicate",
+      "path": "src/LedgerFlow.Domain/Vouchers/VoucherTypes.cs",
+      "occurrence": 1,
+      "search": "decimal.Round(value, 3, MidpointRounding.ToEven) == value;",
+      "replace": "decimal.Round(value, 3, MidpointRounding.ToEven) != value;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~ReceiptVoucherRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "payment-jod-precision-predicate",
+      "path": "src/LedgerFlow.Domain/Vouchers/VoucherTypes.cs",
+      "occurrence": 2,
+      "search": "decimal.Round(value, 3, MidpointRounding.ToEven) == value;",
+      "replace": "decimal.Round(value, 3, MidpointRounding.ToEven) != value;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PaymentVoucherRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "financial-command-type-separation",
+      "path": "src/LedgerFlow.Application/FinancialCommands/FinancialCommandService.cs",
+      "occurrence": 1,
+      "search": "public const string PostReceiptVoucher = \"PostReceiptVoucher\";",
+      "replace": "public const string PostReceiptVoucher = \"PostPaymentVoucher\";",
+      "test_project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialCommandServiceTests|FullyQualifiedName~FinancialCommandPropertyTests"
+    },
+    {
+      "id": "reversal-reason-normalization",
+      "path": "src/LedgerFlow.Application/FinancialCommands/FinancialCommandService.cs",
+      "occurrence": 1,
+      "search": "var normalizedReason = reason.Trim();",
+      "replace": "var normalizedReason = reason;",
+      "test_project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialCommandPropertyTests"
+    }
+  ]
+}

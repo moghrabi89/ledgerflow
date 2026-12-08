@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "source_root": "src",
+    "environment_independent_test_projects": [
+      "LedgerFlow.Domain.Tests",
+      "LedgerFlow.Application.Tests",
+      "LedgerFlow.Api.IntegrationTests",
+      "LedgerFlow.Accounting.AcceptanceTests",
+      "LedgerFlow.Architecture.Tests"
+    ]
+  },
+  "critical_modules": [
+    "LedgerFlow.Domain",
+    "LedgerFlow.Application"
+  ],
+  "recommended_targets": {
+    "overall_line": 80,
+    "overall_branch": 70,
+    "critical_line": 90,
+    "critical_branch": 85
+  },
+  "enforcement": {
+    "enabled": true,
+    "strategy": "non-regression floor while strategic target gaps are closed by subsequent quality-engineering work",
+    "minimums": {
+      "overall_line": 45.5,
+      "overall_branch": 38.3,
+      "critical_line": 80.8,
+      "critical_branch": 65.8
+    }
+  },
+  "baseline_measurement": {
+    "overall_line": 45.6946,
+    "overall_branch": 38.4218,
+    "critical_line": 80.9817,
+    "critical_branch": 65.9735
+  }
+}

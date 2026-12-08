@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "purpose": "Enforce current P17 desktop quality evidence while reserving complete bilingual UX migration for P22.",
+  "view_models": [
+    {
+      "class": "AuditViewerViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/AuditViewerViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/AuditViewerViewModelTests.cs"
+    },
+    {
+      "class": "ChartOfAccountsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/ChartOfAccountsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/ChartOfAccountsViewModelTests.cs"
+    },
+    {
+      "class": "CompanySettingsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/CompanySettingsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/CompanySettingsViewModelTests.cs"
+    },
+    {
+      "class": "FiscalPeriodsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/FiscalPeriodsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/FiscalPeriodsViewModelTests.cs"
+    },
+    {
+      "class": "JournalWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/JournalWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/JournalWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "MainWindowViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/MainWindowViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/MainWindowViewModelTests.cs"
+    },
+    {
+      "class": "PartiesViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PartiesViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PartiesViewModelTests.cs"
+    },
+    {
+      "class": "PaymentWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PaymentWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PaymentWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "ReceiptWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/ReceiptWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs"
+    }
+  ],
+  "navigation": {
+    "source": "src/LedgerFlow.Desktop/Services/NavigationService.cs",
+    "test": "tests/LedgerFlow.Api.IntegrationTests/NavigationServiceTests.cs",
+    "required_tests": [
+      "BlankDestinationIsRejectedWithoutChangingCurrentDestination",
+      "UnknownDestinationIsRejectedWithoutChangingCurrentDestination",
+      "KnownDestinationUpdatesNavigationState"
+    ]
+  },
+  "localization": {
+    "default_culture": "en-US",
+    "catalogs": {
+      "en-US": "src/LedgerFlow.Desktop/Resources/Strings.en-US.xaml",
+      "ar-JO": "src/LedgerFlow.Desktop/Resources/Strings.ar-JO.xaml"
+    },
+    "consumer": "src/LedgerFlow.Desktop/MainWindow.xaml",
+    "required_keys": [
+      "ShellAppName",
+      "ShellAppSubtitle",
+      "ShellNavHome",
+      "ShellHomeTitle",
+      "ShellHomeDescription",
+      "ShellNavChartOfAccounts",
+      "ShellNavParties",
+      "ShellNavFiscalPeriods",
+      "ShellNavAudit",
+      "ShellNavCompanySettings",
+      "ShellNavJournals",
+      "ShellNavReceipts",
+      "ShellNavPayments",
+      "ShellServerLabel"
+    ],
+    "full_feature_localization_stage": "P22"
+  }
+}

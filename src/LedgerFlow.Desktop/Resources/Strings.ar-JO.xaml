@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="ShellAppName">LedgerFlow</sys:String>
+    <sys:String x:Key="ShellAppSubtitle">نظام المحاسبة</sys:String>
+    <sys:String x:Key="ShellNavHome">الرئيسية</sys:String>
+    <sys:String x:Key="ShellHomeTitle">مساحة عمل LedgerFlow المحاسبية</sys:String>
+    <sys:String x:Key="ShellHomeDescription">استخدم مساحات العمل المحاسبية لإدارة البيانات الرئيسية والترحيل المالي المنضبط عبر حدود الخادم الموثق.</sys:String>
+    <sys:String x:Key="ShellNavChartOfAccounts">دليل الحسابات</sys:String>
+    <sys:String x:Key="ShellNavParties">الأطراف</sys:String>
+    <sys:String x:Key="ShellNavFiscalPeriods">الفترات المالية</sys:String>
+    <sys:String x:Key="ShellNavAudit">التدقيق</sys:String>
+    <sys:String x:Key="ShellNavCompanySettings">إعدادات الشركة</sys:String>
+    <sys:String x:Key="ShellNavJournals">القيود اليومية</sys:String>
+    <sys:String x:Key="ShellNavReceipts">سندات القبض</sys:String>
+    <sys:String x:Key="ShellNavPayments">سندات الصرف</sys:String>
+    <sys:String x:Key="ShellServerLabel">الخادم:</sys:String>
+</ResourceDictionary>

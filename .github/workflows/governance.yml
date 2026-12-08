@@ -15,9 +15,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+
+      - name: Validate GitHub Actions pinning
+        run: python tools/validate_action_pins.py
+
+      - name: Validate reviewed action runtime policy
+        run: python tools/validate_action_runtime_policy.py
+
+      - name: Validate release gate topology
+        run: python tools/validate_release_gate_topology.py
 
       - name: Validate repository governance
         run: python3 tools/validate_governance.py
@@ -39,9 +48,10 @@ jobs:
 
       - name: Upload governance evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: governance-evidence
+          overwrite: true
           path: artifacts/governance-evidence.txt
 
   sdk-baseline:
@@ -49,10 +59,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Install pinned .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -71,7 +81,8 @@ jobs:
           "commit=$env:GITHUB_SHA" | Add-Content artifacts/sdk-baseline.txt
 
       - name: Upload SDK evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: sdk-baseline-evidence
+          overwrite: true
           path: artifacts/sdk-baseline.txt

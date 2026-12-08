@@ -26,3 +26,22 @@ User acceptance readiness:
 - [User acceptance protocol](user-acceptance-protocol.md)
 
 ERP expansion testing is governed by [ERP Test & Acceptance Master Plan](erp-test-acceptance-master-plan.md).
+
+Quality engineering baseline:
+
+- [Coverage policy](coverage-policy.json)
+- [Quality engineering gates](quality-engineering-gates.md)
+
+Advanced risk engineering:
+
+- [Advanced risk test policy](advanced-risk-test-policy.json)
+
+Release-quality controls:
+
+- [Mutation testing policy](mutation-testing-policy.json)
+- [Performance regression policy](performance-regression-policy.json)
+
+Desktop/release closure controls:
+
+- [Frontend quality policy](frontend-quality-policy.json)
+- [Reviewed GitHub Action runtime policy](github-action-runtime-policy.json)

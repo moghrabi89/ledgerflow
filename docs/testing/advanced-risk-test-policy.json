@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "purpose": "Enforce presence and CI execution of advanced P17 risk tests without weakening existing accounting acceptance gates.",
+  "required_tests": [
+    {
+      "category": "property-journal",
+      "file": "tests/LedgerFlow.Domain.Tests/FinancialInvariantPropertyTests.cs",
+      "test": "GeneratedBalancedJournalsPreserveDebitCreditEqualityAndJodScale",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-journal",
+      "file": "tests/LedgerFlow.Domain.Tests/FinancialInvariantPropertyTests.cs",
+      "test": "GeneratedUnbalancedJournalsAreAlwaysRejected",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-voucher",
+      "file": "tests/LedgerFlow.Domain.Tests/FinancialInvariantPropertyTests.cs",
+      "test": "GeneratedVoucherAllocationsPreserveExactJodTotals",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-voucher",
+      "file": "tests/LedgerFlow.Domain.Tests/FinancialInvariantPropertyTests.cs",
+      "test": "GeneratedFourthDecimalVoucherAmountsAreAlwaysRejected",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-idempotency",
+      "file": "tests/LedgerFlow.Application.Tests/FinancialCommandPropertyTests.cs",
+      "test": "GeneratedFinancialCommandHashesAreDeterministicMaterialSensitiveAndTypeSeparated",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-idempotency",
+      "file": "tests/LedgerFlow.Application.Tests/FinancialCommandPropertyTests.cs",
+      "test": "GeneratedReversalHashesNormalizeReasonWhitespaceButPreserveMaterialChanges",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "api-fuzz",
+      "file": "tests/LedgerFlow.Api.IntegrationTests/FinancialApiFuzzTests.cs",
+      "test": "MalformedJournalPayloadsFailClosedWithoutServerErrors",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "api-fuzz",
+      "file": "tests/LedgerFlow.Api.IntegrationTests/FinancialApiFuzzTests.cs",
+      "test": "MalformedVoucherPayloadsFailClosedWithoutServerErrors",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "concurrency-journal",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+      "test": "ConcurrentDistinctJournalPostsAllocateUniqueContiguousOfficialNumbers",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "concurrency-journal",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+      "test": "ConcurrentSameCommandPostingCommitsOneFinancialEffect",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "fault-journal",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+      "test": "PreCommitFaultCheckpointsRollbackEveryFinancialWrite",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "fault-journal",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+      "test": "CommittedPostingOutcomeIsRecoveredAfterInjectedResponseLossWithoutDuplicate",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "concurrency-voucher",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+      "test": "ConcurrentReceiptPostsAllocateUniqueContiguousRvNumbers",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "concurrency-voucher",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+      "test": "ConcurrentSameReceiptCommandCommitsOneFinancialEffect",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "fault-voucher",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+      "test": "ReceiptPreCommitFaultsRollbackAndPostCommitResponseLossRecovers",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "fault-voucher",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+      "test": "ReceiptReversalFaultsRollbackLifecycleAndCommittedLossRecovers",
+      "ci_job": "persistence-sql"
+    }
+  ],
+  "required_ci_projects": [
+    "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+    "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+    "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+    "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj"
+  ]
+}
