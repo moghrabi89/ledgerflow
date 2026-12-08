@@ -12,8 +12,25 @@ required_paths = [
     ".github/CODEOWNERS", ".github/workflows/governance.yml",
     "docs/governance/repository-policy.md", "docs/governance/change-control.md",
     "docs/governance/naming-policy.md", "docs/governance/source-authority.md",
+    "docs/governance/erp-expansion-governance-closure.md",
     "docs/requirements/requirements-registry.md",
+    "docs/requirements/erp-expansion-requirements.md",
     "docs/architecture/decisions/README.md",
+    "docs/compliance/authority-registry.md",
+    "docs/compliance/jordan-tax-einvoicing-baseline.md",
+    "docs/architecture/ifrs-reporting-close-blueprint.md",
+    "docs/compliance/privacy-data-governance-baseline.md",
+    "docs/testing/erp-test-acceptance-master-plan.md",
+    "docs/compliance/erp-professional-review-checkpoints.md",
+    "docs/architecture/erp-accounting-domain-blueprint.md",
+    "docs/database/erp-data-model-migration-strategy.md",
+    "docs/api/erp-api-integration-contracts.md",
+    "docs/architecture/decisions/erp-module-boundaries.md",
+    "docs/architecture/decisions/cross-module-financial-posting.md",
+    "docs/architecture/decisions/effective-dated-regulatory-rules.md",
+    "docs/architecture/decisions/external-integration-boundary.md",
+    "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
+    "docs/architecture/decisions/bilingual-localization-boundary.md",
     "docs/testing/environment-validation.md",
     "docs/operations/deployment-assurance.md",
     "docs/api/application-releases.md",
@@ -25,6 +42,7 @@ required_paths = [
     "tools/validate_deployment_rehearsal.py",
     "tools/validate_deployment_control.py",
     "planning/source-manifest.md",
+    "planning/erp-expansion-governance.md",
     "planning/archive/initial-v1-delivery/bootstrap-exception.md",
     "planning/environment-limitations.md",
 ]
@@ -39,8 +57,9 @@ required_requirement_ids = [
     *(f"ACC-{i:03d}" for i in range(1, 11)),
     *(f"REL-{i:03d}" for i in range(1, 4)),
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
+    *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
-required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 19)]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 25)]
 errors = []
 
 for rel in required_paths:
@@ -54,13 +73,25 @@ for rel in required_directories:
 
 manifest = (ROOT / "planning/source-manifest.md").read_text(encoding="utf-8")
 manifest_rows = re.findall(r"^\|\s*(\d{2})\s*\|", manifest, flags=re.MULTILINE)
-if manifest_rows != [f"{i:02d}" for i in range(1, 18)]:
-    errors.append("Source manifest must contain exactly documents 01 through 17.")
+if manifest_rows != [f"{i:02d}" for i in range(1, 19)]:
+    errors.append("Source manifest must contain exactly documents 01 through 18.")
 
 registry = (ROOT / "docs/requirements/requirements-registry.md").read_text(encoding="utf-8")
 for item in required_requirement_ids:
     if item not in registry:
         errors.append(f"Missing requirement ID: {item}")
+
+
+expansion_requirements = (ROOT / "docs/requirements/erp-expansion-requirements.md").read_text(encoding="utf-8")
+expansion_ids = re.findall(r"^\|\s*(ERP-\d{3})\s*\|", expansion_requirements, flags=re.MULTILINE)
+expected_expansion_ids = [f"ERP-{i:03d}" for i in range(1, 24)]
+if expansion_ids != expected_expansion_ids:
+    errors.append("ERP expansion traceability must contain exactly ERP-001 through ERP-023 in order.")
+
+for item in expected_expansion_ids:
+    registry_rows = len(re.findall(rf"^\|\s*{re.escape(item)}\s*\|", registry, flags=re.MULTILINE))
+    if registry_rows != 1:
+        errors.append(f"Requirement registry must contain exactly one row for {item}; found {registry_rows}.")
 
 adr_text = "\n".join(
     p.read_text(encoding="utf-8")
@@ -70,6 +101,25 @@ adr_text = "\n".join(
 for item in required_adr_ids:
     if item not in adr_text:
         errors.append(f"Missing architecture decision: {item}")
+
+
+expansion_adr_files = {
+    "ADR-019": "docs/architecture/decisions/erp-module-boundaries.md",
+    "ADR-020": "docs/architecture/decisions/cross-module-financial-posting.md",
+    "ADR-021": "docs/architecture/decisions/effective-dated-regulatory-rules.md",
+    "ADR-022": "docs/architecture/decisions/external-integration-boundary.md",
+    "ADR-023": "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
+    "ADR-024": "docs/architecture/decisions/bilingual-localization-boundary.md",
+}
+adr_index = (ROOT / "docs/architecture/decisions/README.md").read_text(encoding="utf-8")
+for adr_id, rel_path in expansion_adr_files.items():
+    decision_text = (ROOT / rel_path).read_text(encoding="utf-8")
+    if f"**ID:** {adr_id}" not in decision_text:
+        errors.append(f"{rel_path} must declare {adr_id}.")
+    if "**Status:** Accepted" not in decision_text:
+        errors.append(f"{rel_path} must remain Accepted unless changed through governed ADR review.")
+    if adr_index.count(f"| {adr_id} |") != 1:
+        errors.append(f"Architecture decision index must contain exactly one row for {adr_id}.")
 
 for p in ROOT.rglob("*"):
     if not p.is_file():
@@ -100,6 +150,30 @@ for p in ROOT.rglob("*"):
         continue
     if any(pattern.search(content) for pattern in patterns):
         errors.append(f"Potential secret pattern detected in {p.relative_to(ROOT)}")
+
+
+authority_registry = (ROOT / "docs/compliance/authority-registry.md").read_text(encoding="utf-8")
+for authority_id in ["JO-ISTD-EINV", "JO-ISTD-TAX-LAWS", "JO-PDPL-LAW", "JO-PDPL-RULES", "IFRS-2026", "JO-JSC-IFRS18"]:
+    if authority_id not in authority_registry:
+        errors.append(f"Missing ERP authority registry entry: {authority_id}")
+if "2026-12-08" not in authority_registry:
+    errors.append("ERP authority registry must record its current verification date.")
+
+erp_review = (ROOT / "docs/compliance/erp-professional-review-checkpoints.md").read_text(encoding="utf-8")
+for checkpoint in ["PR-TAX", "PR-EINV", "PR-IFRS", "PR-PAYROLL", "PR-PRIVACY", "PR-MARKET"]:
+    if checkpoint not in erp_review:
+        errors.append(f"Missing ERP professional review checkpoint: {checkpoint}")
+
+
+erp_closure = (ROOT / "docs/governance/erp-expansion-governance-closure.md").read_text(encoding="utf-8")
+for closure_key in [
+    "ERP-001", "ERP-023", "ADR-019", "ADR-024",
+    "BC-A Additive", "BC-C Breaking", "API-A Additive", "API-C Breaking",
+    "Feature-flag policy", "2026-12-08", "2027-03-08", "2026-12-31",
+    "PR-TAX", "PR-EINV", "PR-IFRS", "PR-PAYROLL", "PR-PRIVACY", "PR-MARKET",
+]:
+    if closure_key not in erp_closure:
+        errors.append(f"ERP expansion closure is missing reconciliation key: {closure_key}")
 
 if errors:
     print("Governance validation FAILED:")
