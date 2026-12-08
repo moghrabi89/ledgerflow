@@ -48,7 +48,7 @@ A specific Windows Server release is not currently part of the controlled compat
 
 ## Source authority
 
-Controlled project contracts remain linked through `planning/source-manifest.md` to the Google Drive engineering baseline.
+Controlled project contracts remain linked through `planning/source-manifest.md` to the Google Drive engineering baseline. The completed initial V1 implementation plan is archived as historical delivery evidence; future feature plans are additive and versioned rather than rewriting the closed delivery record.
 
 ## Security
 
