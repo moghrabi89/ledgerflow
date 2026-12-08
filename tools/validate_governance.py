@@ -12,6 +12,7 @@ required_paths = [
     ".github/CODEOWNERS", ".github/workflows/governance.yml",
     "docs/governance/repository-policy.md", "docs/governance/change-control.md",
     "docs/governance/naming-policy.md", "docs/governance/source-authority.md",
+    "docs/governance/erp-expansion-governance-closure.md",
     "docs/requirements/requirements-registry.md",
     "docs/requirements/erp-expansion-requirements.md",
     "docs/architecture/decisions/README.md",
@@ -162,6 +163,17 @@ erp_review = (ROOT / "docs/compliance/erp-professional-review-checkpoints.md").r
 for checkpoint in ["PR-TAX", "PR-EINV", "PR-IFRS", "PR-PAYROLL", "PR-PRIVACY", "PR-MARKET"]:
     if checkpoint not in erp_review:
         errors.append(f"Missing ERP professional review checkpoint: {checkpoint}")
+
+
+erp_closure = (ROOT / "docs/governance/erp-expansion-governance-closure.md").read_text(encoding="utf-8")
+for closure_key in [
+    "ERP-001", "ERP-023", "ADR-019", "ADR-024",
+    "BC-A Additive", "BC-C Breaking", "API-A Additive", "API-C Breaking",
+    "Feature-flag policy", "2026-12-08", "2027-03-08", "2026-12-31",
+    "PR-TAX", "PR-EINV", "PR-IFRS", "PR-PAYROLL", "PR-PRIVACY", "PR-MARKET",
+]:
+    if closure_key not in erp_closure:
+        errors.append(f"ERP expansion closure is missing reconciliation key: {closure_key}")
 
 if errors:
     print("Governance validation FAILED:")

@@ -106,6 +106,8 @@ No gate, analyzer, test, security control, accounting invariant or evidence requ
 
 If a material contradiction, unresolved critical defect or invalid baseline assumption is discovered, execution stops at the current batch and the finding is evaluated before additional implementation commits are added.
 
-## Current state
+## Closure state model
 
-The expansion-governance parent stage remains OPEN until every controlled batch is reconciled and the final candidate is closed on `main` and in the Google Drive project record.
+The repository carries a SHA-independent closure contract in `docs/governance/erp-expansion-governance-closure.md`. The parent remains OPEN until all batches are reconciled, PR #28 is squash-integrated to `main`, every required exact-main check passes and the Google Drive execution ledger records the resulting SHA and evidence.
+
+After that external exact-SHA evidence is persisted, the parent is CLOSED. A second evidence-only main commit is intentionally unnecessary because a Git commit cannot self-embed its own final SHA and post-commit CI results.
