@@ -15,6 +15,12 @@ required_paths = [
     "docs/requirements/requirements-registry.md",
     "docs/requirements/erp-expansion-requirements.md",
     "docs/architecture/decisions/README.md",
+    "docs/compliance/authority-registry.md",
+    "docs/compliance/jordan-tax-einvoicing-baseline.md",
+    "docs/architecture/ifrs-reporting-close-blueprint.md",
+    "docs/compliance/privacy-data-governance-baseline.md",
+    "docs/testing/erp-test-acceptance-master-plan.md",
+    "docs/compliance/erp-professional-review-checkpoints.md",
     "docs/architecture/erp-accounting-domain-blueprint.md",
     "docs/database/erp-data-model-migration-strategy.md",
     "docs/api/erp-api-integration-contracts.md",
@@ -143,6 +149,19 @@ for p in ROOT.rglob("*"):
         continue
     if any(pattern.search(content) for pattern in patterns):
         errors.append(f"Potential secret pattern detected in {p.relative_to(ROOT)}")
+
+
+authority_registry = (ROOT / "docs/compliance/authority-registry.md").read_text(encoding="utf-8")
+for authority_id in ["JO-ISTD-EINV", "JO-ISTD-TAX-LAWS", "JO-PDPL-LAW", "JO-PDPL-RULES", "IFRS-2026", "JO-JSC-IFRS18"]:
+    if authority_id not in authority_registry:
+        errors.append(f"Missing ERP authority registry entry: {authority_id}")
+if "2026-12-08" not in authority_registry:
+    errors.append("ERP authority registry must record its current verification date.")
+
+erp_review = (ROOT / "docs/compliance/erp-professional-review-checkpoints.md").read_text(encoding="utf-8")
+for checkpoint in ["PR-TAX", "PR-EINV", "PR-IFRS", "PR-PAYROLL", "PR-PRIVACY", "PR-MARKET"]:
+    if checkpoint not in erp_review:
+        errors.append(f"Missing ERP professional review checkpoint: {checkpoint}")
 
 if errors:
     print("Governance validation FAILED:")

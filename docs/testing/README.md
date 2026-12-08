@@ -24,3 +24,5 @@ User acceptance readiness:
 
 - [User acceptance evidence matrix](user-acceptance-matrix.json)
 - [User acceptance protocol](user-acceptance-protocol.md)
+
+ERP expansion testing is governed by [ERP Test & Acceptance Master Plan](erp-test-acceptance-master-plan.md).
