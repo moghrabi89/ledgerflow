@@ -24,7 +24,8 @@ required_paths = [
     "tools/capture_deployment_rehearsal.py",
     "tools/validate_deployment_rehearsal.py",
     "tools/validate_deployment_control.py",
-    "planning/source-manifest.md", "planning/bootstrap-exception.md",
+    "planning/source-manifest.md",
+    "planning/archive/initial-v1-delivery/bootstrap-exception.md",
     "planning/environment-limitations.md",
 ]
 
