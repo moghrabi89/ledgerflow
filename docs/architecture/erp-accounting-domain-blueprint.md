@@ -1,0 +1,85 @@
+# ERP Accounting Domain Blueprint
+
+## Authority and scope
+
+This blueprint governs the additive ERP accounting domain while preserving the completed LedgerFlow V1 accounting kernel. It is subordinate to accepted ADRs, especially ADR-005, ADR-007, ADR-013, ADR-019 and ADR-020.
+
+It covers the registered ERP requirements `ERP-001` through `ERP-023` at architecture/acceptance level. It does not mark any business module Implemented.
+
+## Financial truth
+
+Posted/Reversed Journal history remains the only financial source of truth. No purchasing, sales, tax, treasury, inventory, fixed-assets, payroll, FX, close, budgeting or BI capability may create a competing ledger.
+
+Every financially material source transaction follows:
+
+```text
+source state
+-> validation
+-> approval/workflow where applicable
+-> accounting posting definition
+-> idempotent financial command
+-> atomic balanced Journal
+-> attributable audit
+-> source-to-Journal linkage
+-> subsystem-to-GL reconciliation
+-> report lineage
+```
+
+Posted financial payload is immutable in the normal path. Correction uses governed reversal and a new correct transaction where needed.
+
+## Bounded domains and accounting responsibility
+
+| Capability | Source/subledger responsibility | Accounting effect boundary | Mandatory reconciliation |
+|---|---|---|---|
+| Purchasing & AP | supplier obligations, invoices, returns, settlements | AP control, expense/inventory/asset/tax entries through central posting | supplier subledger/AP aging = GL control |
+| Sales & AR | customer invoices, returns, receipts/settlements | AR/cash, revenue and tax through central posting | customer subledger/AR aging = GL control |
+| Tax | effective-dated tax determination and tax subledger | tax control accounts only through central posting | tax subledger/report = GL tax controls |
+| Treasury | bank/cash books and reconciliation evidence | adjustments/settlements through explicit commands | bank book/reconciliation = GL |
+| Inventory | quantities, valuation layers and warehouse movement | inventory/COGS/adjustment posting | inventory valuation = inventory GL |
+| Fixed Assets | register, capitalization, depreciation, disposal | asset/depreciation/disposal posting | asset register = cost/accumulated depreciation/NBV GL |
+| Multi-Currency | transaction/base currency, rate provenance, realization/revaluation | FX gain/loss and base-currency effects | currency balances/revaluation = GL |
+| Payroll | payroll register, liabilities and settlements | payroll expense/liability/settlement posting | payroll register/liabilities = GL |
+| Closing | close checklist, adjustments and controlled period transition | explicit closing/adjusting commands | configured subsystem reconciliations zero-difference |
+| Financial Statements | approved mapping over posted truth | no independent posting | statements = Trial Balance/mapping |
+| Budgeting | plans/scenarios only | never actual Journal entries | taxonomy alignment with actuals |
+| BI | operational read models/KPIs | never financial authority | lineage to approved module facts/posted Journal |
+
+## Shared dimensions
+
+Cost Center, Department, Branch, Project and approved Profit Center semantics are shared dimensions. Historical V1 postings remain readable when dimensions are introduced. New required dimension semantics must use safe migration/default/backfill rules and cannot silently reinterpret existing Journal lines.
+
+## Party and control accounts
+
+Supplier/customer roles use the controlled Party model and compatible same-company control accounts. Source modules must not bypass AR/AP control-account rules or introduce independent customer/supplier balances that cannot reconcile to GL.
+
+## Currency
+
+JOD retains three-decimal business precision. Foreign-currency support records transaction currency, base currency, rate source/provenance and the rate governing each accounting event. Money is decimal; float/double is prohibited for accounting amounts.
+
+## Period, numbering, concurrency and retry
+
+- closed periods reject financial posting;
+- official numbering remains server-side;
+- editable drafts use rowversion or an approved equivalent;
+- every retryable financial write defines canonical material identity and durable outcome;
+- duplicate retry/concurrency financial effects are stop-the-line defects.
+
+## Regulatory and policy configuration
+
+Tax, payroll/statutory and other regulated calculation parameters are versioned, effective-dated and source-attributed. New versions do not rewrite posted historical accounting.
+
+## Source state versus accounting state
+
+Business lifecycle, workflow state, external-integration state and accounting state are distinct. Examples include invoice approval versus posting, JoFotara submission versus local accounting, bank matching versus adjustment posting, and payroll calculation versus payroll posting.
+
+## Reporting and close
+
+Statutory/accounting reports derive from posted Journal truth plus approved mappings and controlled module facts. Every material balance provides drill-down to source evidence where in scope. Close cannot succeed with unexplained subsystem/GL differences.
+
+## Stop-the-line accounting conditions
+
+Release or module closure is blocked by unbalanced Journal, duplicate financial effect, unauthorized posting/reversal, posted-history mutation, unexplained Trial Balance/control-account difference, stale approval after material payload change, tax-to-GL difference, or destructive migration of financial history.
+
+## Traceability
+
+The owning implementation stage for each `ERP-xxx` requirement must extend this blueprint with code, migration, API, UI, test and exact-SHA evidence without weakening these invariants.
