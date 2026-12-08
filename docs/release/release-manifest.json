@@ -30,7 +30,7 @@
   },
   "acceptance": {
     "accounting_acceptance": "passed_20_release_blocking_scenarios",
-    "automated_tests_last_verified": "292_passed_0_failed_0_skipped",
+    "automated_tests_last_verified": "302_passed_0_failed_0_skipped",
     "professional_review": "completed_owner_attested",
     "human_uat": "accepted_owner_attested",
     "rc_freeze": "frozen",
@@ -80,7 +80,7 @@
     },
     {
       "id": "LIMIT-008",
-      "statement": "Task-level manual UAT artifacts are not stored in the repository; the repository owner provided explicit release acceptance after disclosure. Machine-specific and physical deployment checks remain P15 obligations."
+      "statement": "Task-level manual UAT artifacts are not stored in the repository; repository-owner acceptance is explicit, while machine-specific and physical deployment checks remain target-deployment operational obligations and are not represented as executed by CI."
     }
   ],
   "deferred_decisions": [

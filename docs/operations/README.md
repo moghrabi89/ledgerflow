@@ -4,8 +4,11 @@ Operational changes preserve financial integrity before availability convenience
 
 Controlled operational references:
 
+- [Controlled deployment assurance](deployment-assurance.md)
 - [Backup policy and scheduled procedure](backup-policy.md)
 - [Isolated restore and post-restore validation](restore-runbook.md)
 - [Migration rehearsal and rollback recovery](migration-rehearsal.md)
 - [Controlled maintenance mode](maintenance-mode.md)
 - [HTTPS deployment](https-deployment.md)
+
+- [Controlled deployment rehearsal](deployment-rehearsal.md)

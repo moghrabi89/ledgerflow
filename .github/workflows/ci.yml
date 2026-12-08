@@ -13,6 +13,7 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+  LEDGERFLOW_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   build-test:
@@ -106,10 +107,35 @@ jobs:
         shell: pwsh
         run: python tools/validate_release_manifest.py
 
+      - name: Validate deployment control
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_deployment_control.py
+
       - name: Build Release
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
         run: dotnet build LedgerFlow.sln --configuration Release --no-restore
+
+      - name: Publish controlled release artifacts
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/release/api,artifacts/release/desktop | Out-Null
+          dotnet publish src/LedgerFlow.Api/LedgerFlow.Api.csproj --configuration Release --no-build --no-restore --output artifacts/release/api
+          dotnet publish src/LedgerFlow.Desktop/LedgerFlow.Desktop.csproj --configuration Release --no-build --no-restore --output artifacts/release/desktop
+          if (-not (Test-Path artifacts/release/api/LedgerFlow.Api.dll)) { throw "Published API artifact is missing." }
+          if (-not (Test-Path artifacts/release/desktop/LedgerFlow.Desktop.dll)) { throw "Published Desktop artifact is missing." }
+
+      - name: Capture release artifact provenance
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          python tools/hash_release_artifacts.py `
+            --api-root artifacts/release/api `
+            --desktop-root artifacts/release/desktop `
+            --git-sha $env:LEDGERFLOW_CANDIDATE_SHA `
+            --output artifacts/release-artifact-provenance.json
 
       - name: Run environment-independent tests
         if: steps.locks.outputs.complete == 'true'
@@ -181,7 +207,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
           $env:ASPNETCORE_URLS = "http://127.0.0.1:5080"
-          $process = Start-Process dotnet -ArgumentList "run --project src/LedgerFlow.Api/LedgerFlow.Api.csproj --configuration Release --no-build --no-restore --no-launch-profile" -PassThru -RedirectStandardOutput artifacts/api-stdout.log -RedirectStandardError artifacts/api-stderr.log
+          $process = Start-Process dotnet -ArgumentList "artifacts/release/api/LedgerFlow.Api.dll" -PassThru -RedirectStandardOutput artifacts/api-stdout.log -RedirectStandardError artifacts/api-stderr.log
 
           try {
             $ready = $false
@@ -233,6 +259,14 @@ jobs:
             }
           }
 
+      - name: Capture application deployment rehearsal evidence
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          python tools/capture_deployment_rehearsal.py application `
+            --artifact-provenance artifacts/release-artifact-provenance.json `
+            --output artifacts/deployment-application-evidence.json
+
       - name: Capture build and test evidence
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
@@ -240,7 +274,7 @@ jobs:
           New-Item -ItemType Directory -Force artifacts | Out-Null
           @(
             "repository=$env:GITHUB_REPOSITORY"
-            "commit=$env:GITHUB_SHA"
+            "commit=$env:LEDGERFLOW_CANDIDATE_SHA"
             "workflow=$env:GITHUB_WORKFLOW"
             "run_id=$env:GITHUB_RUN_ID"
             "sdk=$(dotnet --version)"
@@ -255,14 +289,32 @@ jobs:
             "openapi_3_2_validation=passed"
             "database_tests=dedicated-persistence-sql-job"
             "backup_plan_validation=passed"
+            "deployment_control_validation=passed"
+            "release_artifact_provenance=passed"
+            "deployment_application_rehearsal=passed"
           ) | Set-Content artifacts/build-test-evidence.txt
+
+      - name: Upload release candidate artifacts
+        if: always() && steps.locks.outputs.complete == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-artifacts
+          path: |
+            artifacts/release/
+            artifacts/release-artifact-provenance.json
 
       - name: Upload build and test evidence
         if: always() && steps.locks.outputs.complete == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: build-test-evidence
-          path: artifacts/
+          path: |
+            artifacts/api-stdout.log
+            artifacts/api-stderr.log
+            artifacts/anonymous-protected-endpoint.json
+            artifacts/openapi-v1.json
+            artifacts/build-test-evidence.txt
+            artifacts/deployment-application-evidence.json
 
   persistence-sql:
     name: persistence-sql
@@ -386,13 +438,24 @@ jobs:
             exit 1
           fi
 
+      - name: Capture database deployment rehearsal evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/capture_deployment_rehearsal.py database \
+            --test-log artifacts/persistence-test.log \
+            --sql-baseline artifacts/sql-server-baseline.txt \
+            --migrations artifacts/migrations.txt \
+            --migration-sql artifacts/ledger-schema.sql \
+            --output artifacts/deployment-database-evidence.json
+
       - name: Capture persistence evidence
         if: always()
         shell: bash
         run: |
           {
             echo "repository=$GITHUB_REPOSITORY"
-            echo "commit=$GITHUB_SHA"
+            echo "commit=$LEDGERFLOW_CANDIDATE_SHA"
             echo "workflow=$GITHUB_WORKFLOW"
             echo "run_id=$GITHUB_RUN_ID"
             echo "sdk=$(dotnet --version)"
@@ -417,3 +480,50 @@ jobs:
         if: always()
         shell: bash
         run: docker rm -f ledgerflow-sql >/dev/null 2>&1 || true
+
+  deployment-rehearsal:
+    name: deployment-rehearsal
+    needs: [build-test, persistence-sql]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download application rehearsal evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: build-test-evidence
+          path: evidence/application
+
+      - name: Download database rehearsal evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: database-persistence-evidence
+          path: evidence/database
+
+      - name: Download release artifact provenance
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate-artifacts
+          path: evidence/release
+
+      - name: Assemble exact-SHA deployment rehearsal evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/capture_deployment_rehearsal.py assemble \
+            --application evidence/application/deployment-application-evidence.json \
+            --database evidence/database/deployment-database-evidence.json \
+            --artifact-provenance evidence/release/release-artifact-provenance.json \
+            --output evidence/deployment-rehearsal-evidence.json
+
+      - name: Validate deployment rehearsal evidence
+        shell: bash
+        run: python tools/validate_deployment_rehearsal.py evidence/deployment-rehearsal-evidence.json
+
+      - name: Upload combined deployment rehearsal evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-rehearsal-evidence
+          path: evidence/deployment-rehearsal-evidence.json

@@ -17,3 +17,5 @@ Implemented contracts:
 ## Persistent output audit
 
 Official Voucher/Journal delivery confirmation is documented in [Accounting Document Output API](accounting-output.md), including the `/api/v1/output-audit/*` routes, stable DeliveryId idempotency, reprint classification and PDF artifact SHA-256 evidence.
+
+- [Application release evidence](application-releases.md)

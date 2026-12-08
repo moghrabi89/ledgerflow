@@ -65,7 +65,7 @@ The financial source of truth is Posted/Reversed Journal history.
 Automated evidence currently establishes:
 
 - 20 release-blocking accounting scenarios mapped to executable evidence;
-- 292 automated tests passing in the last verified integrated validation run;
+- 302 automated tests passing in the latest controlled deployment-assurance validation run;
 - SQL Server persistence, migration/model consistency and recovery validation;
 - OpenAPI runtime validation;
 - locked restore and NuGet Audit;
@@ -73,7 +73,7 @@ Automated evidence currently establishes:
 - CodeQL;
 - professional-review gate satisfied by repository-owner attestation of completed external review.
 
-**Human UAT is Accepted — repository owner attested.** The owner gave explicit final-release acceptance after being informed that Human UAT was the remaining gate. The sign-off is recorded in `docs/testing/user-acceptance-signoff.md`. This does not fabricate task-level manual artifacts that were not supplied; deployment-specific physical and machine checks remain P15 obligations.
+**Human UAT is Accepted — repository owner attested.** The owner gave explicit final-release acceptance after being informed that Human UAT was the remaining gate. The sign-off is recorded in `docs/testing/user-acceptance-signoff.md`. This does not fabricate task-level manual artifacts that were not supplied; deployment-specific physical and machine checks remain target-deployment operational obligations.
 
 ## Known limitations
 
@@ -84,7 +84,7 @@ Automated evidence currently establishes:
 5. Windows 11 x64 is the controlled Desktop baseline. A specific Windows Server release is not represented as supported.
 6. Physical printer behavior remains a human/deployment verification item.
 7. Windows Service account behavior, office-LAN routing/TLS trust, Windows Task Scheduler execution, production backup-volume permissions and secondary-copy infrastructure are deployment-specific checks.
-8. Task-level manual UAT artifacts are not stored in the repository; owner acceptance is explicit, while machine-specific and physical deployment checks remain P15 obligations.
+8. Task-level manual UAT artifacts are not stored in the repository; owner acceptance is explicit, while machine-specific and physical deployment checks remain target-deployment operational obligations.
 
 ## Deferred decisions
 
@@ -136,3 +136,10 @@ Freeze rules:
 - any approved release-blocking defect fix invalidates the current candidate identity and requires complete revalidation.
 
 The machine-readable companion is `docs/release/release-manifest.json`.
+
+
+## Deployment-assurance closure
+
+The repository release-engineering and controlled-deployment-assurance scope is closed only after the exact merged `main` SHA passes Build/Test, Governance and CodeQL. This closure does **not** assert that a production Windows Service, office-LAN TLS path, Windows Task Scheduler job, production backup volume, secondary-copy path, local WPF interaction or physical printer was exercised from the connected environment.
+
+Those machine-specific controls are transferred as explicit target-deployment operational obligations. CI evidence may prove the release artifact, application/runtime contracts, SQL Server recovery path, accounting smoke, audit behavior and compatibility contracts, but it may not substitute for target-machine evidence.
