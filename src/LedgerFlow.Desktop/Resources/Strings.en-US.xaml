@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="ShellAppName">LedgerFlow</sys:String>
+    <sys:String x:Key="ShellAppSubtitle">Accounting System</sys:String>
+    <sys:String x:Key="ShellNavHome">Home</sys:String>
+    <sys:String x:Key="ShellHomeTitle">LedgerFlow accounting workspace</sys:String>
+    <sys:String x:Key="ShellHomeDescription">Use the accounting workspaces to manage master data and controlled financial posting through the authenticated server boundary.</sys:String>
+    <sys:String x:Key="ShellNavChartOfAccounts">Chart of Accounts</sys:String>
+    <sys:String x:Key="ShellNavParties">Parties</sys:String>
+    <sys:String x:Key="ShellNavFiscalPeriods">Fiscal Periods</sys:String>
+    <sys:String x:Key="ShellNavAudit">Audit</sys:String>
+    <sys:String x:Key="ShellNavCompanySettings">Company Settings</sys:String>
+    <sys:String x:Key="ShellNavJournals">Journals</sys:String>
+    <sys:String x:Key="ShellNavReceipts">Receipts</sys:String>
+    <sys:String x:Key="ShellNavPayments">Payments</sys:String>
+    <sys:String x:Key="ShellServerLabel">Server:</sys:String>
+</ResourceDictionary>

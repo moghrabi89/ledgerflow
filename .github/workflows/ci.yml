@@ -22,12 +22,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
       - name: Install pinned .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -66,9 +66,10 @@ jobs:
 
       - name: Upload generated bootstrap lock files
         if: steps.locks.outputs.complete != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: package-lock-bootstrap
+          overwrite: true
           path: |
             src/**/packages.lock.json
             tests/**/packages.lock.json
@@ -92,6 +93,11 @@ jobs:
         shell: pwsh
         run: python tools/validate_acceptance_matrix.py
 
+      - name: Validate advanced risk test policy
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_advanced_risk_tests.py
+
       - name: Validate UAT acceptance contract
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
@@ -112,6 +118,16 @@ jobs:
         shell: pwsh
         run: python tools/validate_deployment_control.py
 
+      - name: Validate frontend quality contract
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_frontend_quality.py
+
+      - name: Validate release gate topology
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_release_gate_topology.py
+
       - name: Build Release
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
@@ -127,6 +143,21 @@ jobs:
           if (-not (Test-Path artifacts/release/api/LedgerFlow.Api.dll)) { throw "Published API artifact is missing." }
           if (-not (Test-Path artifacts/release/desktop/LedgerFlow.Desktop.dll)) { throw "Published Desktop artifact is missing." }
 
+      - name: Generate release SBOM
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/sbom | Out-Null
+          dotnet list LedgerFlow.sln package --include-transitive --format json |
+            Set-Content -Encoding utf8 artifacts/sbom/dependency-graph.json
+          python tools/generate_sbom.py `
+            --dependency-graph artifacts/sbom/dependency-graph.json `
+            --git-sha $env:LEDGERFLOW_CANDIDATE_SHA `
+            --output artifacts/sbom/ledgerflow.cyclonedx.json
+          python tools/validate_sbom.py `
+            artifacts/sbom/ledgerflow.cyclonedx.json `
+            $env:LEDGERFLOW_CANDIDATE_SHA
+
       - name: Capture release artifact provenance
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
@@ -137,10 +168,16 @@ jobs:
             --git-sha $env:LEDGERFLOW_CANDIDATE_SHA `
             --output artifacts/release-artifact-provenance.json
 
-      - name: Run environment-independent tests
+      - name: Restore repository tools
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet tool restore
+
+      - name: Run environment-independent tests with code coverage
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force artifacts/coverage | Out-Null
           $projects = @(
             "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
             "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
@@ -148,10 +185,37 @@ jobs:
             "tests/LedgerFlow.Accounting.AcceptanceTests/LedgerFlow.Accounting.AcceptanceTests.csproj",
             "tests/LedgerFlow.Architecture.Tests/LedgerFlow.Architecture.Tests.csproj"
           )
+
           foreach ($project in $projects) {
-            dotnet test $project --configuration Release --no-build --no-restore
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($project)
+            $report = "artifacts/coverage/$name.cobertura.xml"
+            $testCommand = "dotnet test $project --configuration Release --no-build --no-restore"
+            dotnet dotnet-coverage collect `
+              --output $report `
+              --output-format cobertura `
+              $testCommand
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+          dotnet dotnet-coverage merge `
+            --output artifacts/coverage/coverage.cobertura.xml `
+            --output-format cobertura `
+            "artifacts/coverage/*.cobertura.xml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          python tools/validate_coverage.py `
+            artifacts/coverage/coverage.cobertura.xml `
+            docs/testing/coverage-policy.json `
+            artifacts/coverage/coverage-summary.json
+
+      - name: Run targeted accounting mutation gate
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          python tools/run_targeted_mutation_tests.py `
+            --policy docs/testing/mutation-testing-policy.json `
+            --output artifacts/mutation/mutation-results.json
+          git diff --exit-code
 
       - name: Verify formatting and analyzers
         if: steps.locks.outputs.complete == 'true'
@@ -281,6 +345,10 @@ jobs:
             "configuration=Release"
             "locked_restore=passed"
             "environment_independent_tests=passed"
+            "code_coverage_collection=passed"
+            "coverage_policy_validation=passed"
+            "targeted_mutation_testing=passed"
+            "cyclonedx_sbom_generation=passed"
             "architecture_tests=passed"
             "api_runtime_probe=passed"
             "readiness_fail_closed_probe=passed"
@@ -296,23 +364,28 @@ jobs:
 
       - name: Upload release candidate artifacts
         if: always() && steps.locks.outputs.complete == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-candidate-artifacts
+          overwrite: true
           path: |
             artifacts/release/
             artifacts/release-artifact-provenance.json
+            artifacts/sbom/
 
       - name: Upload build and test evidence
         if: always() && steps.locks.outputs.complete == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: build-test-evidence
+          overwrite: true
           path: |
             artifacts/api-stdout.log
             artifacts/api-stderr.log
             artifacts/anonymous-protected-endpoint.json
             artifacts/openapi-v1.json
+            artifacts/coverage/
+            artifacts/mutation/
             artifacts/build-test-evidence.txt
             artifacts/deployment-application-evidence.json
 
@@ -322,10 +395,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Install pinned .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
@@ -438,6 +511,39 @@ jobs:
             exit 1
           fi
 
+      - name: Generate and validate rollback migration SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ef migrations script \
+            20261206110000_AddPersistenceIntegrityGuards \
+            20261206102910_InitialLedgerSchema \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/ledger-rollback.sql
+
+          test -s artifacts/ledger-rollback.sql
+          grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/ledger-rollback.sql
+          grep -Eiq "DROP[[:space:]]+TRIGGER" artifacts/ledger-rollback.sql
+          grep -Eiq "DROP[[:space:]]+ROLE" artifacts/ledger-rollback.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-rollback.sql; then
+            echo "Unexpected destructive table operation detected in controlled rollback script."
+            exit 1
+          fi
+
+      - name: Enforce performance regression policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/validate_performance_regression.py \
+            artifacts/report-performance/report-performance-baseline.json \
+            artifacts/system-capacity/system-capacity-baseline.json \
+            docs/testing/performance-regression-policy.json \
+            artifacts/performance-regression-summary.json
+
       - name: Capture database deployment rehearsal evidence
         shell: bash
         run: |
@@ -467,13 +573,16 @@ jobs:
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
             echo "migration_rehearsal=pre-migration-copy-only+upgrade+diagnostics+application-read+rollback-restore"
+            echo "rollback_sql_generation=passed"
+            echo "performance_regression_policy=passed"
           } > artifacts/database-persistence-evidence.txt
 
       - name: Upload persistence evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: database-persistence-evidence
+          overwrite: true
           path: artifacts/
 
       - name: Stop SQL Server
@@ -488,22 +597,22 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Download application rehearsal evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: build-test-evidence
           path: evidence/application
 
       - name: Download database rehearsal evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: database-persistence-evidence
           path: evidence/database
 
       - name: Download release artifact provenance
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: release-candidate-artifacts
           path: evidence/release
@@ -523,7 +632,8 @@ jobs:
         run: python tools/validate_deployment_rehearsal.py evidence/deployment-rehearsal-evidence.json
 
       - name: Upload combined deployment rehearsal evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: deployment-rehearsal-evidence
+          overwrite: true
           path: evidence/deployment-rehearsal-evidence.json

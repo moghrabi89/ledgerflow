@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-12-08",
+  "requirement": "All repository third-party GitHub Actions are pinned to reviewed full commit SHAs and use Node 24 action runtimes.",
+  "actions": {
+    "actions/checkout": {
+      "major": "v6",
+      "sha": "d23441a48e516b6c34aea4fa41551a30e30af803",
+      "runtime": "node24"
+    },
+    "actions/setup-dotnet": {
+      "major": "v5",
+      "sha": "26b0ec14cb23fa6904739307f278c14f94c95bf1",
+      "runtime": "node24"
+    },
+    "actions/upload-artifact": {
+      "major": "v6",
+      "sha": "b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+      "runtime": "node24"
+    },
+    "actions/download-artifact": {
+      "major": "v7",
+      "sha": "37930b1c2abaa49bbe596cd826c3c89aef350131",
+      "runtime": "node24"
+    }
+  }
+}
