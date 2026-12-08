@@ -13,6 +13,7 @@ required_paths = [
     "docs/governance/repository-policy.md", "docs/governance/change-control.md",
     "docs/governance/naming-policy.md", "docs/governance/source-authority.md",
     "docs/requirements/requirements-registry.md",
+    "docs/requirements/erp-expansion-requirements.md",
     "docs/architecture/decisions/README.md",
     "docs/testing/environment-validation.md",
     "docs/operations/deployment-assurance.md",
@@ -40,6 +41,7 @@ required_requirement_ids = [
     *(f"ACC-{i:03d}" for i in range(1, 11)),
     *(f"REL-{i:03d}" for i in range(1, 4)),
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
+    *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
 required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 19)]
 errors = []
@@ -62,6 +64,18 @@ registry = (ROOT / "docs/requirements/requirements-registry.md").read_text(encod
 for item in required_requirement_ids:
     if item not in registry:
         errors.append(f"Missing requirement ID: {item}")
+
+
+expansion_requirements = (ROOT / "docs/requirements/erp-expansion-requirements.md").read_text(encoding="utf-8")
+expansion_ids = re.findall(r"^\|\s*(ERP-\d{3})\s*\|", expansion_requirements, flags=re.MULTILINE)
+expected_expansion_ids = [f"ERP-{i:03d}" for i in range(1, 24)]
+if expansion_ids != expected_expansion_ids:
+    errors.append("ERP expansion traceability must contain exactly ERP-001 through ERP-023 in order.")
+
+for item in expected_expansion_ids:
+    registry_rows = len(re.findall(rf"^\|\s*{re.escape(item)}\s*\|", registry, flags=re.MULTILINE))
+    if registry_rows != 1:
+        errors.append(f"Requirement registry must contain exactly one row for {item}; found {registry_rows}.")
 
 adr_text = "\n".join(
     p.read_text(encoding="utf-8")
