@@ -159,7 +159,7 @@ def main() -> None:
         "release-manifest: PASS "
         f"(app {data['application_version']}; API {data['api_version']}; "
         f"schema {database['expected_schema_version']}; "
-        f"{len(limitations)} limitations; RC frozen; owner UAT accepted)")
+        f"{len(limitations)} limitations; RC frozen; owner UAT accepted)"
     )
 
 if __name__ == "__main__":
