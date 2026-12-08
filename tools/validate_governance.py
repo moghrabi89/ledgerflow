@@ -25,6 +25,7 @@ required_paths = [
     "tools/validate_deployment_rehearsal.py",
     "tools/validate_deployment_control.py",
     "planning/source-manifest.md",
+    "planning/erp-expansion-governance.md",
     "planning/archive/initial-v1-delivery/bootstrap-exception.md",
     "planning/environment-limitations.md",
 ]
@@ -54,8 +55,8 @@ for rel in required_directories:
 
 manifest = (ROOT / "planning/source-manifest.md").read_text(encoding="utf-8")
 manifest_rows = re.findall(r"^\|\s*(\d{2})\s*\|", manifest, flags=re.MULTILINE)
-if manifest_rows != [f"{i:02d}" for i in range(1, 18)]:
-    errors.append("Source manifest must contain exactly documents 01 through 17.")
+if manifest_rows != [f"{i:02d}" for i in range(1, 19)]:
+    errors.append("Source manifest must contain exactly documents 01 through 18.")
 
 registry = (ROOT / "docs/requirements/requirements-registry.md").read_text(encoding="utf-8")
 for item in required_requirement_ids:

@@ -23,3 +23,4 @@ The initial V1 implementation plan (document 06) is complete and retained as his
 | 15 | REQUIREMENTS_TRACEABILITY_AND_DEFINITION_OF_DONE | Active baseline | https://docs.google.com/document/d/1qh3f2JDxne8RFZpXHoi_rUoR3xRGiZAR/edit |
 | 16 | COMPLIANCE_ASSURANCE_AND_PROFESSIONAL_REVIEW | Active baseline | https://docs.google.com/document/d/1q8i9Pz-BNEsSEtzuh3zNtVaM_3yd7ooU/edit |
 | 17 | DATA_COLLATION_AND_TEXT_SEMANTICS_DECISION | Active baseline | https://docs.google.com/document/d/1GrLebPPaOw3FfVbYwMSvcQETEd16HH-5/edit |
+| 18 | LEDGERFLOW_MARKET_READY_ERP_EXPANSION_MASTER_PLAN | Active expansion execution baseline | https://docs.google.com/document/d/1JShd3j0T-0VTzfCw_-5Bo-WT9XTWOH9XsL1IUP5WZ2Q/edit |

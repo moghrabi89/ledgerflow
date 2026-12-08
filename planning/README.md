@@ -6,6 +6,7 @@ Only current planning/governance inputs belong at this level.
 
 - `source-manifest.md` — stable linkage to the controlled Google Drive engineering baseline.
 - `environment-limitations.md` — current execution and target-environment evidence boundary.
+- `erp-expansion-governance.md` — frozen expansion baseline, authority hierarchy, staged validation strategy and non-regression boundary.
 
 ## Historical archive
 
