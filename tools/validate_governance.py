@@ -15,6 +15,12 @@ required_paths = [
     "docs/requirements/requirements-registry.md",
     "docs/requirements/erp-expansion-requirements.md",
     "docs/architecture/decisions/README.md",
+    "docs/architecture/decisions/erp-module-boundaries.md",
+    "docs/architecture/decisions/cross-module-financial-posting.md",
+    "docs/architecture/decisions/effective-dated-regulatory-rules.md",
+    "docs/architecture/decisions/external-integration-boundary.md",
+    "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
+    "docs/architecture/decisions/bilingual-localization-boundary.md",
     "docs/testing/environment-validation.md",
     "docs/operations/deployment-assurance.md",
     "docs/api/application-releases.md",
@@ -43,7 +49,7 @@ required_requirement_ids = [
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
     *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
-required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 19)]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 25)]
 errors = []
 
 for rel in required_paths:
@@ -85,6 +91,25 @@ adr_text = "\n".join(
 for item in required_adr_ids:
     if item not in adr_text:
         errors.append(f"Missing architecture decision: {item}")
+
+
+expansion_adr_files = {
+    "ADR-019": "docs/architecture/decisions/erp-module-boundaries.md",
+    "ADR-020": "docs/architecture/decisions/cross-module-financial-posting.md",
+    "ADR-021": "docs/architecture/decisions/effective-dated-regulatory-rules.md",
+    "ADR-022": "docs/architecture/decisions/external-integration-boundary.md",
+    "ADR-023": "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
+    "ADR-024": "docs/architecture/decisions/bilingual-localization-boundary.md",
+}
+adr_index = (ROOT / "docs/architecture/decisions/README.md").read_text(encoding="utf-8")
+for adr_id, rel_path in expansion_adr_files.items():
+    decision_text = (ROOT / rel_path).read_text(encoding="utf-8")
+    if f"**ID:** {adr_id}" not in decision_text:
+        errors.append(f"{rel_path} must declare {adr_id}.")
+    if "**Status:** Accepted" not in decision_text:
+        errors.append(f"{rel_path} must remain Accepted unless changed through governed ADR review.")
+    if adr_index.count(f"| {adr_id} |") != 1:
+        errors.append(f"Architecture decision index must contain exactly one row for {adr_id}.")
 
 for p in ROOT.rglob("*"):
     if not p.is_file():

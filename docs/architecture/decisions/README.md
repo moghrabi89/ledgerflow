@@ -20,5 +20,11 @@
 | ADR-016 | [github-ci-closure-gate.md](github-ci-closure-gate.md) | Accepted |
 | ADR-017 | [responsibility-based-naming.md](responsibility-based-naming.md) | Accepted |
 | ADR-018 | [sqlclient-baseline.md](sqlclient-baseline.md) | Accepted / CI-gated |
+| ADR-019 | [erp-module-boundaries.md](erp-module-boundaries.md) | Accepted |
+| ADR-020 | [cross-module-financial-posting.md](cross-module-financial-posting.md) | Accepted |
+| ADR-021 | [effective-dated-regulatory-rules.md](effective-dated-regulatory-rules.md) | Accepted |
+| ADR-022 | [external-integration-boundary.md](external-integration-boundary.md) | Accepted |
+| ADR-023 | [document-storage-and-evidence-integrity.md](document-storage-and-evidence-integrity.md) | Accepted |
+| ADR-024 | [bilingual-localization-boundary.md](bilingual-localization-boundary.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.
