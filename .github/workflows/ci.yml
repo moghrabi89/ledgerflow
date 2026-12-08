@@ -86,6 +86,26 @@ jobs:
           dotnet restore LedgerFlow.sln --locked-mode
           python tools/validate_lockfiles.py
 
+      - name: Validate accounting acceptance matrix
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_acceptance_matrix.py
+
+      - name: Validate UAT acceptance contract
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_uat_readiness.py
+
+      - name: Validate professional review boundary
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_professional_review_gate.py
+
+      - name: Validate release manifest and notes
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_release_manifest.py
+
       - name: Build Release
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh

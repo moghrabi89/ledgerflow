@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "purpose": "Release-blocking accounting acceptance evidence registry.",
+  "scenarios": [
+    {
+      "id": "ACCT-001",
+      "title": "Customer receipt posts one balanced Journal",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "ReceiptPostingCreatesOneCanonicalJournalAndBalancedCustomerArEffect",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-002",
+      "title": "Supplier payment posts one balanced Journal",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "PaymentPostingCreatesCanonicalSupplierAndDirectExpenseJournals",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-003",
+      "title": "Direct expense payment posts correct sides",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "PaymentPostingCreatesCanonicalSupplierAndDirectExpenseJournals",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-004",
+      "title": "Multi-line Voucher offsets cash/bank exactly once",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "ReceiptPostingCreatesOneCanonicalJournalAndBalancedCustomerArEffect",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-005",
+      "title": "Manual Journal balance is required before posting",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/JournalEndpointsTests.cs",
+          "test": "DraftMayBeUnbalancedButPostingReturnsStableProblemCode",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-006",
+      "title": "AR/AP control Accounts require a valid Party",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+          "file": "tests/LedgerFlow.Application.Tests/JournalServiceTests.cs",
+          "test": "PostingRejectsArControlWithoutParty",
+          "ci_job": "build-test"
+        },
+        {
+          "project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+          "file": "tests/LedgerFlow.Application.Tests/JournalServiceTests.cs",
+          "test": "PostingRejectsApControlWithCustomerParty",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-007",
+      "title": "Locked period blocks Post and Reverse",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+          "test": "LockedPeriodPostingRollsBackWithoutConsumingSequenceOrCommand",
+          "ci_job": "persistence-sql"
+        },
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+          "test": "PersistenceBoundaryRejectsReversalIntoLockedPeriodWithoutPartialState",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-008",
+      "title": "Reversal preserves original and creates exact opposite effect",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+          "test": "ReversalCommitsExactOppositeWithoutMutatingOriginalAndIsIdempotent",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-009",
+      "title": "Trial Balance difference is zero",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReportEndpointsTests.cs",
+          "test": "TrialBalanceReconcilesAndAccountStatementMatchesGeneralLedger",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-010",
+      "title": "AR reconciliation difference is zero",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReportEndpointsTests.cs",
+          "test": "ArAndApReconciliationReturnZeroDifference",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-011",
+      "title": "AP reconciliation difference is zero",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReportEndpointsTests.cs",
+          "test": "ArAndApReconciliationReturnZeroDifference",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-012",
+      "title": "Arabic data survives persistence and bilingual output rendering",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/RecoveryAssuranceTests.cs",
+          "test": "FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics",
+          "ci_job": "persistence-sql"
+        },
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/FixedDocumentRenderingTests.cs",
+          "test": "RendererCreatesDeterministicMultiPageA4OutputWithoutDroppingBilingualText",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-013",
+      "title": "JOD three-decimal meaning is preserved",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "PaymentPostingCreatesCanonicalSupplierAndDirectExpenseJournals",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-014",
+      "title": "Simultaneous posting creates unique official numbers",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "ConcurrentReceiptPostsAllocateUniqueContiguousRvNumbers",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-015",
+      "title": "Lost response plus retry creates one financial effect",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+          "test": "CommittedPostingOutcomeIsRecoveredAfterInjectedResponseLossWithoutDuplicate",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-016",
+      "title": "Same CommandId with different material is rejected",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
+          "test": "ReceiptPostingCommandIsIdempotentAndRejectsDifferentMaterial",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-017",
+      "title": "Stale RowVersion is rejected",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/JournalEndpointsTests.cs",
+          "test": "StaleRowVersionAndPostedMutationReturnConflicts",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-018",
+      "title": "Printer failure is isolated from committed accounting state",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/OutputDeliveryTests.cs",
+          "test": "PhysicalPrinterServiceReturnsStableStatusesWithoutThrowingPrinterFailures",
+          "ci_job": "build-test"
+        },
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/AccountingPrintTemplateTests.cs",
+          "test": "VoucherTemplateUsesServerTotalsAndThreeDecimalFormatting",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-019",
+      "title": "Database failure before commit leaves no partial posting",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/JournalStoreTests.cs",
+          "test": "PreCommitFaultCheckpointsRollbackEveryFinancialWrite",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-020",
+      "title": "Backup and restore reproduce integrity checks",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/RecoveryAssuranceTests.cs",
+          "test": "FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    }
+  ]
+}

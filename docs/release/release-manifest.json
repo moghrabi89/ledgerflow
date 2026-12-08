@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "product": "LedgerFlow",
+  "application_version": "0.1.0",
+  "api_version": "1.0",
+  "minimum_desktop_version": "0.1.0",
+  "openapi_version": "3.2.0",
+  "release_status": "release_candidate_frozen",
+  "release_candidate_commit_sha": null,
+  "release_candidate_commit_bound_at_freeze": true,
+  "supported_runtime": {
+    "dotnet_sdk": "11.0.100",
+    "target_framework": "net11.0",
+    "language": "C# 15",
+    "database": "SQL Server 2025 Express",
+    "database_engine_version": "17.0.5065.9",
+    "desktop": "Windows 11 x64",
+    "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
+  },
+  "database": {
+    "expected_schema_version": "20261206110000_AddPersistenceIntegrityGuards",
+    "migrations": [
+      "20261206102910_InitialLedgerSchema",
+      "20261206110000_AddPersistenceIntegrityGuards"
+    ],
+    "database_collation": "Arabic_100_CI_AS_SC_UTF8",
+    "invariant_code_collation": "Latin1_General_100_BIN2",
+    "migration_model_consistency_required": true,
+    "idempotent_forward_script_review_required": true
+  },
+  "acceptance": {
+    "accounting_acceptance": "passed_20_release_blocking_scenarios",
+    "automated_tests_last_verified": "292_passed_0_failed_0_skipped",
+    "professional_review": "completed_owner_attested",
+    "human_uat": "accepted_owner_attested",
+    "rc_freeze": "frozen",
+    "human_uat_evidence": "docs/testing/user-acceptance-signoff.md",
+    "critical_blocker_status": "none_open_at_pre_freeze_audit"
+  },
+  "backup_restore_prerequisite": {
+    "mandatory_before_production_deployment": true,
+    "pre_migration_backup": "CHECKSUM + COPY_ONLY for pre-migration protection",
+    "media_verification": "RESTORE VERIFYONLY WITH CHECKSUM",
+    "restore_validation": "isolated restore + DBCC CHECKDB + LedgerFlow integrity diagnostics + AR/AP reconciliation + Trial Balance + CommandExecution preservation",
+    "references": [
+      "docs/operations/backup-policy.md",
+      "docs/operations/restore-runbook.md",
+      "docs/operations/migration-rehearsal.md",
+      "docs/testing/recovery-assurance-validation.md"
+    ]
+  },
+  "known_limitations": [
+    {
+      "id": "LIMIT-001",
+      "statement": "Sales and Purchase invoicing are not implemented in LedgerFlow V1."
+    },
+    {
+      "id": "LIMIT-002",
+      "statement": "Jordan National E-Invoicing runtime integration is outside the V1 executable scope; no invoice-system compliance claim is made."
+    },
+    {
+      "id": "LIMIT-003",
+      "statement": "Maker/Checker workflow is deferred from V1."
+    },
+    {
+      "id": "LIMIT-004",
+      "statement": "Binary attachment storage is deferred; V1 supports source-document references/metadata rather than managed binary document storage."
+    },
+    {
+      "id": "LIMIT-005",
+      "statement": "The controlled desktop compatibility baseline is Windows 11 x64; a specific Windows Server release is not represented as supported."
+    },
+    {
+      "id": "LIMIT-006",
+      "statement": "Physical printer behavior is not executable in repository CI and remains a deployment/user-acceptance check."
+    },
+    {
+      "id": "LIMIT-007",
+      "statement": "Deployment-specific Windows Service account behavior, office-LAN routing/TLS trust, Windows Task Scheduler execution, production backup-volume permissions and secondary-copy infrastructure remain production-environment checks."
+    },
+    {
+      "id": "LIMIT-008",
+      "statement": "Task-level manual UAT artifacts are not stored in the repository; the repository owner provided explicit release acceptance after disclosure. Machine-specific and physical deployment checks remain P15 obligations."
+    }
+  ],
+  "deferred_decisions": [
+    "maker_checker_workflow",
+    "binary_attachment_storage",
+    "sales_purchase_invoicing_and_national_e_invoicing_runtime_integration"
+  ],
+  "security_compliance_notes": {
+    "dependency_restore": "locked package restore with NuGet Audit",
+    "code_analysis": "Release build, analyzers, formatting verification and CodeQL",
+    "financial_history": "Posted/Reversed journal history is authoritative; correction is by reversal rather than destructive edit.",
+    "professional_review_gate": "satisfied by repository-owner attestation of completed external professional review",
+    "blanket_statutory_claim_allowed": false
+  },
+  "freeze_policy": {
+    "feature_additions_after_freeze": false,
+    "allowed_after_freeze": "approved release-blocking defect fixes only",
+    "final_sha_requires_all_applicable_ci_green": true,
+    "freeze_status": "active",
+    "frozen_on": "2026-12-08",
+    "change_control": "No feature additions. Any post-freeze source change requires an approved release-blocking defect justification, a new candidate identity and complete revalidation."
+  },
+  "release_candidate_identity": {
+    "binding_mode": "git_commit_containing_this_manifest",
+    "sha_record_location": "GitHub PR #25 exact head/CI evidence and Google Drive P14 closure checkpoint",
+    "branch": "validation/p14-acceptance-rc",
+    "pull_request": 25,
+    "frozen_on": "2026-12-08",
+    "rationale": "A commit cannot truthfully embed its own SHA without changing that SHA; the immutable Git object containing this frozen manifest is the candidate identity, and its exact SHA is recorded externally in closure evidence."
+  }
+}

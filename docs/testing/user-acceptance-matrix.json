@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "purpose": "Release UAT evidence and owner acceptance record. Technical evidence remains linked per criterion; owner acceptance is explicit and separate from automated CI.",
+  "criteria": [
+    {
+      "id": "UAT-001",
+      "criterion": "Keyboard workflow",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs",
+          "contains": [
+            "Key.N",
+            "Key.S",
+            "Key.F5"
+          ]
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs",
+          "contains": [
+            "Key.N",
+            "Key.S"
+          ]
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs",
+          "contains": [
+            "Key.N",
+            "Key.S"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "UAT-002",
+      "criterion": "Account and Party selection",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs",
+          "test": "InitializeFiltersCashBankAccountsAndCustomerParties"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/PaymentWorkspaceViewModelTests.cs",
+          "test": "InitializeFiltersCashBankAccountsAndSupplierParties"
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+          "contains": [
+            "Text=\"Supplier\"",
+            "ItemsSource=\"{Binding SupplierParties}\"",
+            "AutomationProperties.Name=\"Payment Primary Supplier\""
+          ],
+          "excludes": [
+            "AutomationProperties.Name=\"Payment Primary Customer\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "UAT-003",
+      "criterion": "Voucher entry usability and exact allocation feedback",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs",
+          "test": "SaveRequiresThreeDecimalReceiptAmountAndExactAllocation"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/PaymentWorkspaceViewModelTests.cs",
+          "test": "SaveRequiresThreeDecimalPaymentAmountAndExactAllocation"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs",
+          "test": "MultiLineReceiptPostsAndBecomesReadOnlyWithCanonicalNumber"
+        }
+      ]
+    },
+    {
+      "id": "UAT-004",
+      "criterion": "Statement readability and financial consistency",
+      "persona": "Reviewer",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReportEndpointsTests.cs",
+          "test": "CustomerAndSupplierStatementsUsePartyLinkedControlPostings"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReportEndpointsTests.cs",
+          "test": "TrialBalanceReconcilesAndAccountStatementMatchesGeneralLedger"
+        }
+      ]
+    },
+    {
+      "id": "UAT-005",
+      "criterion": "Print layout and output identity",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/AccountingPrintTemplateTests.cs",
+          "test": "VoucherTemplateUsesServerTotalsAndThreeDecimalFormatting"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/FixedDocumentRenderingTests.cs",
+          "test": "RendererUsesLandscapeProfileAndPreviewHostDisplaysTheFixedDocument"
+        }
+      ]
+    },
+    {
+      "id": "UAT-006",
+      "criterion": "Reversal clarity and final read-only lifecycle",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs",
+          "test": "PostedReceiptCanBeReversedAndBecomesFinalReadOnlyHistory"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/PaymentWorkspaceViewModelTests.cs",
+          "test": "PostedPaymentCanBeReversedAndBecomesFinalReadOnlyHistory"
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs",
+          "contains": [
+            "original Receipt and Journal remain immutable",
+            "separate RX reversal Journal"
+          ]
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs",
+          "contains": [
+            "original Payment and Journal remain immutable",
+            "separate RX reversal Journal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "UAT-007",
+      "criterion": "Error and recovery clarity",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/JournalWorkspaceViewModelTests.cs",
+          "test": "ConcurrencyConflictPreservesLocalChangesAndRequiresExplicitReload"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs",
+          "test": "UnknownPostingOutcomeRetainsCommandIdAndDraftState"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/PaymentWorkspaceViewModelTests.cs",
+          "test": "UnknownPostingOutcomeRetainsCommandIdAndDraftState"
+        }
+      ]
+    },
+    {
+      "id": "UAT-008",
+      "criterion": "Arabic and mixed-text behavior",
+      "persona": "Accountant",
+      "human_observation_required": true,
+      "evidence": [
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/FixedDocumentRenderingTests.cs",
+          "test": "RendererCreatesDeterministicMultiPageA4OutputWithoutDroppingBilingualText"
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/RecoveryAssuranceTests.cs",
+          "test": "FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics"
+        }
+      ]
+    }
+  ],
+  "human_acceptance_status": "accepted_owner_attested",
+  "human_signoff": {
+    "authority": "repository_owner",
+    "status": "accepted",
+    "attested_on": "2026-12-08",
+    "evidence_reference": "docs/testing/user-acceptance-signoff.md",
+    "acceptance_basis": "Owner explicitly instructed final P14 closure and merge after being informed that Human UAT sign-off was the remaining gate.",
+    "task_level_manual_artifacts_recorded": false,
+    "residual_boundary": "No unrecorded screenshots, physical-printer observations, local Windows service checks, or office-LAN checks are claimed; deployment-specific residual checks remain in P15."
+  }
+}
