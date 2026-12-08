@@ -8,6 +8,7 @@ using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Journals;
 
 namespace LedgerFlow.Api.Journals;
@@ -342,7 +343,15 @@ public static class JournalEndpoints
                 line.Debit,
                 line.Credit,
                 line.Description,
-                line.ReferenceNo))
+                line.ReferenceNo,
+                line.Dimensions is null
+                    ? null
+                    : new DimensionAssignment(
+                        line.Dimensions.CostCenterId,
+                        line.Dimensions.DepartmentId,
+                        line.Dimensions.BranchId,
+                        line.Dimensions.ProjectId,
+                        line.Dimensions.ProfitCenterId)))
             .ToArray();
 
     private static bool TryJournalType(string? value, out JournalType journalType) =>
@@ -371,7 +380,15 @@ public static class JournalEndpoints
                     line.Debit,
                     line.Credit,
                     line.Description,
-                    line.ReferenceNo))
+                    line.ReferenceNo,
+                    line.Dimensions is null
+                        ? null
+                        : new DimensionAssignmentResponse(
+                            line.Dimensions.CostCenterId,
+                            line.Dimensions.DepartmentId,
+                            line.Dimensions.BranchId,
+                            line.Dimensions.ProjectId,
+                            line.Dimensions.ProfitCenterId)))
                 .ToArray());
 
     private static JournalPostResponse ToPostResponse(JournalPostOutcomeSnapshot outcome)

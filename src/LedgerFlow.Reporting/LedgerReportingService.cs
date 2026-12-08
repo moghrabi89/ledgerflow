@@ -1,6 +1,7 @@
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
 
@@ -10,6 +11,7 @@ public static class ReportIssueCodes
 {
     public const string InvalidDateRange = "REPORT_DATE_RANGE_INVALID";
     public const string InvalidAccountId = "REPORT_ACCOUNT_ID_INVALID";
+    public const string InvalidDimensionType = "REPORT_DIMENSION_TYPE_INVALID";
     public const string AccountNotFound = "REPORT_ACCOUNT_NOT_FOUND";
     public const string ProjectionIntegrityFault = "REPORT_PROJECTION_INTEGRITY_FAULT";
     public const string TrialBalanceOutOfBalance = "TRIAL_BALANCE_OUT_OF_BALANCE";
@@ -52,6 +54,11 @@ public sealed record GeneralLedgerQuery(
     DateOnly ToDate);
 
 public sealed record TrialBalanceQuery(
+    DateOnly FromDate,
+    DateOnly ToDate);
+
+public sealed record OrganizationalDimensionSummaryQuery(
+    OrganizationalDimensionType DimensionType,
     DateOnly FromDate,
     DateOnly ToDate);
 
@@ -168,6 +175,26 @@ public sealed record TrialBalanceReport(
     decimal TotalClosingCredit,
     decimal Difference,
     IReadOnlyList<TrialBalanceRow> Rows);
+
+public sealed record OrganizationalDimensionSummaryRow(
+    long? DimensionId,
+    string? Code,
+    string? NameEn,
+    string? NameAr,
+    bool IsUnassigned,
+    decimal Debit,
+    decimal Credit,
+    decimal NetDebit,
+    int LineCount);
+
+public sealed record OrganizationalDimensionSummaryReport(
+    OrganizationalDimensionType DimensionType,
+    DateOnly FromDate,
+    DateOnly ToDate,
+    decimal TotalDebit,
+    decimal TotalCredit,
+    decimal Difference,
+    IReadOnlyList<OrganizationalDimensionSummaryRow> Rows);
 
 public sealed record AccountStatementReport(
     long AccountId,
@@ -409,6 +436,104 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                 periodCredit,
                 ToBalance(runningNetDebit),
                 ledgerLines));
+    }
+
+
+    public async Task<ReportResult<OrganizationalDimensionSummaryReport>> OrganizationalDimensionSummaryAsync(
+        ReportActor actor,
+        OrganizationalDimensionSummaryQuery query,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (!HasReportAccess(actor))
+        {
+            return Forbidden<OrganizationalDimensionSummaryReport>();
+        }
+
+        if (!Enum.IsDefined(query.DimensionType))
+        {
+            return Invalid<OrganizationalDimensionSummaryReport>(
+                new ReportIssue(
+                    ReportIssueCodes.InvalidDimensionType,
+                    "DimensionType must be CostCenter, Department, Branch, Project or ProfitCenter."));
+        }
+
+        var validation = ValidateDateRange(query.FromDate, query.ToDate);
+        if (validation is not null)
+        {
+            return Invalid<OrganizationalDimensionSummaryReport>(validation);
+        }
+
+        var snapshots = await store.ListOrganizationalDimensionMovementsAsync(
+            actor.CompanyId,
+            query.DimensionType,
+            query.FromDate,
+            query.ToDate,
+            cancellationToken);
+
+        var rows = new List<OrganizationalDimensionSummaryRow>(snapshots.Count);
+        var seenDimensionIds = new HashSet<long?>();
+        foreach (var snapshot in snapshots)
+        {
+            if (!seenDimensionIds.Add(snapshot.DimensionId) ||
+                snapshot.LineCount < 1 ||
+                !ValidMonetaryPair(snapshot.Debit, snapshot.Credit) ||
+                (snapshot.DimensionId is { } dimensionId &&
+                 (dimensionId < 1 ||
+                  string.IsNullOrWhiteSpace(snapshot.Code) ||
+                  string.IsNullOrWhiteSpace(snapshot.NameEn))) ||
+                (snapshot.DimensionId is null &&
+                 (snapshot.Code is not null ||
+                  snapshot.NameEn is not null ||
+                  snapshot.NameAr is not null)))
+            {
+                return IntegrityFault<OrganizationalDimensionSummaryReport>(
+                    new ReportIssue(
+                        ReportIssueCodes.ProjectionIntegrityFault,
+                        "Organizational dimension reporting projection contains invalid or duplicate grouping data."));
+            }
+
+            rows.Add(
+                new OrganizationalDimensionSummaryRow(
+                    snapshot.DimensionId,
+                    snapshot.Code,
+                    snapshot.NameEn,
+                    snapshot.NameAr,
+                    snapshot.DimensionId is null,
+                    snapshot.Debit,
+                    snapshot.Credit,
+                    snapshot.Debit - snapshot.Credit,
+                    snapshot.LineCount));
+        }
+
+        var ordered = rows
+            .OrderBy(row => row.IsUnassigned ? 1 : 0)
+            .ThenBy(row => row.Code, StringComparer.Ordinal)
+            .ThenBy(row => row.DimensionId)
+            .ToArray();
+
+        var totalDebit = ordered.Sum(row => row.Debit);
+        var totalCredit = ordered.Sum(row => row.Credit);
+        var difference = totalDebit - totalCredit;
+        if (difference != 0m)
+        {
+            return IntegrityFault<OrganizationalDimensionSummaryReport>(
+                new ReportIssue(
+                    ReportIssueCodes.ProjectionIntegrityFault,
+                    "Organizational dimension report does not reconcile to the balanced Posted Journal projection."));
+        }
+
+        return Success(
+            new OrganizationalDimensionSummaryReport(
+                query.DimensionType,
+                query.FromDate,
+                query.ToDate,
+                totalDebit,
+                totalCredit,
+                difference,
+                ordered));
     }
 
 

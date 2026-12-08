@@ -15,6 +15,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
     private readonly IJournalsApiClient _journalsApiClient;
     private readonly IAccountsApiClient _accountsApiClient;
     private readonly IPartiesApiClient _partiesApiClient;
+    private readonly IOrganizationalDimensionsApiClient? _dimensionsApiClient;
     private readonly Dictionary<long, AccountLookupItem> _allAccounts = [];
     private readonly Dictionary<long, PartyLookupItem> _allParties = [];
 
@@ -41,11 +42,13 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
     public JournalWorkspaceViewModel(
         IJournalsApiClient journalsApiClient,
         IAccountsApiClient accountsApiClient,
-        IPartiesApiClient partiesApiClient)
+        IPartiesApiClient partiesApiClient,
+        IOrganizationalDimensionsApiClient? dimensionsApiClient = null)
     {
         _journalsApiClient = journalsApiClient;
         _accountsApiClient = accountsApiClient;
         _partiesApiClient = partiesApiClient;
+        _dimensionsApiClient = dimensionsApiClient;
         ResetLocalDraft();
     }
 
@@ -54,6 +57,11 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
     public ObservableCollection<AccountLookupItem> EligibleAccounts { get; } = [];
 
     public ObservableCollection<PartyLookupItem> ActiveParties { get; } = [];
+    public ObservableCollection<DimensionLookupItem> CostCenters { get; } = [];
+    public ObservableCollection<DimensionLookupItem> Departments { get; } = [];
+    public ObservableCollection<DimensionLookupItem> Branches { get; } = [];
+    public ObservableCollection<DimensionLookupItem> Projects { get; } = [];
+    public ObservableCollection<DimensionLookupItem> ProfitCenters { get; } = [];
 
     public ObservableCollection<JournalLineEditorViewModel> Lines { get; } = [];
 
@@ -615,7 +623,41 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             }
         }
 
+        if (_dimensionsApiClient is not null)
+        {
+            await LoadDimensionLookupsAsync(cancellationToken);
+        }
+
         RefreshLineLookupLabels();
+    }
+
+    private async Task LoadDimensionLookupsAsync(CancellationToken cancellationToken)
+    {
+        async Task LoadAsync(
+            string type,
+            ObservableCollection<DimensionLookupItem> target)
+        {
+            var result = await _dimensionsApiClient!.SearchAsync(
+                type,
+                null,
+                true,
+                DateOnly.FromDateTime(PostingDate),
+                1,
+                LookupPageSize,
+                cancellationToken);
+
+            target.Clear();
+            foreach (var item in result.Items)
+            {
+                target.Add(DimensionLookupItem.FromContract(item));
+            }
+        }
+
+        await LoadAsync("CostCenter", CostCenters);
+        await LoadAsync("Department", Departments);
+        await LoadAsync("Branch", Branches);
+        await LoadAsync("Project", Projects);
+        await LoadAsync("ProfitCenter", ProfitCenters);
     }
 
     private async Task RefreshLookupsCoreAsync(
@@ -646,6 +688,11 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         foreach (var party in parties.Items.Where(party => party.IsActive))
         {
             ActiveParties.Add(PartyLookupItem.FromContract(party));
+        }
+
+        if (_dimensionsApiClient is not null)
+        {
+            await LoadDimensionLookupsAsync(cancellationToken);
         }
 
         RefreshLineLookupLabels();
@@ -728,13 +775,24 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                 line.Debit,
                 line.Credit,
                 line.Description,
-                line.ReferenceNo))
+                line.ReferenceNo,
+                new DimensionAssignmentRequest(
+                    line.CostCenterId,
+                    line.DepartmentId,
+                    line.BranchId,
+                    line.ProjectId,
+                    line.ProfitCenterId)))
             .ToArray();
 
     private List<JournalLineEditorViewModel> EffectiveLines() =>
         Lines.Where(line =>
                 line.AccountId.HasValue ||
                 line.PartyId.HasValue ||
+                line.CostCenterId.HasValue ||
+                line.DepartmentId.HasValue ||
+                line.BranchId.HasValue ||
+                line.ProjectId.HasValue ||
+                line.ProfitCenterId.HasValue ||
                 line.Debit != 0m ||
                 line.Credit != 0m ||
                 !string.IsNullOrWhiteSpace(line.Description) ||
@@ -770,7 +828,8 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                     line.ReferenceNo,
                     LineChanged,
                     ResolveAccount,
-                    ResolveParty));
+                    ResolveParty,
+                    line.Dimensions));
             }
 
             if (!IsPosted && Lines.Count < 2)
@@ -940,6 +999,11 @@ public sealed class JournalLineEditorViewModel : ObservableObject
     private decimal _credit;
     private string? _description;
     private string? _referenceNo;
+    private long? _costCenterId;
+    private long? _departmentId;
+    private long? _branchId;
+    private long? _projectId;
+    private long? _profitCenterId;
     private string _accountDisplay = string.Empty;
     private string _partyDisplay = string.Empty;
     private bool _partyRequired;
@@ -954,7 +1018,8 @@ public sealed class JournalLineEditorViewModel : ObservableObject
         string? referenceNo,
         Action<JournalLineEditorViewModel> changed,
         Func<long?, AccountLookupItem?> accountResolver,
-        Func<long?, PartyLookupItem?> partyResolver)
+        Func<long?, PartyLookupItem?> partyResolver,
+        DimensionAssignmentResponse? dimensions = null)
     {
         _lineNo = lineNo;
         _accountId = accountId;
@@ -963,6 +1028,11 @@ public sealed class JournalLineEditorViewModel : ObservableObject
         _credit = credit;
         _description = description;
         _referenceNo = referenceNo;
+        _costCenterId = dimensions?.CostCenterId;
+        _departmentId = dimensions?.DepartmentId;
+        _branchId = dimensions?.BranchId;
+        _projectId = dimensions?.ProjectId;
+        _profitCenterId = dimensions?.ProfitCenterId;
         _changed = changed;
         _accountResolver = accountResolver;
         _partyResolver = partyResolver;
@@ -996,6 +1066,66 @@ public sealed class JournalLineEditorViewModel : ObservableObject
             if (SetProperty(ref _partyId, value))
             {
                 RefreshLookupLabels();
+                _changed(this);
+            }
+        }
+    }
+
+    public long? CostCenterId
+    {
+        get => _costCenterId;
+        set
+        {
+            if (SetProperty(ref _costCenterId, value))
+            {
+                _changed(this);
+            }
+        }
+    }
+
+    public long? DepartmentId
+    {
+        get => _departmentId;
+        set
+        {
+            if (SetProperty(ref _departmentId, value))
+            {
+                _changed(this);
+            }
+        }
+    }
+
+    public long? BranchId
+    {
+        get => _branchId;
+        set
+        {
+            if (SetProperty(ref _branchId, value))
+            {
+                _changed(this);
+            }
+        }
+    }
+
+    public long? ProjectId
+    {
+        get => _projectId;
+        set
+        {
+            if (SetProperty(ref _projectId, value))
+            {
+                _changed(this);
+            }
+        }
+    }
+
+    public long? ProfitCenterId
+    {
+        get => _profitCenterId;
+        set
+        {
+            if (SetProperty(ref _profitCenterId, value))
+            {
                 _changed(this);
             }
         }
@@ -1116,4 +1246,17 @@ public sealed record PartyLookupItem(long Id, string DisplayName)
             string.IsNullOrWhiteSpace(party.NameAr)
                 ? $"{party.PartyCode} — {party.NameEn}"
                 : $"{party.PartyCode} — {party.NameEn} / {party.NameAr}");
+}
+
+public sealed record DimensionLookupItem(
+    long Id,
+    string DisplayName)
+{
+    public static DimensionLookupItem FromContract(
+        OrganizationalDimensionResponse item) =>
+        new(
+            item.Id,
+            string.IsNullOrWhiteSpace(item.NameAr)
+                ? $"{item.Code} — {item.NameEn}"
+                : $"{item.Code} — {item.NameEn} / {item.NameAr}");
 }

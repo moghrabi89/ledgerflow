@@ -91,6 +91,26 @@ public sealed record TrialBalanceReportResponse(
     decimal Difference,
     IReadOnlyList<TrialBalanceRowResponse> Rows);
 
+public sealed record OrganizationalDimensionSummaryRowResponse(
+    long? DimensionId,
+    string? Code,
+    string? NameEn,
+    string? NameAr,
+    bool IsUnassigned,
+    decimal Debit,
+    decimal Credit,
+    decimal NetDebit,
+    int LineCount);
+
+public sealed record OrganizationalDimensionSummaryReportResponse(
+    string DimensionType,
+    DateOnly FromDate,
+    DateOnly ToDate,
+    decimal TotalDebit,
+    decimal TotalCredit,
+    decimal Difference,
+    IReadOnlyList<OrganizationalDimensionSummaryRowResponse> Rows);
+
 public sealed record AccountStatementReportResponse(
     long AccountId,
     string AccountCode,

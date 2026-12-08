@@ -7,7 +7,8 @@ public sealed record JournalLineRequest(
     decimal Debit,
     decimal Credit,
     string? Description,
-    string? ReferenceNo);
+    string? ReferenceNo,
+    DimensionAssignmentRequest? Dimensions = null);
 
 public sealed record CreateJournalDraftRequest(
     string JournalType,
@@ -46,7 +47,8 @@ public sealed record JournalLineResponse(
     decimal Debit,
     decimal Credit,
     string? Description,
-    string? ReferenceNo);
+    string? ReferenceNo,
+    DimensionAssignmentResponse? Dimensions = null);
 
 public sealed record JournalResponse(
     long Id,

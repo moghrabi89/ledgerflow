@@ -1,6 +1,7 @@
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Parties;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,13 +85,16 @@ public sealed class TestPostedJournalReadStore : IPostedJournalReadStore
     private readonly IReadOnlyList<PostedJournalLineSnapshot> _lines;
     private readonly bool _corruptTrialBalance;
     private readonly bool _corruptReconciliation;
+    private readonly bool _corruptDimensionSummary;
 
     public TestPostedJournalReadStore(
         bool corruptTrialBalance = false,
-        bool corruptReconciliation = false)
+        bool corruptReconciliation = false,
+        bool corruptDimensionSummary = false)
     {
         _corruptTrialBalance = corruptTrialBalance;
         _corruptReconciliation = corruptReconciliation;
+        _corruptDimensionSummary = corruptDimensionSummary;
         _accounts = new Dictionary<long, ReportAccountSnapshot>
         {
             [110] = new(110, 1, "11102", "Main Bank", "البنك الرئيسي", "D"),
@@ -261,6 +265,46 @@ public sealed class TestPostedJournalReadStore : IPostedJournalReadStore
 
         return Task.FromResult<IReadOnlyList<TrialBalanceAccountSnapshot>>(
             rows.ToArray());
+    }
+
+
+    public Task<IReadOnlyList<OrganizationalDimensionMovementSnapshot>> ListOrganizationalDimensionMovementsAsync(
+        long companyId,
+        OrganizationalDimensionType dimensionType,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (companyId != 1 ||
+            dimensionType != OrganizationalDimensionType.CostCenter ||
+            fromDate > new DateOnly(2026, 12, 3) ||
+            toDate < new DateOnly(2026, 12, 1))
+        {
+            return Task.FromResult<IReadOnlyList<OrganizationalDimensionMovementSnapshot>>([]);
+        }
+
+        var assignedCredit = _corruptDimensionSummary ? 39.000m : 40.000m;
+        return Task.FromResult<IReadOnlyList<OrganizationalDimensionMovementSnapshot>>(
+            [
+                new(
+                    700,
+                    "OPS",
+                    "Operations",
+                    "العمليات",
+                    100.000m,
+                    assignedCredit,
+                    3),
+                new(
+                    null,
+                    null,
+                    null,
+                    null,
+                    40.000m,
+                    100.000m,
+                    2)
+            ]);
     }
 
 

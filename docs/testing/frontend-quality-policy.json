@@ -23,6 +23,11 @@
       "test": "tests/LedgerFlow.Api.IntegrationTests/FiscalPeriodsViewModelTests.cs"
     },
     {
+      "class": "DimensionsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/DimensionsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/DimensionsViewModelTests.cs"
+    },
+    {
       "class": "JournalWorkspaceViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/JournalWorkspaceViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/JournalWorkspaceViewModelTests.cs"
@@ -72,6 +77,7 @@
       "ShellHomeDescription",
       "ShellNavChartOfAccounts",
       "ShellNavParties",
+      "ShellNavDimensions",
       "ShellNavFiscalPeriods",
       "ShellNavAudit",
       "ShellNavCompanySettings",

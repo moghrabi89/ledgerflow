@@ -22,6 +22,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Infrastructure.IntegrationTests;
 
+[CollectionDefinition("PerformanceSerial", DisableParallelization = true)]
+public sealed class PerformanceSerialTestGroup;
+
+[Collection("PerformanceSerial")]
 public sealed class ReportPerformanceBaselineTests
 {
     private const int JournalCount = 5_000;

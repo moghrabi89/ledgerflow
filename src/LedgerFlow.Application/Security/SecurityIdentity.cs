@@ -13,6 +13,8 @@ public static class PermissionKeys
     public const string PartiesCreate = "Parties.Create";
     public const string PartiesEdit = "Parties.Edit";
     public const string PartiesDeactivate = "Parties.Deactivate";
+    public const string DimensionsView = "Dimensions.View";
+    public const string DimensionsManage = "Dimensions.Manage";
     public const string PeriodsLock = "Periods.Lock";
     public const string PeriodsReopen = "Periods.Reopen";
     public const string JournalView = "Journal.View";
@@ -42,6 +44,8 @@ public static class PermissionKeys
         PartiesCreate,
         PartiesEdit,
         PartiesDeactivate,
+        DimensionsView,
+        DimensionsManage,
         PeriodsLock,
         PeriodsReopen,
         JournalView,

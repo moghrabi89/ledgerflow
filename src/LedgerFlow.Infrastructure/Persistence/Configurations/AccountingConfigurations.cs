@@ -314,6 +314,31 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
             .HasForeignKey(x => new { x.CompanyId, x.PartyId })
             .HasPrincipalKey(x => new { x.CompanyId, x.Id })
             .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<CostCenter>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CostCenterId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Department>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.DepartmentId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Branch>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.BranchId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ProjectDimension>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ProfitCenter>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.ProfitCenterId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<VoucherLine>()
             .WithMany()
             .HasForeignKey(x => new { x.CompanyId, x.SourceVoucherLineId })

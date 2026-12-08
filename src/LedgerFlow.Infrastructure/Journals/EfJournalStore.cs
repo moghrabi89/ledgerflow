@@ -4,6 +4,7 @@ using System.Text.Json;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
@@ -952,6 +953,11 @@ public sealed class EfJournalStore(
             LineNo = mutation.LineNo,
             AccountId = mutation.AccountId,
             PartyId = mutation.PartyId,
+            CostCenterId = mutation.Dimensions?.CostCenterId,
+            DepartmentId = mutation.Dimensions?.DepartmentId,
+            BranchId = mutation.Dimensions?.BranchId,
+            ProjectId = mutation.Dimensions?.ProjectId,
+            ProfitCenterId = mutation.Dimensions?.ProfitCenterId,
             Debit = mutation.Debit,
             Credit = mutation.Credit,
             Description = mutation.Description,
@@ -1001,7 +1007,13 @@ public sealed class EfJournalStore(
                     line.Debit,
                     line.Credit,
                     line.Description,
-                    line.ReferenceNo))
+                    line.ReferenceNo,
+                    new DimensionAssignment(
+                        line.CostCenterId,
+                        line.DepartmentId,
+                        line.BranchId,
+                        line.ProjectId,
+                        line.ProfitCenterId)))
                 .ToArray());
 
     private static string AuditState(

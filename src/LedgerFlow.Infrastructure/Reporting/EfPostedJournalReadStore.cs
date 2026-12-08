@@ -1,5 +1,7 @@
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
+using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Infrastructure.Persistence;
@@ -574,6 +576,152 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
 
         return rows;
     }
+
+    public async Task<IReadOnlyList<OrganizationalDimensionMovementSnapshot>> ListOrganizationalDimensionMovementsAsync(
+        long companyId,
+        OrganizationalDimensionType dimensionType,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(dimensionType))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(dimensionType),
+                dimensionType,
+                "Organizational dimension type is invalid.");
+        }
+
+        await using var context = CreateContext();
+
+        var movements = await (
+                from line in context.JournalEntryLines.AsNoTracking()
+                    .TagWith("LedgerFlow.Reporting.OrganizationalDimensionSummary")
+                join journal in context.JournalEntries.AsNoTracking()
+                    on new { line.CompanyId, JournalEntryId = line.JournalEntryId }
+                    equals new { journal.CompanyId, JournalEntryId = journal.Id }
+                where
+                    line.CompanyId == companyId &&
+                    journal.PostingDate >= fromDate &&
+                    journal.PostingDate <= toDate &&
+                    (journal.Status == (byte)JournalStatus.Posted ||
+                     journal.Status == (byte)JournalStatus.Reversed)
+                select new
+                {
+                    DimensionId =
+                        dimensionType == OrganizationalDimensionType.CostCenter ? line.CostCenterId :
+                        dimensionType == OrganizationalDimensionType.Department ? line.DepartmentId :
+                        dimensionType == OrganizationalDimensionType.Branch ? line.BranchId :
+                        dimensionType == OrganizationalDimensionType.Project ? line.ProjectId :
+                        line.ProfitCenterId,
+                    line.Debit,
+                    line.Credit
+                })
+            .GroupBy(row => row.DimensionId)
+            .Select(group => new
+            {
+                DimensionId = group.Key,
+                Debit = group.Sum(row => row.Debit),
+                Credit = group.Sum(row => row.Credit),
+                LineCount = group.Count()
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var ids = movements
+            .Where(row => row.DimensionId.HasValue)
+            .Select(row => row.DimensionId!.Value)
+            .Distinct()
+            .ToArray();
+
+        var metadata = dimensionType switch
+        {
+            OrganizationalDimensionType.CostCenter =>
+                await LoadDimensionMetadataAsync<CostCenter>(context, companyId, ids, cancellationToken),
+            OrganizationalDimensionType.Department =>
+                await LoadDimensionMetadataAsync<Department>(context, companyId, ids, cancellationToken),
+            OrganizationalDimensionType.Branch =>
+                await LoadDimensionMetadataAsync<Branch>(context, companyId, ids, cancellationToken),
+            OrganizationalDimensionType.Project =>
+                await LoadDimensionMetadataAsync<ProjectDimension>(context, companyId, ids, cancellationToken),
+            OrganizationalDimensionType.ProfitCenter =>
+                await LoadDimensionMetadataAsync<ProfitCenter>(context, companyId, ids, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(dimensionType))
+        };
+
+        return movements
+            .OrderBy(row => row.DimensionId.HasValue ? 0 : 1)
+            .ThenBy(row =>
+                row.DimensionId.HasValue &&
+                metadata.TryGetValue(row.DimensionId.Value, out var item)
+                    ? item.Code
+                    : string.Empty,
+                StringComparer.Ordinal)
+            .ThenBy(row => row.DimensionId)
+            .Select(row =>
+            {
+                if (row.DimensionId is not { } dimensionId)
+                {
+                    return new OrganizationalDimensionMovementSnapshot(
+                        null,
+                        null,
+                        null,
+                        null,
+                        row.Debit,
+                        row.Credit,
+                        row.LineCount);
+                }
+
+                metadata.TryGetValue(dimensionId, out var item);
+                return new OrganizationalDimensionMovementSnapshot(
+                    dimensionId,
+                    item?.Code,
+                    item?.NameEn,
+                    item?.NameAr,
+                    row.Debit,
+                    row.Credit,
+                    row.LineCount);
+            })
+            .ToArray();
+    }
+
+    private static async Task<Dictionary<long, DimensionMetadata>> LoadDimensionMetadataAsync<TEntity>(
+        LedgerFlowDbContext context,
+        long companyId,
+        long[] ids,
+        CancellationToken cancellationToken)
+        where TEntity : class, IOrganizationalDimensionEntity
+    {
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        var rows = await context.Set<TEntity>()
+            .AsNoTracking()
+            .Where(item =>
+                item.CompanyId == companyId &&
+                ids.Contains(item.Id))
+            .Select(item => new
+            {
+                item.Id,
+                item.Code,
+                item.NameEn,
+                item.NameAr
+            })
+            .ToArrayAsync(cancellationToken);
+
+        return rows.ToDictionary(
+            item => item.Id,
+            item => new DimensionMetadata(
+                item.Code,
+                item.NameEn,
+                item.NameAr));
+    }
+
+    private sealed record DimensionMetadata(
+        string Code,
+        string NameEn,
+        string? NameAr);
 
     private static void ValidateControlAccountType(ControlAccountType controlAccountType)
     {

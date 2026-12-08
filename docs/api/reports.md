@@ -101,3 +101,16 @@ Dedicated endpoints are available:
 These endpoints require `Reports.Export` and return the same immutable model shape used by the downstream template layer. `Reports.Export` does not imply `Reports.Print` or `Reports.View`, and the application service enforces the requested output purpose in addition to the HTTP policy.
 
 The Desktop converts the approved model into the same PrintLayoutDocument/FixedDocument visual path used by preview and then exports that exact visual to PDF. No export endpoint recalculates report totals.
+
+
+## Organizational dimension summary
+
+`GET /api/v1/reports/organizational-dimensions` groups authoritative Posted/Reversed Journal-line movement by one shared organizational dimension: `CostCenter`, `Department`, `Branch`, `Project`, or `ProfitCenter`.
+
+Required query parameters:
+
+- `dimensionType`
+- `fromDate`
+- `toDate`
+
+The result exposes each assigned master with bilingual names, debit, credit, net-debit movement, and contributing line count. Historical Journal lines created before organizational dimensions were introduced remain readable and are returned as an explicit `IsUnassigned=true` group rather than being backfilled or reinterpreted. Inactive or closed dimension masters remain reportable for historical movement. The report totals must reconcile to the balanced Posted Journal projection for the requested period; a mismatch fails closed as a reporting-integrity fault.

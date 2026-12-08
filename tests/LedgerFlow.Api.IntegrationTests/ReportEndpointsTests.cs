@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Reporting;
 
 namespace LedgerFlow.Api.IntegrationTests;
@@ -329,6 +330,119 @@ public sealed class ReportEndpointsTests : IClassFixture<ReportTestWebApplicatio
     }
 
     [Fact]
+    public async Task OrganizationalDimensionSummaryGroupsAssignedAndHistoricalUnassignedLines()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+
+        var report = await client.GetFromJsonAsync<OrganizationalDimensionSummaryReportResponse>(
+            "/api/v1/reports/organizational-dimensions?dimensionType=CostCenter&fromDate=2026-12-01&toDate=2026-12-03",
+            cancellationToken);
+
+        Assert.NotNull(report);
+        Assert.Equal("CostCenter", report.DimensionType);
+        Assert.Equal(140.000m, report.TotalDebit);
+        Assert.Equal(140.000m, report.TotalCredit);
+        Assert.Equal(0m, report.Difference);
+        Assert.Equal(2, report.Rows.Count);
+
+        var assigned = Assert.Single(
+            report.Rows,
+            row => !row.IsUnassigned);
+        Assert.Equal(700, assigned.DimensionId);
+        Assert.Equal("OPS", assigned.Code);
+        Assert.Equal("Operations", assigned.NameEn);
+        Assert.Equal("العمليات", assigned.NameAr);
+        Assert.Equal(60.000m, assigned.NetDebit);
+
+        var unassigned = Assert.Single(
+            report.Rows,
+            row => row.IsUnassigned);
+        Assert.Null(unassigned.DimensionId);
+        Assert.Null(unassigned.Code);
+        Assert.Equal(-60.000m, unassigned.NetDebit);
+
+        using var invalid = await client.GetAsync(
+            "/api/v1/reports/organizational-dimensions?dimensionType=Unknown&fromDate=2026-12-01&toDate=2026-12-03",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains(
+            ReportIssueCodes.InvalidDimensionType,
+            await invalid.Content.ReadAsStringAsync(cancellationToken),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OrganizationalDimensionSummaryFailsClosedForPermissionValidationAndProjectionMismatch()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new LedgerReportingService(new TestPostedJournalReadStore());
+
+        var forbidden = await service.OrganizationalDimensionSummaryAsync(
+            new ReportActor(1, new HashSet<string>(StringComparer.Ordinal)),
+            new OrganizationalDimensionSummaryQuery(
+                OrganizationalDimensionType.CostCenter,
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 3)),
+            cancellationToken);
+        Assert.Equal(ReportOperationStatus.Forbidden, forbidden.Status);
+
+        var invalidType = await service.OrganizationalDimensionSummaryAsync(
+            new ReportActor(
+                1,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.ReportsView
+                }),
+            new OrganizationalDimensionSummaryQuery(
+                (OrganizationalDimensionType)99,
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 3)),
+            cancellationToken);
+        Assert.Equal(ReportOperationStatus.ValidationFailed, invalidType.Status);
+        Assert.Contains(
+            invalidType.Issues,
+            issue => issue.Code == ReportIssueCodes.InvalidDimensionType);
+
+        var invalidDates = await service.OrganizationalDimensionSummaryAsync(
+            new ReportActor(
+                1,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.ReportsView
+                }),
+            new OrganizationalDimensionSummaryQuery(
+                OrganizationalDimensionType.CostCenter,
+                new DateOnly(2026, 12, 4),
+                new DateOnly(2026, 12, 3)),
+            cancellationToken);
+        Assert.Equal(ReportOperationStatus.ValidationFailed, invalidDates.Status);
+
+        var corrupt = await new LedgerReportingService(
+                new TestPostedJournalReadStore(corruptDimensionSummary: true))
+            .OrganizationalDimensionSummaryAsync(
+                new ReportActor(
+                    1,
+                    new HashSet<string>(StringComparer.Ordinal)
+                    {
+                        PermissionKeys.ReportsView
+                    }),
+                new OrganizationalDimensionSummaryQuery(
+                    OrganizationalDimensionType.CostCenter,
+                    new DateOnly(2026, 12, 1),
+                    new DateOnly(2026, 12, 3)),
+                cancellationToken);
+
+        Assert.Equal(ReportOperationStatus.IntegrityFault, corrupt.Status);
+        Assert.Contains(
+            corrupt.Issues,
+            issue => issue.Code == ReportIssueCodes.ProjectionIntegrityFault);
+    }
+
+    [Fact]
     public async Task ReportsEnforceAuthorizationValidationNotFoundAndOpenApiContract()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -357,6 +471,13 @@ public sealed class ReportEndpointsTests : IClassFixture<ReportTestWebApplicatio
             Assert.Equal(
                 HttpStatusCode.Forbidden,
                 trialBalanceForbiddenResponse.StatusCode);
+
+            using var dimensionForbiddenResponse = await limited.GetAsync(
+                "/api/v1/reports/organizational-dimensions?dimensionType=CostCenter&fromDate=2026-12-01&toDate=2026-12-03",
+                cancellationToken);
+            Assert.Equal(
+                HttpStatusCode.Forbidden,
+                dimensionForbiddenResponse.StatusCode);
 
             using var customerStatementForbiddenResponse = await limited.GetAsync(
                 "/api/v1/reports/customer-statement?partyId=500&fromDate=2026-12-01&toDate=2026-12-03",
@@ -407,6 +528,10 @@ public sealed class ReportEndpointsTests : IClassFixture<ReportTestWebApplicatio
         Assert.True(generalLedger.TryGetProperty("get", out _));
         Assert.True(paths.TryGetProperty("/api/v1/reports/trial-balance", out var trialBalancePath));
         Assert.True(trialBalancePath.TryGetProperty("get", out _));
+        Assert.True(paths.TryGetProperty(
+            "/api/v1/reports/organizational-dimensions",
+            out var dimensionSummaryPath));
+        Assert.True(dimensionSummaryPath.TryGetProperty("get", out _));
         Assert.True(paths.TryGetProperty("/api/v1/reports/account-statement", out var accountStatement));
         Assert.True(accountStatement.TryGetProperty("get", out _));
         Assert.True(paths.TryGetProperty("/api/v1/reports/customer-statement", out var customerStatement));

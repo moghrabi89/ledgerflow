@@ -34,6 +34,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<ChartOfAccountsViewModel>();
         builder.Services.AddSingleton<IPartiesApiClient, PartiesApiClient>();
         builder.Services.AddSingleton<PartiesViewModel>();
+        builder.Services.AddSingleton<IOrganizationalDimensionsApiClient, OrganizationalDimensionsApiClient>();
+        builder.Services.AddSingleton<DimensionsViewModel>();
         builder.Services.AddSingleton<IFiscalPeriodsApiClient, FiscalPeriodsApiClient>();
         builder.Services.AddSingleton<FiscalPeriodsViewModel>();
         builder.Services.AddSingleton<IAuditViewerApiClient, AuditViewerApiClient>();

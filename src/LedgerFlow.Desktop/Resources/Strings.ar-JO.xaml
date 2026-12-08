@@ -8,6 +8,7 @@
     <sys:String x:Key="ShellHomeDescription">استخدم مساحات العمل المحاسبية لإدارة البيانات الرئيسية والترحيل المالي المنضبط عبر حدود الخادم الموثق.</sys:String>
     <sys:String x:Key="ShellNavChartOfAccounts">دليل الحسابات</sys:String>
     <sys:String x:Key="ShellNavParties">الأطراف</sys:String>
+    <sys:String x:Key="ShellNavDimensions">الأبعاد التنظيمية</sys:String>
     <sys:String x:Key="ShellNavFiscalPeriods">الفترات المالية</sys:String>
     <sys:String x:Key="ShellNavAudit">التدقيق</sys:String>
     <sys:String x:Key="ShellNavCompanySettings">إعدادات الشركة</sys:String>

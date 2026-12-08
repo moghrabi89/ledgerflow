@@ -1,4 +1,5 @@
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
 
 namespace LedgerFlow.Application.Reporting;
 
@@ -37,6 +38,15 @@ public sealed record PostedJournalLineSnapshot(
 public sealed record ReportMovementTotals(
     decimal Debit,
     decimal Credit);
+
+public sealed record OrganizationalDimensionMovementSnapshot(
+    long? DimensionId,
+    string? Code,
+    string? NameEn,
+    string? NameAr,
+    decimal Debit,
+    decimal Credit,
+    int LineCount);
 
 public sealed record TrialBalanceAccountSnapshot(
     long AccountId,
@@ -94,6 +104,13 @@ public interface IPostedJournalReadStore
 
     Task<IReadOnlyList<TrialBalanceAccountSnapshot>> ListTrialBalanceAccountsAsync(
         long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<OrganizationalDimensionMovementSnapshot>> ListOrganizationalDimensionMovementsAsync(
+        long companyId,
+        OrganizationalDimensionType dimensionType,
         DateOnly fromDate,
         DateOnly toDate,
         CancellationToken cancellationToken);

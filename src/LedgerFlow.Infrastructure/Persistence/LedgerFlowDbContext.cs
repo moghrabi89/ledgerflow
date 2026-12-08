@@ -13,6 +13,12 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<AccountingPeriod> AccountingPeriods => Set<AccountingPeriod>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Party> Parties => Set<Party>();
+    public DbSet<CostCenter> CostCenters => Set<CostCenter>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<ProjectDimension> Projects => Set<ProjectDimension>();
+    public DbSet<ProfitCenter> ProfitCenters => Set<ProfitCenter>();
+    public DbSet<DimensionPolicy> DimensionPolicies => Set<DimensionPolicy>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
     public DbSet<VoucherLine> VoucherLines => Set<VoucherLine>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();

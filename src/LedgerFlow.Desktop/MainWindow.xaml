@@ -50,6 +50,9 @@
             <TabItem Header="{DynamicResource ShellNavParties}">
                 <ContentControl x:Name="PartiesHost" />
             </TabItem>
+            <TabItem Header="{DynamicResource ShellNavDimensions}">
+                <ContentControl x:Name="DimensionsHost" />
+            </TabItem>
             <TabItem Header="{DynamicResource ShellNavFiscalPeriods}">
                 <ContentControl x:Name="FiscalPeriodsHost" />
             </TabItem>

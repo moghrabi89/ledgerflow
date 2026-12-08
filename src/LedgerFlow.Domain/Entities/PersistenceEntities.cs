@@ -138,6 +138,128 @@ public sealed class Party
     public byte[] RowVersion { get; set; } = [];
 }
 
+
+public interface IOrganizationalDimensionEntity
+{
+    long Id { get; set; }
+    long CompanyId { get; set; }
+    string Code { get; set; }
+    string NameEn { get; set; }
+    string? NameAr { get; set; }
+    DateOnly EffectiveFrom { get; set; }
+    DateOnly? EffectiveTo { get; set; }
+    bool IsActive { get; set; }
+    long CreatedByUserId { get; set; }
+    DateTime CreatedAtUtc { get; set; }
+    long? UpdatedByUserId { get; set; }
+    DateTime? UpdatedAtUtc { get; set; }
+    byte[] RowVersion { get; set; }
+}
+
+public sealed class CostCenter : IOrganizationalDimensionEntity
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? NameAr { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class Department : IOrganizationalDimensionEntity
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? NameAr { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class Branch : IOrganizationalDimensionEntity
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? NameAr { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class ProjectDimension : IOrganizationalDimensionEntity
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? NameAr { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class ProfitCenter : IOrganizationalDimensionEntity
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? NameAr { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class DimensionPolicy
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public byte TargetType { get; set; }
+    public long? AccountId { get; set; }
+    public byte? DocumentType { get; set; }
+    public byte DimensionType { get; set; }
+    public byte Requirement { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
 public sealed class Voucher
 {
     public long Id { get; set; }
@@ -213,6 +335,11 @@ public sealed class JournalEntryLine
     public int LineNo { get; set; }
     public long AccountId { get; set; }
     public long? PartyId { get; set; }
+    public long? CostCenterId { get; set; }
+    public long? DepartmentId { get; set; }
+    public long? BranchId { get; set; }
+    public long? ProjectId { get; set; }
+    public long? ProfitCenterId { get; set; }
     public long? SourceVoucherLineId { get; set; }
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }

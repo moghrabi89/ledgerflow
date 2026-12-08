@@ -1,3 +1,5 @@
+using LedgerFlow.Domain.Dimensions;
+
 namespace LedgerFlow.Domain.Journals;
 
 public enum JournalType : byte
@@ -23,7 +25,8 @@ public sealed record JournalLineDefinition(
     decimal Debit,
     decimal Credit,
     string? Description,
-    string? ReferenceNo);
+    string? ReferenceNo,
+    DimensionAssignment? Dimensions = null);
 
 public sealed record JournalDraftDefinition(
     JournalType JournalType,

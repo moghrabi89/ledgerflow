@@ -1,10 +1,12 @@
 using System.Text.Json;
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Contracts;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using Microsoft.AspNetCore.Hosting;
@@ -84,6 +86,10 @@ public sealed class JournalTestWebApplicationFactory : SecurityTestWebApplicatio
 
             services.RemoveAll<IFinancialCommandStore>();
             services.AddSingleton<IFinancialCommandStore>(JournalStore);
+
+            services.RemoveAll<IOrganizationalDimensionStore>();
+            services.AddSingleton<IOrganizationalDimensionStore>(
+                new NoDimensionPolicyStore());
         });
     }
 }
@@ -696,4 +702,98 @@ public sealed class TestJournalStore : IJournalStore, IFinancialCommandStore
                 .Select(line => line with { })
                 .ToArray()
         };
+}
+
+
+internal sealed class NoDimensionPolicyStore : IOrganizationalDimensionStore
+{
+    public Task<IReadOnlyList<DimensionPolicySnapshot>> ListEffectivePoliciesAsync(
+        long companyId,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DimensionPolicySnapshot>>([]);
+
+    public Task<OrganizationalDimensionSnapshot?> GetAsync(
+        long companyId,
+        OrganizationalDimensionType dimensionType,
+        long dimensionId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<OrganizationalDimensionSnapshot?>(null);
+
+    public Task<OrganizationalDimensionPage> SearchAsync(
+        long companyId,
+        OrganizationalDimensionSearchCriteria criteria,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionStoreWriteResult> CreateAsync(
+        long companyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        OrganizationalDimensionType dimensionType,
+        OrganizationalDimensionMutation mutation,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionStoreWriteResult> UpdateAsync(
+        long companyId,
+        long dimensionId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        OrganizationalDimensionType dimensionType,
+        OrganizationalDimensionMutation mutation,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionStoreWriteResult> SetActiveAsync(
+        long companyId,
+        long dimensionId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        OrganizationalDimensionType dimensionType,
+        bool isActive,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionPolicyPage> SearchPoliciesAsync(
+        long companyId,
+        DimensionPolicySearchCriteria criteria,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionPolicyStoreWriteResult> CreatePolicyAsync(
+        long companyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        DimensionPolicyMutation mutation,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionPolicyStoreWriteResult> UpdatePolicyAsync(
+        long companyId,
+        long policyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        DimensionPolicyMutation mutation,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<DimensionPolicyStoreWriteResult> SetPolicyActiveAsync(
+        long companyId,
+        long policyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        bool isActive,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }

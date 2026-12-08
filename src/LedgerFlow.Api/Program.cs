@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.Audit;
+using LedgerFlow.Api.Dimensions;
 using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
@@ -18,6 +19,7 @@ using LedgerFlow.Api.Vouchers;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
+using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -32,6 +34,7 @@ using LedgerFlow.Contracts;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
+using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -135,6 +138,9 @@ builder.Services.AddSingleton<AccountMasterService>();
 builder.Services.AddSingleton<IPartyStore>(_ =>
     new EfPartyStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<PartyMasterService>();
+builder.Services.AddSingleton<IOrganizationalDimensionStore>(_ =>
+    new EfOrganizationalDimensionStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<OrganizationalDimensionService>();
 builder.Services.AddSingleton<IFiscalPeriodStore>(_ =>
     new EfFiscalPeriodStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<FiscalPeriodService>();
@@ -212,6 +218,12 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.PartiesDeactivate,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PartiesDeactivate)))
+    .AddPolicy(
+        PermissionKeys.DimensionsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DimensionsView)))
+    .AddPolicy(
+        PermissionKeys.DimensionsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DimensionsManage)))
     .AddPolicy(
         PermissionKeys.PeriodsLock,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PeriodsLock)))
@@ -341,6 +353,7 @@ app.MapAuditViewerEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();
+app.MapOrganizationalDimensionEndpoints();
 app.MapFiscalPeriodEndpoints();
 app.MapJournalEndpoints();
 app.MapReportEndpoints();

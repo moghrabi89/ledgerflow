@@ -1,9 +1,11 @@
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
@@ -452,20 +454,55 @@ public sealed class JournalServiceTests
         Assert.Equal(100.000m, result.Value?.TotalCredit);
     }
 
+    [Fact]
+    public async Task PostingRejectsMissingRequiredOrganizationalDimension()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Draft)
+        };
+        var dimensionStore = new RequiredCostCenterDimensionStore();
+        var service = Service(
+            journalStore,
+            [PostingAccount(101), PostingAccount(202)],
+            [],
+            dimensionStore: dimensionStore);
+
+        var result = await service.ValidateForPostingAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.ValidationFailed, result.Status);
+        Assert.Contains(
+            result.Issues,
+            issue =>
+                issue.Code == JournalIssueCodes.DimensionInvalid &&
+                issue.LineNo == 1 &&
+                issue.Message.Contains("CostCenter", StringComparison.Ordinal));
+    }
+
     private static JournalService Service(
         RecordingJournalStore journalStore,
         IReadOnlyList<AccountSnapshot> accounts,
         IReadOnlyList<PartySnapshot> parties,
-        AccountingPeriodStatus periodStatus = AccountingPeriodStatus.Open)
+        AccountingPeriodStatus periodStatus = AccountingPeriodStatus.Open,
+        IOrganizationalDimensionStore? dimensionStore = null)
     {
         var fiscalPeriodService = new FiscalPeriodService(
             new PostingPeriodStore(periodStatus));
+        var accountStore = new LookupAccountStore(accounts);
+        var dimensionService = dimensionStore is null
+            ? null
+            : new OrganizationalDimensionService(dimensionStore, accountStore);
 
         return new JournalService(
             journalStore,
-            new LookupAccountStore(accounts),
+            accountStore,
             new LookupPartyStore(parties),
-            fiscalPeriodService);
+            fiscalPeriodService,
+            dimensionService);
     }
 
     private static JournalActor Actor(params string[] permissions) =>
@@ -820,6 +857,114 @@ public sealed class JournalServiceTests
                     []));
         }
 
+    }
+
+    private sealed class RequiredCostCenterDimensionStore
+        : IOrganizationalDimensionStore
+    {
+        public Task<IReadOnlyList<DimensionPolicySnapshot>> ListEffectivePoliciesAsync(
+            long companyId,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<DimensionPolicySnapshot>>(
+                [
+                    new DimensionPolicySnapshot(
+                        1,
+                        companyId,
+                        DimensionPolicyTargetType.Account,
+                        101,
+                        null,
+                        OrganizationalDimensionType.CostCenter,
+                        DimensionRequirement.Required,
+                        new DateOnly(2026, 1, 1),
+                        null,
+                        true,
+                        BitConverter.GetBytes(1L))
+                ]);
+
+        public Task<OrganizationalDimensionSnapshot?> GetAsync(
+            long companyId,
+            OrganizationalDimensionType dimensionType,
+            long dimensionId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationalDimensionSnapshot?>(null);
+
+        public Task<OrganizationalDimensionPage> SearchAsync(
+            long companyId,
+            OrganizationalDimensionSearchCriteria criteria,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionStoreWriteResult> CreateAsync(
+            long companyId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            OrganizationalDimensionType dimensionType,
+            OrganizationalDimensionMutation mutation,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionStoreWriteResult> UpdateAsync(
+            long companyId,
+            long dimensionId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            OrganizationalDimensionType dimensionType,
+            OrganizationalDimensionMutation mutation,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionStoreWriteResult> SetActiveAsync(
+            long companyId,
+            long dimensionId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            OrganizationalDimensionType dimensionType,
+            bool isActive,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionPolicyPage> SearchPoliciesAsync(
+            long companyId,
+            DimensionPolicySearchCriteria criteria,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionPolicyStoreWriteResult> CreatePolicyAsync(
+            long companyId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            DimensionPolicyMutation mutation,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionPolicyStoreWriteResult> UpdatePolicyAsync(
+            long companyId,
+            long policyId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            DimensionPolicyMutation mutation,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<DimensionPolicyStoreWriteResult> SetPolicyActiveAsync(
+            long companyId,
+            long policyId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            bool isActive,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class LookupAccountStore(

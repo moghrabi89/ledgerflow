@@ -1,4 +1,5 @@
 using LedgerFlow.Application.Reporting;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Infrastructure.Persistence;
 using LedgerFlow.Infrastructure.Reporting;
@@ -43,6 +44,7 @@ public sealed class PostedJournalReadStoreTests
             long capitalAccountId;
             long customerPartyId;
             long supplierPartyId;
+            long costCenterId;
 
             await using (var context = CreateContext(connectionString))
             {
@@ -160,6 +162,22 @@ public sealed class PostedJournalReadStoreTests
                 payableAccountId = payable.Id;
                 capitalAccountId = capital.Id;
 
+                var costCenter = new CostCenter
+                {
+                    CompanyId = companyId,
+                    Code = "OPS",
+                    NameEn = "Operations",
+                    NameAr = "العمليات",
+                    EffectiveFrom = new DateOnly(2026, 1, 1),
+                    EffectiveTo = null,
+                    IsActive = false,
+                    CreatedByUserId = user.Id,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.CostCenters.Add(costCenter);
+                await context.SaveChangesAsync(cancellationToken);
+                costCenterId = costCenter.Id;
+
                 var customer = new Party
                 {
                     CompanyId = companyId,
@@ -274,8 +292,8 @@ public sealed class PostedJournalReadStoreTests
                     Line(companyId, openingJournal.Id, 2, capital.Id, null, 0m, 25.000m, "Opening capital"),
                     Line(companyId, draft.Id, 1, bank.Id, null, 5.000m, 0m, "Draft bank"),
                     Line(companyId, draft.Id, 2, capital.Id, null, 0m, 5.000m, "Draft capital"),
-                    Line(companyId, receipt.Id, 1, bank.Id, null, 100.000m, 0m, "Receipt bank"),
-                    Line(companyId, receipt.Id, 2, receivable.Id, customer.Id, 0m, 100.000m, "Customer settlement"),
+                    Line(companyId, receipt.Id, 1, bank.Id, null, 100.000m, 0m, "Receipt bank", costCenterId),
+                    Line(companyId, receipt.Id, 2, receivable.Id, customer.Id, 0m, 100.000m, "Customer settlement", costCenterId),
                     Line(companyId, original.Id, 1, bank.Id, null, 40.000m, 0m, "Original bank"),
                     Line(companyId, original.Id, 2, receivable.Id, customer.Id, 0m, 40.000m, "Original receivable"),
                     Line(companyId, reversal.Id, 1, bank.Id, null, 0m, 40.000m, "Reversal bank"),
@@ -375,6 +393,43 @@ public sealed class PostedJournalReadStoreTests
             Assert.Equal(0m, capitalTrialBalance.PeriodDebit);
             Assert.Equal(0m, capitalTrialBalance.PeriodCredit);
 
+
+            var dimensionSummary = await store.ListOrganizationalDimensionMovementsAsync(
+                companyId,
+                OrganizationalDimensionType.CostCenter,
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 3),
+                cancellationToken);
+            Assert.Equal(2, dimensionSummary.Count);
+
+            var assignedDimension = Assert.Single(
+                dimensionSummary,
+                row => row.DimensionId == costCenterId);
+            Assert.Equal("OPS", assignedDimension.Code);
+            Assert.Equal("Operations", assignedDimension.NameEn);
+            Assert.Equal("العمليات", assignedDimension.NameAr);
+            Assert.Equal(100.000m, assignedDimension.Debit);
+            Assert.Equal(100.000m, assignedDimension.Credit);
+            Assert.Equal(2, assignedDimension.LineCount);
+
+            var historicalUnassigned = Assert.Single(
+                dimensionSummary,
+                row => row.DimensionId is null);
+            Assert.Null(historicalUnassigned.Code);
+            Assert.Equal(80.000m, historicalUnassigned.Debit);
+            Assert.Equal(80.000m, historicalUnassigned.Credit);
+            Assert.Equal(4, historicalUnassigned.LineCount);
+
+            var departmentSummary = await store.ListOrganizationalDimensionMovementsAsync(
+                companyId,
+                OrganizationalDimensionType.Department,
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 3),
+                cancellationToken);
+            var allDepartmentUnassigned = Assert.Single(departmentSummary);
+            Assert.Null(allDepartmentUnassigned.DimensionId);
+            Assert.Equal(180.000m, allDepartmentUnassigned.Debit);
+            Assert.Equal(180.000m, allDepartmentUnassigned.Credit);
 
             var customerSnapshot = await store.GetPartyAsync(
                 companyId,
@@ -532,7 +587,8 @@ public sealed class PostedJournalReadStoreTests
         long? partyId,
         decimal debit,
         decimal credit,
-        string description) =>
+        string description,
+        long? costCenterId = null) =>
         new()
         {
             CompanyId = companyId,
@@ -540,6 +596,7 @@ public sealed class PostedJournalReadStoreTests
             LineNo = lineNo,
             AccountId = accountId,
             PartyId = partyId,
+            CostCenterId = costCenterId,
             Debit = debit,
             Credit = credit,
             Description = description,

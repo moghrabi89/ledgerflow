@@ -4,6 +4,7 @@ using System.Security.Claims;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Reporting;
 
 namespace LedgerFlow.Api.Reporting;
@@ -40,6 +41,16 @@ public static class ReportEndpoints
             .RequireAuthorization(PermissionKeys.ReportsView)
             .WithName("TrialBalanceReport")
             .Produces<TrialBalanceReportResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
+        endpoints.MapGet("/api/v1/reports/organizational-dimensions", OrganizationalDimensionSummaryAsync)
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionKeys.ReportsView)
+            .WithName("OrganizationalDimensionSummaryReport")
+            .Produces<OrganizationalDimensionSummaryReportResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -332,6 +343,53 @@ public static class ReportEndpoints
             ? Results.Ok(ToResponse(result.Value))
             : WriteFailure(context, result);
     }
+
+    private static async Task<IResult> OrganizationalDimensionSummaryAsync(
+        string dimensionType,
+        DateOnly fromDate,
+        DateOnly toDate,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        LedgerReportingService service,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        if (!Enum.TryParse<OrganizationalDimensionType>(
+                dimensionType,
+                true,
+                out var parsedDimensionType) ||
+            !Enum.IsDefined(parsedDimensionType))
+        {
+            return WriteFailure(
+                context,
+                new ReportResult<OrganizationalDimensionSummaryReport>(
+                    ReportOperationStatus.ValidationFailed,
+                    null,
+                    [
+                        new ReportIssue(
+                            ReportIssueCodes.InvalidDimensionType,
+                            "DimensionType must be CostCenter, Department, Branch, Project or ProfitCenter.")
+                    ]));
+        }
+
+        var result = await service.OrganizationalDimensionSummaryAsync(
+            actor,
+            new OrganizationalDimensionSummaryQuery(
+                parsedDimensionType,
+                fromDate,
+                toDate),
+            cancellationToken);
+
+        return result.Status == ReportOperationStatus.Success &&
+               result.Value is not null
+            ? Results.Ok(ToResponse(result.Value))
+            : WriteFailure(context, result);
+    }
+
 
     private static async Task<IResult> AccountStatementAsync(
         long accountId,
@@ -937,6 +995,28 @@ public static class ReportEndpoints
                     row.PeriodCredit,
                     row.ClosingDebit,
                     row.ClosingCredit))
+                .ToArray());
+
+    private static OrganizationalDimensionSummaryReportResponse ToResponse(
+        OrganizationalDimensionSummaryReport report) =>
+        new(
+            report.DimensionType.ToString(),
+            report.FromDate,
+            report.ToDate,
+            report.TotalDebit,
+            report.TotalCredit,
+            report.Difference,
+            report.Rows
+                .Select(row => new OrganizationalDimensionSummaryRowResponse(
+                    row.DimensionId,
+                    row.Code,
+                    row.NameEn,
+                    row.NameAr,
+                    row.IsUnassigned,
+                    row.Debit,
+                    row.Credit,
+                    row.NetDebit,
+                    row.LineCount))
                 .ToArray());
 
     private static AccountStatementReportResponse ToResponse(

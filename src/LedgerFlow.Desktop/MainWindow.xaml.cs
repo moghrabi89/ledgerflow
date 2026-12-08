@@ -10,6 +10,7 @@ public partial class MainWindow : Window
         MainWindowViewModel viewModel,
         ChartOfAccountsViewModel chartOfAccountsViewModel,
         PartiesViewModel partiesViewModel,
+        DimensionsViewModel dimensionsViewModel,
         FiscalPeriodsViewModel fiscalPeriodsViewModel,
         AuditViewerViewModel auditViewerViewModel,
         CompanySettingsViewModel companySettingsViewModel,
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         AccountsHost.Content = new ChartOfAccountsView(chartOfAccountsViewModel);
         PartiesHost.Content = new PartiesView(partiesViewModel);
+        DimensionsHost.Content = new DimensionsView(dimensionsViewModel);
         FiscalPeriodsHost.Content = new FiscalPeriodsView(fiscalPeriodsViewModel);
         AuditHost.Content = new AuditViewerView(auditViewerViewModel);
         CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);

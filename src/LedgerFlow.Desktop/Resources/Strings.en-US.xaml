@@ -8,6 +8,7 @@
     <sys:String x:Key="ShellHomeDescription">Use the accounting workspaces to manage master data and controlled financial posting through the authenticated server boundary.</sys:String>
     <sys:String x:Key="ShellNavChartOfAccounts">Chart of Accounts</sys:String>
     <sys:String x:Key="ShellNavParties">Parties</sys:String>
+    <sys:String x:Key="ShellNavDimensions">Dimensions</sys:String>
     <sys:String x:Key="ShellNavFiscalPeriods">Fiscal Periods</sys:String>
     <sys:String x:Key="ShellNavAudit">Audit</sys:String>
     <sys:String x:Key="ShellNavCompanySettings">Company Settings</sys:String>

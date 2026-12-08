@@ -16,6 +16,7 @@ public sealed class RecoveryAssuranceTests
 {
     private const string InitialMigrationId = "20261206102910_InitialLedgerSchema";
     private const string IntegrityMigrationId = "20261206110000_AddPersistenceIntegrityGuards";
+    private const string DimensionMigrationId = "20261208133015_AddOrganizationalDimensions";
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -123,8 +124,8 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 1,
-                expectedLatestMigration: InitialMigrationId);
+                expectedCount: 2,
+                expectedLatestMigration: IntegrityMigrationId);
 
             await BackupAndVerifyAsync(
                 masterConnectionString,
@@ -146,15 +147,15 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 2,
-                expectedLatestMigration: IntegrityMigrationId);
+                expectedCount: 3,
+                expectedLatestMigration: DimensionMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(IntegrityMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(DimensionMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -178,16 +179,16 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 rollbackConnectionString,
-                expectedCount: 1,
-                expectedLatestMigration: InitialMigrationId);
-            Assert.Equal(0, IntegrityTriggerCount(rollbackConnectionString));
+                expectedCount: 2,
+                expectedLatestMigration: IntegrityMigrationId);
+            Assert.Equal(1, IntegrityTriggerCount(rollbackConnectionString));
 
             var rollbackReadiness = await new EfSystemReadinessProbe(rollbackConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(IntegrityMigrationId, rollbackReadiness.ExpectedSchemaVersion);
-            Assert.Equal(InitialMigrationId, rollbackReadiness.AppliedSchemaVersion);
+            Assert.Equal(DimensionMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -215,7 +216,7 @@ public sealed class RecoveryAssuranceTests
             CancellationToken cancellationToken)
     {
         await using var context = CreateContext(connectionString);
-        context.GetService<IMigrator>().Migrate(InitialMigrationId);
+        context.GetService<IMigrator>().Migrate(IntegrityMigrationId);
 
         var now = new DateTime(2026, 12, 7, 15, 0, 0, DateTimeKind.Utc);
 
@@ -318,27 +319,28 @@ public sealed class RecoveryAssuranceTests
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
 
-        context.JournalEntryLines.AddRange(
-            NewLine(
-                company.Id,
-                journal.Id,
-                1,
-                debitAccount.Id,
-                null,
-                50.000m,
-                0m,
-                "Migration rehearsal debit",
-                now),
-            NewLine(
-                company.Id,
-                journal.Id,
-                2,
-                creditAccount.Id,
-                null,
-                0m,
-                50.000m,
-                "Migration rehearsal credit",
-                now));
+        await InsertLegacyJournalLineAsync(
+            context,
+            company.Id,
+            journal.Id,
+            1,
+            debitAccount.Id,
+            50.000m,
+            0m,
+            "Migration rehearsal debit",
+            now,
+            cancellationToken);
+        await InsertLegacyJournalLineAsync(
+            context,
+            company.Id,
+            journal.Id,
+            2,
+            creditAccount.Id,
+            0m,
+            50.000m,
+            "Migration rehearsal credit",
+            now,
+            cancellationToken);
 
         var commandId = Guid.Parse("4d164f40-1350-4fe6-a97b-94fb770ec002");
         var commandHash = Enumerable.Range(33, 32).Select(value => (byte)value).ToArray();
@@ -552,6 +554,30 @@ public sealed class RecoveryAssuranceTests
         await context.SaveChangesAsync(cancellationToken);
 
         return (company.Id, commandId, commandHash);
+    }
+
+    private static async Task InsertLegacyJournalLineAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        long journalEntryId,
+        int lineNo,
+        long accountId,
+        decimal debit,
+        decimal credit,
+        string description,
+        DateTime createdAtUtc,
+        CancellationToken cancellationToken)
+    {
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO [acct].[JournalEntryLine]
+                ([CompanyId], [JournalEntryId], [LineNo], [AccountId], [PartyId],
+                 [SourceVoucherLineId], [Debit], [Credit], [Description], [ReferenceNo], [CreatedAtUtc])
+            VALUES
+                ({companyId}, {journalEntryId}, {lineNo}, {accountId}, NULL,
+                 NULL, {debit}, {credit}, {description}, NULL, {createdAtUtc});
+            """,
+            cancellationToken);
     }
 
     private static Account NewAccount(

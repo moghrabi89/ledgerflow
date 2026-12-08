@@ -1,9 +1,11 @@
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
 
@@ -34,6 +36,7 @@ public static class JournalIssueCodes
     public const string ReversalReasonRequired = "REVERSAL_REASON_REQUIRED";
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
     public const string CommandInProgress = "COMMAND_IN_PROGRESS";
+    public const string DimensionInvalid = "DIMENSION_INVALID";
 }
 
 public sealed record JournalActor(
@@ -50,7 +53,8 @@ public sealed record JournalLineCommand(
     decimal Debit,
     decimal Credit,
     string? Description,
-    string? ReferenceNo);
+    string? ReferenceNo,
+    DimensionAssignment? Dimensions = null);
 
 public sealed record CreateJournalDraftCommand(
     JournalType JournalType,
@@ -77,7 +81,8 @@ public sealed record JournalLineSnapshot(
     decimal Debit,
     decimal Credit,
     string? Description,
-    string? ReferenceNo);
+    string? ReferenceNo,
+    DimensionAssignment? Dimensions = null);
 
 public sealed record JournalSnapshot(
     long Id,
@@ -138,7 +143,8 @@ public sealed record JournalLineMutation(
     decimal Debit,
     decimal Credit,
     string? Description,
-    string? ReferenceNo);
+    string? ReferenceNo,
+    DimensionAssignment? Dimensions = null);
 
 public sealed record JournalDraftMutation(
     JournalType JournalType,
@@ -299,7 +305,8 @@ public sealed class JournalService(
     IJournalStore journalStore,
     IAccountStore accountStore,
     IPartyStore partyStore,
-    FiscalPeriodService fiscalPeriodService)
+    FiscalPeriodService fiscalPeriodService,
+    OrganizationalDimensionService? dimensionService = null)
 {
     public async Task<JournalResult<JournalSnapshot>> GetAsync(
         JournalActor actor,
@@ -739,6 +746,7 @@ public sealed class JournalService(
 
         issues = await ValidateAccountsAndPartiesAsync(
             actor.CompanyId,
+            journal.PostingDate,
             journal.Lines,
             cancellationToken);
         if (issues.Count > 0)
@@ -756,6 +764,7 @@ public sealed class JournalService(
 
     private async Task<List<JournalIssue>> ValidateAccountsAndPartiesAsync(
         long companyId,
+        DateOnly effectiveDate,
         IReadOnlyList<JournalLineSnapshot> lines,
         CancellationToken cancellationToken)
     {
@@ -863,6 +872,22 @@ public sealed class JournalService(
                     JournalIssueCodes.PartyInvalidRole,
                     "Journal line Party role is incompatible with the Account requirement.",
                     line.LineNo));
+            }
+        }
+
+        if (dimensionService is not null)
+        {
+            foreach (var line in lines)
+            {
+                var dimensionErrors = await dimensionService.ValidateAssignmentAsync(
+                    companyId,
+                    line.AccountId,
+                    FinancialDocumentType.ManualJournal,
+                    effectiveDate,
+                    line.Dimensions ?? new DimensionAssignment(null, null, null, null, null),
+                    cancellationToken);
+                issues.AddRange(dimensionErrors.Select(error =>
+                    Issue(JournalIssueCodes.DimensionInvalid, error, line.LineNo)));
             }
         }
 
@@ -1016,7 +1041,8 @@ public sealed class JournalService(
                     line.Debit,
                     line.Credit,
                     line.Description,
-                    line.ReferenceNo))
+                    line.ReferenceNo,
+                    line.Dimensions))
                 .ToArray());
 
     private static JournalLineDefinition LineDefinition(JournalLineCommand line) =>
@@ -1027,7 +1053,8 @@ public sealed class JournalService(
             line.Debit,
             line.Credit,
             line.Description,
-            line.ReferenceNo);
+            line.ReferenceNo,
+            line.Dimensions);
 
     private static JournalDraftMutation Mutation(
         JournalDraftDefinition definition,
@@ -1053,7 +1080,8 @@ public sealed class JournalService(
                     line.Debit,
                     line.Credit,
                     NormalizeOptional(line.Description),
-                    NormalizeOptional(line.ReferenceNo)))
+                    NormalizeOptional(line.ReferenceNo),
+                    line.Dimensions))
                 .ToArray());
     }
 

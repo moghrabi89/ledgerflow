@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206102910_InitialLedgerSchema";
+    public override string LastMigrationId => "20261208133015_AddOrganizationalDimensions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -365,6 +365,74 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AuditEvent", "audit");
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.Branch", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.ToTable("Branch", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_Branch_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.CommandExecution", b =>
             {
                 var id = b.Property<long>("Id")
@@ -550,6 +618,227 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("CompanyId");
 
                 b.ToTable("CompanySettings", "core");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.CostCenter", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.ToTable("CostCenter", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_CostCenter_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.Department", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.ToTable("Department", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_Department_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.DimensionPolicy", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long?>("AccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("DimensionType")
+                    .HasColumnType("tinyint");
+
+                b.Property<byte?>("DocumentType")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<byte>("Requirement")
+                    .HasColumnType("tinyint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("TargetType")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "AccountId", "DimensionType", "EffectiveFrom")
+                    .IsUnique()
+                    .HasFilter("[TargetType] = 1 AND [AccountId] IS NOT NULL");
+
+                b.HasIndex("CompanyId", "DocumentType", "DimensionType", "EffectiveFrom")
+                    .IsUnique()
+                    .HasFilter("[TargetType] = 2 AND [DocumentType] IS NOT NULL");
+
+                b.ToTable("DimensionPolicy", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_DimensionPolicy_DimensionType", "[DimensionType] BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("CK_DimensionPolicy_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+
+                        t.HasCheckConstraint("CK_DimensionPolicy_Requirement", "[Requirement] IN (1,2)");
+
+                        t.HasCheckConstraint("CK_DimensionPolicy_Target", "([TargetType] = 1 AND [AccountId] IS NOT NULL AND [DocumentType] IS NULL) OR ([TargetType] = 2 AND [AccountId] IS NULL AND [DocumentType] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_DimensionPolicy_TargetType", "[TargetType] IN (1,2)");
+                    });
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.DocumentSequence", b =>
@@ -788,7 +1077,13 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("AccountId")
                     .HasColumnType("bigint");
 
+                b.Property<long?>("BranchId")
+                    .HasColumnType("bigint");
+
                 b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CostCenterId")
                     .HasColumnType("bigint");
 
                 b.Property<DateTime>("CreatedAtUtc")
@@ -804,6 +1099,9 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(19, 4)
                     .HasColumnType("decimal(19,4)");
 
+                b.Property<long?>("DepartmentId")
+                    .HasColumnType("bigint");
+
                 b.Property<string>("Description")
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
@@ -815,6 +1113,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.Property<long?>("PartyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProfitCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProjectId")
                     .HasColumnType("bigint");
 
                 b.Property<string>("ReferenceNo")
@@ -830,9 +1134,19 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "AccountId");
 
+                b.HasIndex("CompanyId", "BranchId");
+
+                b.HasIndex("CompanyId", "CostCenterId");
+
+                b.HasIndex("CompanyId", "DepartmentId");
+
                 b.HasIndex("CompanyId", "JournalEntryId");
 
                 b.HasIndex("CompanyId", "PartyId");
+
+                b.HasIndex("CompanyId", "ProfitCenterId");
+
+                b.HasIndex("CompanyId", "ProjectId");
 
                 b.HasIndex("CompanyId", "SourceVoucherLineId")
                     .IsUnique()
@@ -971,6 +1285,142 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Permission", "sec");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.ProfitCenter", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.ToTable("ProfitCenter", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_ProfitCenter_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.ProjectDimension", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.ToTable("Project", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_Project_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                    });
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.RolePermissionAssignment", b =>
@@ -1343,6 +1793,15 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.NoAction);
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.Branch", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.CommandExecution", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -1359,6 +1818,39 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("LedgerFlow.Domain.Entities.CompanySettings", "CompanyId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.CostCenter", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.Department", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.DimensionPolicy", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.DocumentSequence", b =>
@@ -1418,6 +1910,24 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
                 b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
                     .WithMany()
                     .HasForeignKey("CompanyId", "JournalEntryId")
@@ -1428,6 +1938,18 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("LedgerFlow.Domain.Entities.Party", null)
                     .WithMany()
                     .HasForeignKey("CompanyId", "PartyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProfitCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProfitCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProjectId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction);
 
@@ -1457,6 +1979,24 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompanyId", "DefaultReceivableAccountId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.ProfitCenter", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.ProjectDimension", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.RolePermissionAssignment", b =>
