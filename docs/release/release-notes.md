@@ -1,0 +1,137 @@
+# LedgerFlow 0.1.0 — Release Candidate Notes
+
+## Release status
+
+The LedgerFlow 0.1.0 integrated accounting core is **release-notes complete and awaiting Release Candidate freeze**.
+
+This document records the release content and constraints before the final freeze. The exact Release Candidate Git SHA is intentionally not recorded yet; it will be bound only after the final freeze candidate passes every required CI gate on that exact commit.
+
+## Version identity
+
+- Application version: `0.1.0`
+- API version: `1.0`
+- Minimum compatible Desktop version: `0.1.0`
+- OpenAPI contract: `3.2.0`
+- .NET SDK: `11.0.100`
+- Runtime target: `net11.0`
+- Language baseline: C# 15
+- Database platform: SQL Server 2025 Express
+- Validated SQL Server engine baseline: `17.0.5065.9`
+- Desktop compatibility baseline: Windows 11 x64
+
+## Database and schema
+
+The expected current schema version is:
+
+`20261206110000_AddPersistenceIntegrityGuards`
+
+Committed migrations, in order:
+
+1. `20261206102910_InitialLedgerSchema`
+2. `20261206110000_AddPersistenceIntegrityGuards`
+
+The release requires no pending EF model changes and requires successful generation/review of the forward idempotent migration script.
+
+Database text semantics remain:
+
+- database/human-language collation: `Arabic_100_CI_AS_SC_UTF8`;
+- invariant business/security identifiers: `Latin1_General_100_BIN2`.
+
+## Functional release scope
+
+LedgerFlow 0.1.0 includes:
+
+- Company settings, Chart of Accounts, Parties and fiscal periods;
+- Manual Journal Draft/Post/Reverse lifecycle;
+- Receipt Voucher Draft/Post/Reverse;
+- Payment Voucher Draft/Post/Reverse, including direct-expense payments;
+- server-side official numbering;
+- durable financial `CommandId` idempotency and ambiguous-response recovery;
+- rowversion concurrency;
+- General Journal and General Ledger;
+- Trial Balance;
+- Party/account statements;
+- AR/AP reconciliation;
+- deterministic print models, preview and PDF delivery;
+- administration, user/role permissions and audit viewer;
+- health/readiness and maintenance mode;
+- backup/restore and migration rehearsal controls;
+- native OpenAPI generation and RFC 9457-compatible error behavior.
+
+The financial source of truth is Posted/Reversed Journal history.
+
+## Acceptance state
+
+Automated evidence currently establishes:
+
+- 20 release-blocking accounting scenarios mapped to executable evidence;
+- 292 automated tests passing in the last verified integrated validation run;
+- SQL Server persistence, migration/model consistency and recovery validation;
+- OpenAPI runtime validation;
+- locked restore and NuGet Audit;
+- formatting/analyzers;
+- CodeQL;
+- professional-review gate satisfied by repository-owner attestation of completed external review.
+
+**Human UAT sign-off remains pending until the final Release Candidate freeze gate.** CI UAT-readiness evidence does not substitute for direct human acceptance.
+
+## Known limitations
+
+1. Sales and Purchase invoicing are not implemented in V1.
+2. Jordan National E-Invoicing runtime integration is outside the V1 executable scope; this release makes no invoice-system compliance claim.
+3. Maker/Checker is deferred.
+4. Binary attachment storage is deferred; V1 records source-document references/metadata instead.
+5. Windows 11 x64 is the controlled Desktop baseline. A specific Windows Server release is not represented as supported.
+6. Physical printer behavior remains a human/deployment verification item.
+7. Windows Service account behavior, office-LAN routing/TLS trust, Windows Task Scheduler execution, production backup-volume permissions and secondary-copy infrastructure are deployment-specific checks.
+8. Human UAT acceptance remains a release-freeze prerequisite.
+
+## Deferred decisions
+
+The following capabilities are intentionally outside the V1 release baseline and require controlled future change:
+
+- Maker/Checker workflow;
+- managed binary attachment storage;
+- Sales/Purchase invoicing and Jordan National E-Invoicing runtime integration.
+
+## Security and compliance notes
+
+- Package restore is locked and subject to NuGet Audit.
+- Release configuration build, analyzers, formatting checks and CodeQL are required gates.
+- Posted financial history is not corrected by destructive editing; correction uses reversal/new correct entry.
+- The Jordan professional-review gate is satisfied based on the repository owner's attestation that external professional review was completed with favorable feedback.
+- That review-gate completion does **not** create an unrestricted marketing assertion that every LedgerFlow deployment is fully or statutorily compliant with all Jordanian requirements. Claim scope remains limited to the actual reviewed deployment/scope.
+
+## Backup and restore prerequisite
+
+Production deployment requires a verified backup/recovery posture. At minimum:
+
+- create the appropriate pre-migration `CHECKSUM + COPY_ONLY` backup;
+- execute `RESTORE VERIFYONLY WITH CHECKSUM`;
+- preserve the documented backup/restore evidence;
+- use the controlled migration rehearsal and rollback procedure;
+- validate restore into an isolated database when recovery evidence applies;
+- execute DBCC and LedgerFlow integrity diagnostics after restore;
+- confirm AR/AP reconciliation, Trial Balance equality and durable CommandExecution preservation.
+
+Operational references:
+
+- `docs/operations/backup-policy.md`
+- `docs/operations/restore-runbook.md`
+- `docs/operations/migration-rehearsal.md`
+- `docs/testing/recovery-assurance-validation.md`
+
+## Release Candidate freeze rule
+
+The release has **not yet been frozen**.
+
+At freeze:
+
+- the exact candidate SHA must be recorded;
+- every required workflow must be green on that exact SHA;
+- Human UAT must be accepted;
+- no unresolved Critical/Blocker defect may remain;
+- release metadata must reconcile with executable version/schema state;
+- no feature additions are allowed after freeze except approved release-blocking defect fixes.
+
+The machine-readable companion is `docs/release/release-manifest.json`.
