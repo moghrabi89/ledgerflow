@@ -96,6 +96,11 @@ jobs:
         shell: pwsh
         run: python tools/validate_uat_readiness.py
 
+      - name: Validate professional review boundary
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_professional_review_gate.py
+
       - name: Build Release
         if: steps.locks.outputs.complete == 'true'
         shell: pwsh

@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "jurisdiction": "Hashemite Kingdom of Jordan",
+  "reviewed_on": "2026-12-08",
+  "review_status": "pending_external_professional_review",
+  "statutory_claim_allowed": false,
+  "claim_policy": "no_statutory_compliance_claim_before_documented_qualified_professional_signoff",
+  "target_release_scope": "LedgerFlow V1 accounting core: journals, receipts, payments, ledgers, statements, reporting, audit, backup/restore. Sales/Purchase invoicing is not implemented in V1.",
+  "required_review_areas": [
+    "target_entity_legal_form_and_sector",
+    "income_tax_books_records_and_retention",
+    "general_sales_tax_books_records_and_retention",
+    "computerized_records_integrity_and_draft_lifecycle",
+    "supporting_document_and_source_document_practice",
+    "financial_statement_reporting_and_audit_expectations",
+    "national_e_invoicing_scope_and_integration_boundary",
+    "access_audit_and_user_attribution_controls",
+    "backup_restore_retention_and_evidentiary_requirements",
+    "deferred_maker_checker_and_binary_attachments"
+  ],
+  "official_sources": [
+    {
+      "id": "JO-ISTD-INCOME-23-24",
+      "authority": "Income and Sales Tax Department",
+      "topic": "Income-tax books, records, retention and computerized records",
+      "url": "https://istd.gov.jo/EBV4.0/Root_Storage/AR/QRCODE/ISTD_INCOME_TAX_LAW.pdf",
+      "reviewer_focus": "Article 23 retention baseline and Article 24 computerized-record conditions; determine the exact currently applicable text for the target entity and period."
+    },
+    {
+      "id": "JO-ISTD-GST-38-39",
+      "authority": "Income and Sales Tax Department",
+      "topic": "General Sales Tax books, records, retention and computerized records",
+      "url": "https://istd.gov.jo/ebv4.0/root_storage/en/eb_list_page/the_general_sales_tax_law_no_6_of_1994_and_its_amendments-2.pdf",
+      "reviewer_focus": "Article 38 retention baseline and Article 39 computerized records; reconcile applicability with income-tax retention and entity registration status."
+    },
+    {
+      "id": "JO-ISTD-COMPUTER-RECORDS",
+      "authority": "Income and Sales Tax Department",
+      "topic": "Computerized accounting records and entered-data controls",
+      "url": "https://istd.gov.jo/ebv4.0/root_storage/en/eb_list_page/income_tax_law_no34.pdf",
+      "reviewer_focus": "Review the rule set addressing preservation of source documents and modification/deletion of entered data against LedgerFlow Draft versus Posted semantics."
+    },
+    {
+      "id": "JO-ISTD-EINV-2026",
+      "authority": "Income and Sales Tax Department",
+      "topic": "National E-Invoicing onboarding and integration",
+      "url": "https://istd.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D8%AF%D9%84%D9%8A%D9%84_%D8%A7%D8%AC%D8%B1%D8%A7%D8%A1%D8%A7%D8%AA_%D8%A7%D9%84%D8%A7%D9%86%D8%B6%D9%85%D8%A7%D9%85_%D8%A7%D9%84%D9%89_%D9%86%D8%B8%D8%A7%D9%85_%D8%A7%D9%84%D9%81%D9%88%D8%AA%D8%B1%D8%A9__%D8%A7%D9%84%D9%88%D8%B7%D9%86%D9%8A_%D8%A7%D9%84%D8%A7%D9%84%D9%83%D8%AA%D8%B1%D9%88%D9%86%D9%8A.pdf",
+      "reviewer_focus": "2026 official onboarding/integration guide. LedgerFlow V1 has no Sales/Purchase invoice runtime; determine obligations for any future invoicing scope before a compliance claim."
+    },
+    {
+      "id": "JO-ISTD-EINV-PORTAL",
+      "authority": "Income and Sales Tax Department",
+      "topic": "National E-Invoicing regulatory and guidance portal",
+      "url": "https://www.istd.gov.jo/AR/Pages/%D9%86%D8%B8%D8%A7%D9%85_%D8%A7%D9%84%D9%81%D9%88%D8%AA%D8%B1%D8%A9_%D8%A7%D9%84%D9%88%D8%B7%D9%86%D9%8A",
+      "reviewer_focus": "Confirm current regulations, instructions, technical manuals and entity obligations at review time."
+    },
+    {
+      "id": "JO-ISTD-EINV-PURCHASE-2025",
+      "authority": "Income and Sales Tax Department",
+      "topic": "Electronic-invoicing effects on purchasing/expense documentation",
+      "url": "https://istd.gov.jo/AR//NewsDetails/%D8%A3%D8%A8%D9%88_%D8%B9%D9%84%D9%8A_%D8%A7%D9%82%D8%A8%D8%A7%D9%84_%D8%A7%D9%84%D8%B4%D8%B1%D9%83%D8%A7%D8%AA_%D9%88%D8%A7%D9%84%D9%85%D9%86%D8%B4%D8%A2%D8%AA_%D8%B9%D9%84%D9%89_%D8%A7%D9%84%D9%81%D9%88%D8%AA%D8%B1%D8%A9",
+      "reviewer_focus": "Confirm the target entity impact of the 2025 expense/allowance/depreciation/exemption amendment and invoice-source expectations."
+    },
+    {
+      "id": "JO-CCD-COMPANIES-LAW",
+      "authority": "Companies Control Department",
+      "topic": "Company accounts, financial statements, records and audit",
+      "url": "https://www.ccd.gov.jo/en/regulatory-framework/companies-law-and-related-laws/companies-law-no-22-1997-amended",
+      "reviewer_focus": "Determine obligations by exact legal form, sector and reporting profile; do not generalize one company type to all deployments."
+    },
+    {
+      "id": "JO-CCD-LLC-FILING",
+      "authority": "Companies Control Department",
+      "topic": "Limited-liability company financial statement filing",
+      "url": "https://www.ccd.gov.jo/en/services/limited-liability-company/capital-and-losses",
+      "reviewer_focus": "If the target entity is an LLC, verify financial-statement filing and auditor expectations for the relevant financial year."
+    }
+  ],
+  "release_claim_guard": {
+    "public_surfaces": [
+      "README.md",
+      "docs/release/README.md"
+    ],
+    "prohibited_positive_claims": [
+      "fully Jordan-compliant",
+      "fully compliant with Jordan law",
+      "statutorily compliant in Jordan"
+    ]
+  },
+  "signoff_record": {
+    "reviewer_name": null,
+    "reviewer_capacity": null,
+    "license_or_membership_reference": null,
+    "target_entity_type": null,
+    "reviewed_period": null,
+    "review_date": null,
+    "conclusion": null,
+    "evidence_reference": null
+  }
+}
