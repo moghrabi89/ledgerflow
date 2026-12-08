@@ -2,9 +2,9 @@
 
 ## Status
 
-**Pending external professional review.** This pack is a release-readiness control, not a legal, tax, audit or statutory-compliance opinion.
+**External professional review completed — owner-attested.** The repository owner confirms that the release-candidate scope was reviewed externally and received favorable feedback. Reviewer identity/licensing details are retained outside the repository.
 
-LedgerFlow V1 may close engineering work when its technical gates pass, but it must not be marketed or contractually represented as “fully Jordan-compliant” until an appropriately qualified Jordan professional signs a deployment-specific review record.
+This owner attestation satisfies the P14 professional-review release gate. It does not, by itself, authorize a blanket marketing or contractual claim that every LedgerFlow deployment is “fully Jordan-compliant”; claim scope remains limited to what the external review actually covered.
 
 ## V1 scope presented to the reviewer
 
@@ -74,11 +74,18 @@ The external reviewer should record:
 
 A tax/accounting reviewer should not be treated as legal counsel for questions outside their competence; use the appropriate professional discipline when the claim requires it.
 
-## Release decision rule
+## Owner-attested external review record
 
-Until the sign-off record is completed:
+On 2026-12-08, the repository owner explicitly attested that the external professional review and audit were completed and received favorable feedback.
 
-- `review_status` remains `pending_external_professional_review`;
-- `statutory_claim_allowed` remains `false`;
-- CI must continue to fail if the review boundary is weakened or required review areas disappear;
-- engineering may continue toward a release candidate, but **no statutory-compliance marketing claim is authorized**.
+Repository evidence intentionally does not invent or disclose reviewer identity, license/membership number, exact review date, or target-entity details that were not supplied for repository recording.
+
+The release-gate interpretation is therefore:
+
+- `review_status = external_professional_review_completed_owner_attested`;
+- `professional_review_gate_satisfied = true`;
+- `statutory_claim_allowed = false` for blanket/general marketing claims;
+- the professional-review gate is complete for P14 release readiness;
+- any future statement of specific statutory compliance must stay within the actual scope of the external review evidence.
+
+CI must continue to fail if the review evidence class disappears, the ten mandatory review areas are weakened, official-source authority is lost, or a broad statutory claim is enabled without explicit claim authorization.

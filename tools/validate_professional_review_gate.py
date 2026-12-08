@@ -36,10 +36,12 @@ def main() -> None:
 
     if data.get("schema_version") != 1:
         fail("schema_version must be 1")
-    if data.get("review_status") != "pending_external_professional_review":
-        fail("review_status must remain pending until a documented external professional sign-off exists")
+    if data.get("review_status") != "external_professional_review_completed_owner_attested":
+        fail("review_status must record completed owner-attested external professional review")
+    if data.get("professional_review_gate_satisfied") is not True:
+        fail("professional_review_gate_satisfied must be true after owner-attested external review")
     if data.get("statutory_claim_allowed") is not False:
-        fail("statutory_claim_allowed must remain false until professional sign-off")
+        fail("blanket statutory_claim_allowed must remain false unless explicit claim authorization is recorded")
     if data.get("required_review_areas") != EXPECTED_AREAS:
         fail("required review areas changed or are incomplete")
 
@@ -64,8 +66,18 @@ def main() -> None:
     signoff = data.get("signoff_record")
     if not isinstance(signoff, dict):
         fail("signoff_record is required")
-    if any(value is not None for value in signoff.values()):
-        fail("signoff_record must remain empty until real external review evidence exists")
+    if signoff.get("evidence_class") != "owner_attested_external_professional_review":
+        fail("owner-attested external professional review evidence is required")
+    if signoff.get("attested_by") != "repository_owner":
+        fail("external review completion must be attested by the repository owner")
+    if not signoff.get("attested_on"):
+        fail("owner attestation date is required")
+    if signoff.get("reviewer_identity_recorded_in_repository") is not False:
+        fail("reviewer identity must not be represented as recorded when it was not supplied")
+    if not signoff.get("conclusion"):
+        fail("owner-attested review conclusion is required")
+    if signoff.get("claim_authorization_scope") != "release-gate satisfaction only; no blanket statutory-compliance marketing authorization inferred":
+        fail("claim authorization scope changed unexpectedly")
 
     compliance_text = README.read_text(encoding="utf-8").lower()
     if "qualified professional review" not in compliance_text:
@@ -86,7 +98,7 @@ def main() -> None:
             if re.search(re.escape(phrase), text, flags=re.IGNORECASE):
                 fail(f"prohibited positive compliance claim {phrase!r} found in {rel}")
 
-    print(f"professional-review: PASS ({len(EXPECTED_AREAS)} review areas; {len(sources)} official sources; external sign-off pending)")
+    print(f"professional-review: PASS ({len(EXPECTED_AREAS)} review areas; {len(sources)} official sources; owner-attested external review complete; blanket statutory claim remains disabled)")
 
 if __name__ == "__main__":
     main()

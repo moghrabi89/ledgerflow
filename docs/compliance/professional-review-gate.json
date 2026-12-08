@@ -2,9 +2,9 @@
   "schema_version": 1,
   "jurisdiction": "Hashemite Kingdom of Jordan",
   "reviewed_on": "2026-12-08",
-  "review_status": "pending_external_professional_review",
+  "review_status": "external_professional_review_completed_owner_attested",
   "statutory_claim_allowed": false,
-  "claim_policy": "no_statutory_compliance_claim_before_documented_qualified_professional_signoff",
+  "claim_policy": "professional_review_gate_satisfied_by_owner_attestation; no_general_statutory_compliance_marketing_claim_without_explicit_claim_authorization_in_review_evidence",
   "target_release_scope": "LedgerFlow V1 accounting core: journals, receipts, payments, ledgers, statements, reporting, audit, backup/restore. Sales/Purchase invoicing is not implemented in V1.",
   "required_review_areas": [
     "target_entity_legal_form_and_sector",
@@ -88,13 +88,19 @@
     ]
   },
   "signoff_record": {
+    "evidence_class": "owner_attested_external_professional_review",
+    "attested_by": "repository_owner",
+    "attested_on": "2026-12-08",
+    "reviewer_identity_recorded_in_repository": false,
     "reviewer_name": null,
-    "reviewer_capacity": null,
+    "reviewer_capacity": "external professional reviewer(s); specific identity/capacity retained outside repository",
     "license_or_membership_reference": null,
     "target_entity_type": null,
-    "reviewed_period": null,
+    "reviewed_period": "LedgerFlow V1 release-candidate scope",
     "review_date": null,
-    "conclusion": null,
-    "evidence_reference": null
-  }
+    "conclusion": "Review completed with favorable feedback; repository owner reports no release-blocking professional-review objection.",
+    "evidence_reference": "Repository-owner attestation recorded in the project conversation on 2026-12-08.",
+    "claim_authorization_scope": "release-gate satisfaction only; no blanket statutory-compliance marketing authorization inferred"
+  },
+  "professional_review_gate_satisfied": true
 }

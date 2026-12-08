@@ -9,4 +9,4 @@ The current release-candidate boundary is documented in:
 - [Jordan professional review pack](jordan-professional-review-pack.md)
 - [Professional review gate manifest](professional-review-gate.json)
 
-The gate remains **Pending external professional review**. Engineering CI may prove technical readiness, but it cannot authorize a statutory, tax, audit or “fully Jordan-compliant” claim.
+The external professional review is **completed by repository-owner attestation** and the P14 professional-review gate is satisfied. Reviewer identity/licensing details are retained outside the repository. This does not authorize a blanket statutory, tax, audit or “fully Jordan-compliant” marketing claim beyond the actual reviewed scope.
