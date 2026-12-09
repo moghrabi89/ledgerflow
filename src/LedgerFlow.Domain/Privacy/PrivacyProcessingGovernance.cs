@@ -224,6 +224,12 @@ public static class PrivacyProcessingGovernanceRules
         return errors;
     }
 
+    public static bool RequiresDpia(PrivacyProcessingRiskLevel riskLevel) =>
+        RequiresDpia(
+            riskLevel,
+            DataClassification.Internal,
+            false);
+
     public static bool RequiresDpia(
         PrivacyProcessingRiskLevel riskLevel,
         DataClassification classification,

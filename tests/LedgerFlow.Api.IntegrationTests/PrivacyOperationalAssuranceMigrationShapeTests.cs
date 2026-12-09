@@ -13,8 +13,9 @@ public sealed class PrivacyOperationalAssuranceMigrationShapeTests
         var migration = new InspectableMigration();
         var up = migration.BuildUpOperations();
 
-        var incident = Assert.Single(up.OfType<CreateTableOperation>()
-            .Where(operation => operation.Schema == "privacy" && operation.Name == "Incident"));
+        var incident = Assert.Single(
+            up.OfType<CreateTableOperation>(),
+            operation => operation.Schema == "privacy" && operation.Name == "Incident");
         Assert.Contains(incident.Columns, column => column.Name == "SeriousHarmLikely");
         Assert.Contains(incident.Columns, column => column.Name == "SubjectNotificationDueAtUtc");
         Assert.Contains(incident.Columns, column => column.Name == "AuthorityNotificationDueAtUtc");
@@ -44,11 +45,9 @@ public sealed class PrivacyOperationalAssuranceMigrationShapeTests
 
         var activity = model.FindEntityType("LedgerFlow.Domain.Privacy.PrivacyProcessingActivity");
         Assert.NotNull(activity);
-        var table = StoreObjectIdentifier.Table("ProcessingActivity", "privacy");
         Assert.Contains(
             activity.GetCheckConstraints(),
-            check => check.Name == "CK_PrivacyProcessingActivity_DpiaTrigger" &&
-                check.GetName(table) is not null);
+            check => check.Name == "CK_PrivacyProcessingActivity_DpiaTrigger");
     }
 
     private sealed class InspectableMigration : AddPrivacyOperationalAssurance

@@ -13,7 +13,7 @@ public sealed class PrivacyIncidentServiceTests
         var service = new PrivacyIncidentService(store);
 
         var result = await service.CreateAsync(
-            Actor([PermissionKeys.PrivacyGovernanceView]),
+            Actor(PermissionKeys.PrivacyGovernanceView),
             new("INC-001", "Incident", Utc(17)),
             TestContext.Current.CancellationToken);
 
@@ -35,7 +35,7 @@ public sealed class PrivacyIncidentServiceTests
         var service = new PrivacyIncidentService(store);
 
         var result = await service.CloseAsync(
-            Actor([PermissionKeys.PrivacyGovernanceManage]),
+            Actor(PermissionKeys.PrivacyGovernanceManage),
             7,
             "CLOSE-001",
             BitConverter.GetBytes(1L),
@@ -59,7 +59,7 @@ public sealed class PrivacyIncidentServiceTests
         var service = new PrivacyIncidentService(store);
 
         var result = await service.RecordNotificationsAsync(
-            Actor([PermissionKeys.PrivacyGovernanceManage]),
+            Actor(PermissionKeys.PrivacyGovernanceManage),
             7,
             new(Utc(18), null, null, null),
             BitConverter.GetBytes(1L),
@@ -72,11 +72,11 @@ public sealed class PrivacyIncidentServiceTests
         Assert.Equal(0, store.NotificationCalls);
     }
 
-    private static PrivacyGovernanceActor Actor(IReadOnlySet<string> permissions) =>
+    private static PrivacyGovernanceActor Actor(params string[] permissions) =>
         new(
             1,
             18,
-            permissions,
+            permissions.ToHashSet(StringComparer.Ordinal),
             Guid.Parse("ff14c81d-69b1-4d43-a985-e09ddd039dbe"),
             Utc(20));
 
