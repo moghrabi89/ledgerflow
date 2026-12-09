@@ -1,5 +1,6 @@
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Parties;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,12 +19,22 @@ public sealed class PartyTestWebApplicationFactory : AccountTestWebApplicationFa
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IPartyStore>();
+            services.RemoveAll<IPartyApprovalStore>();
             services.AddSingleton<IPartyStore>(PartyStore);
+            services.AddSingleton<IPartyApprovalStore>(PartyStore);
+
+            services.RemoveAll<IWorkflowStore>();
+            services.RemoveAll<WorkflowService>();
+            services.RemoveAll<WorkflowApprovalGate>();
+            var workflowStore = new NoWorkflowPolicyStore();
+            services.AddSingleton<IWorkflowStore>(workflowStore);
+            services.AddSingleton<WorkflowService>();
+            services.AddSingleton<WorkflowApprovalGate>();
         });
     }
 }
 
-public sealed class TestPartyStore : IPartyStore
+public sealed class TestPartyStore : IPartyStore, IPartyApprovalStore
 {
     private readonly object _gate = new();
     private readonly Dictionary<long, PartySnapshot> _parties;
@@ -206,6 +217,24 @@ public sealed class TestPartyStore : IPartyStore
                 Clone(updated)));
         }
     }
+
+    public Task<PartyStoreWriteResult> ActivateApprovedAsync(
+        long companyId,
+        long partyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        SetActiveAsync(
+            companyId,
+            partyId,
+            userId,
+            correlationId,
+            occurredAtUtc,
+            true,
+            expectedRowVersion,
+            cancellationToken);
 
     public Task<PartyStoreWriteResult> SetActiveAsync(
         long companyId,

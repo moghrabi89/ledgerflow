@@ -34,6 +34,22 @@ public partial class PartiesView : UserControl
         }
     }
 
+    private async void SubmitApproval_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedParty is null)
+        {
+            MessageBox.Show(
+                Window.GetWindow(this),
+                "Select a Party first.",
+                "Parties",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        await _viewModel.SubmitSelectedForApprovalAsync();
+    }
+
     private async void Edit_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel.SelectedParty is null)

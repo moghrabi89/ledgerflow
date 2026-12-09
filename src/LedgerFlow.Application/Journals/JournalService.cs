@@ -1,9 +1,11 @@
+using System.Globalization;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Journals;
@@ -37,6 +39,10 @@ public static class JournalIssueCodes
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
     public const string CommandInProgress = "COMMAND_IN_PROGRESS";
     public const string DimensionInvalid = "DIMENSION_INVALID";
+    public const string WorkflowApprovalRequired = "WORKFLOW_APPROVAL_REQUIRED";
+    public const string WorkflowApprovalPending = "WORKFLOW_APPROVAL_PENDING";
+    public const string WorkflowApprovalStale = "WORKFLOW_APPROVAL_STALE";
+    public const string WorkflowApprovalRejected = "WORKFLOW_APPROVAL_REJECTED";
 }
 
 public sealed record JournalActor(
@@ -306,8 +312,12 @@ public sealed class JournalService(
     IAccountStore accountStore,
     IPartyStore partyStore,
     FiscalPeriodService fiscalPeriodService,
+    WorkflowService workflowService,
+    WorkflowApprovalGate workflowApprovalGate,
     OrganizationalDimensionService? dimensionService = null)
 {
+    public const string ManualJournalPolicyKey = "manual-journal";
+    public const string ManualJournalSubjectType = "ManualJournal";
     public async Task<JournalResult<JournalSnapshot>> GetAsync(
         JournalActor actor,
         long journalId,
@@ -502,6 +512,87 @@ public sealed class JournalService(
         };
     }
 
+    public async Task<JournalResult<WorkflowSnapshot>> SubmitForApprovalAsync(
+        JournalActor actor,
+        long journalId,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        if (!HasPermission(actor, PermissionKeys.JournalPost) ||
+            !HasPermission(actor, PermissionKeys.WorkflowSubmit))
+        {
+            return Forbidden<WorkflowSnapshot>();
+        }
+
+        if (expectedRowVersion.Length != 8)
+        {
+            return Invalid<WorkflowSnapshot>(
+                [Issue(
+                    JournalIssueCodes.ValidationFailed,
+                    "RowVersion must be an 8-byte SQL Server rowversion token.")]);
+        }
+
+        var preparation = await ValidateForPostingAsync(
+            actor,
+            journalId,
+            expectedRowVersion,
+            cancellationToken);
+        if (preparation.Status != JournalOperationStatus.Success)
+        {
+            return new JournalResult<WorkflowSnapshot>(
+                preparation.Status,
+                null,
+                preparation.Issues);
+        }
+
+        var journal = await journalStore.GetAsync(
+            actor.CompanyId,
+            journalId,
+            cancellationToken);
+        if (journal is null)
+        {
+            return NotFound<WorkflowSnapshot>();
+        }
+
+        var binding = ApprovalBinding(journal);
+        var workflow = await workflowService.SubmitAsync(
+            ToWorkflowActor(actor),
+            new SubmitWorkflowCommand(
+                ManualJournalPolicyKey,
+                ManualJournalSubjectType,
+                journal.Id,
+                journal.TotalDebit,
+                binding.PayloadVersion,
+                binding.PayloadHash),
+            cancellationToken);
+
+        return workflow.Status switch
+        {
+            WorkflowOperationStatus.Success when workflow.Workflow is not null =>
+                Success(workflow.Workflow),
+            WorkflowOperationStatus.Forbidden =>
+                Forbidden<WorkflowSnapshot>(),
+            WorkflowOperationStatus.NotFound =>
+                NotFound<WorkflowSnapshot>(),
+            WorkflowOperationStatus.ValidationFailed =>
+                Invalid<WorkflowSnapshot>(
+                    workflow.Errors.Select(error =>
+                        Issue(JournalIssueCodes.ValidationFailed, error)).ToArray()),
+            WorkflowOperationStatus.Conflict or
+            WorkflowOperationStatus.ConcurrencyConflict or
+            WorkflowOperationStatus.StalePayload or
+            WorkflowOperationStatus.InvalidState =>
+                Conflict<WorkflowSnapshot>(
+                    Issue(
+                        JournalIssueCodes.WorkflowApprovalRequired,
+                        string.Join(" ", workflow.Errors))),
+            _ => throw new InvalidOperationException("Unknown workflow submission result.")
+        };
+    }
+
     public async Task<JournalResult<JournalPostOutcomeSnapshot>> PostAsync(
         JournalActor actor,
         long journalId,
@@ -538,6 +629,37 @@ public sealed class JournalService(
         if (resolvedCommand is not null)
         {
             return MapPostResult(resolvedCommand);
+        }
+
+        var workflowRequired = await workflowApprovalGate.IsPolicyRequiredAsync(
+            actor.CompanyId,
+            ManualJournalPolicyKey,
+            actor.OccurredAtUtc,
+            cancellationToken);
+        if (workflowRequired)
+        {
+            var currentJournal = await journalStore.GetAsync(
+                actor.CompanyId,
+                journalId,
+                cancellationToken);
+            if (currentJournal is null)
+            {
+                return NotFound<JournalPostOutcomeSnapshot>();
+            }
+
+            var gate = await workflowApprovalGate.CheckAsync(
+                actor.CompanyId,
+                ManualJournalPolicyKey,
+                ManualJournalSubjectType,
+                currentJournal.Id,
+                ApprovalBinding(currentJournal),
+                cancellationToken);
+
+            if (gate.Status != WorkflowApprovalGateStatus.Approved)
+            {
+                return Conflict<JournalPostOutcomeSnapshot>(
+                    ApprovalIssue(gate));
+            }
         }
 
         var preparation = await ValidateForPostingAsync(
@@ -1216,6 +1338,71 @@ public sealed class JournalService(
                     Issue(JournalIssueCodes.JournalAlreadyReversed, "Journal is already Reversed.")),
             _ => throw new InvalidOperationException("Unknown Journal status.")
         };
+
+    private static WorkflowPayloadBinding ApprovalBinding(JournalSnapshot journal)
+    {
+        var parts = new List<string?>
+        {
+            journal.JournalType.ToString(),
+            journal.DocumentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            journal.PostingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            journal.ReferenceNo,
+            journal.Description,
+            journal.TotalDebit.ToString("0.####", CultureInfo.InvariantCulture),
+            journal.TotalCredit.ToString("0.####", CultureInfo.InvariantCulture)
+        };
+
+        foreach (var line in journal.Lines.OrderBy(line => line.LineNo))
+        {
+            parts.Add(line.LineNo.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.AccountId.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.PartyId?.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.Debit.ToString("0.####", CultureInfo.InvariantCulture));
+            parts.Add(line.Credit.ToString("0.####", CultureInfo.InvariantCulture));
+            parts.Add(line.Description);
+            parts.Add(line.ReferenceNo);
+            parts.Add(line.Dimensions?.CostCenterId?.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.Dimensions?.DepartmentId?.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.Dimensions?.BranchId?.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.Dimensions?.ProjectId?.ToString(CultureInfo.InvariantCulture));
+            parts.Add(line.Dimensions?.ProfitCenterId?.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return WorkflowPayloadBindingFactory.Create(journal.RowVersion, parts);
+    }
+
+    private static JournalIssue ApprovalIssue(WorkflowApprovalGateResult gate) =>
+        gate.Status switch
+        {
+            WorkflowApprovalGateStatus.Missing =>
+                Issue(
+                    JournalIssueCodes.WorkflowApprovalRequired,
+                    gate.Message ?? "Workflow approval is required before posting."),
+            WorkflowApprovalGateStatus.Pending =>
+                Issue(
+                    JournalIssueCodes.WorkflowApprovalPending,
+                    gate.Message ?? "Workflow approval is pending."),
+            WorkflowApprovalGateStatus.Stale =>
+                Issue(
+                    JournalIssueCodes.WorkflowApprovalStale,
+                    gate.Message ?? "Workflow approval is stale."),
+            WorkflowApprovalGateStatus.Rejected or
+            WorkflowApprovalGateStatus.Returned =>
+                Issue(
+                    JournalIssueCodes.WorkflowApprovalRejected,
+                    gate.Message ?? "Workflow approval did not authorize posting."),
+            _ => Issue(
+                JournalIssueCodes.WorkflowApprovalRequired,
+                gate.Message ?? "Workflow approval is required before posting.")
+        };
+
+    private static WorkflowActor ToWorkflowActor(JournalActor actor) =>
+        new(
+            actor.CompanyId,
+            actor.UserId,
+            actor.Permissions,
+            actor.CorrelationId,
+            actor.OccurredAtUtc);
 
     private static bool HasPermission(JournalActor actor, string permission) =>
         actor.Permissions.Contains(permission);

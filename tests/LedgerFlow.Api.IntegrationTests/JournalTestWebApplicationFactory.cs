@@ -5,6 +5,7 @@ using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.FiscalPeriods;
@@ -90,6 +91,14 @@ public sealed class JournalTestWebApplicationFactory : SecurityTestWebApplicatio
             services.RemoveAll<IOrganizationalDimensionStore>();
             services.AddSingleton<IOrganizationalDimensionStore>(
                 new NoDimensionPolicyStore());
+
+            services.RemoveAll<IWorkflowStore>();
+            services.RemoveAll<WorkflowService>();
+            services.RemoveAll<WorkflowApprovalGate>();
+            var workflowStore = new NoWorkflowPolicyStore();
+            services.AddSingleton<IWorkflowStore>(workflowStore);
+            services.AddSingleton<WorkflowService>();
+            services.AddSingleton<WorkflowApprovalGate>();
         });
     }
 }

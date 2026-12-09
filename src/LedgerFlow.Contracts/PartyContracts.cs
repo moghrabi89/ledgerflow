@@ -15,7 +15,8 @@ public sealed record PartyResponse(
     long? DefaultPayableAccountId,
     bool IsActive,
     string? Notes,
-    string RowVersion);
+    string RowVersion,
+    bool IsPendingApproval = false);
 
 public sealed record PagedPartyResponse(
     IReadOnlyList<PartyResponse> Items,

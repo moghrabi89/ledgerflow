@@ -15,6 +15,7 @@ public partial class MainWindow : Window
         AuditViewerViewModel auditViewerViewModel,
         CompanySettingsViewModel companySettingsViewModel,
         JournalWorkspaceViewModel journalWorkspaceViewModel,
+        WorkflowInboxViewModel workflowInboxViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
         PaymentWorkspaceViewModel paymentWorkspaceViewModel)
     {
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
         AuditHost.Content = new AuditViewerView(auditViewerViewModel);
         CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);
         JournalsHost.Content = new JournalWorkspaceView(journalWorkspaceViewModel);
+        ApprovalsHost.Content = new WorkflowInboxView(workflowInboxViewModel);
         ReceiptsHost.Content = new ReceiptWorkspaceView(receiptWorkspaceViewModel);
         PaymentsHost.Content = new PaymentWorkspaceView(paymentWorkspaceViewModel);
     }

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Infrastructure.Parties;
 
-public sealed class EfPartyStore(string? connectionString) : IPartyStore
+public sealed class EfPartyStore(string? connectionString) : IPartyStore, IPartyApprovalStore
 {
     private readonly string? _connectionString = connectionString;
 
@@ -97,7 +97,8 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
             Email = mutation.Email,
             DefaultReceivableAccountId = mutation.DefaultReceivableAccountId,
             DefaultPayableAccountId = mutation.DefaultPayableAccountId,
-            IsActive = true,
+            IsActive = mutation.IsActive,
+            IsPendingApproval = mutation.IsPendingApproval,
             Notes = mutation.Notes,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredAtUtc
@@ -222,6 +223,13 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
         var before = AuditState(party);
         context.Entry(party).Property(candidate => candidate.RowVersion).OriginalValue = expectedRowVersion;
 
+        if (isActive && party.IsPendingApproval)
+        {
+            return new PartyStoreWriteResult(
+                PartyStoreWriteStatus.LifecycleConflict,
+                ToSnapshot(party));
+        }
+
         party.IsActive = isActive;
         party.UpdatedByUserId = userId;
         party.UpdatedAtUtc = occurredAtUtc;
@@ -246,6 +254,69 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
         }
 
         return new PartyStoreWriteResult(PartyStoreWriteStatus.Success, ToSnapshot(party));
+    }
+
+    public async Task<PartyStoreWriteResult> ActivateApprovedAsync(
+        long companyId,
+        long partyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        await using var context = CreateContext();
+        var party = await context.Parties.SingleOrDefaultAsync(
+            candidate => candidate.CompanyId == companyId && candidate.Id == partyId,
+            cancellationToken);
+
+        if (party is null)
+        {
+            return new PartyStoreWriteResult(PartyStoreWriteStatus.NotFound, null);
+        }
+
+        if (party.IsActive || !party.IsPendingApproval)
+        {
+            return new PartyStoreWriteResult(
+                PartyStoreWriteStatus.LifecycleConflict,
+                ToSnapshot(party));
+        }
+
+        var before = AuditState(party);
+        context.Entry(party).Property(candidate => candidate.RowVersion).OriginalValue =
+            expectedRowVersion;
+
+        party.IsActive = true;
+        party.IsPendingApproval = false;
+        party.UpdatedByUserId = userId;
+        party.UpdatedAtUtc = occurredAtUtc;
+
+        context.AuditEvents.Add(NewAudit(
+            companyId,
+            userId,
+            correlationId,
+            occurredAtUtc,
+            "PARTY_APPROVAL_ACTIVATED",
+            party.Id,
+            before,
+            AuditState(party)));
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new PartyStoreWriteResult(
+                PartyStoreWriteStatus.ConcurrencyConflict,
+                null);
+        }
+
+        return new PartyStoreWriteResult(
+            PartyStoreWriteStatus.Success,
+            ToSnapshot(party));
     }
 
     private LedgerFlowDbContext CreateContext()
@@ -280,7 +351,8 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
             party.DefaultPayableAccountId,
             party.IsActive,
             party.Notes,
-            party.RowVersion.ToArray());
+            party.RowVersion.ToArray(),
+            party.IsPendingApproval);
 
     private static AuditEvent NewAudit(
         long companyId,
@@ -318,7 +390,8 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
             party.DefaultReceivableAccountId,
             party.DefaultPayableAccountId,
             party.IsActive,
-            party.Notes);
+            party.Notes,
+            party.IsPendingApproval);
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is SqlException { Number: 2601 or 2627 };
@@ -336,5 +409,6 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore
         long? DefaultReceivableAccountId,
         long? DefaultPayableAccountId,
         bool IsActive,
-        string? Notes);
+        string? Notes,
+        bool IsPendingApproval);
 }

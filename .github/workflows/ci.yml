@@ -431,7 +431,7 @@ jobs:
             -e MSSQL_PID=Express \
             -e "MSSQL_SA_PASSWORD=$DB_ADMIN_CREDENTIAL" \
             -p 1433:1433 \
-            -d mcr.microsoft.com/mssql/server:2025-latest
+            -d mcr.microsoft.com/mssql/server@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
 
           for attempt in $(seq 1 60); do
             if docker exec ledgerflow-sql /opt/mssql-tools18/bin/sqlcmd \
@@ -490,6 +490,8 @@ jobs:
           grep -q "20261206102910_InitialLedgerSchema" artifacts/migrations.txt
           grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/migrations.txt
           grep -q "20261208133015_AddOrganizationalDimensions" artifacts/migrations.txt
+          grep -q "20261208192309_AddWorkflowApprovalFoundation" artifacts/migrations.txt
+          grep -q "20261208205848_AddPartyApprovalState" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -507,6 +509,8 @@ jobs:
           grep -q "20261206102910_InitialLedgerSchema" artifacts/ledger-schema.sql
           grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/ledger-schema.sql
           grep -q "20261208133015_AddOrganizationalDimensions" artifacts/ledger-schema.sql
+          grep -q "20261208192309_AddWorkflowApprovalFoundation" artifacts/ledger-schema.sql
+          grep -q "20261208205848_AddPartyApprovalState" artifacts/ledger-schema.sql
           grep -q "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8" artifacts/ledger-schema.sql
           if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-schema.sql; then
             echo "Destructive operation detected in the forward migration script."
@@ -518,39 +522,63 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           dotnet ef migrations script \
-            20261208133015_AddOrganizationalDimensions \
-            20261206110000_AddPersistenceIntegrityGuards \
+            20261208205848_AddPartyApprovalState \
+            20261208192309_AddWorkflowApprovalFoundation \
             --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
             --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
             --context LedgerFlowDbContext \
             --configuration Release \
             --no-build \
-            --output artifacts/ledger-rollback.sql
+            --output artifacts/party-approval-rollback.sql
 
-          test -s artifacts/ledger-rollback.sql
-          grep -q "20261208133015_AddOrganizationalDimensions" artifacts/ledger-rollback.sql
-          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/ledger-rollback.sql
-          if grep -Fq "WHERE [MigrationId] = N'20261206110000_AddPersistenceIntegrityGuards'" artifacts/ledger-rollback.sql; then
-            echo "Rollback attempts to remove the retained integrity migration."
+          test -s artifacts/party-approval-rollback.sql
+          grep -q "20261208205848_AddPartyApprovalState" artifacts/party-approval-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/party-approval-rollback.sql
+          grep -Fq "DROP COLUMN [IsPendingApproval]" artifacts/party-approval-rollback.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/party-approval-rollback.sql; then
+            echo "Unexpected destructive table operation detected in Party approval-state rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261208192309_AddWorkflowApprovalFoundation'" artifacts/party-approval-rollback.sql; then
+            echo "Party approval-state rollback attempts to remove the retained workflow migration."
             exit 1
           fi
 
-          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/ledger-rollback.sql; then
-            echo "Unexpected TRUNCATE detected in controlled rollback script."
+          dotnet ef migrations script \
+            20261208192309_AddWorkflowApprovalFoundation \
+            20261208133015_AddOrganizationalDimensions \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/workflow-rollback.sql
+
+          test -s artifacts/workflow-rollback.sql
+          grep -q "20261208192309_AddWorkflowApprovalFoundation" artifacts/workflow-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/workflow-rollback.sql
+          if grep -Fq "WHERE [MigrationId] = N'20261208133015_AddOrganizationalDimensions'" artifacts/workflow-rollback.sql; then
+            echo "Workflow rollback attempts to remove the retained organizational-dimension migration."
             exit 1
           fi
 
-          for table in Branch CostCenter Department DimensionPolicy ProfitCenter Project; do
-            grep -Fq "DROP TABLE [acct].[$table]" artifacts/ledger-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/workflow-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in controlled workflow rollback script."
+            exit 1
+          fi
+
+          for table in ApprovalRouteStep Delegation WorkflowStep ApprovalRoute Workflow Policy; do
+            grep -Fq "DROP TABLE [wf].[$table]" artifacts/workflow-rollback.sql
           done
 
           unexpected_drop_tables="$(
-            grep -Ei 'DROP[[:space:]]+TABLE' artifacts/ledger-rollback.sql |
-              grep -Eiv '\[acct\]\.\[(Branch|CostCenter|Department|DimensionPolicy|ProfitCenter|Project)\]' || true
+            grep -Ei 'DROP[[:space:]]+TABLE' artifacts/workflow-rollback.sql |
+              grep -Eiv '\[wf\]\.\[(ApprovalRouteStep|Delegation|WorkflowStep|ApprovalRoute|Workflow|Policy)\]' || true
           )"
           if [ -n "$unexpected_drop_tables" ]; then
-            echo "Rollback attempts to drop a pre-existing table:"
+            echo "Workflow rollback attempts to drop a pre-existing table:"
             echo "$unexpected_drop_tables"
             exit 1
           fi
@@ -593,9 +621,12 @@ jobs:
             echo "initial_migration=20261206102910_InitialLedgerSchema"
             echo "integrity_migration=20261206110000_AddPersistenceIntegrityGuards"
             echo "dimension_migration=20261208133015_AddOrganizationalDimensions"
+            echo "workflow_migration=20261208192309_AddWorkflowApprovalFoundation"
+            echo "party_approval_migration=20261208205848_AddPartyApprovalState"
+            echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
-            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-upgrade+legacy-readback+rollback-restore"
+            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-and-party-approval-upgrade+legacy-readback+two-stage-rollback-restore"
             echo "rollback_sql_generation=${{ steps.rollback.outcome }}"
             echo "performance_regression_policy=${{ steps.performance.outcome }}"
           } > artifacts/database-persistence-evidence.txt

@@ -1,8 +1,10 @@
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Parties;
+using LedgerFlow.Domain.Workflow;
 
 namespace LedgerFlow.Application.Tests;
 
@@ -18,7 +20,7 @@ public sealed class PartyMasterServiceTests
                 isControl: false,
                 ControlAccountType.None,
                 PartyRoleRequirement.None));
-        var service = new PartyMasterService(partyStore, accountStore);
+        var service = Service(partyStore, accountStore);
 
         var result = await service.CreateAsync(
             Actor(PermissionKeys.PartiesCreate),
@@ -36,7 +38,7 @@ public sealed class PartyMasterServiceTests
     public async Task MissingOrCrossCompanyDefaultAccountIsRejected()
     {
         var partyStore = new RecordingPartyStore();
-        var service = new PartyMasterService(
+        var service = Service(
             partyStore,
             new LookupAccountStore());
 
@@ -67,7 +69,7 @@ public sealed class PartyMasterServiceTests
                 isControl: true,
                 ControlAccountType.AccountsPayable,
                 PartyRoleRequirement.SupplierOrBoth));
-        var service = new PartyMasterService(partyStore, accountStore);
+        var service = Service(partyStore, accountStore);
 
         var result = await service.CreateAsync(
             Actor(PermissionKeys.PartiesCreate),
@@ -79,10 +81,86 @@ public sealed class PartyMasterServiceTests
     }
 
     [Fact]
+    public async Task SupplierCreationWithEffectivePolicyIsPersistedInactiveAndPendingApproval()
+    {
+        var partyStore = new RecordingPartyStore();
+        var accountStore = new LookupAccountStore(
+            Account(
+                20,
+                isControl: true,
+                ControlAccountType.AccountsPayable,
+                PartyRoleRequirement.SupplierOrBoth));
+        var service = Service(
+            partyStore,
+            accountStore,
+            new SupplierPolicyWorkflowStore());
+
+        var result = await service.CreateAsync(
+            Actor(PermissionKeys.PartiesCreate),
+            NewParty(null, 20, PartyType.Supplier),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PartyOperationStatus.Success, result.Status);
+        Assert.NotNull(result.Party);
+        Assert.False(result.Party!.IsActive);
+        Assert.True(result.Party.IsPendingApproval);
+        Assert.False(partyStore.LastMutation?.IsActive ?? true);
+        Assert.True(partyStore.LastMutation?.IsPendingApproval);
+    }
+
+    [Fact]
+    public async Task PendingSupplierCanBeSubmittedThroughReusableWorkflow()
+    {
+        var partyStore = new RecordingPartyStore
+        {
+            ExistingParty = new PartySnapshot(
+                50,
+                1,
+                "S050",
+                PartyType.Supplier,
+                "Supplier",
+                "مورد",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                20,
+                false,
+                "Pending approval",
+                BitConverter.GetBytes(50L),
+                true)
+        };
+        var workflowStore = new SupplierPolicyWorkflowStore();
+        var service = Service(
+            partyStore,
+            new LookupAccountStore(),
+            workflowStore);
+
+        var result = await service.SubmitForApprovalAsync(
+            Actor(
+                PermissionKeys.PartiesCreate,
+                PermissionKeys.WorkflowSubmit),
+            50,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PartyOperationStatus.Success, result.Status);
+        Assert.NotNull(result.Value);
+        Assert.Equal(WorkflowState.Submitted, result.Value!.State);
+        Assert.Equal(PartyMasterService.SupplierCreationPolicyKey, result.Value.PolicyKey);
+        Assert.Equal(PartyMasterService.SupplierSubjectType, result.Value.SubjectType);
+        Assert.Equal(50, result.Value.SubjectId);
+        Assert.Equal(10, result.Value.MakerUserId);
+        Assert.Equal(1, workflowStore.SubmitCalls);
+        Assert.NotNull(workflowStore.LastSubmission);
+    }
+
+    [Fact]
     public async Task ApplicationBoundaryEnforcesPartyPermissions()
     {
         var partyStore = new RecordingPartyStore();
-        var service = new PartyMasterService(
+        var service = Service(
             partyStore,
             new LookupAccountStore());
 
@@ -123,7 +201,7 @@ public sealed class PartyMasterServiceTests
                 null,
                 BitConverter.GetBytes(50L))
         };
-        var service = new PartyMasterService(
+        var service = Service(
             partyStore,
             new LookupAccountStore());
 
@@ -135,6 +213,20 @@ public sealed class PartyMasterServiceTests
 
         Assert.Equal(PartyOperationStatus.ConcurrencyConflict, result.Status);
         Assert.Equal(0, partyStore.SetActiveCalls);
+    }
+
+    private static PartyMasterService Service(
+        RecordingPartyStore partyStore,
+        IAccountStore accountStore,
+        IWorkflowStore? workflowStore = null)
+    {
+        workflowStore ??= new NoWorkflowPolicyStore();
+        return new PartyMasterService(
+            partyStore,
+            accountStore,
+            partyStore,
+            new WorkflowService(workflowStore),
+            new WorkflowApprovalGate(workflowStore));
     }
 
     private static PartyActor Actor(params string[] permissions) =>
@@ -247,11 +339,92 @@ public sealed class PartyMasterServiceTests
             throw new NotSupportedException();
     }
 
-    private sealed class RecordingPartyStore : IPartyStore
+    private sealed class SupplierPolicyWorkflowStore : IWorkflowStore
+    {
+        public int SubmitCalls { get; private set; }
+        public WorkflowSubmissionMutation? LastSubmission { get; private set; }
+
+        private static readonly WorkflowPolicyDefinition Policy = new(
+            PartyMasterService.SupplierCreationPolicyKey,
+            PartyMasterService.SupplierSubjectType,
+            true,
+            [
+                new WorkflowThresholdRoute(
+                    0m,
+                    null,
+                    [new WorkflowApprovalStepDefinition(
+                        1,
+                        PermissionKeys.WorkflowApproveSupervisor)])
+            ]);
+
+        public Task<WorkflowPolicyDefinition?> GetEffectivePolicyAsync(
+            long companyId,
+            string policyKey,
+            DateTime occurredAtUtc,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowPolicyDefinition?>(
+                string.Equals(
+                    policyKey,
+                    PartyMasterService.SupplierCreationPolicyKey,
+                    StringComparison.Ordinal)
+                    ? Policy
+                    : null);
+
+        public Task<WorkflowSnapshot?> GetAsync(long companyId, long workflowId, CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowSnapshot?>(null);
+
+        public Task<WorkflowSnapshot?> FindLatestBySubjectAsync(long companyId, string policyKey, string subjectType, long subjectId, CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowSnapshot?>(null);
+
+        public Task<IReadOnlyList<WorkflowSnapshot>> ListSubmittedAsync(long companyId, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WorkflowSnapshot>>([]);
+
+        public Task<WorkflowDelegationSnapshot?> FindDelegationAsync(long companyId, long delegateUserId, string requiredPermission, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowDelegationSnapshot?>(null);
+
+        public Task<WorkflowStoreWriteResult> SubmitAsync(
+            long companyId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            WorkflowSubmissionMutation mutation,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            SubmitCalls++;
+            LastSubmission = mutation;
+            return Task.FromResult(new WorkflowStoreWriteResult(
+                WorkflowStoreWriteStatus.Success,
+                new WorkflowSnapshot(
+                    800,
+                    companyId,
+                    mutation.PolicyKey,
+                    mutation.SubjectType,
+                    mutation.SubjectId,
+                    WorkflowState.Submitted,
+                    mutation.Amount,
+                    mutation.MakerUserId,
+                    mutation.PayloadVersion,
+                    mutation.PayloadHash,
+                    mutation.Steps[0].Sequence,
+                    mutation.RequireMakerCheckerSeparation,
+                    mutation.Steps,
+                    BitConverter.GetBytes(800L))));
+        }
+
+        public Task<WorkflowStoreWriteResult> DecideAsync(long companyId, long workflowId, Guid correlationId, WorkflowDecisionMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<WorkflowStoreWriteResult> OverrideAsync(long companyId, long workflowId, Guid correlationId, WorkflowOverrideMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class RecordingPartyStore : IPartyStore, IPartyApprovalStore
     {
         public int CreateCalls { get; private set; }
 
         public int SetActiveCalls { get; private set; }
+
+        public PartyMutation? LastMutation { get; private set; }
 
         public PartySnapshot? ExistingParty { get; init; }
 
@@ -281,6 +454,7 @@ public sealed class PartyMasterServiceTests
             CancellationToken cancellationToken)
         {
             CreateCalls++;
+            LastMutation = mutation;
             var party = new PartySnapshot(
                 100,
                 companyId,
@@ -295,9 +469,10 @@ public sealed class PartyMasterServiceTests
                 mutation.Email,
                 mutation.DefaultReceivableAccountId,
                 mutation.DefaultPayableAccountId,
-                true,
+                mutation.IsActive,
                 mutation.Notes,
-                BitConverter.GetBytes(100L));
+                BitConverter.GetBytes(100L),
+                mutation.IsPendingApproval);
             return Task.FromResult(new PartyStoreWriteResult(
                 PartyStoreWriteStatus.Success,
                 party));
@@ -313,6 +488,19 @@ public sealed class PartyMasterServiceTests
             byte[] expectedRowVersion,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<PartyStoreWriteResult> ActivateApprovedAsync(
+            long companyId,
+            long partyId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken)
+        {
+            SetActiveCalls++;
+            throw new NotSupportedException();
+        }
 
         public Task<PartyStoreWriteResult> SetActiveAsync(
             long companyId,

@@ -13,6 +13,8 @@ public sealed class PersistenceFoundationTests
     private const string InitialMigrationId = "20261206102910_InitialLedgerSchema";
     private const string IntegrityMigrationId = "20261206110000_AddPersistenceIntegrityGuards";
     private const string DimensionMigrationId = "20261208133015_AddOrganizationalDimensions";
+    private const string WorkflowMigrationId = "20261208192309_AddWorkflowApprovalFoundation";
+    private const string PartyApprovalMigrationId = "20261208205848_AddPartyApprovalState";
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -30,7 +32,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 3);
+            VerifyMigrationHistory(connectionString, expectedCount: 5);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -74,7 +76,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 3);
+            VerifyMigrationHistory(connectionString, expectedCount: 5);
 
             using (var context = CreateContext(connectionString))
             {
@@ -92,7 +94,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 3);
+            VerifyMigrationHistory(connectionString, expectedCount: 5);
         }
         finally
         {
@@ -116,6 +118,12 @@ public sealed class PersistenceFoundationTests
 
         var expectedDimensionCount = expectedCount >= 3 ? 1 : 0;
         Assert.Equal(expectedDimensionCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{DimensionMigrationId}';"));
+
+        var expectedWorkflowCount = expectedCount >= 4 ? 1 : 0;
+        Assert.Equal(expectedWorkflowCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{WorkflowMigrationId}';"));
+
+        var expectedPartyApprovalCount = expectedCount >= 5 ? 1 : 0;
+        Assert.Equal(expectedPartyApprovalCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{PartyApprovalMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)
@@ -125,6 +133,10 @@ public sealed class PersistenceFoundationTests
             connectionString,
             "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name IN (N'core', N'acct', N'sec', N'audit');"));
         Assert.Equal(4, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name IN (N'core', N'acct', N'sec', N'audit');"));
+        Assert.Equal(6, ExecuteScalarInt(
+            connectionString,
+            "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name = N'wf';"));
+        Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name = N'wf';"));
         Assert.Equal(3, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.database_principals WHERE type = 'R' AND name IN (N'ledgerflow_app', N'ledgerflow_migration', N'ledgerflow_readonly');"));
         Assert.Equal(1, TriggerCount(connectionString));
         Assert.Equal(2, ExecuteScalarInt(

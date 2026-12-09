@@ -21,6 +21,10 @@ public interface IPartiesApiClient
         CreatePartyRequest request,
         CancellationToken cancellationToken);
 
+    Task<WorkflowResponse> SubmitForApprovalAsync(
+        long partyId,
+        CancellationToken cancellationToken);
+
     Task<PartyResponse> UpdateAsync(
         long partyId,
         UpdatePartyRequest request,
@@ -84,6 +88,17 @@ public sealed class PartiesApiClient(HttpClient httpClient) : IPartiesApiClient
             request,
             cancellationToken);
         return await ReadRequiredAsync<PartyResponse>(response, cancellationToken);
+    }
+
+    public async Task<WorkflowResponse> SubmitForApprovalAsync(
+        long partyId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsync(
+            $"/api/v1/parties/{partyId}/submit-approval",
+            null,
+            cancellationToken);
+        return await ReadRequiredAsync<WorkflowResponse>(response, cancellationToken);
     }
 
     public async Task<PartyResponse> UpdateAsync(

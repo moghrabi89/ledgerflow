@@ -14,6 +14,7 @@ Current output evidence:
 - [Company settings and system health validation](company-health-operations-validation.md)
 - [Administration and operations validation](administration-operations-validation.md)
 - [Recovery assurance validation](recovery-assurance-validation.md)
+- [Approval workflow validation](approval-workflow-validation.md)
 
 Release acceptance evidence:
 

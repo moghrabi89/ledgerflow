@@ -423,6 +423,11 @@ public sealed class PaymentWorkspaceViewModelTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<WorkflowResponse> SubmitForApprovalAsync(
+            long partyId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<PartyResponse> UpdateAsync(
             long partyId,
             UpdatePartyRequest request,

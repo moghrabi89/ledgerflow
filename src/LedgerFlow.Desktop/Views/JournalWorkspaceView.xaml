@@ -365,6 +365,11 @@
                             Content="Save Draft"
                             IsEnabled="{Binding CanSave}"
                             Click="Save_Click" />
+                    <Button Width="130"
+                            Margin="0,0,8,0"
+                            Content="Submit Approval"
+                            IsEnabled="{Binding CanPost}"
+                            Click="SubmitApproval_Click" />
                     <Button Width="100"
                             Content="Post"
                             IsDefault="False"

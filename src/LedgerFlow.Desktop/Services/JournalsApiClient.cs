@@ -29,6 +29,11 @@ public interface IJournalsApiClient
         JournalDraftDiscardRequest request,
         CancellationToken cancellationToken);
 
+    Task<WorkflowResponse> SubmitForApprovalAsync(
+        long journalId,
+        SubmitJournalApprovalRequest request,
+        CancellationToken cancellationToken);
+
     Task<JournalPostResponse> PostAsync(
         long journalId,
         PostJournalRequest request,
@@ -99,6 +104,20 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
         {
             throw await CreateExceptionAsync(response, cancellationToken);
         }
+    }
+
+    public async Task<WorkflowResponse> SubmitForApprovalAsync(
+        long journalId,
+        SubmitJournalApprovalRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var response = await httpClient.PostAsJsonAsync(
+            $"/api/v1/journals/{journalId}/submit-approval",
+            request,
+            cancellationToken);
+        return await ReadRequiredAsync<WorkflowResponse>(response, cancellationToken);
     }
 
     public async Task<JournalPostResponse> PostAsync(

@@ -13,6 +13,7 @@
     <sys:String x:Key="ShellNavAudit">التدقيق</sys:String>
     <sys:String x:Key="ShellNavCompanySettings">إعدادات الشركة</sys:String>
     <sys:String x:Key="ShellNavJournals">القيود اليومية</sys:String>
+    <sys:String x:Key="ShellNavApprovals">الموافقات</sys:String>
     <sys:String x:Key="ShellNavReceipts">سندات القبض</sys:String>
     <sys:String x:Key="ShellNavPayments">سندات الصرف</sys:String>
     <sys:String x:Key="ShellServerLabel">الخادم:</sys:String>

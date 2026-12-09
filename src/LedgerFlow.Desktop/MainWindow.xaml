@@ -65,6 +65,9 @@
             <TabItem Header="{DynamicResource ShellNavJournals}">
                 <ContentControl x:Name="JournalsHost" />
             </TabItem>
+            <TabItem Header="{DynamicResource ShellNavApprovals}">
+                <ContentControl x:Name="ApprovalsHost" />
+            </TabItem>
             <TabItem Header="{DynamicResource ShellNavReceipts}">
                 <ContentControl x:Name="ReceiptsHost" />
             </TabItem>

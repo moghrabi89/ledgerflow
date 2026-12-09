@@ -130,6 +130,7 @@ public sealed class Party
     public long? DefaultReceivableAccountId { get; set; }
     public long? DefaultPayableAccountId { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool IsPendingApproval { get; set; }
     public string? Notes { get; set; }
     public long CreatedByUserId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -439,3 +440,91 @@ public sealed class AuditEvent
     public string? AfterJson { get; set; }
     public byte[]? PayloadHash { get; set; }
 }
+
+public sealed class WorkflowPolicy
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string PolicyKey { get; set; } = string.Empty;
+    public string SubjectType { get; set; } = string.Empty;
+    public bool RequireMakerCheckerSeparation { get; set; }
+    public DateTime EffectiveFromUtc { get; set; }
+    public DateTime? EffectiveToUtc { get; set; }
+    public bool IsActive { get; set; } = true;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class WorkflowApprovalRoute
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long WorkflowPolicyId { get; set; }
+    public decimal MinimumAmountInclusive { get; set; }
+    public decimal? MaximumAmountExclusive { get; set; }
+}
+
+public sealed class WorkflowApprovalRouteStep
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long WorkflowApprovalRouteId { get; set; }
+    public int Sequence { get; set; }
+    public string RequiredPermission { get; set; } = string.Empty;
+}
+
+public sealed class WorkflowInstance
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long WorkflowPolicyId { get; set; }
+    public string PolicyKey { get; set; } = string.Empty;
+    public string SubjectType { get; set; } = string.Empty;
+    public long SubjectId { get; set; }
+    public byte State { get; set; }
+    public decimal Amount { get; set; }
+    public long MakerUserId { get; set; }
+    public long PayloadVersion { get; set; }
+    public byte[] PayloadHash { get; set; } = [];
+    public int CurrentStepSequence { get; set; }
+    public bool RequireMakerCheckerSeparation { get; set; }
+    public DateTime SubmittedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class WorkflowInstanceStep
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long WorkflowInstanceId { get; set; }
+    public int Sequence { get; set; }
+    public string RequiredPermission { get; set; } = string.Empty;
+    public byte? Decision { get; set; }
+    public long? DecidedByUserId { get; set; }
+    public long? DelegatedFromUserId { get; set; }
+    public DateTime? DecidedAtUtc { get; set; }
+    public string? Reason { get; set; }
+}
+
+public sealed class WorkflowDelegation
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long DelegatorUserId { get; set; }
+    public long DelegateUserId { get; set; }
+    public string RequiredPermission { get; set; } = string.Empty;
+    public DateTime ValidFromUtc { get; set; }
+    public DateTime ValidToUtc { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string Reason { get; set; } = string.Empty;
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? DeactivatedByUserId { get; set; }
+    public DateTime? DeactivatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+

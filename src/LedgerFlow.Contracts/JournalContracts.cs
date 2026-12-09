@@ -30,6 +30,9 @@ public sealed record ReplaceJournalDraftRequest(
 public sealed record JournalDraftDiscardRequest(
     string RowVersion);
 
+public sealed record SubmitJournalApprovalRequest(
+    string RowVersion);
+
 public sealed record PostJournalRequest(
     Guid CommandId,
     string RowVersion);

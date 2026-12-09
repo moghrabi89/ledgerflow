@@ -30,6 +30,14 @@ public static class PermissionKeys
     public const string PaymentCreate = "Payment.Create";
     public const string PaymentPost = "Payment.Post";
     public const string PaymentPrint = "Payment.Print";
+    public const string WorkflowView = "Workflow.View";
+    public const string WorkflowSubmit = "Workflow.Submit";
+    public const string WorkflowDecide = "Workflow.Decide";
+    public const string WorkflowOverride = "Workflow.Override";
+    public const string WorkflowDelegate = "Workflow.Delegate";
+    public const string WorkflowManagePolicies = "Workflow.ManagePolicies";
+    public const string WorkflowApproveSupervisor = "Workflow.Approve.Supervisor";
+    public const string WorkflowApproveManager = "Workflow.Approve.Manager";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -60,7 +68,15 @@ public static class PermissionKeys
         ReceiptPrint,
         PaymentCreate,
         PaymentPost,
-        PaymentPrint
+        PaymentPrint,
+        WorkflowView,
+        WorkflowSubmit,
+        WorkflowDecide,
+        WorkflowOverride,
+        WorkflowDelegate,
+        WorkflowManagePolicies,
+        WorkflowApproveSupervisor,
+        WorkflowApproveManager
     ];
 }
 

@@ -1,0 +1,88 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.WorkflowInboxView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="WorkflowInboxView_Loaded">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock FontSize="24"
+                           FontWeight="SemiBold"
+                           Text="Approval Inbox" />
+                <TextBlock Margin="0,4,0,0"
+                           Foreground="#FF475467"
+                           Text="Only workflows matching your current approval permission or active delegation are shown." />
+            </StackPanel>
+            <Button DockPanel.Dock="Right"
+                    Width="100"
+                    Content="Refresh"
+                    Click="Refresh_Click" />
+        </DockPanel>
+
+        <DataGrid Grid.Row="2"
+                  ItemsSource="{Binding Items}"
+                  SelectedItem="{Binding SelectedWorkflow, Mode=TwoWay}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Workflow" Binding="{Binding Id}" Width="90" />
+                <DataGridTextColumn Header="Subject" Binding="{Binding SubjectType}" Width="150" />
+                <DataGridTextColumn Header="Subject ID" Binding="{Binding SubjectId}" Width="100" />
+                <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=N3}" Width="110" />
+                <DataGridTextColumn Header="Maker" Binding="{Binding MakerUserId}" Width="90" />
+                <DataGridTextColumn Header="Step" Binding="{Binding CurrentStepSequence}" Width="70" />
+                <DataGridTextColumn Header="State" Binding="{Binding State}" Width="100" />
+                <DataGridTextColumn Header="Policy" Binding="{Binding PolicyKey}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       Text="Reason" />
+            <TextBox Grid.Column="1"
+                     Margin="10,0,18,0"
+                     Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Required for Return and Reject" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Width="90"
+                        Margin="0,0,8,0"
+                        Content="Approve"
+                        IsEnabled="{Binding CanDecide}"
+                        Click="Approve_Click" />
+                <Button Width="90"
+                        Margin="0,0,8,0"
+                        Content="Return"
+                        IsEnabled="{Binding CanDecide}"
+                        Click="Return_Click" />
+                <Button Width="90"
+                        Content="Reject"
+                        IsEnabled="{Binding CanDecide}"
+                        Click="Reject_Click" />
+            </StackPanel>
+        </Grid>
+
+        <DockPanel Grid.Row="6">
+            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock Margin="8,0,0,0"
+                       Text="{Binding StatusMessage}"
+                       TextWrapping="Wrap" />
+        </DockPanel>
+    </Grid>
+</UserControl>

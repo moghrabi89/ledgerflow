@@ -85,6 +85,28 @@ public sealed class PartiesViewModel : ObservableObject
         });
     }
 
+    public async Task SubmitSelectedForApprovalAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var selected = SelectedParty
+            ?? throw new InvalidOperationException("Select a Party before submitting approval.");
+
+        if (!selected.IsPendingApproval)
+        {
+            StatusMessage = "The selected Party is not pending creation approval.";
+            return;
+        }
+
+        await ExecuteAsync(async () =>
+        {
+            var workflow = await _client.SubmitForApprovalAsync(
+                selected.Id,
+                cancellationToken);
+            StatusMessage =
+                $"Submitted Party {selected.PartyCode} as Workflow #{workflow.Id} ({workflow.State}).";
+        });
+    }
+
     public async Task UpdateSelectedAsync(
         UpdatePartyRequest request,
         CancellationToken cancellationToken = default)
