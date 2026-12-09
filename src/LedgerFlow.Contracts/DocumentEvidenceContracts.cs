@@ -23,6 +23,12 @@ public sealed record DocumentEvidenceResponse(
     DocumentEvidenceVersionResponse LatestVersion,
     string RowVersion);
 
+public sealed record DocumentEvidencePolicyResponse(
+    string RecordType,
+    long RecordId,
+    byte Classification,
+    DateOnly RetentionUntil);
+
 
 public sealed record DeleteDocumentEvidenceRequest(
     string Reason,

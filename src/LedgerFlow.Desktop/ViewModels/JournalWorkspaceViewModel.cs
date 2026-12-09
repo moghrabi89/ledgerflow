@@ -43,12 +43,14 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         IJournalsApiClient journalsApiClient,
         IAccountsApiClient accountsApiClient,
         IPartiesApiClient partiesApiClient,
-        IOrganizationalDimensionsApiClient? dimensionsApiClient = null)
+        IOrganizationalDimensionsApiClient? dimensionsApiClient = null,
+        IDocumentEvidenceApiClient? documentEvidenceApiClient = null)
     {
         _journalsApiClient = journalsApiClient;
         _accountsApiClient = accountsApiClient;
         _partiesApiClient = partiesApiClient;
         _dimensionsApiClient = dimensionsApiClient;
+        Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient);
         ResetLocalDraft();
     }
 
@@ -64,6 +66,8 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
     public ObservableCollection<DimensionLookupItem> ProfitCenters { get; } = [];
 
     public ObservableCollection<JournalLineEditorViewModel> Lines { get; } = [];
+
+    public DocumentEvidencePanelViewModel Evidence { get; }
 
     public JournalLineEditorViewModel? SelectedLine
     {
@@ -325,6 +329,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             {
                 var journal = await _journalsApiClient.GetAsync(journalId, cancellationToken);
                 ApplyJournal(journal);
+                await Evidence.RefreshAsync(cancellationToken);
                 StatusMessage = IsPosted
                     ? $"Loaded Posted Journal {OfficialNumberDisplay} in read-only mode."
                     : $"Loaded {JournalIdentityDisplay}.";
@@ -383,6 +388,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                 }
 
                 ApplyJournal(saved);
+                await Evidence.RefreshAsync(cancellationToken);
                 StatusMessage = $"Saved {JournalIdentityDisplay}.";
             });
     }
@@ -499,6 +505,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                 JournalId.Value,
                 cancellationToken);
             ApplyJournal(posted);
+            await Evidence.RefreshAsync(cancellationToken);
             PendingCommandId = null;
             StatusMessage = $"Posted {OfficialNumberDisplay}. The financial payload is read-only.";
         }
@@ -852,6 +859,10 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             Status = journal.Status;
             _rowVersion = journal.RowVersion;
             PostedAtUtc = journal.PostedAtUtc;
+            Evidence.BindRecord(
+                "JournalEntry",
+                journal.Id,
+                $"Journal {JournalIdentityDisplay}");
 
             Lines.Clear();
             foreach (var line in journal.Lines.OrderBy(line => line.LineNo))
@@ -904,6 +915,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             Status = "Draft";
             _rowVersion = null;
             PostedAtUtc = null;
+            Evidence.BindRecord("JournalEntry", null, "Journal");
             Lines.Clear();
             Lines.Add(NewLine(1));
             Lines.Add(NewLine(2));

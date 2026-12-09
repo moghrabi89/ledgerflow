@@ -25,6 +25,10 @@ public static class DocumentEvidenceEndpoints
             .RequireAuthorization(PermissionKeys.DocumentsView)
             .WithName("ListDocumentEvidence");
 
+        group.MapGet("/policy", GetPolicyAsync)
+            .RequireAuthorization(PermissionKeys.DocumentsView)
+            .WithName("GetDocumentEvidencePolicy");
+
         group.MapGet("/{id:long}", GetAsync)
             .RequireAuthorization(PermissionKeys.DocumentsView)
             .WithName("GetDocumentEvidence");
@@ -52,6 +56,49 @@ public static class DocumentEvidenceEndpoints
         group.MapDelete("/{id:long}", DeleteAsync)
             .RequireAuthorization(PermissionKeys.DocumentsDelete)
             .WithName("DeleteDocumentEvidence");
+    }
+
+    private static async Task<IResult> GetPolicyAsync(
+        string recordType,
+        long recordId,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        DocumentEvidenceService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, context, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await service.GetPolicyAsync(
+            actor,
+            recordType,
+            recordId,
+            cancellationToken);
+
+        if (result.Status == DocumentEvidenceOperationStatus.Success &&
+            result.Value is { } value)
+        {
+            return Results.Ok(new DocumentEvidencePolicyResponse(
+                value.RecordType,
+                value.RecordId,
+                (byte)value.Classification,
+                value.RetentionUntil));
+        }
+
+        if (result.Status == DocumentEvidenceOperationStatus.NotFound)
+        {
+            return Problem(
+                context,
+                404,
+                "Document evidence policy not found",
+                "DOCUMENT_POLICY_NOT_FOUND",
+                result.Errors);
+        }
+
+        return MapFailure(context, result.Status, result.Errors);
     }
 
     private static async Task<IResult> ListAsync(

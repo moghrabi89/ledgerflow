@@ -26,6 +26,12 @@ public sealed record LinkedRecordEvidencePolicy(
     DateOnly RetentionUntil,
     byte[] RecordRowVersion);
 
+public sealed record DocumentEvidenceRecordPolicySnapshot(
+    string RecordType,
+    long RecordId,
+    DataClassification Classification,
+    DateOnly RetentionUntil);
+
 public sealed record DocumentEvidenceVersionSnapshot(
     long Id,
     int VersionNumber,
@@ -248,6 +254,48 @@ public sealed class DocumentEvidenceService(
     DocumentStorageOptions storageOptions)
 {
     private static readonly string PlaceholderHash = new('0', 64);
+
+    public async Task<DocumentEvidenceResult<DocumentEvidenceRecordPolicySnapshot>> GetPolicyAsync(
+        DocumentEvidenceActor actor,
+        string recordType,
+        long recordId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        if (!Has(actor, PermissionKeys.DocumentsView))
+        {
+            return Forbidden<DocumentEvidenceRecordPolicySnapshot>();
+        }
+
+        var validation = DocumentEvidenceRules.ValidateLinkedRecord(recordType, recordId);
+        if (validation.Count > 0)
+        {
+            return Invalid<DocumentEvidenceRecordPolicySnapshot>(validation);
+        }
+
+        var linked = await store.ResolveLinkedRecordPolicyAsync(
+            actor.CompanyId,
+            recordType.Trim(),
+            recordId,
+            cancellationToken);
+        if (linked is null)
+        {
+            return NotFound<DocumentEvidenceRecordPolicySnapshot>(
+                "The linked business record is not registered in privacy governance.");
+        }
+
+        if (IsRestricted(linked.Classification) &&
+            !Has(actor, PermissionKeys.DocumentsRestricted))
+        {
+            return Forbidden<DocumentEvidenceRecordPolicySnapshot>();
+        }
+
+        return Success(new DocumentEvidenceRecordPolicySnapshot(
+            linked.RecordType,
+            linked.RecordId,
+            linked.Classification,
+            linked.RetentionUntil));
+    }
 
     public async Task<DocumentEvidenceResult<IReadOnlyList<DocumentEvidenceSnapshot>>> ListAsync(
         DocumentEvidenceActor actor,

@@ -228,16 +228,37 @@ public sealed class ReceiptWorkspaceViewModelTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task SavedReceiptBindsSupportingEvidenceToExactVoucherIdentity()
+    {
+        var evidence = new DocumentEvidencePanelViewModelTests.RecordingDocumentEvidenceApiClient();
+        var viewModel = CreateViewModel(out _, out _, out _, evidence);
+        await viewModel.InitializeAsync(TestContext.Current.CancellationToken);
+        PrepareValidDraft(viewModel);
+
+        await viewModel.SaveAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Voucher", viewModel.Evidence.RecordType);
+        Assert.Equal(901, viewModel.Evidence.RecordId);
+        Assert.Equal(("Voucher", 901L), evidence.LastPolicyIdentity);
+        Assert.Equal(("Voucher", 901L), evidence.LastListIdentity);
+    }
+
     private static ReceiptWorkspaceViewModel CreateViewModel(
         out RecordingAccountsApiClient accounts,
         out RecordingPartiesApiClient parties,
-        out RecordingReceiptsApiClient receipts)
+        out RecordingReceiptsApiClient receipts,
+        IDocumentEvidenceApiClient? evidenceApiClient = null)
     {
         accounts = new RecordingAccountsApiClient();
         parties = new RecordingPartiesApiClient();
         receipts = new RecordingReceiptsApiClient();
 
-        return new ReceiptWorkspaceViewModel(receipts, accounts, parties);
+        return new ReceiptWorkspaceViewModel(
+            receipts,
+            accounts,
+            parties,
+            evidenceApiClient);
     }
 
     private static void PrepareValidDraft(ReceiptWorkspaceViewModel viewModel)

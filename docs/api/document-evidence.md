@@ -98,3 +98,46 @@ Managed evidence operations use the existing append-only `audit.AuditEvent` boun
 - `DOCUMENT_EVIDENCE_DELETED`
 
 These events are attributable through company, user, occurrence time and correlation ID.
+
+
+## Linked business-record policy discovery
+
+`GET /api/v1/documents/policy?recordType={type}&recordId={id}` requires `Documents.View` and exposes the effective evidence-governance envelope for the linked business record:
+
+- canonical record type and id;
+- inherited classification;
+- effective retention-until date.
+
+The endpoint is intentionally read-only. If the source business record has not been registered in P21 privacy governance, it returns `DOCUMENT_POLICY_NOT_FOUND`. Document Management does not create or guess a retention policy, classification, legal basis or governed-record registration.
+
+Desktop attachment requests send the weakest valid requested strengthening (`Public`, one day). This is not the effective policy. The server always inherits the linked P21 record's classification and retention and rejects attempts to weaken them. The minimal request prevents the Desktop client from making legal/privacy-policy decisions.
+
+## Desktop transaction-to-evidence navigation
+
+The WPF client exposes the same reusable Supporting Evidence panel inside the current Manual Journal, Receipt and Payment workspaces.
+
+Canonical linkage is:
+
+- Manual Journal → `JournalEntry:{JournalId}`;
+- Receipt → `Voucher:{VoucherId}`;
+- Payment → `Voucher:{VoucherId}`.
+
+The existing `acct.SourceDocumentReference` remains a separate external-reference concept and is not treated as a P20 binary attachment.
+
+The panel:
+
+- discovers the linked P21 evidence policy before enabling attachment;
+- lists evidence attached to the exact business-record identity;
+- displays immutable version lineage and persisted SHA-256;
+- supports new evidence and immutable version upload;
+- verifies downloaded bytes against the persisted SHA-256 before accepting them;
+- provides in-memory preview for verified image/text content;
+- requires an explicit user-selected path for verified copies;
+- does not create unmanaged temporary copies for preview;
+- clears stale evidence immediately when the parent workspace changes record identity.
+
+Evidence refresh failures are isolated from accounting commands. A saved/posted/reversed financial transaction is never reported as failed merely because the evidence service cannot refresh afterward.
+
+### Governance prerequisite
+
+Current P21 persistence does not automatically register every Journal/Voucher as a `privacy.GovernedRecord`. Therefore attachment remains fail-closed until an authorized P21 process has linked the source record to a real classification/retention policy. The Desktop surfaces that state instead of inventing a policy. Final P20 release readiness must reconcile this provisioning boundary before ERP-014 can be marked implemented.

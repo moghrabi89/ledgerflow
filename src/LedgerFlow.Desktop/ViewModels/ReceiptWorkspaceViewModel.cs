@@ -52,11 +52,13 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
     public ReceiptWorkspaceViewModel(
         IReceiptsApiClient receiptsApiClient,
         IAccountsApiClient accountsApiClient,
-        IPartiesApiClient partiesApiClient)
+        IPartiesApiClient partiesApiClient,
+        IDocumentEvidenceApiClient? documentEvidenceApiClient = null)
     {
         _receiptsApiClient = receiptsApiClient;
         _accountsApiClient = accountsApiClient;
         _partiesApiClient = partiesApiClient;
+        Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient);
         ResetLocalDraft();
     }
 
@@ -72,6 +74,8 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
     public ObservableCollection<ReceiptPartyLookupItem> ActiveParties { get; } = [];
 
     public ObservableCollection<ReceiptAllocationLineViewModel> Lines { get; } = [];
+
+    public DocumentEvidencePanelViewModel Evidence { get; }
 
     public ReceiptAllocationLineViewModel? SelectedLine
     {
@@ -494,6 +498,7 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
                 }
 
                 ApplyVoucher(saved);
+                await Evidence.RefreshAsync(cancellationToken);
                 StatusMessage = $"Saved {VoucherIdentityDisplay}.";
             });
     }
@@ -568,6 +573,7 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
                 new PostVoucherRequest(commandId, _rowVersion),
                 cancellationToken);
             ApplyPostOutcome(posted);
+            await Evidence.RefreshAsync(cancellationToken);
             PendingCommandId = null;
             StatusMessage =
                 $"Posted {OfficialNumberDisplay}. Journal {JournalDisplay} is the canonical accounting entry.";
@@ -644,6 +650,7 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
                     _rowVersion),
                 cancellationToken);
             ApplyReversalOutcome(reversed);
+            await Evidence.RefreshAsync(cancellationToken);
             PendingCommandId = null;
             StatusMessage =
                 $"Reversed {OfficialNumberDisplay} with {ReversalJournalDisplay}. The original Receipt and Journal remain immutable.";
@@ -1038,6 +1045,10 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
             JournalNo = voucher.VoucherNo;
             PostedAtUtc = voucher.PostedAtUtc;
             _rowVersion = voucher.RowVersion;
+            Evidence.BindRecord(
+                "Voucher",
+                voucher.Id,
+                $"Receipt {VoucherIdentityDisplay}");
 
             Lines.Clear();
             foreach (var line in voucher.Lines.OrderBy(line => line.LineNo))
@@ -1090,6 +1101,10 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
             ReversalJournalNo = null;
             ReversedAtUtc = null;
             _rowVersion = posted.RowVersion;
+            Evidence.BindRecord(
+                "Voucher",
+                posted.VoucherId,
+                $"Receipt {VoucherIdentityDisplay}");
             IsDirty = false;
             HasConcurrencyConflict = false;
             NotifyAllocationTotals();
@@ -1117,6 +1132,10 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
             ReversalJournalNo = reversed.ReversalJournalNo;
             ReversedAtUtc = reversed.ReversedAtUtc;
             _rowVersion = reversed.RowVersion;
+            Evidence.BindRecord(
+                "Voucher",
+                reversed.VoucherId,
+                $"Receipt {VoucherIdentityDisplay}");
             IsDirty = false;
             HasConcurrencyConflict = false;
             NotifyAllocationTotals();
@@ -1153,6 +1172,7 @@ public sealed class ReceiptWorkspaceViewModel : ObservableObject
             ReversalJournalNo = null;
             ReversedAtUtc = null;
             _rowVersion = null;
+            Evidence.BindRecord("Voucher", null, "Receipt");
             Lines.Clear();
             Lines.Add(NewLine(1));
             SelectedLine = Lines[0];

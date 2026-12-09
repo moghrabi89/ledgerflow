@@ -128,6 +128,34 @@ public sealed class DocumentEvidenceServiceTests
     }
 
     [Fact]
+    public async Task RestrictedPolicyDiscoveryRequiresRestrictedPermission()
+    {
+        var store = new RecordingStore();
+        var binary = new RecordingBinaryStore();
+        var service = Service(store, binary, CleanScanner());
+
+        var denied = await service.GetPolicyAsync(
+            Actor(PermissionKeys.DocumentsView),
+            "JournalEntry",
+            42,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(DocumentEvidenceOperationStatus.Forbidden, denied.Status);
+
+        var allowed = await service.GetPolicyAsync(
+            Actor(
+                PermissionKeys.DocumentsView,
+                PermissionKeys.DocumentsRestricted),
+            "JournalEntry",
+            42,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(DocumentEvidenceOperationStatus.Success, allowed.Status);
+        Assert.NotNull(allowed.Value);
+        Assert.Equal(DataClassification.SensitivePersonal, allowed.Value.Classification);
+    }
+
+    [Fact]
     public async Task RestrictedEvidenceRequiresRestrictedPermissionAndAuditsAuthorizedView()
     {
         var store = new RecordingStore();

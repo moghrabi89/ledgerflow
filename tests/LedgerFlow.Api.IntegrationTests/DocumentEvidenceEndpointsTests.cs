@@ -45,6 +45,35 @@ public sealed class DocumentEvidenceEndpointsTests
     }
 
     [Fact]
+    public async Task PolicyEndpointExposesInheritedGovernanceAndFailsClosedWhenMissing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "privacy-admin",
+            "Privacy-Admin-2026!",
+            cancellationToken);
+
+        var policy = await client.GetFromJsonAsync<DocumentEvidencePolicyResponse>(
+            "/api/v1/documents/policy?recordType=JournalEntry&recordId=42",
+            cancellationToken);
+        Assert.NotNull(policy);
+        Assert.Equal("JournalEntry", policy.RecordType);
+        Assert.Equal(42, policy.RecordId);
+        Assert.Equal((byte)DataClassification.SensitivePersonal, policy.Classification);
+        Assert.Equal(new DateOnly(2033, 12, 8), policy.RetentionUntil);
+
+        using var missing = await client.GetAsync(
+            "/api/v1/documents/policy?recordType=Voucher&recordId=777",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        var problem = await missing.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains(
+            "DOCUMENT_POLICY_NOT_FOUND",
+            problem,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AuthorizedUploadIsScannedAuditedAndDownloadable()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
