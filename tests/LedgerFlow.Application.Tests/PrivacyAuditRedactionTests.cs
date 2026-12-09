@@ -29,6 +29,34 @@ public sealed class PrivacyAuditRedactionTests
         Assert.Equal("[REDACTED_UNPARSEABLE_PAYLOAD]", redacted);
     }
 
+
+    [Fact]
+    public void PageRedactionPreservesNonPrivacyReasonAndRedactsSensitiveArrays()
+    {
+        IReadOnlyList<AuditEventSnapshot> entries =
+        [
+            Event(
+                "USER_UPDATED",
+                "Administrative update",
+                """{"Items":[{"Phone":"+962700000000"},{"Safe":"ok"}]}""")
+        ];
+        var page = new AuditQueryPage(entries, null);
+
+        var redacted = PrivacyAuditRedaction.Redact(page);
+        var item = Assert.Single(redacted.Items);
+
+        Assert.Equal("Administrative update", item.Reason);
+        Assert.DoesNotContain("+962700000000", item.AfterJson, StringComparison.Ordinal);
+        Assert.Contains("ok", item.AfterJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EmptyAuditJsonIsPreservedWithoutFabricatingPayload()
+    {
+        Assert.Null(PrivacyAuditRedaction.RedactJson(null));
+        Assert.Equal("", PrivacyAuditRedaction.RedactJson(""));
+    }
+
     private static AuditEventSnapshot Event(
         string eventType,
         string reason,

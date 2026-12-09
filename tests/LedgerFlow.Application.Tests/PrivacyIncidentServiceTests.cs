@@ -72,6 +72,161 @@ public sealed class PrivacyIncidentServiceTests
         Assert.Equal(0, store.NotificationCalls);
     }
 
+
+    [Fact]
+    public async Task SearchAndGetCoverAuthorizedReadPaths()
+    {
+        var current = Snapshot(
+            PrivacyIncidentStatus.Assessed,
+            false,
+            null,
+            null);
+        var store = new RecordingIncidentStore { Current = current };
+        var service = new PrivacyIncidentService(store);
+        var actor = Actor(PermissionKeys.PrivacyGovernanceView);
+
+        var search = await service.SearchAsync(
+            actor,
+            PrivacyIncidentStatus.Assessed,
+            1,
+            25,
+            TestContext.Current.CancellationToken);
+        var get = await service.GetAsync(
+            actor,
+            current.Id,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.Success, search.Status);
+        Assert.Equal(PrivacyGovernanceOperationStatus.Success, get.Status);
+        Assert.NotNull(get.Value);
+    }
+
+    [Fact]
+    public async Task SearchRejectsInvalidPagingBeforeStoreAccess()
+    {
+        var store = new RecordingIncidentStore();
+        var service = new PrivacyIncidentService(store);
+
+        var result = await service.SearchAsync(
+            Actor(PermissionKeys.PrivacyGovernanceView),
+            null,
+            0,
+            201,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.ValidationFailed, result.Status);
+        Assert.Contains(result.Errors, error => error.Contains("Page", StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.Contains("PageSize", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CreateValidIncidentReachesStore()
+    {
+        var current = Snapshot(
+            PrivacyIncidentStatus.Open,
+            false,
+            null,
+            null);
+        var store = new RecordingIncidentStore { Current = current };
+        var service = new PrivacyIncidentService(store);
+
+        var result = await service.CreateAsync(
+            Actor(PermissionKeys.PrivacyGovernanceManage),
+            new("INC-VALID", "Operational privacy incident.", Utc(17)),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.Success, result.Status);
+        Assert.Equal(1, store.CreateCalls);
+    }
+
+    [Fact]
+    public async Task AssessmentValidIncidentReachesStore()
+    {
+        var current = Snapshot(
+            PrivacyIncidentStatus.Open,
+            false,
+            null,
+            null);
+        var store = new RecordingIncidentStore { Current = current };
+        var service = new PrivacyIncidentService(store);
+
+        var result = await service.AssessAsync(
+            Actor(PermissionKeys.PrivacyGovernanceManage),
+            current.Id,
+            new(
+                PrivacyIncidentSeverity.High,
+                true,
+                3,
+                "Sensitive financial records.",
+                "Contained and access revoked."),
+            current.RowVersion,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.Success, result.Status);
+        Assert.Equal(1, store.AssessCalls);
+    }
+
+    [Fact]
+    public async Task ValidNotificationEvidenceReachesStore()
+    {
+        var current = Snapshot(
+            PrivacyIncidentStatus.Assessed,
+            true,
+            null,
+            null);
+        var store = new RecordingIncidentStore { Current = current };
+        var service = new PrivacyIncidentService(store);
+
+        var result = await service.RecordNotificationsAsync(
+            Actor(PermissionKeys.PrivacyGovernanceManage),
+            current.Id,
+            new(
+                Utc(18),
+                "SUBJECT-NOTICE",
+                Utc(19),
+                "AUTHORITY-NOTICE"),
+            current.RowVersion,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.Success, result.Status);
+        Assert.Equal(1, store.NotificationCalls);
+    }
+
+    [Fact]
+    public async Task FullyNotifiedSeriousIncidentCanClose()
+    {
+        var current = Snapshot(
+            PrivacyIncidentStatus.NotificationsRecorded,
+            true,
+            Utc(18),
+            Utc(19));
+        var store = new RecordingIncidentStore { Current = current };
+        var service = new PrivacyIncidentService(store);
+
+        var result = await service.CloseAsync(
+            Actor(PermissionKeys.PrivacyGovernanceManage),
+            current.Id,
+            "CLOSE-EVIDENCE",
+            current.RowVersion,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.Success, result.Status);
+        Assert.Equal(1, store.CloseCalls);
+    }
+
+    [Fact]
+    public async Task MissingIncidentMapsToNotFound()
+    {
+        var service = new PrivacyIncidentService(new RecordingIncidentStore());
+
+        var result = await service.GetAsync(
+            Actor(PermissionKeys.PrivacyGovernanceView),
+            999,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PrivacyGovernanceOperationStatus.NotFound, result.Status);
+    }
+
     private static PrivacyGovernanceActor Actor(params string[] permissions) =>
         new(
             1,
@@ -113,6 +268,7 @@ public sealed class PrivacyIncidentServiceTests
     private sealed class RecordingIncidentStore : IPrivacyIncidentStore
     {
         public int CreateCalls { get; private set; }
+        public int AssessCalls { get; private set; }
         public int NotificationCalls { get; private set; }
         public int CloseCalls { get; private set; }
         public PrivacyIncidentSnapshot? Current { get; init; }
@@ -123,7 +279,11 @@ public sealed class PrivacyIncidentServiceTests
             int page,
             int pageSize,
             CancellationToken cancellationToken) =>
-            Task.FromResult(new PrivacyIncidentPage([], page, pageSize, 0));
+            Task.FromResult(new PrivacyIncidentPage(
+                Current is null ? [] : [Current],
+                page,
+                pageSize,
+                Current is null ? 0 : 1));
 
         public Task<PrivacyIncidentSnapshot?> GetAsync(
             long companyId,
@@ -147,10 +307,13 @@ public sealed class PrivacyIncidentServiceTests
             long incidentId,
             PrivacyIncidentAssessmentDefinition definition,
             byte[] expectedRowVersion,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new PrivacyGovernanceStoreResult<PrivacyIncidentSnapshot>(
+            CancellationToken cancellationToken)
+        {
+            AssessCalls++;
+            return Task.FromResult(new PrivacyGovernanceStoreResult<PrivacyIncidentSnapshot>(
                 PrivacyGovernanceStoreStatus.Success,
                 Current));
+        }
 
         public Task<PrivacyGovernanceStoreResult<PrivacyIncidentSnapshot>> RecordNotificationsAsync(
             PrivacyGovernanceActor actor,
