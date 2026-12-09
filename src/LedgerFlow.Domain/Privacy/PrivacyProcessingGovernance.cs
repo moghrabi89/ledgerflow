@@ -162,7 +162,9 @@ public static class PrivacyProcessingGovernanceRules
             definition.DpiaStatus == PrivacyDpiaStatus.NotRequired)
         {
             errors.Add(
-                "High-risk, sensitive-personal, restricted, or cross-border processing must trigger DPIA governance.");
+                definition.RiskLevel == PrivacyProcessingRiskLevel.High
+                    ? "High-risk processing must trigger DPIA governance."
+                    : "Sensitive-personal, restricted, or cross-border processing must trigger DPIA governance.");
         }
 
         if (definition.DpiaStatus == PrivacyDpiaStatus.Completed &&
