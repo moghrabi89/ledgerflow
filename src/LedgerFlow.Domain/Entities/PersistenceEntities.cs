@@ -527,4 +527,3 @@ public sealed class WorkflowDelegation
     public DateTime? DeactivatedAtUtc { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
-
