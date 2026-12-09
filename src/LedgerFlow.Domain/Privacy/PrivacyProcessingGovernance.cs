@@ -237,7 +237,7 @@ public static class PrivacyProcessingGovernanceRules
     private static void ValidateEffectiveDates(
         DateOnly effectiveFrom,
         DateOnly? effectiveTo,
-        ICollection<string> errors)
+        List<string> errors)
     {
         if (effectiveFrom == default)
         {
@@ -282,7 +282,7 @@ public static class PrivacyProcessingGovernanceRules
         string? value,
         string field,
         int maxLength,
-        ICollection<string> errors)
+        List<string> errors)
     {
         if (value?.Trim() is { Length: > 0 } normalized &&
             normalized.Length > maxLength)
@@ -300,7 +300,7 @@ public static class PrivacyProcessingGovernanceRules
         string contactField,
         int nameMax,
         int contactMax,
-        ICollection<string> errors)
+        List<string> errors)
     {
         var hasName = !string.IsNullOrWhiteSpace(name);
         var hasContact = !string.IsNullOrWhiteSpace(contact);
