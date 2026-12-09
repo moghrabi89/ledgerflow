@@ -5,6 +5,7 @@ using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts.Documents;
 using LedgerFlow.Domain.Privacy;
+using Microsoft.AspNetCore.Mvc;
 
 namespace LedgerFlow.Api.Documents;
 
@@ -279,7 +280,7 @@ public static class DocumentEvidenceEndpoints
 
     private static async Task<IResult> DeleteAsync(
         long id,
-        DeleteDocumentEvidenceRequest request,
+        [FromBody] DeleteDocumentEvidenceRequest request,
         ClaimsPrincipal principal,
         HttpContext context,
         DocumentEvidenceService service,
