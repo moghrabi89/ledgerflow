@@ -9,3 +9,4 @@ Implemented cross-module architecture:
 
 - [Organizational dimensions](organizational-dimensions.md)
 - [Approval workflow engine](approval-workflow-engine.md)
+- [Privacy and data governance runtime](privacy-data-governance-runtime.md)

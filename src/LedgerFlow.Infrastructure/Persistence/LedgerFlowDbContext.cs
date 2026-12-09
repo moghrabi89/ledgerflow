@@ -1,4 +1,5 @@
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.Privacy;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Infrastructure.Persistence;
@@ -37,6 +38,15 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
     public DbSet<WorkflowInstanceStep> WorkflowInstanceSteps => Set<WorkflowInstanceStep>();
     public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
+    public DbSet<PrivacyRetentionPolicy> PrivacyRetentionPolicies => Set<PrivacyRetentionPolicy>();
+    public DbSet<PrivacyGovernedRecord> PrivacyGovernedRecords => Set<PrivacyGovernedRecord>();
+    public DbSet<PrivacyLegalHold> PrivacyLegalHolds => Set<PrivacyLegalHold>();
+    public DbSet<PrivacySubjectRequest> PrivacySubjectRequests => Set<PrivacySubjectRequest>();
+    public DbSet<PrivacySubjectRequestTarget> PrivacySubjectRequestTargets => Set<PrivacySubjectRequestTarget>();
+    public DbSet<PrivacyNoticeVersion> PrivacyNoticeVersions => Set<PrivacyNoticeVersion>();
+    public DbSet<PrivacyProcessingActivity> PrivacyProcessingActivities => Set<PrivacyProcessingActivity>();
+    public DbSet<PrivacyConsentRecord> PrivacyConsentRecords => Set<PrivacyConsentRecord>();
+    public DbSet<PrivacyIncident> PrivacyIncidents => Set<PrivacyIncident>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

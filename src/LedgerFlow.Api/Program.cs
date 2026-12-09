@@ -13,6 +13,7 @@ using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Printing;
+using LedgerFlow.Api.Privacy;
 using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Vouchers;
@@ -28,6 +29,7 @@ using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Printing;
+using LedgerFlow.Application.Privacy;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
@@ -44,6 +46,7 @@ using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Parties;
 using LedgerFlow.Infrastructure.Printing;
+using LedgerFlow.Infrastructure.Privacy;
 using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Vouchers;
@@ -126,6 +129,15 @@ builder.Services.AddSingleton<SecurityAdministrationService>();
 builder.Services.AddSingleton<IAuditQueryStore>(_ =>
     new EfAuditQueryStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<AuditViewerService>();
+builder.Services.AddSingleton<IPrivacySubjectRequestStore>(_ =>
+    new EfPrivacySubjectRequestStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<PrivacySubjectRequestService>();
+builder.Services.AddSingleton<IPrivacyGovernanceAdministrationStore>(_ =>
+    new EfPrivacyGovernanceAdministrationStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<PrivacyGovernanceAdministrationService>();
+builder.Services.AddSingleton<IPrivacyIncidentStore>(_ =>
+    new EfPrivacyIncidentStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<PrivacyIncidentService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -204,6 +216,18 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.AuditView,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.AuditView)))
+    .AddPolicy(
+        PermissionKeys.PrivacyRequestsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyRequestsView)))
+    .AddPolicy(
+        PermissionKeys.PrivacyRequestsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyRequestsManage)))
+    .AddPolicy(
+        PermissionKeys.PrivacyGovernanceView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyGovernanceView)))
+    .AddPolicy(
+        PermissionKeys.PrivacyGovernanceManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyGovernanceManage)))
     .AddPolicy(
         PermissionPolicyNames.UserRoleAdministration,
         policy =>
@@ -382,6 +406,9 @@ app.MapGet(
 app.MapAuthenticationEndpoints();
 app.MapSecurityAdministrationEndpoints();
 app.MapAuditViewerEndpoints();
+app.MapPrivacySubjectRequestEndpoints();
+app.MapPrivacyGovernanceAdministrationEndpoints();
+app.MapPrivacyIncidentEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

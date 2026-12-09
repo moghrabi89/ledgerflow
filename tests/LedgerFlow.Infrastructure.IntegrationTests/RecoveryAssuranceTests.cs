@@ -2,6 +2,7 @@ using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
+using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Persistence;
 using LedgerFlow.Infrastructure.Reporting;
@@ -19,6 +20,10 @@ public sealed class RecoveryAssuranceTests
     private const string DimensionMigrationId = "20261208133015_AddOrganizationalDimensions";
     private const string WorkflowMigrationId = "20261208192309_AddWorkflowApprovalFoundation";
     private const string PartyApprovalMigrationId = "20261208205848_AddPartyApprovalState";
+    private const string PrivacyGovernanceMigrationId = "20261209174500_AddPrivacyGovernancePersistence";
+    private const string PrivacySubjectRequestMigrationId = "20261209190000_AddPrivacySubjectRequestWorkflow";
+    private const string PrivacyProcessingGovernanceMigrationId = "20261209193000_AddPrivacyProcessingGovernanceRegistry";
+    private const string PrivacyOperationalAssuranceMigrationId = "20261209200000_AddPrivacyOperationalAssurance";
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -42,6 +47,10 @@ public sealed class RecoveryAssuranceTests
         {
             (companyId, commandId, commandHash) =
                 await SeedRecoveryFixtureAsync(sourceConnectionString, cancellationToken);
+            await SeedPrivacyRecoveryFixtureAsync(
+                sourceConnectionString,
+                companyId,
+                cancellationToken);
 
             await BackupAndVerifyAsync(
                 masterConnectionString,
@@ -77,6 +86,10 @@ public sealed class RecoveryAssuranceTests
                 companyId,
                 commandId,
                 commandHash,
+                cancellationToken);
+            await VerifyPrivacyRecoveryReconciliationAsync(
+                restoredConnectionString,
+                companyId,
                 cancellationToken);
 
             await using var restoredContext = CreateContext(restoredConnectionString);
@@ -149,15 +162,15 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 5,
-                expectedLatestMigration: PartyApprovalMigrationId);
+                expectedCount: 9,
+                expectedLatestMigration: PrivacyOperationalAssuranceMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(PartyApprovalMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(PrivacyOperationalAssuranceMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -189,7 +202,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(PartyApprovalMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(PrivacyOperationalAssuranceMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);
@@ -912,6 +925,221 @@ public sealed class RecoveryAssuranceTests
               AND o.name = N'AuditEvent'
               AND t.name = N'TR_AuditEvent_AppendOnly';
             """);
+
+    private static async Task SeedPrivacyRecoveryFixtureAsync(
+        string connectionString,
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext(connectionString);
+        var userId = await context.Users
+            .AsNoTracking()
+            .Where(user => user.CompanyId == companyId)
+            .OrderBy(user => user.Id)
+            .Select(user => user.Id)
+            .FirstAsync(cancellationToken);
+
+        var policy = new PrivacyRetentionPolicy
+        {
+            CompanyId = companyId,
+            PolicyKey = "RECOVERY-PRIVACY",
+            MinimumClassification = (byte)DataClassification.SensitivePersonal,
+            EffectiveFrom = new DateOnly(2026, 1, 1),
+            RetentionDays = 3650,
+            IsActive = true,
+            CreatedByUserId = userId,
+            CreatedAtUtc = new DateTime(2026, 12, 7, 15, 10, 0, DateTimeKind.Utc)
+        };
+        context.PrivacyRetentionPolicies.Add(policy);
+        await context.SaveChangesAsync(cancellationToken);
+
+        var governed = new PrivacyGovernedRecord
+        {
+            CompanyId = companyId,
+            RecordType = "RecoverySubject",
+            RecordId = 42,
+            Classification = (byte)DataClassification.SensitivePersonal,
+            RetentionPolicyId = policy.Id,
+            RecordDate = new DateOnly(2026, 12, 7),
+            RetentionUntil = new DateOnly(2036, 12, 4),
+            CreatedByUserId = userId,
+            CreatedAtUtc = new DateTime(2026, 12, 7, 15, 11, 0, DateTimeKind.Utc)
+        };
+        context.PrivacyGovernedRecords.Add(governed);
+
+        var notice = new PrivacyNoticeVersion
+        {
+            CompanyId = companyId,
+            NoticeKey = "RECOVERY-NOTICE",
+            Version = "1.0",
+            ContentHashSha256 = new string('A', 64),
+            PublishedAtUtc = new DateTime(2026, 12, 7, 15, 12, 0, DateTimeKind.Utc),
+            EffectiveFrom = new DateOnly(2026, 12, 7),
+            CreatedByUserId = userId,
+            CreatedAtUtc = new DateTime(2026, 12, 7, 15, 12, 0, DateTimeKind.Utc)
+        };
+        context.PrivacyNoticeVersions.Add(notice);
+        await context.SaveChangesAsync(cancellationToken);
+
+        var hold = new PrivacyLegalHold
+        {
+            CompanyId = companyId,
+            PrivacyGovernedRecordId = governed.Id,
+            HoldKey = "RECOVERY-HOLD",
+            Reason = "Recovery reconciliation evidence.",
+            PlacedAtUtc = new DateTime(2026, 12, 7, 15, 13, 0, DateTimeKind.Utc),
+            PlacedByUserId = userId
+        };
+        context.PrivacyLegalHolds.Add(hold);
+
+        var activity = new PrivacyProcessingActivity
+        {
+            CompanyId = companyId,
+            ActivityKey = "RECOVERY-PROCESSING",
+            ActivityName = "Recovery privacy processing",
+            Purpose = "Validate privacy state across backup and isolated restore.",
+            LegalBasisKey = "DEPLOYMENT-CONFIGURED-BASIS",
+            DataCategorySummary = "Sensitive recovery test data.",
+            DataSubjectCategorySummary = "Recovery test subject.",
+            SecurityMeasureSummary = "Access control, encryption, backup and restore assurance.",
+            Classification = (byte)DataClassification.SensitivePersonal,
+            RetentionPolicyId = policy.Id,
+            PrivacyNoticeVersionId = notice.Id,
+            ConsentRequired = true,
+            ControllerName = "LedgerFlow Recovery Controller",
+            ControllerContactReference = "RECOVERY-CONTROLLER",
+            RiskLevel = (byte)PrivacyProcessingRiskLevel.Elevated,
+            DpiaStatus = (byte)PrivacyDpiaStatus.Completed,
+            DpiaReference = "RECOVERY-DPIA-001",
+            EffectiveFrom = new DateOnly(2026, 12, 7),
+            CreatedByUserId = userId,
+            CreatedAtUtc = new DateTime(2026, 12, 7, 15, 14, 0, DateTimeKind.Utc)
+        };
+        context.PrivacyProcessingActivities.Add(activity);
+        await context.SaveChangesAsync(cancellationToken);
+
+        context.PrivacyConsentRecords.Add(new PrivacyConsentRecord
+        {
+            CompanyId = companyId,
+            ProcessingActivityId = activity.Id,
+            PrivacyNoticeVersionId = notice.Id,
+            SubjectType = "RecoverySubject",
+            SubjectId = 42,
+            EvidenceReference = "RECOVERY-CONSENT-001",
+            GrantedAtUtc = new DateTime(2026, 12, 7, 15, 15, 0, DateTimeKind.Utc),
+            CreatedByUserId = userId
+        });
+
+        var subjectRequest = new PrivacySubjectRequest
+        {
+            CompanyId = companyId,
+            RequestKey = "RECOVERY-DSR-001",
+            RequestKind = (byte)PrivacySubjectRequestKind.Access,
+            SubjectType = "RecoverySubject",
+            SubjectId = 42,
+            RequestScope = "Recovery export evidence.",
+            ReceivedAtUtc = new DateTime(2026, 12, 7, 15, 16, 0, DateTimeKind.Utc),
+            DueAtUtc = new DateTime(2026, 12, 22, 15, 16, 0, DateTimeKind.Utc),
+            Status = (byte)PrivacySubjectRequestStatus.Completed,
+            CreatedByUserId = userId,
+            CreatedAtUtc = new DateTime(2026, 12, 7, 15, 16, 0, DateTimeKind.Utc),
+            CompletedByUserId = userId,
+            CompletedAtUtc = new DateTime(2026, 12, 7, 15, 17, 0, DateTimeKind.Utc),
+            CompletionReference = "RECOVERY-EXPORT-001",
+            CompletionArtifactHashSha256 = new string('B', 64)
+        };
+        context.PrivacySubjectRequests.Add(subjectRequest);
+
+        context.PrivacyIncidents.Add(new PrivacyIncident
+        {
+            CompanyId = companyId,
+            IncidentKey = "RECOVERY-INCIDENT-001",
+            Summary = "Recovery reconciliation incident evidence.",
+            DiscoveredAtUtc = new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc),
+            Status = (byte)PrivacyIncidentStatus.Closed,
+            Severity = (byte)PrivacyIncidentSeverity.High,
+            SeriousHarmLikely = true,
+            AffectedSubjectCount = 1,
+            AffectedDataSummary = "Sensitive recovery test data.",
+            MitigationSummary = "Contained and reconciled.",
+            SubjectNotificationDueAtUtc = new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc),
+            AuthorityNotificationDueAtUtc = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc),
+            SubjectsNotifiedAtUtc = new DateTime(2026, 12, 7, 18, 0, 0, DateTimeKind.Utc),
+            SubjectNotificationReference = "RECOVERY-SUBJECT-NOTICE",
+            AuthorityNotifiedAtUtc = new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc),
+            AuthorityNotificationReference = "RECOVERY-AUTHORITY-NOTICE",
+            CreatedByUserId = userId,
+            CreatedAtUtc = new DateTime(2026, 12, 7, 15, 18, 0, DateTimeKind.Utc),
+            AssessedByUserId = userId,
+            AssessedAtUtc = new DateTime(2026, 12, 7, 15, 19, 0, DateTimeKind.Utc),
+            UpdatedByUserId = userId,
+            UpdatedAtUtc = new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc),
+            ClosedByUserId = userId,
+            ClosedAtUtc = new DateTime(2026, 12, 8, 11, 0, 0, DateTimeKind.Utc),
+            ClosureReference = "RECOVERY-INCIDENT-CLOSE"
+        });
+
+        await context.SaveChangesAsync(cancellationToken);
+        context.PrivacySubjectRequestTargets.Add(new PrivacySubjectRequestTarget
+        {
+            CompanyId = companyId,
+            PrivacySubjectRequestId = subjectRequest.Id,
+            PrivacyGovernedRecordId = governed.Id
+        });
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task VerifyPrivacyRecoveryReconciliationAsync(
+        string connectionString,
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext(connectionString);
+
+        var governed = await context.PrivacyGovernedRecords
+            .AsNoTracking()
+            .SingleAsync(
+                item => item.CompanyId == companyId && item.RecordType == "RecoverySubject",
+                cancellationToken);
+        Assert.Equal((byte)DataClassification.SensitivePersonal, governed.Classification);
+        Assert.Equal(new DateOnly(2036, 12, 4), governed.RetentionUntil);
+
+        Assert.True(await context.PrivacyLegalHolds.AsNoTracking().AnyAsync(
+            item => item.CompanyId == companyId &&
+                item.PrivacyGovernedRecordId == governed.Id &&
+                item.ReleasedAtUtc == null,
+            cancellationToken));
+
+        var request = await context.PrivacySubjectRequests
+            .AsNoTracking()
+            .SingleAsync(
+                item => item.CompanyId == companyId && item.RequestKey == "RECOVERY-DSR-001",
+                cancellationToken);
+        Assert.Equal(new string('B', 64), request.CompletionArtifactHashSha256);
+
+        Assert.True(await context.PrivacyConsentRecords.AsNoTracking().AnyAsync(
+            item => item.CompanyId == companyId &&
+                item.SubjectType == "RecoverySubject" &&
+                item.SubjectId == 42 &&
+                item.WithdrawnAtUtc == null,
+            cancellationToken));
+
+        var incident = await context.PrivacyIncidents
+            .AsNoTracking()
+            .SingleAsync(
+                item => item.CompanyId == companyId && item.IncidentKey == "RECOVERY-INCIDENT-001",
+                cancellationToken);
+        Assert.Equal((byte)PrivacyIncidentStatus.Closed, incident.Status);
+        Assert.True(incident.SeriousHarmLikely);
+        Assert.NotNull(incident.SubjectsNotifiedAtUtc);
+        Assert.NotNull(incident.AuthorityNotifiedAtUtc);
+        Assert.Equal(
+            incident.DiscoveredAtUtc.AddHours(24),
+            incident.SubjectNotificationDueAtUtc);
+        Assert.Equal(
+            incident.DiscoveredAtUtc.AddHours(72),
+            incident.AuthorityNotificationDueAtUtc);
+    }
 
     private static async Task VerifySimpleLedgerApplicationReadAsync(
         string connectionString,

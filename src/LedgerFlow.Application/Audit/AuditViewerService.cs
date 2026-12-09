@@ -1,3 +1,4 @@
+using LedgerFlow.Application.Privacy;
 using LedgerFlow.Application.Security;
 
 namespace LedgerFlow.Application.Audit;
@@ -87,7 +88,10 @@ public sealed class AuditViewerService(IAuditQueryStore store)
             normalized,
             cancellationToken);
 
-        return new(AuditViewerStatus.Success, page, []);
+        return new(
+            AuditViewerStatus.Success,
+            PrivacyAuditRedaction.Redact(page),
+            []);
     }
 
     private static List<string> Validate(AuditQueryCriteria criteria)
