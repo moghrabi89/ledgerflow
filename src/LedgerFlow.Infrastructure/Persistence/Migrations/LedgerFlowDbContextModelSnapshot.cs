@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208205848_AddPartyApprovalState";
+    public override string LastMigrationId => "20261209174500_AddPrivacyGovernancePersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2103,6 +2103,231 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<byte>("Classification")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("RecordDate")
+                    .HasColumnType("date");
+
+                b.Property<long>("RecordId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("RecordType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("RetentionPolicyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("RetentionUntil")
+                    .HasColumnType("date");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "Classification", "RetentionUntil");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "RecordType", "RecordId")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "RetentionPolicyId");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.ToTable("GovernedRecord", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyGovernedRecord_Classification", "[Classification] BETWEEN 0 AND 4");
+
+                        t.HasCheckConstraint("CK_PrivacyGovernedRecord_RecordId", "[RecordId] > 0");
+
+                        t.HasCheckConstraint("CK_PrivacyGovernedRecord_RetentionWindow", "[RetentionUntil] >= [RecordDate]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyLegalHold", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("HoldKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime>("PlacedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long>("PlacedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("PrivacyGovernedRecordId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("ReleaseReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("ReleasedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("ReleasedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "HoldKey")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "PlacedByUserId");
+
+                b.HasIndex("CompanyId", "PrivacyGovernedRecordId")
+                    .IsUnique()
+                    .HasFilter("[ReleasedAtUtc] IS NULL");
+
+                b.HasIndex("CompanyId", "ReleasedByUserId");
+
+                b.ToTable("LegalHold", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyLegalHold_ReleaseState", "([ReleasedAtUtc] IS NULL AND [ReleasedByUserId] IS NULL AND [ReleaseReason] IS NULL) OR ([ReleasedAtUtc] IS NOT NULL AND [ReleasedByUserId] IS NOT NULL AND [ReleaseReason] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_PrivacyLegalHold_Timeline", "[ReleasedAtUtc] IS NULL OR [ReleasedAtUtc] >= [PlacedAtUtc]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyRetentionPolicy", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<byte>("MinimumClassification")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("PolicyKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("RetentionDays")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "MinimumClassification", "IsActive");
+
+                b.HasIndex("CompanyId", "PolicyKey", "EffectiveFrom")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.ToTable("RetentionPolicy", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyRetentionPolicy_Classification", "[MinimumClassification] BETWEEN 0 AND 4");
+
+                        t.HasCheckConstraint("CK_PrivacyRetentionPolicy_Days", "[RetentionDays] BETWEEN 1 AND 36500");
+
+                        t.HasCheckConstraint("CK_PrivacyRetentionPolicy_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -2606,6 +2831,87 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction);
             });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyRetentionPolicy", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RetentionPolicyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyLegalHold", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PlacedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PrivacyGovernedRecordId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReleasedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyRetentionPolicy", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
 #pragma warning restore 612, 618
     }
 }

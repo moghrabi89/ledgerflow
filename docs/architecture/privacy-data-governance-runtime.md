@@ -48,11 +48,19 @@ The document binary remains outside financial rows under ADR-023; only governed 
 
 ## Current implementation boundary
 
-This foundation introduces domain rules, public contracts and deterministic unit coverage only.
+The runtime now includes the domain rules plus controlled SQL Server persistence for:
+
+- effective-dated retention-policy definitions;
+- one governed privacy record per company/record-type/record-id identity;
+- persisted classification and retention-until metadata;
+- explicit legal-hold placement/release state;
+- same-company foreign keys and rowversion concurrency;
+- database constraints that reject invalid classification, retention windows, duplicate active holds and incomplete release state.
+
+Persistence is additive and does not authorize deletion. Retention expiry remains a review signal only.
 
 It does not yet add:
 
-- persistence tables or migrations;
 - privacy policy administration endpoints;
 - subject access/correction/export workflows;
 - deletion/hiding request workflows;
