@@ -6,7 +6,7 @@ public sealed record DocumentBinaryWriteRequest(
     string StorageKey,
     Stream Content,
     long ExpectedLengthBytes,
-    string ExpectedHashSha256);
+    string? ExpectedHashSha256);
 
 public sealed record DocumentBinaryWriteResult(
     string StorageKey,

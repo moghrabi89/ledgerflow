@@ -1,3 +1,4 @@
+using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Privacy;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,8 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<PrivacyProcessingActivity> PrivacyProcessingActivities => Set<PrivacyProcessingActivity>();
     public DbSet<PrivacyConsentRecord> PrivacyConsentRecords => Set<PrivacyConsentRecord>();
     public DbSet<PrivacyIncident> PrivacyIncidents => Set<PrivacyIncident>();
+    public DbSet<DocumentEvidence> DocumentEvidences => Set<DocumentEvidence>();
+    public DbSet<DocumentEvidenceVersion> DocumentEvidenceVersions => Set<DocumentEvidenceVersion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

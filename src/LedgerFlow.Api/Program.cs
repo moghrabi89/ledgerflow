@@ -5,6 +5,7 @@ using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.Audit;
 using LedgerFlow.Api.Dimensions;
+using LedgerFlow.Api.Documents;
 using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
@@ -22,6 +23,7 @@ using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.Dimensions;
+using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -39,6 +41,7 @@ using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.Dimensions;
+using LedgerFlow.Infrastructure.Documents;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -80,8 +83,22 @@ builder.Services.AddOpenApi("v1", options =>
 
 var securityOptions = SecurityRuntimeOptions.FromConfiguration(builder.Configuration);
 var ledgerFlowConnectionString = builder.Configuration.GetConnectionString("LedgerFlow");
+var documentStorageRootPath =
+    builder.Configuration["DocumentStorage:RootPath"] ?? "document-storage";
+var documentMaximumFileBytes = long.TryParse(
+        builder.Configuration["DocumentStorage:MaximumFileBytes"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredMaximumFileBytes) &&
+    configuredMaximumFileBytes > 0
+        ? configuredMaximumFileBytes
+        : 25L * 1024 * 1024;
+var documentStorageOptions = new DocumentStorageOptions(
+    documentStorageRootPath,
+    documentMaximumFileBytes);
 
 builder.Services.AddSingleton(securityOptions);
+builder.Services.AddSingleton(documentStorageOptions);
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddRateLimiter(options =>
 {
@@ -138,6 +155,11 @@ builder.Services.AddSingleton<PrivacyGovernanceAdministrationService>();
 builder.Services.AddSingleton<IPrivacyIncidentStore>(_ =>
     new EfPrivacyIncidentStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<PrivacyIncidentService>();
+builder.Services.AddSingleton<IDocumentEvidenceStore>(_ =>
+    new EfDocumentEvidenceStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IDocumentBinaryStore>(_ =>
+    new FileSystemDocumentBinaryStore(documentStorageOptions.RootPath));
+builder.Services.AddSingleton<DocumentEvidenceService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -228,6 +250,18 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.PrivacyGovernanceManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyGovernanceManage)))
+    .AddPolicy(
+        PermissionKeys.DocumentsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsView)))
+    .AddPolicy(
+        PermissionKeys.DocumentsDownload,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsDownload)))
+    .AddPolicy(
+        PermissionKeys.DocumentsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsManage)))
+    .AddPolicy(
+        PermissionKeys.DocumentsRestricted,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsRestricted)))
     .AddPolicy(
         PermissionPolicyNames.UserRoleAdministration,
         policy =>
@@ -409,6 +443,7 @@ app.MapAuditViewerEndpoints();
 app.MapPrivacySubjectRequestEndpoints();
 app.MapPrivacyGovernanceAdministrationEndpoints();
 app.MapPrivacyIncidentEndpoints();
+app.MapDocumentEvidenceEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

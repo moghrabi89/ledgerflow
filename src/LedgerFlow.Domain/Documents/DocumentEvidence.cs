@@ -57,51 +57,15 @@ public static class DocumentEvidenceRules
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        if (maximumContentLengthBytes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maximumContentLengthBytes),
-                "Maximum content length must be positive.");
-        }
-
-        var errors = new List<string>();
-
-        if (definition.VersionNumber <= 0)
-        {
-            errors.Add("VersionNumber must be positive.");
-        }
-
-        ValidateRequired(
-            definition.DocumentType,
-            "DocumentType",
-            MaximumDocumentTypeLength,
-            errors);
-        ValidateRequired(
-            definition.FileName,
-            "FileName",
-            MaximumFileNameLength,
-            errors);
-        ValidateRequired(
-            definition.ContentType,
-            "ContentType",
-            MaximumContentTypeLength,
-            errors);
-
-        if (definition.ContentLengthBytes <= 0)
-        {
-            errors.Add("ContentLengthBytes must be positive.");
-        }
-        else if (definition.ContentLengthBytes > maximumContentLengthBytes)
-        {
-            errors.Add(
-                $"ContentLengthBytes must not exceed {maximumContentLengthBytes} bytes.");
-        }
-
-        if (!IsSha256Hex(definition.ContentHashSha256))
-        {
-            errors.Add(
-                "ContentHashSha256 must be a 64-character hexadecimal SHA-256 value.");
-        }
+        var errors = ValidateStoredVersion(
+                definition.VersionNumber,
+                definition.DocumentType,
+                definition.FileName,
+                definition.ContentType,
+                definition.ContentLengthBytes,
+                definition.ContentHashSha256,
+                maximumContentLengthBytes)
+            .ToList();
 
         if (!Enum.IsDefined(definition.RequestedClassification))
         {
@@ -112,6 +76,64 @@ public static class DocumentEvidenceRules
         {
             errors.Add(
                 $"RequestedRetentionDays must be between 1 and {MaximumRetentionDays}.");
+        }
+
+        return errors;
+    }
+
+    public static IReadOnlyList<string> ValidateStoredVersion(
+        int versionNumber,
+        string documentType,
+        string fileName,
+        string contentType,
+        long contentLengthBytes,
+        string contentHashSha256,
+        long maximumContentLengthBytes)
+    {
+        if (maximumContentLengthBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maximumContentLengthBytes),
+                "Maximum content length must be positive.");
+        }
+
+        var errors = new List<string>();
+
+        if (versionNumber <= 0)
+        {
+            errors.Add("VersionNumber must be positive.");
+        }
+
+        ValidateRequired(
+            documentType,
+            "DocumentType",
+            MaximumDocumentTypeLength,
+            errors);
+        ValidateRequired(
+            fileName,
+            "FileName",
+            MaximumFileNameLength,
+            errors);
+        ValidateRequired(
+            contentType,
+            "ContentType",
+            MaximumContentTypeLength,
+            errors);
+
+        if (contentLengthBytes <= 0)
+        {
+            errors.Add("ContentLengthBytes must be positive.");
+        }
+        else if (contentLengthBytes > maximumContentLengthBytes)
+        {
+            errors.Add(
+                $"ContentLengthBytes must not exceed {maximumContentLengthBytes} bytes.");
+        }
+
+        if (!IsSha256Hex(contentHashSha256))
+        {
+            errors.Add(
+                "ContentHashSha256 must be a 64-character hexadecimal SHA-256 value.");
         }
 
         return errors;
