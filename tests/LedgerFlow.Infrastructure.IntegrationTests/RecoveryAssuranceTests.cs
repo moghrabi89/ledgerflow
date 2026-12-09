@@ -24,6 +24,7 @@ public sealed class RecoveryAssuranceTests
     private const string PrivacySubjectRequestMigrationId = "20261209190000_AddPrivacySubjectRequestWorkflow";
     private const string PrivacyProcessingGovernanceMigrationId = "20261209193000_AddPrivacyProcessingGovernanceRegistry";
     private const string DocumentEvidenceMigrationId = "20261209213000_AddDocumentEvidencePersistence";
+    private const string DocumentEvidenceAssuranceMigrationId = "20261209235000_AddDocumentEvidenceAssurance";
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -162,15 +163,15 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 10,
-                expectedLatestMigration: DocumentEvidenceMigrationId);
+                expectedCount: 11,
+                expectedLatestMigration: DocumentEvidenceAssuranceMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(DocumentEvidenceMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(DocumentEvidenceAssuranceMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -202,7 +203,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(DocumentEvidenceMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(DocumentEvidenceAssuranceMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);

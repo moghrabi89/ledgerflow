@@ -47,6 +47,10 @@ public static class DocumentEvidenceEndpoints
         group.MapGet("/{id:long}/versions/{versionNumber:int}/content", DownloadVersionAsync)
             .RequireAuthorization(PermissionKeys.DocumentsDownload)
             .WithName("DownloadDocumentEvidenceVersion");
+
+        group.MapDelete("/{id:long}", DeleteAsync)
+            .RequireAuthorization(PermissionKeys.DocumentsDelete)
+            .WithName("DeleteDocumentEvidence");
     }
 
     private static async Task<IResult> ListAsync(
@@ -273,6 +277,40 @@ public static class DocumentEvidenceEndpoints
         return MapFailure(context, result.Status, result.Errors);
     }
 
+    private static async Task<IResult> DeleteAsync(
+        long id,
+        DeleteDocumentEvidenceRequest request,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        DocumentEvidenceService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, context, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        if (!TryDecodeRowVersion(request.RowVersion, out var rowVersion))
+        {
+            return ValidationFailed(
+                context,
+                ["RowVersion must be a valid base64-encoded 8-byte SQL Server rowversion token."]);
+        }
+
+        var result = await service.DeleteAsync(
+            actor,
+            new DeleteDocumentEvidenceCommand(
+                id,
+                request.Reason,
+                rowVersion),
+            cancellationToken);
+
+        return result.Status == DocumentEvidenceOperationStatus.Success
+            ? Results.NoContent()
+            : MapFailure(context, result.Status, result.Errors);
+    }
+
     private static IResult ReadResult<T>(
         HttpContext context,
         DocumentEvidenceResult<T> result,
@@ -311,6 +349,14 @@ public static class DocumentEvidenceEndpoints
                 Problem(context, 503, "Document storage unavailable", "DOCUMENT_STORAGE_FAILURE", errors),
             DocumentEvidenceOperationStatus.IntegrityFault =>
                 Problem(context, 409, "Document integrity failure", "DOCUMENT_INTEGRITY_FAULT", errors),
+            DocumentEvidenceOperationStatus.MalwareDetected =>
+                Problem(context, 422, "Document rejected", "DOCUMENT_MALWARE_DETECTED", errors),
+            DocumentEvidenceOperationStatus.MalwareScannerUnavailable =>
+                Problem(context, 503, "Malware scanner unavailable", "DOCUMENT_MALWARE_SCAN_UNAVAILABLE", errors),
+            DocumentEvidenceOperationStatus.LegalHoldBlocked =>
+                Problem(context, 409, "Deletion blocked", "DOCUMENT_LEGAL_HOLD_BLOCK", errors),
+            DocumentEvidenceOperationStatus.RetentionBlocked =>
+                Problem(context, 409, "Deletion blocked", "DOCUMENT_RETENTION_BLOCK", errors),
             _ =>
                 Problem(context, 500, "Document operation failed", "DOCUMENT_OPERATION_FAILED", errors)
         };
@@ -337,6 +383,9 @@ public static class DocumentEvidenceEndpoints
             value.ContentType,
             value.ContentLengthBytes,
             value.ContentHashSha256,
+            value.MalwareScanEngine,
+            value.MalwareScanSignatureVersion,
+            value.MalwareScannedAtUtc,
             value.UploadedAtUtc);
 
     private static bool TryActor(
@@ -374,6 +423,22 @@ public static class DocumentEvidenceEndpoints
     {
         var value = request.Headers[ExpectedHashHeader].ToString();
         return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    private static bool TryDecodeRowVersion(
+        string? value,
+        out byte[] rowVersion)
+    {
+        try
+        {
+            rowVersion = Convert.FromBase64String(value ?? string.Empty);
+            return rowVersion.Length == 8;
+        }
+        catch (FormatException)
+        {
+            rowVersion = [];
+            return false;
+        }
     }
 
     private static IResult AuthenticationRequired(HttpContext context) =>

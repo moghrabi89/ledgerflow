@@ -45,7 +45,7 @@ public sealed class DocumentEvidenceEndpointsTests
     }
 
     [Fact]
-    public async Task AuthorizedUploadCanBeReadAndDownloadedWithVerifiedHash()
+    public async Task AuthorizedUploadIsScannedAuditedAndDownloadable()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await AuthenticatedClientAsync(
@@ -68,6 +68,8 @@ public sealed class DocumentEvidenceEndpointsTests
         Assert.NotNull(evidence);
         Assert.Equal((byte)DataClassification.SensitivePersonal, evidence.Classification);
         Assert.Equal(64, evidence.LatestVersion.ContentHashSha256.Length);
+        Assert.Equal("api-test-scanner", evidence.LatestVersion.MalwareScanEngine);
+        Assert.NotNull(evidence.LatestVersion.MalwareScannedAtUtc);
 
         var listed = await client.GetFromJsonAsync<DocumentEvidenceResponse[]>(
             "/api/v1/documents?recordType=JournalEntry&recordId=42",
@@ -79,6 +81,48 @@ public sealed class DocumentEvidenceEndpointsTests
             $"/api/v1/documents/{evidence.Id}/content",
             cancellationToken);
         Assert.Equal(bytes, downloaded);
+        Assert.Contains(
+            DocumentEvidenceRestrictedAccessKind.Download,
+            _factory.EvidenceStore.AccessAudits);
+    }
+
+    [Fact]
+    public async Task DeleteReturnsRetentionBlockInsteadOfPurgingProtectedEvidence()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await AuthenticatedClientAsync(
+            "privacy-admin",
+            "Privacy-Admin-2026!",
+            cancellationToken);
+
+        var bytes = Encoding.UTF8.GetBytes("retained-document-evidence");
+        using var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+
+        using var upload = await client.PostAsync(
+            "/api/v1/documents?recordType=JournalEntry&recordId=42&documentType=SupportingEvidence&fileName=retained.pdf&contentType=application%2Fpdf&requestedClassification=1&requestedRetentionDays=365",
+            content,
+            cancellationToken);
+        upload.EnsureSuccessStatusCode();
+
+        var evidence = await upload.Content.ReadFromJsonAsync<DocumentEvidenceResponse>(
+            cancellationToken: cancellationToken);
+        Assert.NotNull(evidence);
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"/api/v1/documents/{evidence.Id}")
+        {
+            Content = JsonContent.Create(
+                new DeleteDocumentEvidenceRequest(
+                    "Controlled disposal review.",
+                    evidence.RowVersion))
+        };
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problemText = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("DOCUMENT_RETENTION_BLOCK", problemText, StringComparison.Ordinal);
     }
 
     private async Task<HttpClient> AuthenticatedClientAsync(
@@ -118,9 +162,28 @@ public sealed class DocumentEvidenceTestWebApplicationFactory
             services.AddSingleton<IDocumentEvidenceStore>(EvidenceStore);
             services.RemoveAll<IDocumentBinaryStore>();
             services.AddSingleton<IDocumentBinaryStore>(BinaryStore);
+            services.RemoveAll<IDocumentMalwareScanner>();
+            services.AddSingleton<IDocumentMalwareScanner, TestDocumentMalwareScanner>();
             services.RemoveAll<DocumentStorageOptions>();
             services.AddSingleton(new DocumentStorageOptions("unused", 1024 * 1024));
         });
+    }
+}
+
+public sealed class TestDocumentMalwareScanner : IDocumentMalwareScanner
+{
+    public Task<DocumentMalwareScanResult> ScanAsync(
+        DocumentMalwareScanRequest request,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(
+            new DocumentMalwareScanResult(
+                DocumentMalwareScanVerdict.Clean,
+                "api-test-scanner",
+                "api-test-signatures",
+                null,
+                null));
     }
 }
 
@@ -130,6 +193,8 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
     private long _nextEvidenceId = 1;
     private long _nextVersionId = 1;
     private readonly Dictionary<long, TestEvidence> _evidence = [];
+
+    public List<DocumentEvidenceRestrictedAccessKind> AccessAudits { get; } = [];
 
     public Task<LinkedRecordEvidencePolicy?> ResolveLinkedRecordPolicyAsync(
         long companyId,
@@ -170,6 +235,7 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
                 _evidence.Values
                     .Where(item =>
                         item.CompanyId == companyId &&
+                        !item.DeletionPending &&
                         item.Snapshot.RecordType == recordType &&
                         item.Snapshot.RecordId == recordId)
                     .Select(item => item.Snapshot)
@@ -187,7 +253,8 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
         {
             return Task.FromResult(
                 _evidence.TryGetValue(documentEvidenceId, out var item) &&
-                item.CompanyId == companyId
+                item.CompanyId == companyId &&
+                !item.DeletionPending
                     ? item.Snapshot
                     : null);
         }
@@ -202,7 +269,8 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
         lock (_gate)
         {
             if (!_evidence.TryGetValue(documentEvidenceId, out var item) ||
-                item.CompanyId != companyId)
+                item.CompanyId != companyId ||
+                item.DeletionPending)
             {
                 return Task.FromResult<IReadOnlyList<DocumentEvidenceVersionSnapshot>>([]);
             }
@@ -228,6 +296,9 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
                 command.ContentType,
                 command.ContentLengthBytes,
                 command.ContentHashSha256,
+                command.MalwareScanEngine,
+                command.MalwareScanSignatureVersion,
+                command.MalwareScannedAtUtc,
                 actor.OccurredAtUtc);
             var snapshot = new DocumentEvidenceSnapshot(
                 evidenceId,
@@ -239,7 +310,7 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
                 command.RetentionUntil,
                 1,
                 version,
-                BitConverter.GetBytes(1L));
+                BitConverter.GetBytes(evidenceId));
             _evidence[evidenceId] = new(
                 actor.CompanyId,
                 snapshot,
@@ -261,7 +332,8 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
         lock (_gate)
         {
             if (!_evidence.TryGetValue(documentEvidenceId, out var item) ||
-                item.CompanyId != actor.CompanyId)
+                item.CompanyId != actor.CompanyId ||
+                item.DeletionPending)
             {
                 return Task.FromResult(
                     new DocumentEvidenceStoreResult<DocumentEvidenceSnapshot>(
@@ -277,6 +349,9 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
                 command.ContentType,
                 command.ContentLengthBytes,
                 command.ContentHashSha256,
+                command.MalwareScanEngine,
+                command.MalwareScanSignatureVersion,
+                command.MalwareScannedAtUtc,
                 actor.OccurredAtUtc);
             item.Versions.Add(new(version, command.StorageKey));
             item.Snapshot = item.Snapshot with
@@ -302,7 +377,8 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
         lock (_gate)
         {
             if (!_evidence.TryGetValue(documentEvidenceId, out var item) ||
-                item.CompanyId != companyId)
+                item.CompanyId != companyId ||
+                item.DeletionPending)
             {
                 return Task.FromResult<DocumentEvidenceBinaryDescriptor?>(null);
             }
@@ -325,8 +401,83 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
                     selected.Snapshot.ContentType,
                     selected.Snapshot.ContentLengthBytes,
                     selected.Snapshot.ContentHashSha256,
-                    selected.StorageKey));
+                    selected.StorageKey,
+                    selected.Snapshot.MalwareScanEngine,
+                    selected.Snapshot.MalwareScanSignatureVersion,
+                    selected.Snapshot.MalwareScannedAtUtc));
         }
+    }
+
+    public Task<DocumentEvidenceDeletionCandidate?> GetDeletionCandidateAsync(
+        long companyId,
+        long documentEvidenceId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (!_evidence.TryGetValue(documentEvidenceId, out var item) ||
+                item.CompanyId != companyId)
+            {
+                return Task.FromResult<DocumentEvidenceDeletionCandidate?>(null);
+            }
+
+            return Task.FromResult<DocumentEvidenceDeletionCandidate?>(
+                new(
+                    item.Snapshot.Id,
+                    item.Snapshot.Classification,
+                    item.DeletionPending,
+                    item.Snapshot.RowVersion.ToArray()));
+        }
+    }
+
+    public Task<DocumentEvidenceStoreResult<DocumentEvidenceDeletionPlan>> BeginDeletionAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (!_evidence.TryGetValue(documentEvidenceId, out var item) ||
+                item.CompanyId != actor.CompanyId)
+            {
+                return Task.FromResult(
+                    new DocumentEvidenceStoreResult<DocumentEvidenceDeletionPlan>(
+                        DocumentEvidenceStoreStatus.NotFound,
+                        null));
+            }
+
+            return Task.FromResult(
+                new DocumentEvidenceStoreResult<DocumentEvidenceDeletionPlan>(
+                    DocumentEvidenceStoreStatus.BlockedByRetention,
+                    null));
+        }
+    }
+
+    public Task<DocumentEvidenceStoreStatus> CompleteDeletionAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(DocumentEvidenceStoreStatus.Success);
+
+    public Task RecordRestrictedAccessAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        DocumentEvidenceRestrictedAccessKind kind,
+        int? versionNumber,
+        string? contentHashSha256,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            AccessAudits.Add(kind);
+        }
+
+        return Task.CompletedTask;
     }
 
     private sealed class TestEvidence(
@@ -337,6 +488,7 @@ public sealed class TestDocumentEvidenceStore : IDocumentEvidenceStore
         public long CompanyId { get; } = companyId;
         public DocumentEvidenceSnapshot Snapshot { get; set; } = snapshot;
         public List<TestVersion> Versions { get; } = versions;
+        public bool DeletionPending { get; set; }
     }
 
     private sealed record TestVersion(

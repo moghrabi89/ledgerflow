@@ -13,6 +13,7 @@ public static class PermissionKeys
     public const string DocumentsView = "Documents.View";
     public const string DocumentsDownload = "Documents.Download";
     public const string DocumentsManage = "Documents.Manage";
+    public const string DocumentsDelete = "Documents.Delete";
     public const string DocumentsRestricted = "Documents.Restricted";
     public const string AccountsView = "Accounts.View";
     public const string AccountsCreate = "Accounts.Create";
@@ -60,6 +61,7 @@ public static class PermissionKeys
         DocumentsView,
         DocumentsDownload,
         DocumentsManage,
+        DocumentsDelete,
         DocumentsRestricted,
         AccountsView,
         AccountsCreate,

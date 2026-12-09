@@ -33,6 +33,9 @@ public sealed record DocumentEvidenceVersionSnapshot(
     string ContentType,
     long ContentLengthBytes,
     string ContentHashSha256,
+    string? MalwareScanEngine,
+    string? MalwareScanSignatureVersion,
+    DateTime? MalwareScannedAtUtc,
     DateTime UploadedAtUtc);
 
 public sealed record DocumentEvidenceSnapshot(
@@ -55,7 +58,20 @@ public sealed record DocumentEvidenceBinaryDescriptor(
     string ContentType,
     long ContentLengthBytes,
     string ContentHashSha256,
-    string StorageKey);
+    string StorageKey,
+    string? MalwareScanEngine,
+    string? MalwareScanSignatureVersion,
+    DateTime? MalwareScannedAtUtc);
+
+public sealed record DocumentEvidenceDeletionCandidate(
+    long DocumentEvidenceId,
+    DataClassification Classification,
+    bool DeletionPending,
+    byte[] RowVersion);
+
+public sealed record DocumentEvidenceDeletionPlan(
+    long DocumentEvidenceId,
+    IReadOnlyList<string> StorageKeys);
 
 public sealed record CreateDocumentEvidencePersistenceCommand(
     long PrivacyGovernedRecordId,
@@ -69,14 +85,20 @@ public sealed record CreateDocumentEvidencePersistenceCommand(
     string ContentType,
     long ContentLengthBytes,
     string ContentHashSha256,
-    string StorageKey);
+    string StorageKey,
+    string MalwareScanEngine,
+    string? MalwareScanSignatureVersion,
+    DateTime MalwareScannedAtUtc);
 
 public sealed record AddDocumentEvidenceVersionPersistenceCommand(
     string FileName,
     string ContentType,
     long ContentLengthBytes,
     string ContentHashSha256,
-    string StorageKey);
+    string StorageKey,
+    string MalwareScanEngine,
+    string? MalwareScanSignatureVersion,
+    DateTime MalwareScannedAtUtc);
 
 public enum DocumentEvidenceStoreStatus
 {
@@ -84,7 +106,15 @@ public enum DocumentEvidenceStoreStatus
     NotFound = 1,
     InvalidReference = 2,
     Conflict = 3,
-    ConcurrencyConflict = 4
+    ConcurrencyConflict = 4,
+    BlockedByLegalHold = 5,
+    BlockedByRetention = 6
+}
+
+public enum DocumentEvidenceRestrictedAccessKind : byte
+{
+    MetadataView = 0,
+    Download = 1
 }
 
 public sealed record DocumentEvidenceStoreResult<T>(
@@ -131,6 +161,31 @@ public interface IDocumentEvidenceStore
         long documentEvidenceId,
         int? versionNumber,
         CancellationToken cancellationToken);
+
+    Task<DocumentEvidenceDeletionCandidate?> GetDeletionCandidateAsync(
+        long companyId,
+        long documentEvidenceId,
+        CancellationToken cancellationToken);
+
+    Task<DocumentEvidenceStoreResult<DocumentEvidenceDeletionPlan>> BeginDeletionAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken);
+
+    Task<DocumentEvidenceStoreStatus> CompleteDeletionAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        CancellationToken cancellationToken);
+
+    Task RecordRestrictedAccessAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        DocumentEvidenceRestrictedAccessKind kind,
+        int? versionNumber,
+        string? contentHashSha256,
+        CancellationToken cancellationToken);
 }
 
 public sealed record CreateDocumentEvidenceCommand(
@@ -153,6 +208,11 @@ public sealed record AddDocumentEvidenceVersionCommand(
     Stream Content,
     string? ExpectedHashSha256);
 
+public sealed record DeleteDocumentEvidenceCommand(
+    long DocumentEvidenceId,
+    string Reason,
+    byte[] ExpectedRowVersion);
+
 public sealed record DocumentEvidenceDownloadSnapshot(
     Stream Content,
     string FileName,
@@ -169,7 +229,11 @@ public enum DocumentEvidenceOperationStatus
     ValidationFailed = 3,
     Conflict = 4,
     StorageFailure = 5,
-    IntegrityFault = 6
+    IntegrityFault = 6,
+    MalwareDetected = 7,
+    MalwareScannerUnavailable = 8,
+    LegalHoldBlocked = 9,
+    RetentionBlocked = 10
 }
 
 public sealed record DocumentEvidenceResult<T>(
@@ -180,6 +244,7 @@ public sealed record DocumentEvidenceResult<T>(
 public sealed class DocumentEvidenceService(
     IDocumentEvidenceStore store,
     IDocumentBinaryStore binaryStore,
+    IDocumentMalwareScanner malwareScanner,
     DocumentStorageOptions storageOptions)
 {
     private static readonly string PlaceholderHash = new('0', 64);
@@ -213,6 +278,19 @@ public sealed class DocumentEvidenceService(
             rows = rows
                 .Where(row => !IsRestricted(row.Classification))
                 .ToArray();
+        }
+        else
+        {
+            foreach (var row in rows.Where(row => IsRestricted(row.Classification)))
+            {
+                await store.RecordRestrictedAccessAsync(
+                    actor,
+                    row.Id,
+                    DocumentEvidenceRestrictedAccessKind.MetadataView,
+                    null,
+                    null,
+                    cancellationToken);
+            }
         }
 
         return Success<IReadOnlyList<DocumentEvidenceSnapshot>>(rows);
@@ -248,6 +326,17 @@ public sealed class DocumentEvidenceService(
             !Has(actor, PermissionKeys.DocumentsRestricted))
         {
             return Forbidden<DocumentEvidenceSnapshot>();
+        }
+
+        if (IsRestricted(row.Classification))
+        {
+            await store.RecordRestrictedAccessAsync(
+                actor,
+                row.Id,
+                DocumentEvidenceRestrictedAccessKind.MetadataView,
+                null,
+                null,
+                cancellationToken);
         }
 
         return Success(row);
@@ -342,26 +431,25 @@ public sealed class DocumentEvidenceService(
         }
 
         var storageKey = BuildStorageKey(actor.CompanyId);
-        DocumentBinaryWriteResult binary;
-        try
+        var binaryResult = await WriteAndScanAsync(
+            storageKey,
+            command.FileName,
+            command.ContentType,
+            command.ContentLengthBytes,
+            command.Content,
+            expectedHash,
+            cancellationToken);
+        if (binaryResult.Status != DocumentEvidenceOperationStatus.Success ||
+            binaryResult.Value is null)
         {
-            binary = await binaryStore.WriteImmutableAsync(
-                new DocumentBinaryWriteRequest(
-                    storageKey,
-                    command.Content,
-                    command.ContentLengthBytes,
-                    expectedHash),
-                cancellationToken);
-        }
-        catch (InvalidDataException exception)
-        {
-            return Invalid<DocumentEvidenceSnapshot>([exception.Message]);
-        }
-        catch (IOException exception)
-        {
-            return StorageFailure<DocumentEvidenceSnapshot>(exception.Message);
+            return new(
+                binaryResult.Status,
+                null,
+                binaryResult.Errors);
         }
 
+        var binary = binaryResult.Value.Binary;
+        var scan = binaryResult.Value.Scan;
         var persistedValidation = DocumentEvidenceRules.ValidateStoredVersion(
             1,
             command.DocumentType,
@@ -390,7 +478,10 @@ public sealed class DocumentEvidenceService(
                 command.ContentType.Trim(),
                 binary.StoredLengthBytes,
                 binary.ContentHashSha256,
-                binary.StorageKey),
+                binary.StorageKey,
+                scan.Engine,
+                scan.SignatureVersion,
+                actor.OccurredAtUtc),
             cancellationToken);
 
         if (persisted.Status != DocumentEvidenceStoreStatus.Success)
@@ -451,26 +542,25 @@ public sealed class DocumentEvidenceService(
         }
 
         var storageKey = BuildStorageKey(actor.CompanyId);
-        DocumentBinaryWriteResult binary;
-        try
+        var binaryResult = await WriteAndScanAsync(
+            storageKey,
+            command.FileName,
+            command.ContentType,
+            command.ContentLengthBytes,
+            command.Content,
+            expectedHash,
+            cancellationToken);
+        if (binaryResult.Status != DocumentEvidenceOperationStatus.Success ||
+            binaryResult.Value is null)
         {
-            binary = await binaryStore.WriteImmutableAsync(
-                new DocumentBinaryWriteRequest(
-                    storageKey,
-                    command.Content,
-                    command.ContentLengthBytes,
-                    expectedHash),
-                cancellationToken);
-        }
-        catch (InvalidDataException exception)
-        {
-            return Invalid<DocumentEvidenceSnapshot>([exception.Message]);
-        }
-        catch (IOException exception)
-        {
-            return StorageFailure<DocumentEvidenceSnapshot>(exception.Message);
+            return new(
+                binaryResult.Status,
+                null,
+                binaryResult.Errors);
         }
 
+        var binary = binaryResult.Value.Binary;
+        var scan = binaryResult.Value.Scan;
         var persisted = await store.AddVersionAsync(
             actor,
             command.DocumentEvidenceId,
@@ -479,7 +569,10 @@ public sealed class DocumentEvidenceService(
                 command.ContentType.Trim(),
                 binary.StoredLengthBytes,
                 binary.ContentHashSha256,
-                binary.StorageKey),
+                binary.StorageKey,
+                scan.Engine,
+                scan.SignatureVersion,
+                actor.OccurredAtUtc),
             cancellationToken);
 
         if (persisted.Status != DocumentEvidenceStoreStatus.Success)
@@ -524,6 +617,13 @@ public sealed class DocumentEvidenceService(
             return Forbidden<DocumentEvidenceDownloadSnapshot>();
         }
 
+        if (string.IsNullOrWhiteSpace(descriptor.MalwareScanEngine) ||
+            descriptor.MalwareScannedAtUtc is null)
+        {
+            return IntegrityFault<DocumentEvidenceDownloadSnapshot>(
+                ["Document content has no verified clean malware-scan evidence."]);
+        }
+
         DocumentBinaryReadResult? binary;
         try
         {
@@ -532,6 +632,10 @@ public sealed class DocumentEvidenceService(
                 cancellationToken);
         }
         catch (IOException exception)
+        {
+            return StorageFailure<DocumentEvidenceDownloadSnapshot>(exception.Message);
+        }
+        catch (UnauthorizedAccessException exception)
         {
             return StorageFailure<DocumentEvidenceDownloadSnapshot>(exception.Message);
         }
@@ -553,6 +657,17 @@ public sealed class DocumentEvidenceService(
                 ["Stored document content failed the persisted length/SHA-256 integrity check."]);
         }
 
+        if (IsRestricted(descriptor.Classification))
+        {
+            await store.RecordRestrictedAccessAsync(
+                actor,
+                documentEvidenceId,
+                DocumentEvidenceRestrictedAccessKind.Download,
+                descriptor.VersionNumber,
+                descriptor.ContentHashSha256,
+                cancellationToken);
+        }
+
         return Success(new DocumentEvidenceDownloadSnapshot(
             binary.Content,
             descriptor.FileName,
@@ -560,6 +675,208 @@ public sealed class DocumentEvidenceService(
             descriptor.ContentLengthBytes,
             descriptor.ContentHashSha256,
             descriptor.VersionNumber));
+    }
+
+    public async Task<DocumentEvidenceResult<bool>> DeleteAsync(
+        DocumentEvidenceActor actor,
+        DeleteDocumentEvidenceCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(command.ExpectedRowVersion);
+
+        if (!Has(actor, PermissionKeys.DocumentsDelete))
+        {
+            return Forbidden<bool>();
+        }
+
+        var errors = new List<string>();
+        if (command.DocumentEvidenceId <= 0)
+        {
+            errors.Add("DocumentEvidenceId must be positive.");
+        }
+
+        if (string.IsNullOrWhiteSpace(command.Reason))
+        {
+            errors.Add("Deletion reason is required.");
+        }
+        else if (command.Reason.Trim().Length > 1000)
+        {
+            errors.Add("Deletion reason must not exceed 1000 characters.");
+        }
+
+        if (command.ExpectedRowVersion.Length != 8)
+        {
+            errors.Add("ExpectedRowVersion must be an 8-byte SQL Server rowversion token.");
+        }
+
+        if (errors.Count > 0)
+        {
+            return Invalid<bool>(errors);
+        }
+
+        var candidate = await store.GetDeletionCandidateAsync(
+            actor.CompanyId,
+            command.DocumentEvidenceId,
+            cancellationToken);
+        if (candidate is null)
+        {
+            return NotFound<bool>();
+        }
+
+        if (IsRestricted(candidate.Classification) &&
+            !Has(actor, PermissionKeys.DocumentsRestricted))
+        {
+            return Forbidden<bool>();
+        }
+
+        var begin = await store.BeginDeletionAsync(
+            actor,
+            command.DocumentEvidenceId,
+            command.Reason.Trim(),
+            command.ExpectedRowVersion,
+            cancellationToken);
+
+        if (begin.Status == DocumentEvidenceStoreStatus.BlockedByLegalHold)
+        {
+            return LegalHoldBlocked<bool>();
+        }
+
+        if (begin.Status == DocumentEvidenceStoreStatus.BlockedByRetention)
+        {
+            return RetentionBlocked<bool>();
+        }
+
+        if (begin.Status != DocumentEvidenceStoreStatus.Success ||
+            begin.Value is null)
+        {
+            return MapStoreResult<bool>(
+                new DocumentEvidenceStoreResult<bool>(
+                    begin.Status,
+                    default));
+        }
+
+        foreach (var storageKey in begin.Value.StorageKeys)
+        {
+            try
+            {
+                await binaryStore.DeleteAsync(storageKey, cancellationToken);
+            }
+            catch (IOException exception)
+            {
+                return StorageFailure<bool>(exception.Message);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                return StorageFailure<bool>(exception.Message);
+            }
+        }
+
+        var completion = await store.CompleteDeletionAsync(
+            actor,
+            command.DocumentEvidenceId,
+            cancellationToken);
+        return completion == DocumentEvidenceStoreStatus.Success
+            ? Success(true)
+            : MapStoreResult<bool>(
+                new DocumentEvidenceStoreResult<bool>(
+                    completion,
+                    default));
+    }
+
+    private async Task<DocumentEvidenceResult<StoredScannedBinary>> WriteAndScanAsync(
+        string storageKey,
+        string fileName,
+        string contentType,
+        long contentLengthBytes,
+        Stream content,
+        string? expectedHash,
+        CancellationToken cancellationToken)
+    {
+        DocumentBinaryWriteResult binary;
+        try
+        {
+            binary = await binaryStore.WriteImmutableAsync(
+                new DocumentBinaryWriteRequest(
+                    storageKey,
+                    content,
+                    contentLengthBytes,
+                    expectedHash),
+                cancellationToken);
+        }
+        catch (InvalidDataException exception)
+        {
+            return Invalid<StoredScannedBinary>([exception.Message]);
+        }
+        catch (IOException exception)
+        {
+            return StorageFailure<StoredScannedBinary>(exception.Message);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return StorageFailure<StoredScannedBinary>(exception.Message);
+        }
+
+        DocumentBinaryReadResult? readback;
+        try
+        {
+            readback = await binaryStore.OpenReadAsync(
+                storageKey,
+                cancellationToken);
+        }
+        catch (IOException exception)
+        {
+            await SafeDeleteAsync(storageKey, cancellationToken);
+            return StorageFailure<StoredScannedBinary>(exception.Message);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            await SafeDeleteAsync(storageKey, cancellationToken);
+            return StorageFailure<StoredScannedBinary>(exception.Message);
+        }
+
+        if (readback is null ||
+            readback.ContentLengthBytes != binary.StoredLengthBytes ||
+            !string.Equals(
+                readback.ContentHashSha256,
+                binary.ContentHashSha256,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            if (readback is not null)
+            {
+                await readback.Content.DisposeAsync();
+            }
+
+            await SafeDeleteAsync(storageKey, cancellationToken);
+            return IntegrityFault<StoredScannedBinary>(
+                ["Stored document failed pre-persistence readback integrity verification."]);
+        }
+
+        DocumentMalwareScanResult scan;
+        await using (readback.Content)
+        {
+            scan = await malwareScanner.ScanAsync(
+                new DocumentMalwareScanRequest(
+                    readback.Content,
+                    fileName,
+                    contentType,
+                    readback.ContentLengthBytes,
+                    readback.ContentHashSha256),
+                cancellationToken);
+        }
+
+        if (scan.Verdict == DocumentMalwareScanVerdict.Clean &&
+            !string.IsNullOrWhiteSpace(scan.Engine))
+        {
+            return Success(new StoredScannedBinary(binary, scan));
+        }
+
+        await SafeDeleteAsync(storageKey, cancellationToken);
+
+        return scan.Verdict == DocumentMalwareScanVerdict.ThreatDetected
+            ? MalwareDetected<StoredScannedBinary>()
+            : MalwareScannerUnavailable<StoredScannedBinary>();
     }
 
     private async Task SafeDeleteAsync(
@@ -572,7 +889,9 @@ public sealed class DocumentEvidenceService(
         }
         catch (IOException)
         {
-            // Compensation is best effort here. Batch-level reconciliation can detect residual orphans.
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 
@@ -584,6 +903,10 @@ public sealed class DocumentEvidenceService(
                 Success(result.Value),
             DocumentEvidenceStoreStatus.NotFound or DocumentEvidenceStoreStatus.InvalidReference =>
                 NotFound<T>(),
+            DocumentEvidenceStoreStatus.BlockedByLegalHold =>
+                LegalHoldBlocked<T>(),
+            DocumentEvidenceStoreStatus.BlockedByRetention =>
+                RetentionBlocked<T>(),
             DocumentEvidenceStoreStatus.Conflict or DocumentEvidenceStoreStatus.ConcurrencyConflict =>
                 Conflict<T>("The document evidence state changed concurrently or conflicts with persisted state."),
             _ => Conflict<T>("The document evidence operation could not be persisted.")
@@ -629,4 +952,32 @@ public sealed class DocumentEvidenceService(
 
     private static DocumentEvidenceResult<T> IntegrityFault<T>(IReadOnlyList<string> errors) =>
         new(DocumentEvidenceOperationStatus.IntegrityFault, default, errors);
+
+    private static DocumentEvidenceResult<T> MalwareDetected<T>() =>
+        new(
+            DocumentEvidenceOperationStatus.MalwareDetected,
+            default,
+            ["Document content was rejected by malware scanning."]);
+
+    private static DocumentEvidenceResult<T> MalwareScannerUnavailable<T>() =>
+        new(
+            DocumentEvidenceOperationStatus.MalwareScannerUnavailable,
+            default,
+            ["Document content could not be accepted because malware scanning did not produce a clean verdict."]);
+
+    private static DocumentEvidenceResult<T> LegalHoldBlocked<T>() =>
+        new(
+            DocumentEvidenceOperationStatus.LegalHoldBlocked,
+            default,
+            ["Document deletion is blocked by an active legal hold."]);
+
+    private static DocumentEvidenceResult<T> RetentionBlocked<T>() =>
+        new(
+            DocumentEvidenceOperationStatus.RetentionBlocked,
+            default,
+            ["Document deletion is blocked until the effective retention period has expired."]);
+
+    private sealed record StoredScannedBinary(
+        DocumentBinaryWriteResult Binary,
+        DocumentMalwareScanResult Scan);
 }

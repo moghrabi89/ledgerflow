@@ -1,6 +1,8 @@
 using System.Data;
+using System.Text.Json;
 using LedgerFlow.Application.Documents;
 using LedgerFlow.Domain.Documents;
+using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
@@ -84,7 +86,9 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
                     }
                 where evidence.CompanyId == companyId &&
                       record.RecordType == recordType &&
-                      record.RecordId == recordId
+                      record.RecordId == recordId &&
+                      evidence.DeletionRequestedAtUtc == null &&
+                      evidence.DeletedAtUtc == null
                 orderby evidence.CreatedAtUtc descending, evidence.Id descending
                 select new { evidence, record, version })
             .ToArrayAsync(cancellationToken);
@@ -120,7 +124,9 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
                         version.VersionNumber
                     }
                 where evidence.CompanyId == companyId &&
-                      evidence.Id == documentEvidenceId
+                      evidence.Id == documentEvidenceId &&
+                      evidence.DeletionRequestedAtUtc == null &&
+                      evidence.DeletedAtUtc == null
                 select new { evidence, record, version })
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -140,7 +146,9 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             .AnyAsync(
                 evidence =>
                     evidence.CompanyId == companyId &&
-                    evidence.Id == documentEvidenceId,
+                    evidence.Id == documentEvidenceId &&
+                    evidence.DeletionRequestedAtUtc == null &&
+                    evidence.DeletedAtUtc == null,
                 cancellationToken);
         if (!exists)
         {
@@ -224,10 +232,31 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
                 ContentLengthBytes = command.ContentLengthBytes,
                 ContentHashSha256 = command.ContentHashSha256,
                 StorageKey = command.StorageKey,
+                MalwareScanStatus = (byte)DocumentMalwareScanVerdict.Clean,
+                MalwareScanEngine = command.MalwareScanEngine,
+                MalwareScanSignatureVersion = command.MalwareScanSignatureVersion,
+                MalwareScannedAtUtc = command.MalwareScannedAtUtc,
                 UploadedByUserId = actor.UserId,
                 UploadedAtUtc = actor.OccurredAtUtc
             };
             context.DocumentEvidenceVersions.Add(version);
+            context.AuditEvents.Add(NewAudit(
+                actor,
+                "DOCUMENT_EVIDENCE_UPLOADED",
+                evidence.Id,
+                null,
+                new
+                {
+                    parent.RecordType,
+                    parent.RecordId,
+                    evidence.DocumentType,
+                    VersionNumber = 1,
+                    command.ContentHashSha256,
+                    Classification = (byte)command.Classification,
+                    command.RetentionUntil,
+                    command.MalwareScanEngine
+                }));
+
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -267,7 +296,9 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             .SingleOrDefaultAsync(
                 row =>
                     row.CompanyId == actor.CompanyId &&
-                    row.Id == documentEvidenceId,
+                    row.Id == documentEvidenceId &&
+                    row.DeletionRequestedAtUtc == null &&
+                    row.DeletedAtUtc == null,
                 cancellationToken);
         if (evidence is null)
         {
@@ -291,9 +322,10 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             return new(DocumentEvidenceStoreStatus.Conflict, null);
         }
 
-        var nextVersion = checked(evidence.CurrentVersionNumber + 1);
+        var priorVersionNumber = evidence.CurrentVersionNumber;
+        var nextVersion = checked(priorVersionNumber + 1);
         if (!DocumentEvidenceRules.IsValidNextVersion(
-                evidence.CurrentVersionNumber,
+                priorVersionNumber,
                 nextVersion))
         {
             await transaction.RollbackAsync(cancellationToken);
@@ -310,12 +342,27 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             ContentLengthBytes = command.ContentLengthBytes,
             ContentHashSha256 = command.ContentHashSha256,
             StorageKey = command.StorageKey,
+            MalwareScanStatus = (byte)DocumentMalwareScanVerdict.Clean,
+            MalwareScanEngine = command.MalwareScanEngine,
+            MalwareScanSignatureVersion = command.MalwareScanSignatureVersion,
+            MalwareScannedAtUtc = command.MalwareScannedAtUtc,
             UploadedByUserId = actor.UserId,
             UploadedAtUtc = actor.OccurredAtUtc
         };
 
         evidence.CurrentVersionNumber = nextVersion;
         context.DocumentEvidenceVersions.Add(version);
+        context.AuditEvents.Add(NewAudit(
+            actor,
+            "DOCUMENT_EVIDENCE_VERSION_ADDED",
+            evidence.Id,
+            new { CurrentVersionNumber = priorVersionNumber },
+            new
+            {
+                CurrentVersionNumber = nextVersion,
+                command.ContentHashSha256,
+                command.MalwareScanEngine
+            }));
 
         try
         {
@@ -355,7 +402,9 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             .SingleOrDefaultAsync(
                 row =>
                     row.CompanyId == companyId &&
-                    row.Id == documentEvidenceId,
+                    row.Id == documentEvidenceId &&
+                    row.DeletionRequestedAtUtc == null &&
+                    row.DeletedAtUtc == null,
                 cancellationToken);
         if (evidence is null)
         {
@@ -394,7 +443,258 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             version.ContentType,
             version.ContentLengthBytes,
             version.ContentHashSha256,
-            version.StorageKey);
+            version.StorageKey,
+            version.MalwareScanEngine,
+            version.MalwareScanSignatureVersion,
+            version.MalwareScannedAtUtc);
+    }
+
+    public async Task<DocumentEvidenceDeletionCandidate?> GetDeletionCandidateAsync(
+        long companyId,
+        long documentEvidenceId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+        var row = await (
+                from evidence in context.DocumentEvidences.AsNoTracking()
+                join record in context.PrivacyGovernedRecords.AsNoTracking()
+                    on new { evidence.CompanyId, Id = evidence.PrivacyGovernedRecordId }
+                    equals new { record.CompanyId, record.Id }
+                where evidence.CompanyId == companyId &&
+                      evidence.Id == documentEvidenceId &&
+                      evidence.DeletedAtUtc == null
+                select new { evidence, record })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new(
+            row.evidence.Id,
+            DataGovernanceRules.InheritClassification(
+                (DataClassification)row.record.Classification,
+                (DataClassification)row.evidence.Classification),
+            row.evidence.DeletionRequestedAtUtc is not null,
+            row.evidence.RowVersion.ToArray());
+    }
+
+    public async Task<DocumentEvidenceStoreResult<DocumentEvidenceDeletionPlan>> BeginDeletionAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        string reason,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        var evidence = await context.DocumentEvidences
+            .SingleOrDefaultAsync(
+                row =>
+                    row.CompanyId == actor.CompanyId &&
+                    row.Id == documentEvidenceId &&
+                    row.DeletedAtUtc == null,
+                cancellationToken);
+        if (evidence is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(DocumentEvidenceStoreStatus.NotFound, null);
+        }
+
+        var record = await context.PrivacyGovernedRecords
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                row =>
+                    row.CompanyId == actor.CompanyId &&
+                    row.Id == evidence.PrivacyGovernedRecordId,
+                cancellationToken);
+        if (record is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(DocumentEvidenceStoreStatus.InvalidReference, null);
+        }
+
+        var legalHoldActive = await context.PrivacyLegalHolds
+            .AsNoTracking()
+            .AnyAsync(
+                hold =>
+                    hold.CompanyId == actor.CompanyId &&
+                    hold.PrivacyGovernedRecordId == evidence.PrivacyGovernedRecordId &&
+                    hold.PlacedAtUtc <= actor.OccurredAtUtc &&
+                    (hold.ReleasedAtUtc == null ||
+                     hold.ReleasedAtUtc > actor.OccurredAtUtc),
+                cancellationToken);
+
+        var retentionUntil = record.RetentionUntil > evidence.RetentionUntil
+            ? record.RetentionUntil
+            : evidence.RetentionUntil;
+        var decision = DocumentEvidenceRules.ResolveDeletion(
+            retentionUntil,
+            legalHoldActive,
+            DateOnly.FromDateTime(actor.OccurredAtUtc));
+
+        if (decision == DocumentDeletionDecision.BlockedByLegalHold)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(DocumentEvidenceStoreStatus.BlockedByLegalHold, null);
+        }
+
+        if (decision == DocumentDeletionDecision.BlockedByRetention)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(DocumentEvidenceStoreStatus.BlockedByRetention, null);
+        }
+
+        if (evidence.DeletionRequestedAtUtc is null)
+        {
+            if (!evidence.RowVersion.SequenceEqual(expectedRowVersion))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return new(DocumentEvidenceStoreStatus.ConcurrencyConflict, null);
+            }
+
+            context.Entry(evidence)
+                .Property(row => row.RowVersion)
+                .OriginalValue = expectedRowVersion;
+
+            evidence.DeletionRequestedAtUtc = actor.OccurredAtUtc;
+            evidence.DeletionRequestedByUserId = actor.UserId;
+            evidence.DeletionReason = reason;
+
+            context.AuditEvents.Add(NewAudit(
+                actor,
+                "DOCUMENT_EVIDENCE_DELETION_AUTHORIZED",
+                evidence.Id,
+                new { State = "Active", retentionUntil },
+                new { State = "DeletionPending", retentionUntil },
+                reason));
+
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return new(DocumentEvidenceStoreStatus.ConcurrencyConflict, null);
+            }
+        }
+
+        var storageKeys = await context.DocumentEvidenceVersions
+            .AsNoTracking()
+            .Where(version =>
+                version.CompanyId == actor.CompanyId &&
+                version.DocumentEvidenceId == evidence.Id)
+            .OrderBy(version => version.VersionNumber)
+            .Select(version => version.StorageKey)
+            .ToArrayAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return new(
+            DocumentEvidenceStoreStatus.Success,
+            new DocumentEvidenceDeletionPlan(
+                evidence.Id,
+                storageKeys));
+    }
+
+    public async Task<DocumentEvidenceStoreStatus> CompleteDeletionAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+        var evidence = await context.DocumentEvidences
+            .SingleOrDefaultAsync(
+                row =>
+                    row.CompanyId == actor.CompanyId &&
+                    row.Id == documentEvidenceId &&
+                    row.DeletionRequestedAtUtc != null &&
+                    row.DeletedAtUtc == null,
+                cancellationToken);
+        if (evidence is null)
+        {
+            return DocumentEvidenceStoreStatus.NotFound;
+        }
+
+        var before = new
+        {
+            State = "DeletionPending",
+            evidence.DeletionRequestedAtUtc,
+            evidence.DeletionRequestedByUserId
+        };
+
+        evidence.DeletedAtUtc = actor.OccurredAtUtc;
+        context.AuditEvents.Add(NewAudit(
+            actor,
+            "DOCUMENT_EVIDENCE_DELETED",
+            evidence.Id,
+            before,
+            new
+            {
+                State = "Deleted",
+                evidence.DeletedAtUtc
+            },
+            evidence.DeletionReason));
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return DocumentEvidenceStoreStatus.Success;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return DocumentEvidenceStoreStatus.ConcurrencyConflict;
+        }
+    }
+
+    public async Task RecordRestrictedAccessAsync(
+        DocumentEvidenceActor actor,
+        long documentEvidenceId,
+        DocumentEvidenceRestrictedAccessKind kind,
+        int? versionNumber,
+        string? contentHashSha256,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+        var exists = await context.DocumentEvidences
+            .AsNoTracking()
+            .AnyAsync(
+                evidence =>
+                    evidence.CompanyId == actor.CompanyId &&
+                    evidence.Id == documentEvidenceId &&
+                    evidence.DeletionRequestedAtUtc == null &&
+                    evidence.DeletedAtUtc == null,
+                cancellationToken);
+        if (!exists)
+        {
+            return;
+        }
+
+        var eventType = kind switch
+        {
+            DocumentEvidenceRestrictedAccessKind.MetadataView =>
+                "DOCUMENT_EVIDENCE_RESTRICTED_VIEWED",
+            DocumentEvidenceRestrictedAccessKind.Download =>
+                "DOCUMENT_EVIDENCE_RESTRICTED_DOWNLOADED",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        context.AuditEvents.Add(NewAudit(
+            actor,
+            eventType,
+            documentEvidenceId,
+            null,
+            new
+            {
+                VersionNumber = versionNumber,
+                ContentHashSha256 = contentHashSha256
+            }));
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     private LedgerFlowDbContext CreateContext()
@@ -410,6 +710,27 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             .Options;
         return new LedgerFlowDbContext(options);
     }
+
+    private static AuditEvent NewAudit(
+        DocumentEvidenceActor actor,
+        string eventType,
+        long documentEvidenceId,
+        object? before,
+        object after,
+        string? reason = null) =>
+        new()
+        {
+            CompanyId = actor.CompanyId,
+            UserId = actor.UserId,
+            EventType = eventType,
+            EntityType = "DocumentEvidence",
+            EntityId = documentEvidenceId,
+            OccurredAtUtc = actor.OccurredAtUtc,
+            CorrelationId = actor.CorrelationId,
+            Reason = reason,
+            BeforeJson = before is null ? null : JsonSerializer.Serialize(before),
+            AfterJson = JsonSerializer.Serialize(after)
+        };
 
     private static DocumentEvidenceSnapshot ToSnapshot(
         DocumentEvidence evidence,
@@ -440,6 +761,9 @@ public sealed class EfDocumentEvidenceStore(string? connectionString)
             version.ContentType,
             version.ContentLengthBytes,
             version.ContentHashSha256,
+            version.MalwareScanEngine,
+            version.MalwareScanSignatureVersion,
+            version.MalwareScannedAtUtc,
             version.UploadedAtUtc);
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>

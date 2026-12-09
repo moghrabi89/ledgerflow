@@ -96,9 +96,47 @@ var documentMaximumFileBytes = long.TryParse(
 var documentStorageOptions = new DocumentStorageOptions(
     documentStorageRootPath,
     documentMaximumFileBytes);
+var malwareScannerSection =
+    builder.Configuration.GetSection("DocumentSecurity:MalwareScanner");
+var malwareScannerArguments = malwareScannerSection
+    .GetSection("Arguments")
+    .GetChildren()
+    .Select(child => child.Value)
+    .Where(value => !string.IsNullOrWhiteSpace(value))
+    .Select(value => value!)
+    .ToArray();
+var malwareScannerCleanExitCode = int.TryParse(
+        malwareScannerSection["CleanExitCode"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredCleanExitCode)
+    ? configuredCleanExitCode
+    : 0;
+var malwareScannerThreatExitCode = int.TryParse(
+        malwareScannerSection["ThreatExitCode"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredThreatExitCode)
+    ? configuredThreatExitCode
+    : 1;
+var malwareScannerTimeoutSeconds = int.TryParse(
+        malwareScannerSection["TimeoutSeconds"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredTimeoutSeconds) &&
+    configuredTimeoutSeconds > 0
+        ? configuredTimeoutSeconds
+        : 60;
+var malwareScannerOptions = new DocumentMalwareScannerOptions(
+    malwareScannerSection["ExecutablePath"],
+    malwareScannerArguments,
+    malwareScannerCleanExitCode,
+    malwareScannerThreatExitCode,
+    TimeSpan.FromSeconds(malwareScannerTimeoutSeconds));
 
 builder.Services.AddSingleton(securityOptions);
 builder.Services.AddSingleton(documentStorageOptions);
+builder.Services.AddSingleton(malwareScannerOptions);
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddRateLimiter(options =>
 {
@@ -159,6 +197,7 @@ builder.Services.AddSingleton<IDocumentEvidenceStore>(_ =>
     new EfDocumentEvidenceStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<IDocumentBinaryStore>(_ =>
     new FileSystemDocumentBinaryStore(documentStorageOptions.RootPath));
+builder.Services.AddSingleton<IDocumentMalwareScanner, ExternalProcessDocumentMalwareScanner>();
 builder.Services.AddSingleton<DocumentEvidenceService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
@@ -259,6 +298,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.DocumentsManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsManage)))
+    .AddPolicy(
+        PermissionKeys.DocumentsDelete,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsDelete)))
     .AddPolicy(
         PermissionKeys.DocumentsRestricted,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsRestricted)))

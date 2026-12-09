@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209213000_AddDocumentEvidencePersistence";
+    public override string LastMigrationId => "20261209235000_AddDocumentEvidenceAssurance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -53,6 +53,19 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("CurrentVersionNumber")
                     .HasColumnType("int");
 
+                b.Property<DateTime?>("DeletedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<string>("DeletionReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("DeletionRequestedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("DeletionRequestedByUserId")
+                    .HasColumnType("bigint");
+
                 b.Property<string>("DocumentType")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -77,6 +90,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "CreatedByUserId");
 
+                b.HasIndex("CompanyId", "DeletionRequestedByUserId");
+
                 b.HasIndex("CompanyId", "PrivacyGovernedRecordId");
 
                 b.HasIndex("CompanyId", "PrivacyGovernedRecordId", "DocumentType");
@@ -86,6 +101,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_DocumentEvidence_Classification", "[Classification] BETWEEN 0 AND 4");
 
                         t.HasCheckConstraint("CK_DocumentEvidence_CurrentVersion", "[CurrentVersionNumber] > 0");
+
+                        t.HasCheckConstraint("CK_DocumentEvidence_DeletionState", "([DeletionRequestedAtUtc] IS NULL AND [DeletionRequestedByUserId] IS NULL AND [DeletionReason] IS NULL AND [DeletedAtUtc] IS NULL) OR ([DeletionRequestedAtUtc] IS NOT NULL AND [DeletionRequestedByUserId] IS NOT NULL AND [DeletionReason] IS NOT NULL AND ([DeletedAtUtc] IS NULL OR [DeletedAtUtc] >= [DeletionRequestedAtUtc]))");
                     });
             });
 
@@ -122,6 +139,20 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("nvarchar(255)");
 
+                b.Property<string>("MalwareScanEngine")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("MalwareScanSignatureVersion")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<byte?>("MalwareScanStatus")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime?>("MalwareScannedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
                 b.Property<string>("StorageKey")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -154,6 +185,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_DocumentEvidenceVersion_Hash", "LEN([ContentHashSha256]) = 64");
 
                         t.HasCheckConstraint("CK_DocumentEvidenceVersion_Length", "[ContentLengthBytes] > 0");
+
+                        t.HasCheckConstraint("CK_DocumentEvidenceVersion_MalwareScan", "([MalwareScanStatus] IS NULL AND [MalwareScanEngine] IS NULL AND [MalwareScanSignatureVersion] IS NULL AND [MalwareScannedAtUtc] IS NULL) OR ([MalwareScanStatus] = 0 AND [MalwareScanEngine] IS NOT NULL AND [MalwareScannedAtUtc] IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_DocumentEvidenceVersion_Number", "[VersionNumber] > 0");
                     });
@@ -2713,6 +2746,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DeletionRequestedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", null)
                     .WithMany()

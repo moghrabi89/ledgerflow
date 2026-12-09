@@ -155,7 +155,7 @@ public sealed class FileSystemDocumentBinaryStore : IDocumentBinaryStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         var path = ResolvePath(storageKey);
-        TryDelete(path);
+        File.Delete(path);
         return Task.CompletedTask;
     }
 

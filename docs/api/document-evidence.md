@@ -12,6 +12,7 @@ The binary payload is never embedded in financial rows. Existing `acct.SourceDoc
 - `Documents.View`: read evidence metadata.
 - `Documents.Download`: read binary content.
 - `Documents.Manage`: create evidence and append immutable versions.
+- `Documents.Delete`: request controlled evidence disposal after governance checks.
 - `Documents.Restricted`: required in addition to the relevant operation permission when evidence inherits `SensitivePersonal` or `Restricted` classification.
 
 Application services repeat authorization checks; endpoint policy is not the only authorization boundary.
@@ -36,7 +37,11 @@ If the linked governed record changes between policy resolution and persistence,
 
 A controlled upload requires `Content-Length`. The optional `X-Content-SHA256` header permits caller-provided integrity verification. LedgerFlow always computes SHA-256 server-side.
 
-`POST /api/v1/documents/{id}/versions` appends a new immutable version. Existing version rows are not updated.
+Before SQL metadata is created, LedgerFlow writes the payload under a server-generated storage key, reopens it, verifies length/SHA-256, and sends the verified stream through `IDocumentMalwareScanner`. Only a `Clean` verdict can become managed evidence. Threat detection, scanner unavailability, scanner error, or scan timeout fails closed and triggers compensating binary deletion.
+
+The default adapter is `ExternalProcessDocumentMalwareScanner`. Deployments configure `DocumentSecurity:MalwareScanner:ExecutablePath`, arguments, exit codes and timeout. The repository default intentionally leaves the executable blank, so uploads are rejected until a scanner is configured. This supports ClamAV-style or enterprise command-line scanners without coupling the document domain to a vendor package.
+
+`POST /api/v1/documents/{id}/versions` appends a new immutable version. Existing version rows are not updated. Each accepted version persists its clean-scan engine, optional signature version, and scan timestamp.
 
 ## Read and download
 
@@ -51,7 +56,11 @@ Binary:
 - `GET /api/v1/documents/{id}/content`
 - `GET /api/v1/documents/{id}/versions/{versionNumber}/content`
 
-Before returning binary content, LedgerFlow recomputes payload SHA-256 and length and compares both values with persisted metadata. A mismatch fails closed with `DOCUMENT_INTEGRITY_FAULT`.
+Before returning binary content, LedgerFlow requires persisted clean-scan evidence, recomputes payload SHA-256 and length and compares both values with persisted metadata. A mismatch fails closed with `DOCUMENT_INTEGRITY_FAULT`.
+
+Versions created before malware-scan assurance have null scan metadata by design and are not silently grandfathered as clean. They must be re-scanned/re-ingested through a controlled migration or administrative workflow before download can be re-enabled.
+
+Authorized metadata views and downloads of `SensitivePersonal` or `Restricted` evidence emit attributable audit events with company/user/correlation identity. Audit payloads record identifiers, version/hash evidence and control state rather than file contents.
 
 ## Storage and orphan control
 
@@ -60,3 +69,32 @@ The default binary provider is filesystem-backed and resolves only server-genera
 If binary persistence succeeds but SQL metadata persistence fails, the application immediately performs compensating binary deletion. Crash-window orphan reconciliation remains an operational hardening item for the later assurance batch.
 
 Production deployments must configure `DocumentStorage:RootPath` to a durable, backed-up and access-controlled volume. The repository default is suitable for development and controlled test environments only.
+
+
+## Controlled deletion
+
+`DELETE /api/v1/documents/{id}` accepts a reason and the current base64 SQL Server rowversion. The caller needs `Documents.Delete`, plus `Documents.Restricted` when the evidence inherits a restricted classification.
+
+Deletion is governance-controlled rather than a direct row/file delete:
+
+1. LedgerFlow resolves the linked governed record, effective retention date and active `privacy.LegalHold` state.
+2. Active legal hold returns `DOCUMENT_LEGAL_HOLD_BLOCK`; unexpired retention returns `DOCUMENT_RETENTION_BLOCK`.
+3. Eligible evidence is moved transactionally to a durable deletion-pending tombstone and `DOCUMENT_EVIDENCE_DELETION_AUTHORIZED` is appended to audit.
+4. Normal metadata/download queries exclude deletion-pending evidence immediately.
+5. All immutable binary versions are purged. Storage failure leaves the tombstone pending so a later retry can resume safely.
+6. After binary purge, LedgerFlow marks the evidence deleted and appends `DOCUMENT_EVIDENCE_DELETED`.
+
+The SQL metadata/version lineage is retained as a tombstone for auditability; controlled deletion removes binary content, not the historical evidence of the control action.
+
+## Audit event types
+
+Managed evidence operations use the existing append-only `audit.AuditEvent` boundary:
+
+- `DOCUMENT_EVIDENCE_UPLOADED`
+- `DOCUMENT_EVIDENCE_VERSION_ADDED`
+- `DOCUMENT_EVIDENCE_RESTRICTED_VIEWED`
+- `DOCUMENT_EVIDENCE_RESTRICTED_DOWNLOADED`
+- `DOCUMENT_EVIDENCE_DELETION_AUTHORIZED`
+- `DOCUMENT_EVIDENCE_DELETED`
+
+These events are attributable through company, user, occurrence time and correlation ID.

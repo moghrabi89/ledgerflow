@@ -7,6 +7,9 @@ public sealed record DocumentEvidenceVersionResponse(
     string ContentType,
     long ContentLengthBytes,
     string ContentHashSha256,
+    string? MalwareScanEngine,
+    string? MalwareScanSignatureVersion,
+    DateTime? MalwareScannedAtUtc,
     DateTime UploadedAtUtc);
 
 public sealed record DocumentEvidenceResponse(
@@ -18,4 +21,9 @@ public sealed record DocumentEvidenceResponse(
     DateOnly RetentionUntil,
     int CurrentVersionNumber,
     DocumentEvidenceVersionResponse LatestVersion,
+    string RowVersion);
+
+
+public sealed record DeleteDocumentEvidenceRequest(
+    string Reason,
     string RowVersion);
