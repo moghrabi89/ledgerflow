@@ -143,3 +143,82 @@ public sealed class PrivacyLegalHoldConfiguration : IEntityTypeConfiguration<Pri
             .OnDelete(DeleteBehavior.NoAction);
     }
 }
+
+
+public sealed class PrivacySubjectRequestConfiguration : IEntityTypeConfiguration<PrivacySubjectRequest>
+{
+    public void Configure(EntityTypeBuilder<PrivacySubjectRequest> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("SubjectRequest", "privacy", table =>
+        {
+            table.HasCheckConstraint("CK_PrivacySubjectRequest_Kind", "[RequestKind] BETWEEN 1 AND 7");
+            table.HasCheckConstraint("CK_PrivacySubjectRequest_Status", "[Status] BETWEEN 1 AND 6");
+            table.HasCheckConstraint("CK_PrivacySubjectRequest_SubjectId", "[SubjectId] > 0");
+            table.HasCheckConstraint("CK_PrivacySubjectRequest_DueDate", "[DueAtUtc] > [ReceivedAtUtc]");
+            table.HasCheckConstraint(
+                "CK_PrivacySubjectRequest_ReviewState",
+                "([ReviewedByUserId] IS NULL AND [ReviewedAtUtc] IS NULL) OR " +
+                "([ReviewedByUserId] IS NOT NULL AND [ReviewedAtUtc] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacySubjectRequest_CompletionState",
+                "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL) OR " +
+                "([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL)");
+        });
+        builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
+        builder.HasIndex(x => new { x.CompanyId, x.RequestKey }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.SubjectType, x.SubjectId, x.ReceivedAtUtc });
+        builder.HasIndex(x => new { x.CompanyId, x.Status, x.DueAtUtc });
+        builder.Property(x => x.RequestKey).HasMaxLength(64).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.SubjectType).HasMaxLength(100).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.RequestScope).HasMaxLength(2000);
+        builder.Property(x => x.ReceivedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.DueAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.DecisionReason).HasMaxLength(1000);
+        builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(x => x.ReviewedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.CompletedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.CompletionReference).HasMaxLength(500);
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>().WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CreatedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.ReviewedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CompletedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+public sealed class PrivacySubjectRequestTargetConfiguration : IEntityTypeConfiguration<PrivacySubjectRequestTarget>
+{
+    public void Configure(EntityTypeBuilder<PrivacySubjectRequestTarget> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("SubjectRequestTarget", "privacy");
+        builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.CompanyId, x.PrivacySubjectRequestId, x.PrivacyGovernedRecordId }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.PrivacyGovernedRecordId });
+
+        builder.HasOne<PrivacySubjectRequest>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.PrivacySubjectRequestId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<PrivacyGovernedRecord>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.PrivacyGovernedRecordId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}

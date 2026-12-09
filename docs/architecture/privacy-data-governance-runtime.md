@@ -59,11 +59,14 @@ The runtime now includes the domain rules plus controlled SQL Server persistence
 
 Persistence is additive and does not authorize deletion. Retention expiry remains a review signal only.
 
+The runtime also includes a controlled subject-request workflow for access, correction, portability, erasure/concealment, processing restriction, objection and consent withdrawal. Requests are company-scoped, rowversion-protected, permission-governed and attributable through append-only audit evidence.
+
+Erasure/concealment requests re-evaluate retention and legal-hold conflicts before approval and completion. A conflict moves the request to a blocked state rather than deleting data. Completion records a controlled evidence reference and does not itself mutate governed accounting or source records.
+
 It does not yet add:
 
 - privacy policy administration endpoints;
-- subject access/correction/export workflows;
-- deletion/hiding request workflows;
+- automated personal-data export/correction/redaction execution adapters;
 - controller/processor/DPO registers;
 - DPIA or breach workflows;
 - UI masking;

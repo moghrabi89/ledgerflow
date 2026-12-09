@@ -84,7 +84,8 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
             [14] = User(14, 2, "period-admin2", "Period Admin 2", passwordHasher.HashPassword("Company2-Period-2026!"), true, null, PermissionKeys.SettingsManage, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen, PermissionKeys.AuditView),
             [15] = User(15, 1, "workflow-checker", "Workflow Checker", passwordHasher.HashPassword("Checker-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowDecide, PermissionKeys.WorkflowApproveSupervisor),
             [16] = User(16, 1, "workflow-manager", "Workflow Manager", passwordHasher.HashPassword("Manager-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowDecide, PermissionKeys.WorkflowApproveSupervisor, PermissionKeys.WorkflowApproveManager),
-            [17] = User(17, 1, "workflow-override", "Workflow Override", passwordHasher.HashPassword("Override-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowOverride)
+            [17] = User(17, 1, "workflow-override", "Workflow Override", passwordHasher.HashPassword("Override-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowOverride),
+            [18] = User(18, 1, "privacy-admin", "Privacy Admin", passwordHasher.HashPassword("Privacy-Admin-2026!"), true, null, PermissionKeys.PrivacyRequestsView, PermissionKeys.PrivacyRequestsManage)
         };
     }
 

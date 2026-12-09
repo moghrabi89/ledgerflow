@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209174500_AddPrivacyGovernancePersistence";
+    public override string LastMigrationId => "20261209190000_AddPrivacySubjectRequestWorkflow";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2328,6 +2328,66 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacySubjectRequest", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("CompletedByUserId").HasColumnType("bigint");
+                b.Property<string>("CompletionReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<string>("DecisionReason").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<DateTime>("DueAtUtc").HasColumnType("datetime2(7)");
+                b.Property<DateTime>("ReceivedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<string>("RequestKey").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<byte>("RequestKind").HasColumnType("tinyint");
+                b.Property<string>("RequestScope").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<DateTime?>("ReviewedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("ReviewedByUserId").HasColumnType("bigint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<long>("SubjectId").HasColumnType("bigint");
+                b.Property<string>("SubjectType").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "CompletedByUserId");
+                b.HasIndex("CompanyId", "CreatedByUserId");
+                b.HasIndex("CompanyId", "RequestKey").IsUnique();
+                b.HasIndex("CompanyId", "ReviewedByUserId");
+                b.HasIndex("CompanyId", "Status", "DueAtUtc");
+                b.HasIndex("CompanyId", "SubjectType", "SubjectId", "ReceivedAtUtc");
+
+                b.ToTable("SubjectRequest", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_CompletionState", "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL) OR ([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL)");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_DueDate", "[DueAtUtc] > [ReceivedAtUtc]");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_Kind", "[RequestKind] BETWEEN 1 AND 7");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_ReviewState", "([ReviewedByUserId] IS NULL AND [ReviewedAtUtc] IS NULL) OR ([ReviewedByUserId] IS NOT NULL AND [ReviewedAtUtc] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_Status", "[Status] BETWEEN 1 AND 6");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_SubjectId", "[SubjectId] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacySubjectRequestTarget", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<long>("PrivacyGovernedRecordId").HasColumnType("bigint");
+                b.Property<long>("PrivacySubjectRequestId").HasColumnType("bigint");
+
+                b.HasKey("Id");
+                b.HasIndex("CompanyId", "PrivacyGovernedRecordId");
+                b.HasIndex("CompanyId", "PrivacySubjectRequestId", "PrivacyGovernedRecordId").IsUnique();
+                b.ToTable("SubjectRequestTarget", "privacy");
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -2911,6 +2971,37 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction);
             });
+
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacySubjectRequest", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany()
+                    .HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "CompletedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "ReviewedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacySubjectRequestTarget", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", null).WithMany()
+                    .HasForeignKey("CompanyId", "PrivacyGovernedRecordId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacySubjectRequest", null).WithMany()
+                    .HasForeignKey("CompanyId", "PrivacySubjectRequestId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
 
 #pragma warning restore 612, 618
     }
