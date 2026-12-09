@@ -63,13 +63,23 @@ The runtime also includes a controlled subject-request workflow for access, corr
 
 Erasure/concealment requests re-evaluate retention and legal-hold conflicts before approval and completion. A conflict moves the request to a blocked state rather than deleting data. Completion records a controlled evidence reference and does not itself mutate governed accounting or source records.
 
+The runtime additionally includes privacy-governance administration and a processing register for:
+
+- effective-dated retention-policy creation and legal-hold placement/release;
+- versioned privacy-notice identity with SHA-256 content evidence;
+- processing purpose and deployment-configured legal-basis keys;
+- data/data-subject/recipient/transfer/security-measure metadata;
+- controller, processor and DPO identity/contact references where applicable;
+- consent evidence and attributable withdrawal;
+- processing-risk classification and fail-closed DPIA trigger/status/reference metadata.
+
+These controls remain configurable evidence. They do not encode a legal conclusion about which basis, consent path, controller/processor relationship or DPIA outcome is correct for a production entity.
+
 It does not yet add:
 
-- privacy policy administration endpoints;
 - automated personal-data export/correction/redaction execution adapters;
-- controller/processor/DPO registers;
-- DPIA or breach workflows;
-- UI masking;
+- breach/incident workflow;
+- UI/log masking and broader redaction controls;
 - backup/restore privacy reconciliation.
 
 Those surfaces remain required before ERP-018 can be marked implemented.

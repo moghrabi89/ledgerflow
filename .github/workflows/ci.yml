@@ -494,6 +494,7 @@ jobs:
           grep -q "20261208205848_AddPartyApprovalState" artifacts/migrations.txt
           grep -q "20261209174500_AddPrivacyGovernancePersistence" artifacts/migrations.txt
           grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/migrations.txt
+          grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -515,6 +516,7 @@ jobs:
           grep -q "20261208205848_AddPartyApprovalState" artifacts/ledger-schema.sql
           grep -q "20261209174500_AddPrivacyGovernancePersistence" artifacts/ledger-schema.sql
           grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/ledger-schema.sql
+          grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/ledger-schema.sql
           grep -q "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8" artifacts/ledger-schema.sql
           if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-schema.sql; then
             echo "Destructive operation detected in the forward migration script."
@@ -526,6 +528,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261209193000_AddPrivacyProcessingGovernanceRegistry \
+            20261209190000_AddPrivacySubjectRequestWorkflow \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/privacy-processing-governance-rollback.sql
+
+          test -s artifacts/privacy-processing-governance-rollback.sql
+          grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/privacy-processing-governance-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/privacy-processing-governance-rollback.sql
+          for table in ConsentRecord ProcessingActivity NoticeVersion; do
+            grep -Fq "DROP TABLE [privacy].[$table]" artifacts/privacy-processing-governance-rollback.sql
+          done
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/privacy-processing-governance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in privacy processing-governance rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209190000_AddPrivacySubjectRequestWorkflow'" artifacts/privacy-processing-governance-rollback.sql; then
+            echo "Privacy processing-governance rollback attempts to remove the retained subject-request migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261209190000_AddPrivacySubjectRequestWorkflow \
@@ -679,10 +706,11 @@ jobs:
             echo "party_approval_migration=20261208205848_AddPartyApprovalState"
             echo "privacy_governance_migration=20261209174500_AddPrivacyGovernancePersistence"
             echo "privacy_subject_request_migration=20261209190000_AddPrivacySubjectRequestWorkflow"
+            echo "privacy_processing_governance_migration=20261209193000_AddPrivacyProcessingGovernanceRegistry"
             echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
-            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-and-subject-request-upgrade+legacy-readback+four-stage-rollback-restore"
+            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-and-processing-governance-upgrade+legacy-readback+five-stage-rollback-restore"
             echo "rollback_sql_generation=${{ steps.rollback.outcome }}"
             echo "performance_regression_policy=${{ steps.performance.outcome }}"
           } > artifacts/database-persistence-evidence.txt

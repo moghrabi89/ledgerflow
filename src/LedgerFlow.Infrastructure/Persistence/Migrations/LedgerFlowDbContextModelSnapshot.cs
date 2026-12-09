@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209190000_AddPrivacySubjectRequestWorkflow";
+    public override string LastMigrationId => "20261209193000_AddPrivacyProcessingGovernanceRegistry";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2388,6 +2388,125 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SubjectRequestTarget", "privacy");
             });
 
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyConsentRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<string>("EvidenceReference").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<DateTime>("GrantedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long>("PrivacyNoticeVersionId").HasColumnType("bigint");
+                b.Property<long>("ProcessingActivityId").HasColumnType("bigint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<long>("SubjectId").HasColumnType("bigint");
+                b.Property<string>("SubjectType").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<DateTime?>("WithdrawnAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("WithdrawnByUserId").HasColumnType("bigint");
+                b.Property<string>("WithdrawalReason").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+
+                b.HasKey("Id");
+                b.HasIndex("CompanyId", "CreatedByUserId");
+                b.HasIndex("CompanyId", "PrivacyNoticeVersionId");
+                b.HasIndex("CompanyId", "ProcessingActivityId");
+                b.HasIndex("CompanyId", "SubjectType", "SubjectId", "ProcessingActivityId").IsUnique().HasFilter("[WithdrawnAtUtc] IS NULL");
+                b.HasIndex("CompanyId", "WithdrawnByUserId");
+
+                b.ToTable("ConsentRecord", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyConsentRecord_SubjectId", "[SubjectId] > 0");
+                        t.HasCheckConstraint("CK_PrivacyConsentRecord_WithdrawalState", "([WithdrawnAtUtc] IS NULL AND [WithdrawnByUserId] IS NULL AND [WithdrawalReason] IS NULL) OR ([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByUserId] IS NOT NULL AND [WithdrawalReason] IS NOT NULL AND [WithdrawnAtUtc] >= [GrantedAtUtc])");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyNoticeVersion", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<string>("ContentHashSha256").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<DateOnly>("EffectiveFrom").HasColumnType("date");
+                b.Property<DateOnly?>("EffectiveTo").HasColumnType("date");
+                b.Property<string>("NoticeKey").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<DateTime>("PublishedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<string>("Version").IsRequired().HasMaxLength(50).HasColumnType("nvarchar(50)").UseCollation("Latin1_General_100_BIN2");
+
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "CreatedByUserId");
+                b.HasIndex("CompanyId", "EffectiveFrom", "EffectiveTo");
+                b.HasIndex("CompanyId", "NoticeKey", "Version").IsUnique();
+
+                b.ToTable("NoticeVersion", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyNoticeVersion_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                        t.HasCheckConstraint("CK_PrivacyNoticeVersion_Hash", "LEN([ContentHashSha256]) = 64");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyProcessingActivity", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("ActivityKey").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("ActivityName").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<byte>("Classification").HasColumnType("tinyint");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<bool>("ConsentRequired").HasColumnType("bit");
+                b.Property<string>("ControllerContactReference").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<string>("ControllerName").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<bool>("CrossBorderTransfer").HasColumnType("bit");
+                b.Property<string>("DataCategorySummary").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<string>("DataSubjectCategorySummary").IsRequired().HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<string>("DpiaReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<byte>("DpiaStatus").HasColumnType("tinyint");
+                b.Property<string>("DpoContactReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<string>("DpoName").HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<DateOnly>("EffectiveFrom").HasColumnType("date");
+                b.Property<DateOnly?>("EffectiveTo").HasColumnType("date");
+                b.Property<string>("LegalBasisKey").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("PrivacyNoticeVersionId").HasColumnType("bigint");
+                b.Property<string>("ProcessorContactReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<string>("ProcessorName").HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<string>("Purpose").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<string>("RecipientSummary").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<long>("RetentionPolicyId").HasColumnType("bigint");
+                b.Property<byte>("RiskLevel").HasColumnType("tinyint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<string>("SecurityMeasureSummary").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<string>("TransferDestinationSummary").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "ActivityKey", "EffectiveFrom").IsUnique();
+                b.HasIndex("CompanyId", "Classification", "RiskLevel");
+                b.HasIndex("CompanyId", "CreatedByUserId");
+                b.HasIndex("CompanyId", "PrivacyNoticeVersionId");
+                b.HasIndex("CompanyId", "RetentionPolicyId");
+
+                b.ToTable("ProcessingActivity", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_Classification", "[Classification] BETWEEN 0 AND 4");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpiaCompletion", "[DpiaStatus] <> 3 OR [DpiaReference] IS NOT NULL");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpiaStatus", "[DpiaStatus] BETWEEN 0 AND 3");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpoPair", "([DpoName] IS NULL AND [DpoContactReference] IS NULL) OR ([DpoName] IS NOT NULL AND [DpoContactReference] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_HighRiskDpia", "[RiskLevel] <> 3 OR [DpiaStatus] <> 0");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_ProcessorPair", "([ProcessorName] IS NULL AND [ProcessorContactReference] IS NULL) OR ([ProcessorName] IS NOT NULL AND [ProcessorContactReference] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_RiskLevel", "[RiskLevel] BETWEEN 1 AND 3");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_TransferState", "[CrossBorderTransfer] = 0 OR [TransferDestinationSummary] IS NOT NULL");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -2999,6 +3118,58 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("LedgerFlow.Domain.Privacy.PrivacySubjectRequest", null).WithMany()
                     .HasForeignKey("CompanyId", "PrivacySubjectRequestId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyConsentRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany()
+                    .HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyNoticeVersion", null).WithMany()
+                    .HasForeignKey("CompanyId", "PrivacyNoticeVersionId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyProcessingActivity", null).WithMany()
+                    .HasForeignKey("CompanyId", "ProcessingActivityId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "WithdrawnByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyNoticeVersion", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany()
+                    .HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyProcessingActivity", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany()
+                    .HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyNoticeVersion", null).WithMany()
+                    .HasForeignKey("CompanyId", "PrivacyNoticeVersionId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyRetentionPolicy", null).WithMany()
+                    .HasForeignKey("CompanyId", "RetentionPolicyId")
                     .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
             });
 

@@ -132,6 +132,9 @@ builder.Services.AddSingleton<AuditViewerService>();
 builder.Services.AddSingleton<IPrivacySubjectRequestStore>(_ =>
     new EfPrivacySubjectRequestStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<PrivacySubjectRequestService>();
+builder.Services.AddSingleton<IPrivacyGovernanceAdministrationStore>(_ =>
+    new EfPrivacyGovernanceAdministrationStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<PrivacyGovernanceAdministrationService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -216,6 +219,12 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.PrivacyRequestsManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyRequestsManage)))
+    .AddPolicy(
+        PermissionKeys.PrivacyGovernanceView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyGovernanceView)))
+    .AddPolicy(
+        PermissionKeys.PrivacyGovernanceManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyGovernanceManage)))
     .AddPolicy(
         PermissionPolicyNames.UserRoleAdministration,
         policy =>
@@ -395,6 +404,7 @@ app.MapAuthenticationEndpoints();
 app.MapSecurityAdministrationEndpoints();
 app.MapAuditViewerEndpoints();
 app.MapPrivacySubjectRequestEndpoints();
+app.MapPrivacyGovernanceAdministrationEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

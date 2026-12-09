@@ -79,3 +79,69 @@ public sealed class PrivacySubjectRequestTarget
     public long PrivacySubjectRequestId { get; set; }
     public long PrivacyGovernedRecordId { get; set; }
 }
+
+public sealed class PrivacyNoticeVersion
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string NoticeKey { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string ContentHashSha256 { get; set; } = string.Empty;
+    public DateTime PublishedAtUtc { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class PrivacyProcessingActivity
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string ActivityKey { get; set; } = string.Empty;
+    public string ActivityName { get; set; } = string.Empty;
+    public string Purpose { get; set; } = string.Empty;
+    public string LegalBasisKey { get; set; } = string.Empty;
+    public string DataCategorySummary { get; set; } = string.Empty;
+    public string DataSubjectCategorySummary { get; set; } = string.Empty;
+    public string? RecipientSummary { get; set; }
+    public bool CrossBorderTransfer { get; set; }
+    public string? TransferDestinationSummary { get; set; }
+    public string SecurityMeasureSummary { get; set; } = string.Empty;
+    public byte Classification { get; set; }
+    public long RetentionPolicyId { get; set; }
+    public long PrivacyNoticeVersionId { get; set; }
+    public bool ConsentRequired { get; set; }
+    public string ControllerName { get; set; } = string.Empty;
+    public string ControllerContactReference { get; set; } = string.Empty;
+    public string? ProcessorName { get; set; }
+    public string? ProcessorContactReference { get; set; }
+    public string? DpoName { get; set; }
+    public string? DpoContactReference { get; set; }
+    public byte RiskLevel { get; set; }
+    public byte DpiaStatus { get; set; }
+    public string? DpiaReference { get; set; }
+    public DateOnly EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class PrivacyConsentRecord
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long ProcessingActivityId { get; set; }
+    public long PrivacyNoticeVersionId { get; set; }
+    public string SubjectType { get; set; } = string.Empty;
+    public long SubjectId { get; set; }
+    public string EvidenceReference { get; set; } = string.Empty;
+    public DateTime GrantedAtUtc { get; set; }
+    public long CreatedByUserId { get; set; }
+    public DateTime? WithdrawnAtUtc { get; set; }
+    public long? WithdrawnByUserId { get; set; }
+    public string? WithdrawalReason { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}

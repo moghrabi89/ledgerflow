@@ -222,3 +222,182 @@ public sealed class PrivacySubjectRequestTargetConfiguration : IEntityTypeConfig
             .OnDelete(DeleteBehavior.NoAction);
     }
 }
+
+
+public sealed class PrivacyNoticeVersionConfiguration : IEntityTypeConfiguration<PrivacyNoticeVersion>
+{
+    public void Configure(EntityTypeBuilder<PrivacyNoticeVersion> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("NoticeVersion", "privacy", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_PrivacyNoticeVersion_Hash",
+                "LEN([ContentHashSha256]) = 64");
+            table.HasCheckConstraint(
+                "CK_PrivacyNoticeVersion_EffectiveDates",
+                "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+        });
+        builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
+        builder.HasIndex(x => new { x.CompanyId, x.NoticeKey, x.Version }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.EffectiveFrom, x.EffectiveTo });
+        builder.Property(x => x.NoticeKey).HasMaxLength(100).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.Version).HasMaxLength(50).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.ContentHashSha256).HasMaxLength(64).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.PublishedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.EffectiveFrom).HasColumnType("date");
+        builder.Property(x => x.EffectiveTo).HasColumnType("date");
+        builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>().WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CreatedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+public sealed class PrivacyProcessingActivityConfiguration : IEntityTypeConfiguration<PrivacyProcessingActivity>
+{
+    public void Configure(EntityTypeBuilder<PrivacyProcessingActivity> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("ProcessingActivity", "privacy", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_Classification",
+                "[Classification] BETWEEN 0 AND 4");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_RiskLevel",
+                "[RiskLevel] BETWEEN 1 AND 3");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_DpiaStatus",
+                "[DpiaStatus] BETWEEN 0 AND 3");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_EffectiveDates",
+                "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_TransferState",
+                "[CrossBorderTransfer] = 0 OR [TransferDestinationSummary] IS NOT NULL");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_HighRiskDpia",
+                "[RiskLevel] <> 3 OR [DpiaStatus] <> 0");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_DpiaCompletion",
+                "[DpiaStatus] <> 3 OR [DpiaReference] IS NOT NULL");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_ProcessorPair",
+                "([ProcessorName] IS NULL AND [ProcessorContactReference] IS NULL) OR " +
+                "([ProcessorName] IS NOT NULL AND [ProcessorContactReference] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacyProcessingActivity_DpoPair",
+                "([DpoName] IS NULL AND [DpoContactReference] IS NULL) OR " +
+                "([DpoName] IS NOT NULL AND [DpoContactReference] IS NOT NULL)");
+        });
+        builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
+        builder.HasIndex(x => new { x.CompanyId, x.ActivityKey, x.EffectiveFrom }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.Classification, x.RiskLevel });
+        builder.HasIndex(x => new { x.CompanyId, x.RetentionPolicyId });
+        builder.HasIndex(x => new { x.CompanyId, x.PrivacyNoticeVersionId });
+        builder.Property(x => x.ActivityKey).HasMaxLength(100).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.ActivityName).HasMaxLength(200);
+        builder.Property(x => x.Purpose).HasMaxLength(2000);
+        builder.Property(x => x.LegalBasisKey).HasMaxLength(100).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.DataCategorySummary).HasMaxLength(2000);
+        builder.Property(x => x.DataSubjectCategorySummary).HasMaxLength(1000);
+        builder.Property(x => x.RecipientSummary).HasMaxLength(1000);
+        builder.Property(x => x.TransferDestinationSummary).HasMaxLength(1000);
+        builder.Property(x => x.SecurityMeasureSummary).HasMaxLength(2000);
+        builder.Property(x => x.ControllerName).HasMaxLength(200);
+        builder.Property(x => x.ControllerContactReference).HasMaxLength(500);
+        builder.Property(x => x.ProcessorName).HasMaxLength(200);
+        builder.Property(x => x.ProcessorContactReference).HasMaxLength(500);
+        builder.Property(x => x.DpoName).HasMaxLength(200);
+        builder.Property(x => x.DpoContactReference).HasMaxLength(500);
+        builder.Property(x => x.DpiaReference).HasMaxLength(500);
+        builder.Property(x => x.EffectiveFrom).HasColumnType("date");
+        builder.Property(x => x.EffectiveTo).HasColumnType("date");
+        builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>().WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<PrivacyRetentionPolicy>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.RetentionPolicyId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<PrivacyNoticeVersion>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.PrivacyNoticeVersionId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CreatedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+public sealed class PrivacyConsentRecordConfiguration : IEntityTypeConfiguration<PrivacyConsentRecord>
+{
+    public void Configure(EntityTypeBuilder<PrivacyConsentRecord> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("ConsentRecord", "privacy", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_PrivacyConsentRecord_SubjectId",
+                "[SubjectId] > 0");
+            table.HasCheckConstraint(
+                "CK_PrivacyConsentRecord_WithdrawalState",
+                "([WithdrawnAtUtc] IS NULL AND [WithdrawnByUserId] IS NULL AND [WithdrawalReason] IS NULL) OR " +
+                "([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByUserId] IS NOT NULL AND [WithdrawalReason] IS NOT NULL AND [WithdrawnAtUtc] >= [GrantedAtUtc])");
+        });
+        builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new
+        {
+            x.CompanyId,
+            x.SubjectType,
+            x.SubjectId,
+            x.ProcessingActivityId
+        })
+            .IsUnique()
+            .HasFilter("[WithdrawnAtUtc] IS NULL");
+        builder.HasIndex(x => new { x.CompanyId, x.ProcessingActivityId });
+        builder.HasIndex(x => new { x.CompanyId, x.PrivacyNoticeVersionId });
+        builder.Property(x => x.SubjectType).HasMaxLength(100).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.EvidenceReference).HasMaxLength(500);
+        builder.Property(x => x.GrantedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.WithdrawnAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.WithdrawalReason).HasMaxLength(1000);
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>().WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<PrivacyProcessingActivity>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.ProcessingActivityId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<PrivacyNoticeVersion>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.PrivacyNoticeVersionId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CreatedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.WithdrawnByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
