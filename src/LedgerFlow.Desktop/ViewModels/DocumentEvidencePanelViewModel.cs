@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Net.Http;
 using System.Security.Cryptography;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts.Documents;
