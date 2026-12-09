@@ -572,7 +572,7 @@ public sealed class PrivacyGovernanceAdministrationService(
         string? value,
         string field,
         int maxLength,
-        ICollection<string> errors)
+        List<string> errors)
     {
         var normalized = Normalize(value);
         if (normalized is null)
