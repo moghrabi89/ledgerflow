@@ -83,6 +83,9 @@ public partial class JournalWorkspaceView : UserControl
         await _viewModel.DiscardAsync();
     }
 
+    private async void SubmitApproval_Click(object sender, RoutedEventArgs e) =>
+        await _viewModel.SubmitForApprovalAsync();
+
     private async void Post_Click(object sender, RoutedEventArgs e)
     {
         var confirmation =

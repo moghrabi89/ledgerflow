@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208133015_AddOrganizationalDimensions";
+    public override string LastMigrationId => "20261208205848_AddPartyApprovalState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1199,6 +1199,11 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bit")
                     .HasDefaultValue(true);
 
+                b.Property<bool>("IsPendingApproval")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
+
                 b.Property<string>("NameAr")
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
@@ -1729,6 +1734,375 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowApprovalRoute", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal?>("MaximumAmountExclusive")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("MinimumAmountInclusive")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long>("WorkflowPolicyId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "WorkflowPolicyId", "MinimumAmountInclusive")
+                    .IsUnique();
+
+                b.ToTable("ApprovalRoute", "wf", t =>
+                    {
+                        t.HasCheckConstraint("CK_WorkflowApprovalRoute_Minimum", "[MinimumAmountInclusive] >= 0");
+
+                        t.HasCheckConstraint("CK_WorkflowApprovalRoute_Range", "[MaximumAmountExclusive] IS NULL OR [MaximumAmountExclusive] > [MinimumAmountInclusive]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowApprovalRouteStep", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("RequiredPermission")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("Sequence")
+                    .HasColumnType("int");
+
+                b.Property<long>("WorkflowApprovalRouteId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "WorkflowApprovalRouteId", "Sequence")
+                    .IsUnique();
+
+                b.ToTable("ApprovalRouteStep", "wf", t =>
+                    {
+                        t.HasCheckConstraint("CK_WorkflowApprovalRouteStep_Sequence", "[Sequence] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowDelegation", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("DeactivatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("DeactivatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("DelegateUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("DelegatorUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("RequiredPermission")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime>("ValidFromUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<DateTime>("ValidToUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "DeactivatedByUserId");
+
+                b.HasIndex("CompanyId", "DelegatorUserId", "ValidFromUtc");
+
+                b.HasIndex("CompanyId", "DelegateUserId", "RequiredPermission", "IsActive");
+
+                b.ToTable("Delegation", "wf", t =>
+                    {
+                        t.HasCheckConstraint("CK_WorkflowDelegation_Users", "[DelegatorUserId] <> [DelegateUserId]");
+
+                        t.HasCheckConstraint("CK_WorkflowDelegation_Validity", "[ValidToUtc] > [ValidFromUtc]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowInstance", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("CurrentStepSequence")
+                    .HasColumnType("int");
+
+                b.Property<long>("MakerUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("PayloadHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("binary(32)");
+
+                b.Property<long>("PayloadVersion")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("PolicyKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<bool>("RequireMakerCheckerSeparation")
+                    .HasColumnType("bit");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("State")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("SubjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime>("SubmittedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long>("WorkflowPolicyId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "MakerUserId");
+
+                b.HasIndex("CompanyId", "WorkflowPolicyId");
+
+                b.HasIndex("CompanyId", "State", "UpdatedAtUtc");
+
+                b.HasIndex("CompanyId", "SubjectType", "SubjectId");
+
+                b.ToTable("Workflow", "wf", t =>
+                    {
+                        t.HasCheckConstraint("CK_Workflow_Amount", "[Amount] >= 0");
+
+                        t.HasCheckConstraint("CK_Workflow_CurrentStep", "[CurrentStepSequence] > 0");
+
+                        t.HasCheckConstraint("CK_Workflow_PayloadVersion", "[PayloadVersion] > 0");
+
+                        t.HasCheckConstraint("CK_Workflow_State", "[State] BETWEEN 0 AND 6");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowInstanceStep", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("DecidedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("DecidedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte?>("Decision")
+                    .HasColumnType("tinyint");
+
+                b.Property<long?>("DelegatedFromUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("RequiredPermission")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("Sequence")
+                    .HasColumnType("int");
+
+                b.Property<long>("WorkflowInstanceId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "DecidedByUserId");
+
+                b.HasIndex("CompanyId", "DelegatedFromUserId");
+
+                b.HasIndex("CompanyId", "WorkflowInstanceId", "Sequence")
+                    .IsUnique();
+
+                b.ToTable("WorkflowStep", "wf", t =>
+                    {
+                        t.HasCheckConstraint("CK_WorkflowStep_Decision", "[Decision] IS NULL OR [Decision] BETWEEN 0 AND 2");
+
+                        t.HasCheckConstraint("CK_WorkflowStep_Sequence", "[Sequence] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowPolicy", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("EffectiveFromUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<DateTime?>("EffectiveToUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("PolicyKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<bool>("RequireMakerCheckerSeparation")
+                    .HasColumnType("bit");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.HasIndex("CompanyId", "PolicyKey", "EffectiveFromUtc")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "SubjectType", "IsActive");
+
+                b.ToTable("Policy", "wf", t =>
+                    {
+                        t.HasCheckConstraint("CK_WorkflowPolicy_EffectiveDates", "[EffectiveToUtc] IS NULL OR [EffectiveToUtc] > [EffectiveFromUtc]");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -2108,6 +2482,129 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowApprovalRoute", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.WorkflowPolicy", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "WorkflowPolicyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowApprovalRouteStep", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.WorkflowApprovalRoute", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "WorkflowApprovalRouteId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowDelegation", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DeactivatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DelegateUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DelegatorUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowInstance", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "MakerUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.WorkflowPolicy", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "WorkflowPolicyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowInstanceStep", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DecidedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DelegatedFromUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.WorkflowInstance", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "WorkflowInstanceId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowPolicy", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 #pragma warning restore 612, 618
     }

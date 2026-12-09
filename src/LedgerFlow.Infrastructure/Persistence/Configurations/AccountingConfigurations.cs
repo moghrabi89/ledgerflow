@@ -119,6 +119,7 @@ public sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         builder.Property(x => x.Email).HasMaxLength(254);
         builder.Property(x => x.Notes).HasMaxLength(1000);
         builder.Property(x => x.IsActive).HasDefaultValue(true);
+        builder.Property(x => x.IsPendingApproval).HasDefaultValue(false);
         builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
         builder.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(7)");
         builder.Property(x => x.RowVersion).IsRowVersion();

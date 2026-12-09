@@ -31,6 +31,12 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<RolePermissionAssignment> RolePermissionAssignments => Set<RolePermissionAssignment>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<WorkflowPolicy> WorkflowPolicies => Set<WorkflowPolicy>();
+    public DbSet<WorkflowApprovalRoute> WorkflowApprovalRoutes => Set<WorkflowApprovalRoute>();
+    public DbSet<WorkflowApprovalRouteStep> WorkflowApprovalRouteSteps => Set<WorkflowApprovalRouteStep>();
+    public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
+    public DbSet<WorkflowInstanceStep> WorkflowInstanceSteps => Set<WorkflowInstanceStep>();
+    public DbSet<WorkflowDelegation> WorkflowDelegations => Set<WorkflowDelegation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

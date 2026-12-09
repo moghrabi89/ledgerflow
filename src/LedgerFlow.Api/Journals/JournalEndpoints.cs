@@ -4,9 +4,11 @@ using System.Security.Claims;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
+using LedgerFlow.Api.Workflow;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Journals;
@@ -68,6 +70,18 @@ public static class JournalEndpoints
             .RequireAuthorization(PermissionKeys.JournalEditDraft)
             .WithName("DiscardJournalDraft")
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPost("/api/v1/journals/{id:long}/submit-approval", SubmitApprovalAsync)
+            .WithTags("Journals")
+            .WithMetadata(FinancialWriteMetadata.Instance)
+            .RequireAuthorization(PermissionKeys.JournalPost, PermissionKeys.WorkflowSubmit)
+            .WithName("SubmitManualJournalApproval")
+            .Produces<WorkflowResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -258,6 +272,47 @@ public static class JournalEndpoints
         return result.Status == JournalOperationStatus.Success
             ? Results.NoContent()
             : WriteFailure(httpContext, result);
+    }
+
+    private static async Task<IResult> SubmitApprovalAsync(
+        long id,
+        SubmitJournalApprovalRequest request,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        JournalService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        if (!TryDecodeRowVersion(request.RowVersion, out var rowVersion))
+        {
+            return ValidationFailed(
+                httpContext,
+                [new JournalIssue(
+                    JournalIssueCodes.ValidationFailed,
+                    "RowVersion must be a valid Base64 SQL Server rowversion token.")]);
+        }
+
+        var result = await service.SubmitForApprovalAsync(
+            actor,
+            id,
+            rowVersion,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            JournalOperationStatus.Success when result.Value is not null =>
+                Results.Json(
+                    WorkflowHttp.ToResponse(result.Value),
+                    statusCode: StatusCodes.Status201Created),
+            _ => WriteFailure(httpContext, result)
+        };
     }
 
     private static async Task<IResult> PostAsync(

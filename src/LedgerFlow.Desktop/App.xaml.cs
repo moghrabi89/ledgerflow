@@ -44,6 +44,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<CompanySettingsViewModel>();
         builder.Services.AddSingleton<IJournalsApiClient, JournalsApiClient>();
         builder.Services.AddSingleton<JournalWorkspaceViewModel>();
+        builder.Services.AddSingleton<IWorkflowApiClient, WorkflowApiClient>();
+        builder.Services.AddSingleton<WorkflowInboxViewModel>();
         builder.Services.AddSingleton<IReceiptsApiClient, ReceiptsApiClient>();
         builder.Services.AddSingleton<ReceiptWorkspaceViewModel>();
         builder.Services.AddSingleton<IPaymentsApiClient, PaymentsApiClient>();

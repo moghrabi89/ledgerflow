@@ -16,6 +16,7 @@ using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Vouchers;
+using LedgerFlow.Api.Workflow;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
@@ -30,6 +31,7 @@ using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
@@ -45,6 +47,7 @@ using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Vouchers;
+using LedgerFlow.Infrastructure.Workflow;
 using LedgerFlow.Reporting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -135,8 +138,11 @@ builder.Services.AddSingleton<IMaintenanceModeState, ConfiguredMaintenanceModeSt
 builder.Services.AddSingleton<IAccountStore>(_ =>
     new EfAccountStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<AccountMasterService>();
-builder.Services.AddSingleton<IPartyStore>(_ =>
-    new EfPartyStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton(_ => new EfPartyStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IPartyStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<EfPartyStore>());
+builder.Services.AddSingleton<IPartyApprovalStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<EfPartyStore>());
 builder.Services.AddSingleton<PartyMasterService>();
 builder.Services.AddSingleton<IOrganizationalDimensionStore>(_ =>
     new EfOrganizationalDimensionStore(ledgerFlowConnectionString));
@@ -147,6 +153,14 @@ builder.Services.AddSingleton<FiscalPeriodService>();
 builder.Services.AddSingleton<IJournalStore>(_ =>
     new EfJournalStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<JournalService>();
+builder.Services.AddSingleton(_ => new EfWorkflowStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IWorkflowStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<EfWorkflowStore>());
+builder.Services.AddSingleton<IWorkflowAdministrationStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<EfWorkflowStore>());
+builder.Services.AddSingleton<WorkflowService>();
+builder.Services.AddSingleton<WorkflowApprovalGate>();
+builder.Services.AddSingleton<WorkflowAdministrationService>();
 builder.Services.AddSingleton<IPostedJournalReadStore>(_ =>
     new EfPostedJournalReadStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<LedgerReportingService>();
@@ -270,6 +284,24 @@ builder.Services.AddAuthorizationBuilder()
         PermissionKeys.PaymentPrint,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PaymentPrint)))
     .AddPolicy(
+        PermissionKeys.WorkflowView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.WorkflowView)))
+    .AddPolicy(
+        PermissionKeys.WorkflowSubmit,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.WorkflowSubmit)))
+    .AddPolicy(
+        PermissionKeys.WorkflowDecide,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.WorkflowDecide)))
+    .AddPolicy(
+        PermissionKeys.WorkflowOverride,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.WorkflowOverride)))
+    .AddPolicy(
+        PermissionKeys.WorkflowDelegate,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.WorkflowDelegate)))
+    .AddPolicy(
+        PermissionKeys.WorkflowManagePolicies,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.WorkflowManagePolicies)))
+    .AddPolicy(
         PermissionPolicyNames.VoucherDraftMutation,
         policy => policy.AddRequirements(new AnyPermissionRequirement(
             PermissionKeys.ReceiptCreate,
@@ -361,6 +393,7 @@ app.MapFinancialCommandEndpoints();
 app.MapVoucherEndpoints();
 app.MapOutputDeliveryAuditEndpoints();
 app.MapApplicationReleaseEndpoints();
+app.MapWorkflowEndpoints();
 app.MapOpenApi().AllowAnonymous();
 
 app.Run();

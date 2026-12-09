@@ -43,6 +43,7 @@
             <StackPanel Grid.Column="8" Orientation="Horizontal">
                 <Button Width="80" Margin="0,0,8,0" Content="New" Click="New_Click" />
                 <Button Width="80" Margin="0,0,8,0" Content="Edit" Click="Edit_Click" />
+                <Button Width="130" Margin="0,0,8,0" Content="Submit Approval" Click="SubmitApproval_Click" />
                 <Button Width="100" Margin="0,0,8,0" Content="Deactivate" Click="Deactivate_Click" />
                 <Button Width="100" Content="Reactivate" Click="Reactivate_Click" />
             </StackPanel>
@@ -64,6 +65,7 @@
                 <DataGridTextColumn Header="AR" Binding="{Binding DefaultReceivableAccountId}" Width="80" />
                 <DataGridTextColumn Header="AP" Binding="{Binding DefaultPayableAccountId}" Width="80" />
                 <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="70" />
+                <DataGridCheckBoxColumn Header="Pending Approval" Binding="{Binding IsPendingApproval}" Width="120" />
             </DataGrid.Columns>
         </DataGrid>
 

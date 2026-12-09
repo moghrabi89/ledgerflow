@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Security;
+using LedgerFlow.Api.Workflow;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Parties;
 
@@ -31,6 +33,17 @@ public static class PartyEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPost("/api/v1/parties/{id:long}/submit-approval", SubmitApprovalAsync)
+            .WithTags("Parties")
+            .RequireAuthorization(PermissionKeys.PartiesCreate, PermissionKeys.WorkflowSubmit)
+            .WithName("SubmitSupplierCreationApproval")
+            .Produces<WorkflowResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         endpoints.MapPut("/api/v1/parties/{id:long}", UpdateAsync)
@@ -156,6 +169,49 @@ public static class PartyEndpoints
         }
 
         return WriteFailure(httpContext, result);
+    }
+
+    private static async Task<IResult> SubmitApprovalAsync(
+        long id,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        PartyMasterService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.SubmitForApprovalAsync(
+            actor,
+            id,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            PartyOperationStatus.Success when result.Value is not null =>
+                Results.Json(
+                    WorkflowHttp.ToResponse(result.Value),
+                    statusCode: StatusCodes.Status201Created),
+            PartyOperationStatus.Forbidden => PermissionDenied(httpContext),
+            PartyOperationStatus.NotFound => Problem(
+                httpContext,
+                404,
+                "RESOURCE_NOT_FOUND",
+                "Party not found",
+                "The Party is not available in the authenticated company."),
+            PartyOperationStatus.ValidationFailed =>
+                ValidationFailed(httpContext, result.Errors),
+            PartyOperationStatus.Conflict => Problem(
+                httpContext,
+                409,
+                "WORKFLOW_CONFLICT",
+                "Workflow conflict",
+                string.Join(" ", result.Errors)),
+            _ => throw new InvalidOperationException("Unknown Party workflow result.")
+        };
     }
 
     private static async Task<IResult> UpdateAsync(
@@ -292,7 +348,8 @@ public static class PartyEndpoints
             party.DefaultPayableAccountId,
             party.IsActive,
             party.Notes,
-            Convert.ToBase64String(party.RowVersion));
+            Convert.ToBase64String(party.RowVersion),
+            party.IsPendingApproval);
 
     private static IResult WriteFailure(HttpContext context, PartyWriteResult result) =>
         result.Status switch

@@ -13,6 +13,7 @@ Implemented contracts:
 - [Fiscal years and accounting periods](fiscal-periods.md)
 - [Financial reports](reports.md)
 - [Accounting document output](accounting-output.md)
+- [Workflow approvals](workflow-approvals.md)
 
 ## Persistent output audit
 

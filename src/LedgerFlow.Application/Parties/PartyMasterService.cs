@@ -1,5 +1,7 @@
+using System.Globalization;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Parties;
 
@@ -21,7 +23,8 @@ public sealed record PartySnapshot(
     long? DefaultPayableAccountId,
     bool IsActive,
     string? Notes,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    bool IsPendingApproval = false);
 
 public sealed record PartySearchCriteria(
     PartyType? PartyType,
@@ -48,7 +51,9 @@ public sealed record CreatePartyCommand(
     string? Email,
     long? DefaultReceivableAccountId,
     long? DefaultPayableAccountId,
-    string? Notes);
+    string? Notes,
+    bool IsActive = true,
+    bool IsPendingApproval = false);
 
 public sealed record UpdatePartyCommand(
     string PartyCode,
@@ -77,14 +82,17 @@ public sealed record PartyMutation(
     string? Email,
     long? DefaultReceivableAccountId,
     long? DefaultPayableAccountId,
-    string? Notes);
+    string? Notes,
+    bool IsActive = true,
+    bool IsPendingApproval = false);
 
 public enum PartyStoreWriteStatus
 {
     Success = 0,
     NotFound = 1,
     DuplicateCode = 2,
-    ConcurrencyConflict = 3
+    ConcurrencyConflict = 3,
+    LifecycleConflict = 4
 }
 
 public sealed record PartyStoreWriteResult(
@@ -132,6 +140,18 @@ public interface IPartyStore
         CancellationToken cancellationToken);
 }
 
+public interface IPartyApprovalStore
+{
+    Task<PartyStoreWriteResult> ActivateApprovedAsync(
+        long companyId,
+        long partyId,
+        long userId,
+        Guid correlationId,
+        DateTime occurredAtUtc,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken);
+}
+
 public enum PartyOperationStatus
 {
     Success = 0,
@@ -154,8 +174,13 @@ public sealed record PartyWriteResult(
 
 public sealed class PartyMasterService(
     IPartyStore partyStore,
-    IAccountStore accountStore)
+    IAccountStore accountStore,
+    IPartyApprovalStore partyApprovalStore,
+    WorkflowService workflowService,
+    WorkflowApprovalGate workflowApprovalGate)
 {
+    public const string SupplierCreationPolicyKey = "supplier-create";
+    public const string SupplierSubjectType = "SupplierParty";
     public async Task<PartyReadResult<PagedResult<PartySnapshot>>> SearchAsync(
         PartyActor actor,
         PartySearchCriteria criteria,
@@ -202,12 +227,23 @@ public sealed class PartyMasterService(
             return InvalidWrite(errors);
         }
 
+        var supplierLike = definition.PartyType is PartyType.Supplier or PartyType.Both;
+        var requiresApproval = supplierLike &&
+            await workflowApprovalGate.IsPolicyRequiredAsync(
+                actor.CompanyId,
+                SupplierCreationPolicyKey,
+                actor.OccurredAtUtc,
+                cancellationToken);
+
         var result = await partyStore.CreateAsync(
             actor.CompanyId,
             actor.UserId,
             actor.CorrelationId,
             actor.OccurredAtUtc,
-            Mutation(definition),
+            Mutation(
+                definition,
+                isActive: !requiresApproval,
+                isPendingApproval: requiresApproval),
             cancellationToken);
 
         return MapWriteResult(result);
@@ -260,6 +296,73 @@ public sealed class PartyMasterService(
         return MapWriteResult(result);
     }
 
+    public async Task<PartyReadResult<WorkflowSnapshot>> SubmitForApprovalAsync(
+        PartyActor actor,
+        long partyId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!HasPermission(actor, PermissionKeys.PartiesCreate) ||
+            !HasPermission(actor, PermissionKeys.WorkflowSubmit))
+        {
+            return Forbidden<WorkflowSnapshot>();
+        }
+
+        var party = await partyStore.GetAsync(actor.CompanyId, partyId, cancellationToken);
+        if (party is null)
+        {
+            return new PartyReadResult<WorkflowSnapshot>(
+                PartyOperationStatus.NotFound,
+                null,
+                []);
+        }
+
+        if (party.PartyType is not PartyType.Supplier and not PartyType.Both ||
+            !party.IsPendingApproval ||
+            party.IsActive)
+        {
+            return Invalid<WorkflowSnapshot>(
+                ["Only an inactive Supplier or Both Party pending creation approval may be submitted."]);
+        }
+
+        var binding = ApprovalBinding(party);
+        var result = await workflowService.SubmitAsync(
+            ToWorkflowActor(actor),
+            new SubmitWorkflowCommand(
+                SupplierCreationPolicyKey,
+                SupplierSubjectType,
+                party.Id,
+                0m,
+                binding.PayloadVersion,
+                binding.PayloadHash),
+            cancellationToken);
+
+        return result.Status switch
+        {
+            WorkflowOperationStatus.Success when result.Workflow is not null =>
+                Success(result.Workflow),
+            WorkflowOperationStatus.Forbidden =>
+                Forbidden<WorkflowSnapshot>(),
+            WorkflowOperationStatus.NotFound =>
+                new PartyReadResult<WorkflowSnapshot>(
+                    PartyOperationStatus.NotFound,
+                    null,
+                    result.Errors),
+            WorkflowOperationStatus.ValidationFailed =>
+                Invalid<WorkflowSnapshot>(result.Errors),
+            WorkflowOperationStatus.Conflict or
+            WorkflowOperationStatus.ConcurrencyConflict or
+            WorkflowOperationStatus.StalePayload or
+            WorkflowOperationStatus.InvalidState =>
+                new PartyReadResult<WorkflowSnapshot>(
+                    PartyOperationStatus.Conflict,
+                    result.Workflow,
+                    result.Errors),
+            _ => throw new InvalidOperationException("Unknown workflow submission result.")
+        };
+    }
+
     public Task<PartyWriteResult> DeactivateAsync(
         PartyActor actor,
         long partyId,
@@ -308,6 +411,34 @@ public sealed class PartyMasterService(
         if (existing.IsActive == isActive)
         {
             return new PartyWriteResult(PartyOperationStatus.Success, existing, []);
+        }
+
+        if (isActive && existing.IsPendingApproval)
+        {
+            var gate = await workflowApprovalGate.CheckAsync(
+                actor.CompanyId,
+                SupplierCreationPolicyKey,
+                SupplierSubjectType,
+                existing.Id,
+                ApprovalBinding(existing),
+                cancellationToken);
+
+            if (gate.Status != WorkflowApprovalGateStatus.Approved)
+            {
+                return new PartyWriteResult(
+                    PartyOperationStatus.Conflict,
+                    existing,
+                    [gate.Message ?? "Supplier creation approval is required before activation."]);
+            }
+
+            return MapWriteResult(await partyApprovalStore.ActivateApprovedAsync(
+                actor.CompanyId,
+                partyId,
+                actor.UserId,
+                actor.CorrelationId,
+                actor.OccurredAtUtc,
+                expectedRowVersion,
+                cancellationToken));
         }
 
         var result = await partyStore.SetActiveAsync(
@@ -434,7 +565,10 @@ public sealed class PartyMasterService(
             command.DefaultPayableAccountId,
             command.Notes);
 
-    private static PartyMutation Mutation(PartyDefinition definition) =>
+    private static PartyMutation Mutation(
+        PartyDefinition definition,
+        bool isActive = true,
+        bool isPendingApproval = false) =>
         new(
             definition.PartyCode.Trim(),
             definition.PartyType,
@@ -447,7 +581,9 @@ public sealed class PartyMasterService(
             NormalizeOptional(definition.Email),
             definition.DefaultReceivableAccountId,
             definition.DefaultPayableAccountId,
-            NormalizeOptional(definition.Notes));
+            NormalizeOptional(definition.Notes),
+            isActive,
+            isPendingApproval);
 
     private static PartyWriteResult MapWriteResult(PartyStoreWriteResult result) =>
         result.Status switch
@@ -463,8 +599,39 @@ public sealed class PartyMasterService(
                     ["Party code already exists in the authenticated company."]),
             PartyStoreWriteStatus.ConcurrencyConflict =>
                 new PartyWriteResult(PartyOperationStatus.ConcurrencyConflict, null, []),
+            PartyStoreWriteStatus.LifecycleConflict =>
+                new PartyWriteResult(
+                    PartyOperationStatus.Conflict,
+                    result.Party,
+                    ["Party lifecycle state does not permit this operation."]),
             _ => throw new InvalidOperationException("Unknown party store result.")
         };
+
+    private static WorkflowPayloadBinding ApprovalBinding(PartySnapshot party) =>
+        WorkflowPayloadBindingFactory.Create(
+            party.RowVersion,
+            [
+                party.PartyCode,
+                party.PartyType.ToString(),
+                party.NameEn,
+                party.NameAr,
+                party.TaxRegistrationNo,
+                party.NationalOrCompanyNo,
+                party.Address,
+                party.Phone,
+                party.Email,
+                party.DefaultReceivableAccountId?.ToString(CultureInfo.InvariantCulture),
+                party.DefaultPayableAccountId?.ToString(CultureInfo.InvariantCulture),
+                party.Notes
+            ]);
+
+    private static WorkflowActor ToWorkflowActor(PartyActor actor) =>
+        new(
+            actor.CompanyId,
+            actor.UserId,
+            actor.Permissions,
+            actor.CorrelationId,
+            actor.OccurredAtUtc);
 
     private static bool HasPermission(PartyActor actor, string permission) =>
         actor.Permissions.Contains(permission);

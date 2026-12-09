@@ -68,7 +68,7 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
 
         _users = new Dictionary<long, SecurityUser>
         {
-            [1] = User(1, 1, "accountant1", "Accountant 1", activeHash, true, null, PermissionKeys.JournalView, PermissionKeys.JournalCreate, PermissionKeys.JournalEditDraft, PermissionKeys.JournalPost, PermissionKeys.ReceiptCreate, PermissionKeys.ReceiptPost, PermissionKeys.ReceiptPrint, PermissionKeys.PaymentCreate, PermissionKeys.PaymentPost, PermissionKeys.PaymentPrint, PermissionKeys.ReportsView, PermissionKeys.ReportsPrint, PermissionKeys.ReportsExport, PermissionKeys.SettingsManage, PermissionKeys.AccountsView, PermissionKeys.AccountsCreate, PermissionKeys.AccountsEdit, PermissionKeys.PartiesView, PermissionKeys.PartiesCreate, PermissionKeys.PartiesEdit, PermissionKeys.PartiesDeactivate, PermissionKeys.DimensionsView, PermissionKeys.DimensionsManage, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen),
+            [1] = User(1, 1, "accountant1", "Accountant 1", activeHash, true, null, PermissionKeys.JournalView, PermissionKeys.JournalCreate, PermissionKeys.JournalEditDraft, PermissionKeys.JournalPost, PermissionKeys.ReceiptCreate, PermissionKeys.ReceiptPost, PermissionKeys.ReceiptPrint, PermissionKeys.PaymentCreate, PermissionKeys.PaymentPost, PermissionKeys.PaymentPrint, PermissionKeys.ReportsView, PermissionKeys.ReportsPrint, PermissionKeys.ReportsExport, PermissionKeys.SettingsManage, PermissionKeys.AccountsView, PermissionKeys.AccountsCreate, PermissionKeys.AccountsEdit, PermissionKeys.PartiesView, PermissionKeys.PartiesCreate, PermissionKeys.PartiesEdit, PermissionKeys.PartiesDeactivate, PermissionKeys.DimensionsView, PermissionKeys.DimensionsManage, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen, PermissionKeys.WorkflowView, PermissionKeys.WorkflowSubmit),
             [2] = User(2, 1, "disabled1", "Disabled User", secondaryHash, false, null, "Reports.View"),
             [3] = User(3, 1, "locked1", "Locked User", secondaryHash, true, DateTime.UtcNow.AddMinutes(30), "Reports.View"),
             [4] = User(4, 1, "lockme", "Lock Me", secondaryHash, true, null, "Reports.View"),
@@ -78,10 +78,13 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
             [8] = User(8, 1, "receipt-drafter", "Receipt Drafter", secondaryHash, true, null, PermissionKeys.ReceiptCreate),
             [9] = User(9, 1, "report-printer", "Report Printer", secondaryHash, true, null, PermissionKeys.ReportsPrint),
             [10] = User(10, 1, "report-exporter", "Report Exporter", secondaryHash, true, null, PermissionKeys.ReportsExport),
-            [11] = User(11, 1, "security-admin", "Security Admin", passwordHasher.HashPassword("Admin-Security-2026!"), true, null, PermissionKeys.UsersManage, PermissionKeys.RolesManage),
+            [11] = User(11, 1, "security-admin", "Security Admin", passwordHasher.HashPassword("Admin-Security-2026!"), true, null, PermissionKeys.UsersManage, PermissionKeys.RolesManage, PermissionKeys.WorkflowView, PermissionKeys.WorkflowManagePolicies, PermissionKeys.WorkflowDelegate),
             [12] = User(12, 1, "users-admin", "Users Admin", passwordHasher.HashPassword("Users-Security-2026!"), true, null, PermissionKeys.UsersManage),
             [13] = User(13, 1, "auditor1", "Auditor 1", passwordHasher.HashPassword("Audit-Security-2026!"), true, null, PermissionKeys.AuditView),
-            [14] = User(14, 2, "period-admin2", "Period Admin 2", passwordHasher.HashPassword("Company2-Period-2026!"), true, null, PermissionKeys.SettingsManage, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen, PermissionKeys.AuditView)
+            [14] = User(14, 2, "period-admin2", "Period Admin 2", passwordHasher.HashPassword("Company2-Period-2026!"), true, null, PermissionKeys.SettingsManage, PermissionKeys.PeriodsLock, PermissionKeys.PeriodsReopen, PermissionKeys.AuditView),
+            [15] = User(15, 1, "workflow-checker", "Workflow Checker", passwordHasher.HashPassword("Checker-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowDecide, PermissionKeys.WorkflowApproveSupervisor),
+            [16] = User(16, 1, "workflow-manager", "Workflow Manager", passwordHasher.HashPassword("Manager-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowDecide, PermissionKeys.WorkflowApproveSupervisor, PermissionKeys.WorkflowApproveManager),
+            [17] = User(17, 1, "workflow-override", "Workflow Override", passwordHasher.HashPassword("Override-Workflow-2026!"), true, null, PermissionKeys.WorkflowView, PermissionKeys.WorkflowOverride)
         };
     }
 

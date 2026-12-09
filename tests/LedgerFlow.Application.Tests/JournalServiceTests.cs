@@ -4,11 +4,14 @@ using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
+
+using LedgerFlow.Domain.Workflow;
 
 namespace LedgerFlow.Application.Tests;
 
@@ -219,6 +222,34 @@ public sealed class JournalServiceTests
         Assert.Contains(
             result.Issues,
             issue => issue.Code == JournalIssueCodes.PartyInvalidRole && issue.LineNo == 1);
+    }
+
+    [Fact]
+    public async Task PostIsBlockedWhenManualJournalPolicyRequiresApprovalAndNoWorkflowExists()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Draft)
+        };
+        var workflowStore = new PolicyWorkflowStore();
+        var service = Service(
+            journalStore,
+            [PostingAccount(101), PostingAccount(202)],
+            [],
+            workflowStore: workflowStore);
+
+        var result = await service.PostAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            Guid.Parse("985d636e-e1e0-44a0-b6ff-6fc0592b3d72"),
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Conflict, result.Status);
+        Assert.Contains(
+            result.Issues,
+            issue => issue.Code == JournalIssueCodes.WorkflowApprovalRequired);
+        Assert.Equal(0, journalStore.PostCalls);
     }
 
     [Fact]
@@ -455,6 +486,40 @@ public sealed class JournalServiceTests
     }
 
     [Fact]
+    public async Task EligibleManualJournalCanBeSubmittedThroughReusableWorkflow()
+    {
+        var journalStore = new RecordingJournalStore
+        {
+            Current = Journal(JournalStatus.Draft)
+        };
+        var workflowStore = new PolicyWorkflowStore();
+        var service = Service(
+            journalStore,
+            [PostingAccount(101), PostingAccount(202)],
+            [],
+            workflowStore: workflowStore);
+
+        var result = await service.SubmitForApprovalAsync(
+            Actor(
+                PermissionKeys.JournalPost,
+                PermissionKeys.WorkflowSubmit),
+            1,
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Success, result.Status);
+        Assert.NotNull(result.Value);
+        Assert.Equal(WorkflowState.Submitted, result.Value!.State);
+        Assert.Equal(JournalService.ManualJournalPolicyKey, result.Value.PolicyKey);
+        Assert.Equal(JournalService.ManualJournalSubjectType, result.Value.SubjectType);
+        Assert.Equal(1, result.Value.SubjectId);
+        Assert.Equal(10, result.Value.MakerUserId);
+        Assert.Equal(1, workflowStore.SubmitCalls);
+        Assert.NotNull(workflowStore.LastSubmission);
+        Assert.Equal(100.000m, workflowStore.LastSubmission!.Amount);
+    }
+
+    [Fact]
     public async Task PostingRejectsMissingRequiredOrganizationalDimension()
     {
         var journalStore = new RecordingJournalStore
@@ -488,7 +553,8 @@ public sealed class JournalServiceTests
         IReadOnlyList<AccountSnapshot> accounts,
         IReadOnlyList<PartySnapshot> parties,
         AccountingPeriodStatus periodStatus = AccountingPeriodStatus.Open,
-        IOrganizationalDimensionStore? dimensionStore = null)
+        IOrganizationalDimensionStore? dimensionStore = null,
+        IWorkflowStore? workflowStore = null)
     {
         var fiscalPeriodService = new FiscalPeriodService(
             new PostingPeriodStore(periodStatus));
@@ -497,12 +563,122 @@ public sealed class JournalServiceTests
             ? null
             : new OrganizationalDimensionService(dimensionStore, accountStore);
 
+        workflowStore ??= new NoWorkflowPolicyStore();
         return new JournalService(
             journalStore,
             accountStore,
             new LookupPartyStore(parties),
             fiscalPeriodService,
+            new WorkflowService(workflowStore),
+            new WorkflowApprovalGate(workflowStore),
             dimensionService);
+    }
+
+    private sealed class PolicyWorkflowStore : IWorkflowStore
+    {
+        public int SubmitCalls { get; private set; }
+        public WorkflowSubmissionMutation? LastSubmission { get; private set; }
+
+        private static readonly WorkflowPolicyDefinition Policy = new(
+            JournalService.ManualJournalPolicyKey,
+            JournalService.ManualJournalSubjectType,
+            true,
+            [
+                new WorkflowThresholdRoute(
+                    0m,
+                    null,
+                    [new WorkflowApprovalStepDefinition(
+                        1,
+                        PermissionKeys.WorkflowApproveSupervisor)])
+            ]);
+
+        public Task<WorkflowPolicyDefinition?> GetEffectivePolicyAsync(
+            long companyId,
+            string policyKey,
+            DateTime occurredAtUtc,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowPolicyDefinition?>(
+                string.Equals(
+                    policyKey,
+                    JournalService.ManualJournalPolicyKey,
+                    StringComparison.Ordinal)
+                    ? Policy
+                    : null);
+
+        public Task<WorkflowSnapshot?> GetAsync(
+            long companyId,
+            long workflowId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowSnapshot?>(null);
+
+        public Task<WorkflowSnapshot?> FindLatestBySubjectAsync(
+            long companyId,
+            string policyKey,
+            string subjectType,
+            long subjectId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowSnapshot?>(null);
+
+        public Task<IReadOnlyList<WorkflowSnapshot>> ListSubmittedAsync(
+            long companyId,
+            int limit,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WorkflowSnapshot>>([]);
+
+        public Task<WorkflowDelegationSnapshot?> FindDelegationAsync(
+            long companyId,
+            long delegateUserId,
+            string requiredPermission,
+            DateTime occurredAtUtc,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowDelegationSnapshot?>(null);
+
+        public Task<WorkflowStoreWriteResult> SubmitAsync(
+            long companyId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            WorkflowSubmissionMutation mutation,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            SubmitCalls++;
+            LastSubmission = mutation;
+            return Task.FromResult(new WorkflowStoreWriteResult(
+                WorkflowStoreWriteStatus.Success,
+                new WorkflowSnapshot(
+                    700,
+                    companyId,
+                    mutation.PolicyKey,
+                    mutation.SubjectType,
+                    mutation.SubjectId,
+                    WorkflowState.Submitted,
+                    mutation.Amount,
+                    mutation.MakerUserId,
+                    mutation.PayloadVersion,
+                    mutation.PayloadHash,
+                    mutation.Steps[0].Sequence,
+                    mutation.RequireMakerCheckerSeparation,
+                    mutation.Steps,
+                    BitConverter.GetBytes(700L))));
+        }
+
+        public Task<WorkflowStoreWriteResult> DecideAsync(
+            long companyId,
+            long workflowId,
+            Guid correlationId,
+            WorkflowDecisionMutation mutation,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<WorkflowStoreWriteResult> OverrideAsync(
+            long companyId,
+            long workflowId,
+            Guid correlationId,
+            WorkflowOverrideMutation mutation,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private static JournalActor Actor(params string[] permissions) =>

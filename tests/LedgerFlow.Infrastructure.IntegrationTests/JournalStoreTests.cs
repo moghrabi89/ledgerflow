@@ -4,6 +4,7 @@ using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
@@ -13,6 +14,7 @@ using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Parties;
 using LedgerFlow.Infrastructure.Persistence;
+using LedgerFlow.Infrastructure.Workflow;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -1182,12 +1184,17 @@ public sealed class JournalStoreTests
 
     private static JournalService CreateService(
         string connectionString,
-        IFinancialTransactionFaultInjector? faultInjector = null) =>
-        new(
+        IFinancialTransactionFaultInjector? faultInjector = null)
+    {
+        var workflowStore = new EfWorkflowStore(connectionString);
+        return new JournalService(
             new EfJournalStore(connectionString, faultInjector),
             new EfAccountStore(connectionString),
             new EfPartyStore(connectionString),
-            new FiscalPeriodService(new EfFiscalPeriodStore(connectionString)));
+            new FiscalPeriodService(new EfFiscalPeriodStore(connectionString)),
+            new WorkflowService(workflowStore),
+            new WorkflowApprovalGate(workflowStore));
+    }
 
     private static Guid FaultCommandId(FinancialTransactionCheckpoint checkpoint)
     {

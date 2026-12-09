@@ -335,6 +335,11 @@ public sealed class JournalWorkspaceViewModelTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<WorkflowResponse> SubmitForApprovalAsync(
+            long partyId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<PartyResponse> UpdateAsync(
             long partyId,
             UpdatePartyRequest request,
@@ -447,6 +452,12 @@ public sealed class JournalWorkspaceViewModelTests
             _current = null;
             return Task.CompletedTask;
         }
+
+        public Task<WorkflowResponse> SubmitForApprovalAsync(
+            long journalId,
+            SubmitJournalApprovalRequest request,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<JournalPostResponse> PostAsync(
             long journalId,

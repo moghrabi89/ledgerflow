@@ -13,6 +13,7 @@
     <sys:String x:Key="ShellNavAudit">Audit</sys:String>
     <sys:String x:Key="ShellNavCompanySettings">Company Settings</sys:String>
     <sys:String x:Key="ShellNavJournals">Journals</sys:String>
+    <sys:String x:Key="ShellNavApprovals">Approvals</sys:String>
     <sys:String x:Key="ShellNavReceipts">Receipts</sys:String>
     <sys:String x:Key="ShellNavPayments">Payments</sys:String>
     <sys:String x:Key="ShellServerLabel">Server:</sys:String>

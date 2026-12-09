@@ -418,6 +418,44 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             });
     }
 
+    public async Task SubmitForApprovalAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (JournalId is null || string.IsNullOrWhiteSpace(_rowVersion))
+        {
+            StatusMessage = "Save the Draft before submitting it for approval.";
+            return;
+        }
+
+        if (IsDirty)
+        {
+            StatusMessage = "Save the latest Draft changes before submitting for approval.";
+            return;
+        }
+
+        var issues = ValidateLocalDraft();
+        if (issues.Count > 0)
+        {
+            StatusMessage = string.Join(" ", issues);
+            return;
+        }
+
+        await ExecuteAsync(async () =>
+        {
+            var workflow = await _journalsApiClient.SubmitForApprovalAsync(
+                JournalId.Value,
+                new SubmitJournalApprovalRequest(_rowVersion),
+                cancellationToken);
+            StatusMessage =
+                $"Submitted {JournalIdentityDisplay} for approval as Workflow #{workflow.Id} ({workflow.State}).";
+        });
+    }
+
     public async Task PostAsync(CancellationToken cancellationToken = default)
     {
         if (IsBusy)
