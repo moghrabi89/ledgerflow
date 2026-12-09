@@ -94,7 +94,10 @@ public sealed class PrivacySubjectRequestEndpointsTests
             $"/api/v1/privacy/subject-requests/{created.Id}/complete",
             new CompletePrivacySubjectRequestRequest(
                 "CASE-EXECUTION-API-001",
-                approved.RowVersion),
+                approved.RowVersion)
+            {
+                CompletionArtifactHashSha256 = new string('D', 64)
+            },
             cancellationToken);
         completionResponse.EnsureSuccessStatusCode();
         var completed = await completionResponse.Content.ReadFromJsonAsync<PrivacySubjectRequestResponse>(
