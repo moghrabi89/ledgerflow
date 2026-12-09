@@ -48,9 +48,7 @@ public static class DataGovernanceRules
             errors.Add("PolicyKey must not exceed 100 characters.");
         }
 
-        if (!Enum.IsDefined(
-                typeof(DataClassification),
-                policy.MinimumClassification))
+        if (!Enum.IsDefined(policy.MinimumClassification))
         {
             errors.Add("MinimumClassification is invalid.");
         }
