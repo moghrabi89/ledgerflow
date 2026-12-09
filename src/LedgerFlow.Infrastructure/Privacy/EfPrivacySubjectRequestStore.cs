@@ -369,20 +369,19 @@ public sealed class EfPrivacySubjectRequestStore(string? connectionString)
     private static async Task<Dictionary<long, IReadOnlyList<long>>> LoadTargetsAsync(
         LedgerFlowDbContext context,
         long companyId,
-        IReadOnlyList<long> requestIds,
+        long[] requestIds,
         CancellationToken cancellationToken)
     {
-        if (requestIds.Count == 0)
+        if (requestIds.Length == 0)
         {
             return new Dictionary<long, IReadOnlyList<long>>();
         }
 
-        var requestIdArray = requestIds.ToArray();
         var rows = await context.PrivacySubjectRequestTargets
             .AsNoTracking()
             .Where(target =>
                 target.CompanyId == companyId &&
-                requestIdArray.Contains(target.PrivacySubjectRequestId))
+                requestIds.Contains(target.PrivacySubjectRequestId))
             .OrderBy(target => target.PrivacyGovernedRecordId)
             .Select(target => new
             {
