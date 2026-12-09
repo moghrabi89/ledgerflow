@@ -135,6 +135,9 @@ builder.Services.AddSingleton<PrivacySubjectRequestService>();
 builder.Services.AddSingleton<IPrivacyGovernanceAdministrationStore>(_ =>
     new EfPrivacyGovernanceAdministrationStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<PrivacyGovernanceAdministrationService>();
+builder.Services.AddSingleton<IPrivacyIncidentStore>(_ =>
+    new EfPrivacyIncidentStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<PrivacyIncidentService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -405,6 +408,7 @@ app.MapSecurityAdministrationEndpoints();
 app.MapAuditViewerEndpoints();
 app.MapPrivacySubjectRequestEndpoints();
 app.MapPrivacyGovernanceAdministrationEndpoints();
+app.MapPrivacyIncidentEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

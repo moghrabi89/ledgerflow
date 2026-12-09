@@ -113,6 +113,46 @@ public static class PrivacySubjectRequestRules
         return errors;
     }
 
+    public static IReadOnlyList<string> ValidateCompletionEvidence(
+        PrivacySubjectRequestKind requestKind,
+        string? completionReference,
+        string? completionArtifactHashSha256)
+    {
+        var errors = new List<string>();
+
+        if (!Enum.IsDefined(requestKind))
+        {
+            errors.Add("RequestKind is invalid.");
+            return errors;
+        }
+
+        var reference = completionReference?.Trim();
+        if (string.IsNullOrEmpty(reference))
+        {
+            errors.Add("CompletionReference is required.");
+        }
+        else if (reference.Length > 500)
+        {
+            errors.Add("CompletionReference must not exceed 500 characters.");
+        }
+
+        var hash = completionArtifactHashSha256?.Trim();
+        var requiresArtifact = requestKind is
+            PrivacySubjectRequestKind.Access or PrivacySubjectRequestKind.Portability;
+
+        if (requiresArtifact && string.IsNullOrEmpty(hash))
+        {
+            errors.Add("Access and portability completion require a SHA-256 artifact hash.");
+        }
+        else if (!string.IsNullOrEmpty(hash) &&
+            (hash.Length != 64 || hash.Any(character => !Uri.IsHexDigit(character))))
+        {
+            errors.Add("CompletionArtifactHashSha256 must be exactly 64 hexadecimal characters.");
+        }
+
+        return errors;
+    }
+
     public static bool RequiresDispositionConflictCheck(PrivacySubjectRequestKind requestKind)
     {
         if (!Enum.IsDefined(requestKind))

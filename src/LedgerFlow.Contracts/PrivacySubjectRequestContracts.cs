@@ -18,7 +18,10 @@ public sealed record DecidePrivacySubjectRequestRequest(
 
 public sealed record CompletePrivacySubjectRequestRequest(
     string CompletionReference,
-    string RowVersion);
+    string RowVersion)
+{
+    public string? CompletionArtifactHashSha256 { get; init; }
+}
 
 public sealed record PrivacySubjectRequestResponse(
     long Id,
@@ -35,7 +38,10 @@ public sealed record PrivacySubjectRequestResponse(
     DateTime? ReviewedAtUtc,
     DateTime? CompletedAtUtc,
     IReadOnlyList<long> TargetGovernedRecordIds,
-    string RowVersion);
+    string RowVersion)
+{
+    public string? CompletionArtifactHashSha256 { get; init; }
+}
 
 public sealed record PrivacySubjectRequestPageResponse(
     IReadOnlyList<PrivacySubjectRequestResponse> Items,

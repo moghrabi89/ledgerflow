@@ -46,6 +46,7 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<PrivacyNoticeVersion> PrivacyNoticeVersions => Set<PrivacyNoticeVersion>();
     public DbSet<PrivacyProcessingActivity> PrivacyProcessingActivities => Set<PrivacyProcessingActivity>();
     public DbSet<PrivacyConsentRecord> PrivacyConsentRecords => Set<PrivacyConsentRecord>();
+    public DbSet<PrivacyIncident> PrivacyIncidents => Set<PrivacyIncident>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

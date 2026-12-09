@@ -75,14 +75,18 @@ The runtime additionally includes privacy-governance administration and a proces
 
 These controls remain configurable evidence. They do not encode a legal conclusion about which basis, consent path, controller/processor relationship or DPIA outcome is correct for a production entity.
 
-It does not yet add:
+The final operational-assurance layer additionally provides:
 
-- automated personal-data export/correction/redaction execution adapters;
-- breach/incident workflow;
-- UI/log masking and broader redaction controls;
-- backup/restore privacy reconciliation.
+- verifiable SHA-256 completion evidence for access and portability artifacts;
+- a company-scoped privacy incident lifecycle with attributable assessment, notification evidence, rowversion concurrency and controlled closure;
+- serious-harm notification due-state evidence derived from discovery time while leaving the legal serious-harm assessment to an authorized operator;
+- fail-closed audit-view redaction for sensitive JSON keys and privacy-event reasons, while preserving the original append-only audit record in persistence;
+- actual backup / isolated-restore privacy reconciliation covering classification, retention, legal hold, consent, access-export evidence and incident state;
+- an authority-aligned DPIA trigger that fails closed for high-risk, Sensitive Personal, Restricted or cross-border processing.
 
-Those surfaces remain required before ERP-018 can be marked implemented.
+Automated source-record correction, erasure or concealment remains intentionally outside a generic engine. Approved requests produce controlled evidence and must be fulfilled by a module-specific adapter that preserves accounting/tax/legal retention constraints. This prevents ERP-018 from silently mutating financial history.
+
+ERP-018 is considered implemented only after the validated P21 tree is integrated to `main`, the exact main SHA passes all required CI gates, and closure evidence/readback is persisted.
 
 ## Non-regression
 

@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209193000_AddPrivacyProcessingGovernanceRegistry";
+    public override string LastMigrationId => "20261209200000_AddPrivacyOperationalAssurance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2337,6 +2337,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("CompanyId").HasColumnType("bigint");
                 b.Property<DateTime?>("CompletedAtUtc").HasColumnType("datetime2(7)");
                 b.Property<long?>("CompletedByUserId").HasColumnType("bigint");
+                b.Property<string>("CompletionArtifactHashSha256").HasMaxLength(64).HasColumnType("nvarchar(64)").UseCollation("Latin1_General_100_BIN2");
                 b.Property<string>("CompletionReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
                 b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
                 b.Property<long>("CreatedByUserId").HasColumnType("bigint");
@@ -2364,7 +2365,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("SubjectRequest", "privacy", t =>
                     {
-                        t.HasCheckConstraint("CK_PrivacySubjectRequest_CompletionState", "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL) OR ([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL)");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_CompletionHash", "[CompletionArtifactHashSha256] IS NULL OR LEN([CompletionArtifactHashSha256]) = 64");
+                        t.HasCheckConstraint("CK_PrivacySubjectRequest_CompletionState", "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL AND (([RequestKind] IN (1, 3) AND [CompletionArtifactHashSha256] IS NOT NULL) OR [RequestKind] NOT IN (1, 3))) OR ([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL AND [CompletionArtifactHashSha256] IS NULL)");
                         t.HasCheckConstraint("CK_PrivacySubjectRequest_DueDate", "[DueAtUtc] > [ReceivedAtUtc]");
                         t.HasCheckConstraint("CK_PrivacySubjectRequest_Kind", "[RequestKind] BETWEEN 1 AND 7");
                         t.HasCheckConstraint("CK_PrivacySubjectRequest_ReviewState", "([ReviewedByUserId] IS NULL AND [ReviewedAtUtc] IS NULL) OR ([ReviewedByUserId] IS NOT NULL AND [ReviewedAtUtc] IS NOT NULL)");
@@ -2500,10 +2502,69 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpiaStatus", "[DpiaStatus] BETWEEN 0 AND 3");
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpoPair", "([DpoName] IS NULL AND [DpoContactReference] IS NULL) OR ([DpoName] IS NOT NULL AND [DpoContactReference] IS NOT NULL)");
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
-                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_HighRiskDpia", "[RiskLevel] <> 3 OR [DpiaStatus] <> 0");
+                        t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpiaTrigger", "([RiskLevel] <> 3 AND [Classification] < 3 AND [CrossBorderTransfer] = 0) OR [DpiaStatus] <> 0");
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_ProcessorPair", "([ProcessorName] IS NULL AND [ProcessorContactReference] IS NULL) OR ([ProcessorName] IS NOT NULL AND [ProcessorContactReference] IS NOT NULL)");
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_RiskLevel", "[RiskLevel] BETWEEN 1 AND 3");
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_TransferState", "[CrossBorderTransfer] = 0 OR [TransferDestinationSummary] IS NOT NULL");
+                    });
+            });
+
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyIncident", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("AffectedSubjectCount").HasColumnType("int");
+                b.Property<string>("AffectedDataSummary").HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<DateTime?>("AssessedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("AssessedByUserId").HasColumnType("bigint");
+                b.Property<DateTime?>("AuthorityNotificationDueAtUtc").HasColumnType("datetime2(7)");
+                b.Property<string>("AuthorityNotificationReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<DateTime?>("AuthorityNotifiedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<DateTime?>("ClosedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("ClosedByUserId").HasColumnType("bigint");
+                b.Property<string>("ClosureReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<DateTime>("DiscoveredAtUtc").HasColumnType("datetime2(7)");
+                b.Property<string>("IncidentKey").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("MitigationSummary").HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<bool?>("SeriousHarmLikely").HasColumnType("bit");
+                b.Property<byte?>("Severity").HasColumnType("tinyint");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<DateTime?>("SubjectNotificationDueAtUtc").HasColumnType("datetime2(7)");
+                b.Property<string>("SubjectNotificationReference").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<DateTime?>("SubjectsNotifiedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<string>("Summary").IsRequired().HasMaxLength(2000).HasColumnType("nvarchar(2000)");
+                b.Property<DateTime?>("UpdatedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("UpdatedByUserId").HasColumnType("bigint");
+
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "AssessedByUserId");
+                b.HasIndex("CompanyId", "AuthorityNotificationDueAtUtc");
+                b.HasIndex("CompanyId", "ClosedByUserId");
+                b.HasIndex("CompanyId", "CreatedByUserId");
+                b.HasIndex("CompanyId", "IncidentKey").IsUnique();
+                b.HasIndex("CompanyId", "Status", "DiscoveredAtUtc");
+                b.HasIndex("CompanyId", "SubjectNotificationDueAtUtc");
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.ToTable("Incident", "privacy", t =>
+                    {
+                        t.HasCheckConstraint("CK_PrivacyIncident_AffectedCount", "[AffectedSubjectCount] IS NULL OR [AffectedSubjectCount] >= 0");
+                        t.HasCheckConstraint("CK_PrivacyIncident_AssessmentState", "([Status] = 1 AND [Severity] IS NULL AND [SeriousHarmLikely] IS NULL AND [AssessedByUserId] IS NULL AND [AssessedAtUtc] IS NULL) OR ([Status] <> 1 AND [Severity] IS NOT NULL AND [SeriousHarmLikely] IS NOT NULL AND [AssessedByUserId] IS NOT NULL AND [AssessedAtUtc] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacyIncident_AuthorityNotificationPair", "([AuthorityNotifiedAtUtc] IS NULL AND [AuthorityNotificationReference] IS NULL) OR ([AuthorityNotifiedAtUtc] IS NOT NULL AND [AuthorityNotificationReference] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacyIncident_CloseState", "([Status] = 4 AND [ClosedByUserId] IS NOT NULL AND [ClosedAtUtc] IS NOT NULL AND [ClosureReference] IS NOT NULL) OR ([Status] <> 4 AND [ClosedByUserId] IS NULL AND [ClosedAtUtc] IS NULL AND [ClosureReference] IS NULL)");
+                        t.HasCheckConstraint("CK_PrivacyIncident_NotificationDueState", "[SeriousHarmLikely] IS NULL OR ([SeriousHarmLikely] = 0 AND [SubjectNotificationDueAtUtc] IS NULL AND [AuthorityNotificationDueAtUtc] IS NULL) OR ([SeriousHarmLikely] = 1 AND [SubjectNotificationDueAtUtc] IS NOT NULL AND [AuthorityNotificationDueAtUtc] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacyIncident_NotificationTimeline", "([SubjectsNotifiedAtUtc] IS NULL OR [SubjectsNotifiedAtUtc] >= [DiscoveredAtUtc]) AND ([AuthorityNotifiedAtUtc] IS NULL OR [AuthorityNotifiedAtUtc] >= [DiscoveredAtUtc])");
+                        t.HasCheckConstraint("CK_PrivacyIncident_SeriousCloseEvidence", "[Status] <> 4 OR [SeriousHarmLikely] <> 1 OR ([SubjectsNotifiedAtUtc] IS NOT NULL AND [AuthorityNotifiedAtUtc] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PrivacyIncident_Severity", "[Severity] IS NULL OR [Severity] BETWEEN 1 AND 4");
+                        t.HasCheckConstraint("CK_PrivacyIncident_Status", "[Status] BETWEEN 1 AND 4");
+                        t.HasCheckConstraint("CK_PrivacyIncident_SubjectNotificationPair", "([SubjectsNotifiedAtUtc] IS NULL AND [SubjectNotificationReference] IS NULL) OR ([SubjectsNotifiedAtUtc] IS NOT NULL AND [SubjectNotificationReference] IS NOT NULL)");
                     });
             });
 
@@ -3173,6 +3234,29 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
             });
 
+
+
+        modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyIncident", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany()
+                    .HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "AssessedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "ClosedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
 
 #pragma warning restore 612, 618
     }

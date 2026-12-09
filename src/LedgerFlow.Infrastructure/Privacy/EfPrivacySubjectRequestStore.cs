@@ -239,6 +239,21 @@ public sealed class EfPrivacySubjectRequestStore(string? connectionString)
         string completionReference,
         byte[] expectedRowVersion,
         CancellationToken cancellationToken) =>
+        CompleteWithEvidenceAsync(
+            actor,
+            requestId,
+            completionReference,
+            null,
+            expectedRowVersion,
+            cancellationToken);
+
+    public Task<PrivacySubjectRequestStoreResult> CompleteWithEvidenceAsync(
+        PrivacySubjectRequestActor actor,
+        long requestId,
+        string completionReference,
+        string? completionArtifactHashSha256,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
         MutateAsync(
             actor,
             requestId,
@@ -247,6 +262,15 @@ public sealed class EfPrivacySubjectRequestStore(string? connectionString)
             {
                 var status = (PrivacySubjectRequestStatus)entity.Status;
                 if (!PrivacySubjectRequestRules.CanComplete(status))
+                {
+                    return MutationOutcome.InvalidState;
+                }
+
+                var evidenceErrors = PrivacySubjectRequestRules.ValidateCompletionEvidence(
+                    (PrivacySubjectRequestKind)entity.RequestKind,
+                    completionReference,
+                    completionArtifactHashSha256);
+                if (evidenceErrors.Count > 0)
                 {
                     return MutationOutcome.InvalidState;
                 }
@@ -267,6 +291,7 @@ public sealed class EfPrivacySubjectRequestStore(string? connectionString)
                 entity.CompletedByUserId = actor.UserId;
                 entity.CompletedAtUtc = actor.OccurredAtUtc;
                 entity.CompletionReference = completionReference;
+                entity.CompletionArtifactHashSha256 = completionArtifactHashSha256;
                 return new MutationOutcome("PRIVACY_SUBJECT_REQUEST_COMPLETED");
             },
             cancellationToken);
@@ -432,7 +457,10 @@ public sealed class EfPrivacySubjectRequestStore(string? connectionString)
             entity.ReviewedAtUtc,
             entity.CompletedAtUtc,
             targetIds.ToArray(),
-            entity.RowVersion.ToArray());
+            entity.RowVersion.ToArray())
+        {
+            CompletionArtifactHashSha256 = entity.CompletionArtifactHashSha256
+        };
 
     private static AuditEvent NewAudit(
         PrivacySubjectRequestActor actor,

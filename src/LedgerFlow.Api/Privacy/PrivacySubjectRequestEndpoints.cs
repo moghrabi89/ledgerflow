@@ -252,7 +252,12 @@ public static class PrivacySubjectRequestEndpoints
         return WriteResult(
             context,
             await service.CompleteAsync(
-                actor, id, request.CompletionReference, rowVersion, cancellationToken),
+                actor,
+                id,
+                request.CompletionReference,
+                request.CompletionArtifactHashSha256,
+                rowVersion,
+                cancellationToken),
             success => Results.Ok(ToResponse(success)));
     }
 
@@ -299,7 +304,10 @@ public static class PrivacySubjectRequestEndpoints
             request.ReviewedAtUtc,
             request.CompletedAtUtc,
             request.TargetGovernedRecordIds,
-            Convert.ToBase64String(request.RowVersion));
+            Convert.ToBase64String(request.RowVersion))
+        {
+            CompletionArtifactHashSha256 = request.CompletionArtifactHashSha256
+        };
 
     private static bool TryActor(
         ClaimsPrincipal principal,

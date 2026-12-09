@@ -163,8 +163,12 @@ public sealed class PrivacySubjectRequestConfiguration : IEntityTypeConfiguratio
                 "([ReviewedByUserId] IS NOT NULL AND [ReviewedAtUtc] IS NOT NULL)");
             table.HasCheckConstraint(
                 "CK_PrivacySubjectRequest_CompletionState",
-                "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL) OR " +
-                "([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL)");
+                "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL " +
+                "AND (([RequestKind] IN (1, 3) AND [CompletionArtifactHashSha256] IS NOT NULL) OR [RequestKind] NOT IN (1, 3))) OR " +
+                "([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL AND [CompletionArtifactHashSha256] IS NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacySubjectRequest_CompletionHash",
+                "[CompletionArtifactHashSha256] IS NULL OR LEN([CompletionArtifactHashSha256]) = 64");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -181,6 +185,9 @@ public sealed class PrivacySubjectRequestConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.ReviewedAtUtc).HasColumnType("datetime2(7)");
         builder.Property(x => x.CompletedAtUtc).HasColumnType("datetime2(7)");
         builder.Property(x => x.CompletionReference).HasMaxLength(500);
+        builder.Property(x => x.CompletionArtifactHashSha256)
+            .HasMaxLength(64)
+            .UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
         builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.HasOne<Company>().WithMany()
@@ -286,8 +293,8 @@ public sealed class PrivacyProcessingActivityConfiguration : IEntityTypeConfigur
                 "CK_PrivacyProcessingActivity_TransferState",
                 "[CrossBorderTransfer] = 0 OR [TransferDestinationSummary] IS NOT NULL");
             table.HasCheckConstraint(
-                "CK_PrivacyProcessingActivity_HighRiskDpia",
-                "[RiskLevel] <> 3 OR [DpiaStatus] <> 0");
+                "CK_PrivacyProcessingActivity_DpiaTrigger",
+                "([RiskLevel] <> 3 AND [Classification] < 3 AND [CrossBorderTransfer] = 0) OR [DpiaStatus] <> 0");
             table.HasCheckConstraint(
                 "CK_PrivacyProcessingActivity_DpiaCompletion",
                 "[DpiaStatus] <> 3 OR [DpiaReference] IS NOT NULL");
@@ -397,6 +404,101 @@ public sealed class PrivacyConsentRecordConfiguration : IEntityTypeConfiguration
             .OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(x => new { x.CompanyId, x.WithdrawnByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+public sealed class PrivacyIncidentConfiguration : IEntityTypeConfiguration<PrivacyIncident>
+{
+    public void Configure(EntityTypeBuilder<PrivacyIncident> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("Incident", "privacy", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_Status",
+                "[Status] BETWEEN 1 AND 4");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_Severity",
+                "[Severity] IS NULL OR [Severity] BETWEEN 1 AND 4");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_AffectedCount",
+                "[AffectedSubjectCount] IS NULL OR [AffectedSubjectCount] >= 0");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_AssessmentState",
+                "([Status] = 1 AND [Severity] IS NULL AND [SeriousHarmLikely] IS NULL AND [AssessedByUserId] IS NULL AND [AssessedAtUtc] IS NULL) OR " +
+                "([Status] <> 1 AND [Severity] IS NOT NULL AND [SeriousHarmLikely] IS NOT NULL AND [AssessedByUserId] IS NOT NULL AND [AssessedAtUtc] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_NotificationDueState",
+                "[SeriousHarmLikely] IS NULL OR " +
+                "([SeriousHarmLikely] = 0 AND [SubjectNotificationDueAtUtc] IS NULL AND [AuthorityNotificationDueAtUtc] IS NULL) OR " +
+                "([SeriousHarmLikely] = 1 AND [SubjectNotificationDueAtUtc] IS NOT NULL AND [AuthorityNotificationDueAtUtc] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_SubjectNotificationPair",
+                "([SubjectsNotifiedAtUtc] IS NULL AND [SubjectNotificationReference] IS NULL) OR " +
+                "([SubjectsNotifiedAtUtc] IS NOT NULL AND [SubjectNotificationReference] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_AuthorityNotificationPair",
+                "([AuthorityNotifiedAtUtc] IS NULL AND [AuthorityNotificationReference] IS NULL) OR " +
+                "([AuthorityNotifiedAtUtc] IS NOT NULL AND [AuthorityNotificationReference] IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_NotificationTimeline",
+                "([SubjectsNotifiedAtUtc] IS NULL OR [SubjectsNotifiedAtUtc] >= [DiscoveredAtUtc]) AND " +
+                "([AuthorityNotifiedAtUtc] IS NULL OR [AuthorityNotifiedAtUtc] >= [DiscoveredAtUtc])");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_CloseState",
+                "([Status] = 4 AND [ClosedByUserId] IS NOT NULL AND [ClosedAtUtc] IS NOT NULL AND [ClosureReference] IS NOT NULL) OR " +
+                "([Status] <> 4 AND [ClosedByUserId] IS NULL AND [ClosedAtUtc] IS NULL AND [ClosureReference] IS NULL)");
+            table.HasCheckConstraint(
+                "CK_PrivacyIncident_SeriousCloseEvidence",
+                "[Status] <> 4 OR [SeriousHarmLikely] <> 1 OR " +
+                "([SubjectsNotifiedAtUtc] IS NOT NULL AND [AuthorityNotifiedAtUtc] IS NOT NULL)");
+        });
+
+        builder.HasKey(x => x.Id);
+        builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
+        builder.HasIndex(x => new { x.CompanyId, x.IncidentKey }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.Status, x.DiscoveredAtUtc });
+        builder.HasIndex(x => new { x.CompanyId, x.SubjectNotificationDueAtUtc });
+        builder.HasIndex(x => new { x.CompanyId, x.AuthorityNotificationDueAtUtc });
+        builder.Property(x => x.IncidentKey).HasMaxLength(100)
+            .UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
+        builder.Property(x => x.Summary).HasMaxLength(2000);
+        builder.Property(x => x.DiscoveredAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.AffectedDataSummary).HasMaxLength(2000);
+        builder.Property(x => x.MitigationSummary).HasMaxLength(2000);
+        builder.Property(x => x.SubjectNotificationDueAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.AuthorityNotificationDueAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.SubjectsNotifiedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.SubjectNotificationReference).HasMaxLength(500);
+        builder.Property(x => x.AuthorityNotifiedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.AuthorityNotificationReference).HasMaxLength(500);
+        builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(x => x.AssessedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.ClosedAtUtc).HasColumnType("datetime2(7)");
+        builder.Property(x => x.ClosureReference).HasMaxLength(500);
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>().WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.CreatedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.AssessedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.UpdatedByUserId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.ClosedByUserId })
             .HasPrincipalKey(x => new { x.CompanyId, x.Id })
             .OnDelete(DeleteBehavior.NoAction);
     }

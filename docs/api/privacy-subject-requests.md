@@ -36,3 +36,12 @@ Subject requests use SQL Server rowversion. Every lifecycle mutation requires th
 ## Current boundary
 
 This batch does not yet implement automated personal-data payload export, direct source-data mutation/redaction, UI/log masking, controller/processor/DPO registers, DPIA/breach workflows or backup/restore privacy reconciliation.
+
+
+## Verifiable access and portability completion
+
+Access and portability requests require a controlled completion reference plus a SHA-256 hash for the generated delivery/export artifact.
+
+The hash proves which artifact satisfied the approved request without persisting the export payload inside the accounting database. Other request kinds may carry an artifact hash when an external controlled artifact is produced.
+
+Completion still does not directly erase, conceal or rewrite governed accounting/source records. Module-specific execution adapters remain responsible for any authorized mutation and must preserve retention/legal-hold constraints.

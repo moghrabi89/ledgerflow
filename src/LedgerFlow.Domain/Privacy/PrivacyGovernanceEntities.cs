@@ -69,6 +69,7 @@ public sealed class PrivacySubjectRequest
     public long? CompletedByUserId { get; set; }
     public DateTime? CompletedAtUtc { get; set; }
     public string? CompletionReference { get; set; }
+    public string? CompletionArtifactHashSha256 { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 
@@ -143,5 +144,36 @@ public sealed class PrivacyConsentRecord
     public DateTime? WithdrawnAtUtc { get; set; }
     public long? WithdrawnByUserId { get; set; }
     public string? WithdrawalReason { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class PrivacyIncident
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public string IncidentKey { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public DateTime DiscoveredAtUtc { get; set; }
+    public byte Status { get; set; }
+    public byte? Severity { get; set; }
+    public bool? SeriousHarmLikely { get; set; }
+    public int? AffectedSubjectCount { get; set; }
+    public string? AffectedDataSummary { get; set; }
+    public string? MitigationSummary { get; set; }
+    public DateTime? SubjectNotificationDueAtUtc { get; set; }
+    public DateTime? AuthorityNotificationDueAtUtc { get; set; }
+    public DateTime? SubjectsNotifiedAtUtc { get; set; }
+    public string? SubjectNotificationReference { get; set; }
+    public DateTime? AuthorityNotifiedAtUtc { get; set; }
+    public string? AuthorityNotificationReference { get; set; }
+    public long CreatedByUserId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public long? AssessedByUserId { get; set; }
+    public DateTime? AssessedAtUtc { get; set; }
+    public long? UpdatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public long? ClosedByUserId { get; set; }
+    public DateTime? ClosedAtUtc { get; set; }
+    public string? ClosureReference { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }

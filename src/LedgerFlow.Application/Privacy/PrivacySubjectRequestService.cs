@@ -26,7 +26,10 @@ public sealed record PrivacySubjectRequestSnapshot(
     DateTime? ReviewedAtUtc,
     DateTime? CompletedAtUtc,
     IReadOnlyList<long> TargetGovernedRecordIds,
-    byte[] RowVersion);
+    byte[] RowVersion)
+{
+    public string? CompletionArtifactHashSha256 { get; init; }
+}
 
 public sealed record PrivacySubjectRequestSearchCriteria(
     PrivacySubjectRequestStatus? Status,
@@ -99,6 +102,20 @@ public interface IPrivacySubjectRequestStore
         string completionReference,
         byte[] expectedRowVersion,
         CancellationToken cancellationToken);
+
+    Task<PrivacySubjectRequestStoreResult> CompleteWithEvidenceAsync(
+        PrivacySubjectRequestActor actor,
+        long requestId,
+        string completionReference,
+        string? completionArtifactHashSha256,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        CompleteAsync(
+            actor,
+            requestId,
+            completionReference,
+            expectedRowVersion,
+            cancellationToken);
 }
 
 public enum PrivacySubjectRequestOperationStatus
@@ -281,10 +298,25 @@ public sealed class PrivacySubjectRequestService(IPrivacySubjectRequestStore sto
             actor, requestId, approve, normalizedReason!, expectedRowVersion, cancellationToken));
     }
 
+    public Task<PrivacySubjectRequestWriteResult> CompleteAsync(
+        PrivacySubjectRequestActor actor,
+        long requestId,
+        string completionReference,
+        byte[] expectedRowVersion,
+        CancellationToken cancellationToken) =>
+        CompleteAsync(
+            actor,
+            requestId,
+            completionReference,
+            null,
+            expectedRowVersion,
+            cancellationToken);
+
     public async Task<PrivacySubjectRequestWriteResult> CompleteAsync(
         PrivacySubjectRequestActor actor,
         long requestId,
         string completionReference,
+        string? completionArtifactHashSha256,
         byte[] expectedRowVersion,
         CancellationToken cancellationToken)
     {
@@ -298,6 +330,8 @@ public sealed class PrivacySubjectRequestService(IPrivacySubjectRequestStore sto
 
         var errors = ValidateMutation(requestId, expectedRowVersion);
         var normalizedReference = Normalize(completionReference);
+        var normalizedHash = Normalize(completionArtifactHashSha256)?.ToUpperInvariant();
+
         if (normalizedReference is null)
         {
             errors.Add("CompletionReference is required.");
@@ -307,13 +341,42 @@ public sealed class PrivacySubjectRequestService(IPrivacySubjectRequestStore sto
             errors.Add("CompletionReference must not exceed 500 characters.");
         }
 
+        if (normalizedHash is { Length: > 64 })
+        {
+            errors.Add("CompletionArtifactHashSha256 must not exceed 64 characters.");
+        }
+
         if (errors.Count > 0)
         {
             return InvalidWrite(errors);
         }
 
-        return Map(await store.CompleteAsync(
-            actor, requestId, normalizedReference!, expectedRowVersion, cancellationToken));
+        var current = await store.GetAsync(actor.CompanyId, requestId, cancellationToken);
+        if (current is null)
+        {
+            return new(
+                PrivacySubjectRequestOperationStatus.NotFound,
+                null,
+                []);
+        }
+
+        errors.AddRange(PrivacySubjectRequestRules.ValidateCompletionEvidence(
+            current.RequestKind,
+            normalizedReference,
+            normalizedHash));
+
+        if (errors.Count > 0)
+        {
+            return InvalidWrite(errors);
+        }
+
+        return Map(await store.CompleteWithEvidenceAsync(
+            actor,
+            requestId,
+            normalizedReference!,
+            normalizedHash,
+            expectedRowVersion,
+            cancellationToken));
     }
 
     private static List<string> ValidateMutation(long requestId, byte[] rowVersion)

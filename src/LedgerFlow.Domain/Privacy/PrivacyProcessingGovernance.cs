@@ -155,10 +155,14 @@ public static class PrivacyProcessingGovernanceRules
             1000,
             errors);
 
-        if (RequiresDpia(definition.RiskLevel) &&
+        if (RequiresDpia(
+                definition.RiskLevel,
+                definition.Classification,
+                definition.CrossBorderTransfer) &&
             definition.DpiaStatus == PrivacyDpiaStatus.NotRequired)
         {
-            errors.Add("High-risk processing must trigger DPIA governance.");
+            errors.Add(
+                "High-risk, sensitive-personal, restricted, or cross-border processing must trigger DPIA governance.");
         }
 
         if (definition.DpiaStatus == PrivacyDpiaStatus.Completed &&
@@ -220,14 +224,24 @@ public static class PrivacyProcessingGovernanceRules
         return errors;
     }
 
-    public static bool RequiresDpia(PrivacyProcessingRiskLevel riskLevel)
+    public static bool RequiresDpia(
+        PrivacyProcessingRiskLevel riskLevel,
+        DataClassification classification,
+        bool crossBorderTransfer)
     {
         if (!Enum.IsDefined(riskLevel))
         {
             throw new ArgumentOutOfRangeException(nameof(riskLevel));
         }
 
-        return riskLevel == PrivacyProcessingRiskLevel.High;
+        if (!Enum.IsDefined(classification))
+        {
+            throw new ArgumentOutOfRangeException(nameof(classification));
+        }
+
+        return riskLevel == PrivacyProcessingRiskLevel.High ||
+            classification is DataClassification.SensitivePersonal or DataClassification.Restricted ||
+            crossBorderTransfer;
     }
 
     private static bool IsSha256Hex(string? value) =>
