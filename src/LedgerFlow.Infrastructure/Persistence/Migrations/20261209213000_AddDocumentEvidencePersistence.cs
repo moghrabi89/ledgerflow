@@ -6,6 +6,14 @@ namespace LedgerFlow.Infrastructure.Persistence.Migrations;
 
 public partial class AddDocumentEvidencePersistence : Migration
 {
+    private static readonly string[] CompanyIdAndIdColumns = ["CompanyId", "Id"];
+    private static readonly string[] CompanyIdAndCreatedByUserIdColumns = ["CompanyId", "CreatedByUserId"];
+    private static readonly string[] CompanyIdAndGovernedRecordIdColumns = ["CompanyId", "PrivacyGovernedRecordId"];
+    private static readonly string[] EvidenceLookupColumns = ["CompanyId", "PrivacyGovernedRecordId", "DocumentType"];
+    private static readonly string[] CompanyIdAndDocumentEvidenceIdColumns = ["CompanyId", "DocumentEvidenceId"];
+    private static readonly string[] EvidenceVersionNaturalKeyColumns = ["CompanyId", "DocumentEvidenceId", "VersionNumber"];
+    private static readonly string[] CompanyIdAndStorageKeyColumns = ["CompanyId", "StorageKey"];
+    private static readonly string[] CompanyIdAndUploadedByUserIdColumns = ["CompanyId", "UploadedByUserId"];
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.EnsureSchema(name: "docs");
@@ -60,13 +68,13 @@ public partial class AddDocumentEvidencePersistence : Migration
                     columns: x => new { x.CompanyId, x.PrivacyGovernedRecordId },
                     principalSchema: "privacy",
                     principalTable: "GovernedRecord",
-                    principalColumns: new[] { "CompanyId", "Id" });
+                    principalColumns: CompanyIdAndIdColumns);
                 table.ForeignKey(
                     name: "FK_Evidence_User_CompanyId_CreatedByUserId",
                     columns: x => new { x.CompanyId, x.CreatedByUserId },
                     principalSchema: "sec",
                     principalTable: "User",
-                    principalColumns: new[] { "CompanyId", "Id" });
+                    principalColumns: CompanyIdAndIdColumns);
             });
 
         migrationBuilder.CreateTable(
@@ -124,58 +132,58 @@ public partial class AddDocumentEvidencePersistence : Migration
                     columns: x => new { x.CompanyId, x.DocumentEvidenceId },
                     principalSchema: "docs",
                     principalTable: "Evidence",
-                    principalColumns: new[] { "CompanyId", "Id" });
+                    principalColumns: CompanyIdAndIdColumns);
                 table.ForeignKey(
                     name: "FK_EvidenceVersion_User_CompanyId_UploadedByUserId",
                     columns: x => new { x.CompanyId, x.UploadedByUserId },
                     principalSchema: "sec",
                     principalTable: "User",
-                    principalColumns: new[] { "CompanyId", "Id" });
+                    principalColumns: CompanyIdAndIdColumns);
             });
 
         migrationBuilder.CreateIndex(
             name: "IX_Evidence_CompanyId_CreatedByUserId",
             schema: "docs",
             table: "Evidence",
-            columns: new[] { "CompanyId", "CreatedByUserId" });
+            columns: CompanyIdAndCreatedByUserIdColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_Evidence_CompanyId_PrivacyGovernedRecordId",
             schema: "docs",
             table: "Evidence",
-            columns: new[] { "CompanyId", "PrivacyGovernedRecordId" });
+            columns: CompanyIdAndGovernedRecordIdColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_Evidence_CompanyId_PrivacyGovernedRecordId_DocumentType",
             schema: "docs",
             table: "Evidence",
-            columns: new[] { "CompanyId", "PrivacyGovernedRecordId", "DocumentType" });
+            columns: EvidenceLookupColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_EvidenceVersion_CompanyId_DocumentEvidenceId",
             schema: "docs",
             table: "EvidenceVersion",
-            columns: new[] { "CompanyId", "DocumentEvidenceId" });
+            columns: CompanyIdAndDocumentEvidenceIdColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_EvidenceVersion_CompanyId_DocumentEvidenceId_VersionNumber",
             schema: "docs",
             table: "EvidenceVersion",
-            columns: new[] { "CompanyId", "DocumentEvidenceId", "VersionNumber" },
+            columns: EvidenceVersionNaturalKeyColumns,
             unique: true);
 
         migrationBuilder.CreateIndex(
             name: "IX_EvidenceVersion_CompanyId_StorageKey",
             schema: "docs",
             table: "EvidenceVersion",
-            columns: new[] { "CompanyId", "StorageKey" },
+            columns: CompanyIdAndStorageKeyColumns,
             unique: true);
 
         migrationBuilder.CreateIndex(
             name: "IX_EvidenceVersion_CompanyId_UploadedByUserId",
             schema: "docs",
             table: "EvidenceVersion",
-            columns: new[] { "CompanyId", "UploadedByUserId" });
+            columns: CompanyIdAndUploadedByUserIdColumns);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
