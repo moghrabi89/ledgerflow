@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Dimensions;
@@ -103,12 +104,28 @@ public sealed class OrganizationalDimensionEndpointsTests(
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        Assert.Contains("/api/v1/dimensions", body, StringComparison.Ordinal);
-        Assert.Contains("/api/v1/dimension-policies", body, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "\"delete\":",
-            body,
-            StringComparison.OrdinalIgnoreCase);
+        using var document = JsonDocument.Parse(body);
+        var paths = document.RootElement.GetProperty("paths");
+
+        var dimensionPaths = paths
+            .EnumerateObject()
+            .Where(path =>
+                path.Name.StartsWith("/api/v1/dimensions", StringComparison.Ordinal) ||
+                path.Name.StartsWith("/api/v1/dimension-policies", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.NotEmpty(dimensionPaths);
+        Assert.Contains(
+            dimensionPaths,
+            path => path.Name.StartsWith("/api/v1/dimensions", StringComparison.Ordinal));
+        Assert.Contains(
+            dimensionPaths,
+            path => path.Name.StartsWith("/api/v1/dimension-policies", StringComparison.Ordinal));
+        Assert.All(
+            dimensionPaths,
+            path => Assert.False(
+                path.Value.TryGetProperty("delete", out _),
+                $"Dimension lifecycle path {path.Name} must not expose DELETE."));
     }
 
     private async Task<HttpClient> AuthenticatedClientAsync(
