@@ -1,0 +1,68 @@
+# Privacy and Data Governance Runtime
+
+## Purpose
+
+LedgerFlow requires a reusable privacy-governance foundation before privacy-sensitive ERP capabilities can persist or expose personal, financial or documentary evidence.
+
+This runtime is governed by the current privacy/compliance baseline and supports ERP-018 without claiming legal certification or replacing qualified professional review.
+
+## Classification model
+
+The domain defines stable data-classification values:
+
+- Public;
+- Internal;
+- Confidential;
+- Sensitive Personal;
+- Restricted.
+
+Financial information relating to a natural person can therefore be represented as Sensitive Personal data without embedding jurisdiction-specific interpretation into transaction code.
+
+A linked record may strengthen classification but cannot downgrade the classification inherited from its parent record.
+
+## Retention model
+
+Retention policy is effective-dated and identified by a stable policy key.
+
+The domain enforces:
+
+- a positive bounded retention duration;
+- valid effective-date windows;
+- inheritance that cannot shorten the parent record's retention requirement;
+- deterministic retention-until calculation;
+- disposition eligibility only after the applicable retention period expires.
+
+Expiry never means automatic deletion. The domain returns EligibleForDispositionReview so later application workflows can apply authorization, legal/tax/accounting conflict checks and attributable audit.
+
+## Legal hold
+
+Legal hold is independent from ordinary retention expiry.
+
+An active legal hold blocks disposition even when the retention period has elapsed. Invalid hold timelines fail closed and do not authorize disposition.
+
+## Document-management dependency
+
+Document evidence must later inherit the classification and retention constraints of its linked business record. This prevents the document-management layer from inventing a weaker privacy policy than the source transaction.
+
+The document binary remains outside financial rows under ADR-023; only governed metadata, linkage and integrity state belong in controlled persistence.
+
+## Current implementation boundary
+
+This foundation introduces domain rules, public contracts and deterministic unit coverage only.
+
+It does not yet add:
+
+- persistence tables or migrations;
+- privacy policy administration endpoints;
+- subject access/correction/export workflows;
+- deletion/hiding request workflows;
+- controller/processor/DPO registers;
+- DPIA or breach workflows;
+- UI masking;
+- backup/restore privacy reconciliation.
+
+Those surfaces remain required before ERP-018 can be marked implemented.
+
+## Non-regression
+
+The foundation does not alter posted accounting history, Journal semantics, workflow approval policy, authorization floors, dependencies, package versions, analyzers or CI thresholds.
