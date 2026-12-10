@@ -120,31 +120,16 @@ public sealed class IntegrationRetryPolicy
         TimeSpan maximumDelay,
         int backoffMultiplier)
     {
-        if (maxAttempts is < 1 or > 10)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maxAttempts),
-                "Integration attempts must be between 1 and 10.");
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxAttempts, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxAttempts, 10);
 
-        if (initialDelay < TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(initialDelay));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(initialDelay, TimeSpan.Zero);
 
-        if (maximumDelay < initialDelay || maximumDelay > TimeSpan.FromMinutes(15))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(maximumDelay),
-                "Maximum delay must be at least the initial delay and no more than fifteen minutes.");
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumDelay, initialDelay);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDelay, TimeSpan.FromMinutes(15));
 
-        if (backoffMultiplier is < 1 or > 10)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(backoffMultiplier),
-                "Backoff multiplier must be between 1 and 10.");
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(backoffMultiplier, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(backoffMultiplier, 10);
 
         MaxAttempts = maxAttempts;
         InitialDelay = initialDelay;
@@ -164,10 +149,7 @@ public sealed class IntegrationRetryPolicy
         IntegrationFailureKind failureKind,
         int completedAttempts)
     {
-        if (completedAttempts < 1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(completedAttempts));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(completedAttempts, 1);
 
         if (completedAttempts >= MaxAttempts)
         {
@@ -182,10 +164,8 @@ public sealed class IntegrationRetryPolicy
 
     public TimeSpan DelayBeforeAttempt(int attemptNumber)
     {
-        if (attemptNumber < 2 || attemptNumber > MaxAttempts)
-        {
-            throw new ArgumentOutOfRangeException(nameof(attemptNumber));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(attemptNumber, 2);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(attemptNumber, MaxAttempts);
 
         var ticks = InitialDelay.Ticks;
         for (var currentAttempt = 3; currentAttempt <= attemptNumber; currentAttempt++)

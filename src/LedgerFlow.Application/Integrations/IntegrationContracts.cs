@@ -25,15 +25,8 @@ public readonly record struct IntegrationContractVersion
 {
     public IntegrationContractVersion(int major, int minor)
     {
-        if (major < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(major));
-        }
-
-        if (minor < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(minor));
-        }
+        ArgumentOutOfRangeException.ThrowIfNegative(major);
+        ArgumentOutOfRangeException.ThrowIfNegative(minor);
 
         Major = major;
         Minor = minor;
@@ -163,7 +156,7 @@ public sealed class IntegrationConnectorRequest
     public override string ToString() =>
         $"IntegrationConnectorRequest {{ Operation = {Operation}, CorrelationId = {CorrelationId}, ContractVersion = {ContractVersion}, PayloadBytes = {Payload.Length} }}";
 
-    private static IReadOnlyDictionary<string, string> CopyMetadata(
+    private static ReadOnlyDictionary<string, string> CopyMetadata(
         IReadOnlyDictionary<string, string>? metadata)
     {
         if (metadata is null || metadata.Count == 0)
