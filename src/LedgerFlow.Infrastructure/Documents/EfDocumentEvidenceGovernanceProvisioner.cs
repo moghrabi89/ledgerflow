@@ -233,7 +233,7 @@ public sealed class EfDocumentEvidenceGovernanceProvisioner(
         }
     }
 
-    private async Task<SourceRecord?> ResolveSourceAsync(
+    private static async Task<SourceRecord?> ResolveSourceAsync(
         LedgerFlowDbContext context,
         long companyId,
         string recordType,

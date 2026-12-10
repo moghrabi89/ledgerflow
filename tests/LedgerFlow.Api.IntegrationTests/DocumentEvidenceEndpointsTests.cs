@@ -217,6 +217,9 @@ public sealed class DocumentEvidenceTestWebApplicationFactory
         {
             services.RemoveAll<IDocumentEvidenceStore>();
             services.AddSingleton<IDocumentEvidenceStore>(EvidenceStore);
+            services.RemoveAll<IDocumentEvidenceGovernanceProvisioner>();
+            services.AddSingleton<IDocumentEvidenceGovernanceProvisioner>(
+                new TestDocumentEvidenceGovernanceProvisioner(EvidenceStore));
             services.RemoveAll<IDocumentBinaryStore>();
             services.AddSingleton<IDocumentBinaryStore>(BinaryStore);
             services.RemoveAll<IDocumentEvidenceRecoveryStore>();
@@ -228,6 +231,33 @@ public sealed class DocumentEvidenceTestWebApplicationFactory
             services.RemoveAll<DocumentStorageOptions>();
             services.AddSingleton(new DocumentStorageOptions("unused", 1024 * 1024));
         });
+    }
+}
+
+public sealed class TestDocumentEvidenceGovernanceProvisioner(
+    TestDocumentEvidenceStore store)
+    : IDocumentEvidenceGovernanceProvisioner
+{
+    public async Task<DocumentEvidenceGovernanceProvisionResult> EnsureAsync(
+        DocumentEvidenceActor actor,
+        string recordType,
+        long recordId,
+        CancellationToken cancellationToken)
+    {
+        var policy = await store.ResolveLinkedRecordPolicyAsync(
+            actor.CompanyId,
+            recordType,
+            recordId,
+            cancellationToken);
+        return policy is null
+            ? new(
+                DocumentEvidenceGovernanceProvisionStatus.SourceNotFound,
+                null,
+                ["The linked accounting record does not exist."])
+            : new(
+                DocumentEvidenceGovernanceProvisionStatus.Success,
+                policy,
+                []);
     }
 }
 

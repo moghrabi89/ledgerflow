@@ -993,14 +993,18 @@ public sealed class DocumentEvidenceService(
                     break;
                 case DocumentEvidenceGovernanceProvisionStatus.SourceNotFound:
                     return NotFound<LinkedRecordEvidencePolicy>(
-                        provisioned.Errors.FirstOrDefault());
+                        provisioned.Errors.Count == 0
+                            ? null
+                            : provisioned.Errors[0]);
                 case DocumentEvidenceGovernanceProvisionStatus.SourceNotEligible:
                 case DocumentEvidenceGovernanceProvisionStatus.PolicyUnavailable:
                     return GovernanceUnavailable<LinkedRecordEvidencePolicy>(
                         provisioned.Errors);
                 case DocumentEvidenceGovernanceProvisionStatus.Conflict:
                     return Conflict<LinkedRecordEvidencePolicy>(
-                        provisioned.Errors.FirstOrDefault() ??
+                        (provisioned.Errors.Count == 0
+                            ? null
+                            : provisioned.Errors[0]) ??
                         "Document evidence governance conflicts with persisted state.");
                 default:
                     return GovernanceUnavailable<LinkedRecordEvidencePolicy>(
