@@ -224,6 +224,209 @@ public sealed class IntegrationPersistenceTests
         }
     }
 
+    [Fact]
+    public async Task ReliableAdapterExecutionPersistsRetryDeliveryAuditAndReplayProtection()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowAdapterExecution_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            long companyId;
+            await using (var context = CreateContext(connectionString))
+            {
+                await context.Database.MigrateAsync(cancellationToken);
+                var company = new Company
+                {
+                    Code = "ADAPTER",
+                    NameEn = "Adapter Execution Test",
+                    BaseCurrencyCode = "JOD",
+                    CurrencyScale = 3,
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Companies.Add(company);
+                await context.SaveChangesAsync(cancellationToken);
+                companyId = company.Id;
+            }
+
+            var store = new EfIntegrationStateStore(connectionString);
+            var correlationId = Guid.NewGuid();
+            const string idempotency =
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+            const string payloadHash =
+                "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+
+            var queued = await store.TryEnqueueOutboxAsync(
+                new IntegrationOutboxWrite(
+                    companyId,
+                    "BANK.API",
+                    "PAYMENT.SUBMIT",
+                    idempotency,
+                    correlationId,
+                    new IntegrationContractVersion(1, 0),
+                    [10, 20, 30],
+                    payloadHash,
+                    3,
+                    DateTime.UtcNow),
+                cancellationToken);
+            Assert.Equal(IntegrationStateWriteStatus.Recorded, queued.Status);
+
+            var connector = new SequentialConnector();
+            var endpoint = new IntegrationEndpointDescriptor(
+                "BANK.API",
+                IntegrationEnvironment.Test,
+                new Uri("http://127.0.0.1:5110/"),
+                credentialReference: null,
+                TimeSpan.FromSeconds(1));
+            var service = new IntegrationExecutionService(
+                store,
+                new IntegrationConnectorRegistry([connector]),
+                new FixedEndpointResolver(endpoint),
+                new NullCredentialProvider(),
+                new ExactIntegrationContractCompatibilityPolicy(),
+                new IntegrationRetryPolicy(
+                    3,
+                    TimeSpan.Zero,
+                    TimeSpan.Zero,
+                    2),
+                TimeProvider.System);
+
+            var first = await service.ExecuteAsync(
+                companyId,
+                queued.Id,
+                IntegrationEnvironment.Test,
+                cancellationToken);
+            Assert.Equal(
+                IntegrationExecutionStatus.RetryScheduled,
+                first.Status);
+            Assert.Equal(
+                IntegrationFailureKind.RateLimited,
+                first.FailureKind);
+
+            var second = await service.ExecuteAsync(
+                companyId,
+                queued.Id,
+                IntegrationEnvironment.Test,
+                cancellationToken);
+            Assert.Equal(
+                IntegrationExecutionStatus.Delivered,
+                second.Status);
+
+            var replay = await service.ExecuteAsync(
+                companyId,
+                queued.Id,
+                IntegrationEnvironment.Test,
+                cancellationToken);
+            Assert.Equal(
+                IntegrationExecutionStatus.AlreadyTerminal,
+                replay.Status);
+            Assert.Equal(2, connector.Requests.Count);
+            Assert.All(
+                connector.Requests,
+                request => Assert.Equal(
+                    idempotency,
+                    request.Metadata["IDEMPOTENCY_KEY_SHA256"]));
+
+            await using var readback = CreateContext(connectionString);
+            var outbox = await readback.IntegrationOutboxMessages
+                .AsNoTracking()
+                .SingleAsync(
+                    row => row.Id == queued.Id,
+                    cancellationToken);
+            Assert.Equal(
+                IntegrationOutboxStatus.Delivered,
+                (IntegrationOutboxStatus)outbox.Status);
+            Assert.Equal(2, outbox.AttemptCount);
+            Assert.True(outbox.RemoteAcknowledged);
+            Assert.Equal("remote-payment-900", outbox.RemoteExternalId);
+            Assert.Null(outbox.LastFailureKind);
+            Assert.Null(outbox.LastFailureCode);
+            Assert.NotNull(outbox.CompletedAtUtc);
+
+            var attempts = await readback.IntegrationDeliveryAttempts
+                .AsNoTracking()
+                .Where(row => row.OutboxMessageId == queued.Id)
+                .OrderBy(row => row.AttemptNumber)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, attempts.Length);
+            Assert.Equal(
+                IntegrationAttemptOutcome.RetryableFailure,
+                (IntegrationAttemptOutcome)attempts[0].Outcome);
+            Assert.Equal(
+                IntegrationAttemptOutcome.Delivered,
+                (IntegrationAttemptOutcome)attempts[1].Outcome);
+
+            var auditEvents = await readback.IntegrationAuditRecords
+                .AsNoTracking()
+                .Where(row => row.SubjectId == queued.Id)
+                .OrderBy(row => row.Id)
+                .Select(row => row.EventType)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(
+                [
+                    "DELIVERY_ATTEMPT_STARTED",
+                    "DELIVERY_RETRY_SCHEDULED",
+                    "DELIVERY_ATTEMPT_STARTED",
+                    "DELIVERY_DELIVERED"
+                ],
+                auditEvents);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    private sealed class SequentialConnector : IExternalSystemConnector
+    {
+        public string SystemKey => "BANK.API";
+
+        public IntegrationContractVersion ContractVersion =>
+            new(1, 0);
+
+        public List<IntegrationConnectorRequest> Requests { get; } = [];
+
+        public Task<IntegrationConnectorResponse> SendAsync(
+            IntegrationConnectorRequest request,
+            IntegrationEndpointDescriptor endpoint,
+            IntegrationCredential? credential,
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(
+                Requests.Count == 1
+                    ? IntegrationConnectorResponse.Failure(
+                        IntegrationFailureKind.RateLimited,
+                        "REMOTE_BUSY")
+                    : IntegrationConnectorResponse.Success(
+                        new CanonicalExternalReference(
+                            "BANK.API",
+                            "remote-payment-900")));
+        }
+    }
+
+    private sealed class FixedEndpointResolver(
+        IntegrationEndpointDescriptor endpoint)
+        : IIntegrationEndpointResolver
+    {
+        public IntegrationEndpointDescriptor Resolve(
+            string systemKey,
+            IntegrationEnvironment environment) =>
+            endpoint;
+    }
+
+    private sealed class NullCredentialProvider
+        : IIntegrationCredentialProvider
+    {
+        public ValueTask<IntegrationCredential?> GetAsync(
+            IntegrationCredentialRequest request,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult<IntegrationCredential?>(null);
+    }
+
     private static LedgerFlowDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<LedgerFlowDbContext>()

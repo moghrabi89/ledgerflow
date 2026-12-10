@@ -79,6 +79,58 @@ public sealed record IntegrationOutboxSnapshot(
     DateTime? CompletedAtUtc,
     DateTime? DeadLetteredAtUtc);
 
+public enum IntegrationOutboxStartStatus
+{
+    Started = 0,
+    NotFound = 1,
+    NotReady = 2,
+    Terminal = 3
+}
+
+public sealed record IntegrationOutboxDispatch(
+    long Id,
+    long CompanyId,
+    string SystemKey,
+    string Operation,
+    string IdempotencyKeySha256,
+    Guid CorrelationId,
+    IntegrationContractVersion ContractVersion,
+    byte[] Payload,
+    string PayloadHashSha256,
+    int AttemptNumber,
+    int MaxAttempts);
+
+public sealed record IntegrationOutboxStartResult(
+    IntegrationOutboxStartStatus Status,
+    IntegrationOutboxDispatch? Dispatch);
+
+public enum IntegrationOutboxCompletionKind
+{
+    Delivered = 0,
+    RetryableFailure = 1,
+    PermanentFailure = 2
+}
+
+public sealed record IntegrationOutboxCompletion(
+    long CompanyId,
+    long OutboxMessageId,
+    int AttemptNumber,
+    DateTime CompletedAtUtc,
+    IntegrationOutboxCompletionKind Kind,
+    IntegrationFailureKind? FailureKind,
+    string? FailureCode,
+    bool RemoteAcknowledged,
+    string? RemoteExternalId,
+    string? ResponseHashSha256,
+    DateTime? NextAttemptAtUtc);
+
+public enum IntegrationOutboxCompletionStatus
+{
+    Applied = 0,
+    NotFound = 1,
+    Conflict = 2
+}
+
 public interface IIntegrationStateStore
 {
     Task<IntegrationStateWriteResult> TryAddInboxAsync(
@@ -95,6 +147,16 @@ public interface IIntegrationStateStore
 
     Task<long> AppendAuditAsync(
         IntegrationAuditWrite record,
+        CancellationToken cancellationToken);
+
+    Task<IntegrationOutboxStartResult> TryStartOutboxAttemptAsync(
+        long companyId,
+        long outboxMessageId,
+        DateTime startedAtUtc,
+        CancellationToken cancellationToken);
+
+    Task<IntegrationOutboxCompletionStatus> CompleteOutboxAttemptAsync(
+        IntegrationOutboxCompletion completion,
         CancellationToken cancellationToken);
 
     Task<IntegrationOutboxSnapshot?> GetOutboxAsync(
