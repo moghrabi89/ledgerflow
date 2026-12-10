@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Markup;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerFlow.Desktop.Services;
@@ -27,6 +28,7 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(CurrentCultureName));
             OnPropertyChanged(nameof(LayoutDirection));
+            OnPropertyChanged(nameof(UiLanguage));
             OnPropertyChanged(nameof(ConnectionStatus));
         };
     }
@@ -39,6 +41,9 @@ public sealed class MainWindowViewModel : ObservableObject
     public string CurrentCultureName => _localizationService.CurrentCultureName;
 
     public FlowDirection LayoutDirection => _localizationService.FlowDirection;
+
+    public XmlLanguage UiLanguage =>
+        XmlLanguage.GetLanguage(_localizationService.CurrentCultureName);
 
     public ICommand SetCultureCommand { get; }
 

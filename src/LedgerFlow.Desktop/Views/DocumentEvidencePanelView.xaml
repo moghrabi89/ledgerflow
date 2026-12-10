@@ -92,7 +92,7 @@
                     <DataGridTextColumn Width="1.6*" Header="{DynamicResource UiLatestFile}" Binding="{Binding LatestVersion.FileName}" />
                     <DataGridTextColumn Width="80" Header="{DynamicResource UiVersion}" Binding="{Binding CurrentVersionNumber}" />
                     <DataGridTextColumn Width="100" Header="{DynamicResource UiClass}" Binding="{Binding Classification}" />
-                    <DataGridTextColumn Width="110" Header="{DynamicResource UiRetainUntil}" Binding="{Binding RetentionUntil, StringFormat={}{0:yyyy-MM-dd}}" />
+                    <DataGridTextColumn Width="110" Header="{DynamicResource UiRetainUntil}" Binding="{Binding RetentionUntil, StringFormat={}{0:d}}" />
                     <DataGridTextColumn Width="2*" Header="{DynamicResource UiSha256}" Binding="{Binding LatestVersion.ContentHashSha256}" />
                 </DataGrid.Columns>
             </DataGrid>

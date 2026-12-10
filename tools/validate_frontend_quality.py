@@ -261,6 +261,12 @@ def main() -> None:
             "MainWindow must expose the shared runtime culture switch command"
         )
 
+    locale_presentation = localization["locale_presentation"]
+    if locale_presentation["shell_language_binding"] not in consumer:
+        errors.append(
+            "MainWindow must inherit WPF Language from the shared localization state"
+        )
+
     runtime_service_path = ROOT / localization["runtime_service"]
     runtime_test_path = ROOT / localization["runtime_service_test"]
     runtime_consumer_path = ROOT / localization["runtime_consumer"]
@@ -283,6 +289,10 @@ def main() -> None:
             "GetFlowDirection",
             "GetString",
             "Format",
+            "FormatNumber",
+            "TryParseNumber",
+            "FormatDate",
+            "TryParseDate",
         ]:
             if required_symbol not in runtime_service:
                 errors.append(
@@ -310,13 +320,80 @@ def main() -> None:
         runtime_consumer = runtime_consumer_path.read_text(encoding="utf-8")
         for required_symbol in [
             "ApplyLocalizationResources",
+            "CultureInfo.CurrentCulture",
             "CultureInfo.CurrentUICulture",
+            "DefaultThreadCurrentCulture",
             "DefaultThreadCurrentUICulture",
         ]:
             if required_symbol not in runtime_consumer:
                 errors.append(
                     f"localization runtime consumer missing {required_symbol}"
                 )
+
+    for relative in locale_presentation["business_date_views"]:
+        path = ROOT / relative
+        text = path.read_text(encoding="utf-8")
+        if "yyyy-MM-dd" in text:
+            errors.append(
+                f"invariant business-date presentation remains in {relative}"
+            )
+        if "StringFormat={}{0:d}" not in text:
+            errors.append(
+                f"locale-aware short-date presentation missing from {relative}"
+            )
+
+    for relative in locale_presentation["financial_views"]:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        if "StringFormat=N2" in text:
+            errors.append(f"two-decimal financial presentation found in {relative}")
+        if "StringFormat=N3" not in text:
+            errors.append(f"three-decimal JOD presentation missing from {relative}")
+
+    normalizer_path = ROOT / locale_presentation["search_normalizer"]
+    normalizer_test_path = ROOT / locale_presentation["search_normalizer_test"]
+    if not normalizer_path.is_file():
+        errors.append("Arabic search normalizer source is missing")
+    else:
+        normalizer_text = normalizer_path.read_text(encoding="utf-8")
+        for symbol in [
+            "NormalizeOptional",
+            "NormalizationForm.FormD",
+            "UnicodeCategory.NonSpacingMark",
+        ]:
+            if symbol not in normalizer_text:
+                errors.append(f"Arabic search normalizer missing {symbol}")
+
+    if not normalizer_test_path.is_file():
+        errors.append("Arabic search normalizer tests are missing")
+    else:
+        normalizer_test_text = normalizer_test_path.read_text(encoding="utf-8")
+        if "ArabicSearchNormalizerTests" not in normalizer_test_text:
+            errors.append("Arabic search normalizer test declaration is missing")
+
+    semantics = (
+        ROOT / locale_presentation["database_text_semantics"]
+    ).read_text(encoding="utf-8")
+    if "SearchTextCollation" not in semantics or "_CI_AI_" not in semantics:
+        errors.append("accent-insensitive governed search collation is missing")
+
+    for relative in locale_presentation["search_stores"]:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        for symbol in [
+            "ArabicSearchNormalizer.NormalizeOptional",
+            "ArabicSearchNormalizer.ContainsArabic",
+            "DatabaseTextSemantics.SearchTextCollation",
+            '.Replace("أ", "ا")',
+            '.Replace("ى", "ي")',
+        ]:
+            if symbol not in text:
+                errors.append(f"Arabic search store guard missing {symbol}: {relative}")
+
+    for relative in locale_presentation["application_services"]:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        if "ArabicSearchNormalizer.NormalizeOptional(criteria.Search)" not in text:
+            errors.append(
+                f"application search normalization missing from {relative}"
+            )
 
     feature_views, dynamic_keys = validate_feature_localization(
         localization,
@@ -335,7 +412,8 @@ def main() -> None:
         f"catalog_keys={len(next(iter(catalogs.values()))) if catalogs else 0}; "
         f"feature_views={feature_views}; "
         f"dynamic_resource_keys={dynamic_keys}; "
-        "runtime_switch=enabled; feature_localization=guarded)"
+        "runtime_switch=enabled; feature_localization=guarded; "
+        "locale_presentation=guarded; arabic_search=normalized)"
     )
 
 

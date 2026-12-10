@@ -344,10 +344,10 @@ public sealed class PaymentWorkspaceViewModel : LocalizedViewModelBase
 
     public string AllocationStatus =>
         AllocationDifference == 0m
-            ? T("VoucherAllocated", TotalAllocated.ToString("N3", CultureInfo.CurrentCulture))
+            ? T("VoucherAllocated", Localization.FormatNumber(TotalAllocated))
             : T(
                 "VoucherAllocationDifference",
-                AllocationDifference.ToString("N3", CultureInfo.CurrentCulture));
+                AllocationDifference);
 
     public string OfficialNumberDisplay =>
         string.IsNullOrWhiteSpace(VoucherNo)
@@ -897,7 +897,7 @@ public sealed class PaymentWorkspaceViewModel : LocalizedViewModelBase
 
         if (AllocationDifference != 0m)
         {
-            issues.Add(T("PaymentAllocationMustMatch", AllocationDifference.ToString("N3", CultureInfo.CurrentCulture)));
+            issues.Add(T("PaymentAllocationMustMatch", Localization.FormatNumber(AllocationDifference)));
         }
 
         if ((CounterpartyName?.Trim().Length ?? 0) > 200)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Localization;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
@@ -200,7 +201,7 @@ public sealed class PartyMasterService(
             return Invalid<PagedResult<PartySnapshot>>(errors);
         }
 
-        var normalized = criteria with { Search = NormalizeOptional(criteria.Search) };
+        var normalized = criteria with { Search = ArabicSearchNormalizer.NormalizeOptional(criteria.Search) };
         var result = await partyStore.SearchAsync(actor.CompanyId, normalized, cancellationToken);
         return Success(result);
     }

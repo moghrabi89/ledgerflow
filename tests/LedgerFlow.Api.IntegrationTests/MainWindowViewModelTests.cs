@@ -55,11 +55,19 @@ public sealed class MainWindowViewModelTests
 
         Assert.Equal("ar-JO", viewModel.CurrentCultureName);
         Assert.Equal(FlowDirection.RightToLeft, viewModel.LayoutDirection);
+        Assert.Equal(
+            "ar-JO",
+            viewModel.UiLanguage.IetfLanguageTag,
+            ignoreCase: true);
 
         viewModel.SetCultureCommand.Execute("en-US");
 
         Assert.Equal("en-US", viewModel.CurrentCultureName);
         Assert.Equal(FlowDirection.LeftToRight, viewModel.LayoutDirection);
+        Assert.Equal(
+            "en-US",
+            viewModel.UiLanguage.IetfLanguageTag,
+            ignoreCase: true);
     }
 
     private static MainWindowViewModel CreateViewModel(ServerMode mode)

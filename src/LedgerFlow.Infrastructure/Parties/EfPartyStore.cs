@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Localization;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Parties;
@@ -32,11 +33,36 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore, IParty
 
         if (!string.IsNullOrWhiteSpace(criteria.Search))
         {
-            var search = criteria.Search!;
-            query = query.Where(party =>
-                party.PartyCode.Contains(search) ||
-                party.NameEn.Contains(search) ||
-                (party.NameAr != null && party.NameAr.Contains(search)));
+            var search = ArabicSearchNormalizer.NormalizeOptional(criteria.Search)!;
+            if (ArabicSearchNormalizer.ContainsArabic(search))
+            {
+                query = query.Where(party =>
+                    party.PartyCode.Contains(search) ||
+                    EF.Functions.Collate(
+                        party.NameEn,
+                        DatabaseTextSemantics.SearchTextCollation).Contains(search) ||
+                    (party.NameAr != null &&
+                     EF.Functions.Collate(
+                        party.NameAr!
+                        .Replace("أ", "ا")
+                        .Replace("إ", "ا")
+                        .Replace("آ", "ا")
+                        .Replace("ٱ", "ا")
+                        .Replace("ى", "ي")
+                        .Replace("ؤ", "و")
+                        .Replace("ئ", "ي")
+                        .Replace("ک", "ك")
+                        .Replace("ی", "ي")
+                        .Replace("ـ", ""),
+                        DatabaseTextSemantics.SearchTextCollation).Contains(search)));
+            }
+            else
+            {
+                query = query.Where(party =>
+                    party.PartyCode.Contains(search) ||
+                    party.NameEn.Contains(search) ||
+                    (party.NameAr != null && party.NameAr.Contains(search)));
+            }
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

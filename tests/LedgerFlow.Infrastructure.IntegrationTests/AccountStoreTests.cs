@@ -176,6 +176,14 @@ public sealed class AccountStoreTests
             Assert.Equal(child.Id, found.Id);
             Assert.Equal("البنك الرئيسي المحدث", found.NameAr);
 
+            var normalizedArabicSearch = await store.SearchAsync(
+                companyId,
+                new AccountSearchCriteria("الاصول", false, true, 1, 100),
+                cancellationToken);
+            var normalizedArabicAccount = Assert.Single(normalizedArabicSearch.Items);
+            Assert.Equal(root.Id, normalizedArabicAccount.Id);
+            Assert.Equal("الأصول", normalizedArabicAccount.NameAr);
+
             await SeedJournalHistoryAsync(
                 connectionString,
                 companyId,

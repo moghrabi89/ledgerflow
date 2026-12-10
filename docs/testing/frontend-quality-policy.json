@@ -1,6 +1,6 @@
 {
-  "schema_version": 3,
-  "purpose": "Enforce Desktop behavior coverage, the shared bilingual runtime, complete feature-resource migration, localized validation UX and canonical-value-safe option display.",
+  "schema_version": 4,
+  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware number/date presentation, exact three-decimal JOD display, Arabic search normalization, localized validation UX and canonical-value-safe option display.",
   "view_models": [
     {
       "class": "AuditViewerViewModel",
@@ -123,6 +123,33 @@
       "canonical_option_sources": [
         "src/LedgerFlow.Desktop/Views/AccountEditorDialog.xaml.cs",
         "src/LedgerFlow.Desktop/Views/PartyEditorDialog.xaml.cs"
+      ]
+    },
+    "locale_presentation": {
+      "shell_language_binding": "Language=\"{Binding UiLanguage}\"",
+      "business_date_views": [
+        "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/DocumentEvidencePanelView.xaml"
+      ],
+      "financial_views": [
+        "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml"
+      ],
+      "search_normalizer": "src/LedgerFlow.Application/Localization/ArabicSearchNormalizer.cs",
+      "search_normalizer_test": "tests/LedgerFlow.Application.Tests/ArabicSearchNormalizerTests.cs",
+      "database_text_semantics": "src/LedgerFlow.Infrastructure/Persistence/DatabaseTextSemantics.cs",
+      "search_stores": [
+        "src/LedgerFlow.Infrastructure/Accounting/EfAccountStore.cs",
+        "src/LedgerFlow.Infrastructure/Parties/EfPartyStore.cs",
+        "src/LedgerFlow.Infrastructure/Dimensions/EfOrganizationalDimensionStore.cs"
+      ],
+      "application_services": [
+        "src/LedgerFlow.Application/Accounting/AccountMasterService.cs",
+        "src/LedgerFlow.Application/Parties/PartyMasterService.cs",
+        "src/LedgerFlow.Application/Dimensions/OrganizationalDimensionService.cs"
       ]
     }
   }

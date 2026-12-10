@@ -41,6 +41,41 @@ public sealed class LocalizationServiceTests
         Assert.Equal("تم تحميل 2 حسابًا.", service.Format("AccountsLoaded", 2));
     }
 
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("ar-JO")]
+    public void NumberAndDatePresentationRoundTripsWithoutChangingCanonicalValues(string cultureName)
+    {
+        var service = new LocalizationService(cultureName);
+        const decimal amount = 1234567.891m;
+        var date = new DateOnly(2026, 12, 10);
+
+        var amountText = service.FormatNumber(amount);
+        var dateText = service.FormatDate(date);
+
+        Assert.True(service.TryParseNumber(amountText, out var parsedAmount));
+        Assert.True(service.TryParseDate(dateText, out var parsedDate));
+        Assert.Equal(amount, parsedAmount);
+        Assert.Equal(date, parsedDate);
+
+        var separator = service.Culture.NumberFormat.NumberDecimalSeparator;
+        var separatorIndex = amountText.LastIndexOf(separator, StringComparison.Ordinal);
+        Assert.True(separatorIndex >= 0);
+        Assert.Equal(3, amountText[(separatorIndex + separator.Length)..].Length);
+    }
+
+    [Fact]
+    public void ArabicNumberParserAcceptsArabicIndicDigits()
+    {
+        var service = new LocalizationService("ar-JO");
+        var separator = service.Culture.NumberFormat.NumberDecimalSeparator;
+
+        Assert.True(
+            service.TryParseNumber($"١٢٣{separator}٤٥٦", out var parsed));
+        Assert.Equal(123.456m, parsed);
+    }
+
     [Fact]
     public void MissingResourceFailsClosed()
     {

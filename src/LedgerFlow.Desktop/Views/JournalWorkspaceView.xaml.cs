@@ -90,9 +90,10 @@ public partial class JournalWorkspaceView : UserControl
     {
         var confirmation = _viewModel.Localization.Format(
             "JournalPostConfirmation",
-            _viewModel.TotalDebit.ToString("N3", CultureInfo.CurrentCulture),
-            _viewModel.TotalCredit.ToString("N3", CultureInfo.CurrentCulture),
-            _viewModel.PostingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            _viewModel.Localization.FormatNumber(_viewModel.TotalDebit),
+            _viewModel.Localization.FormatNumber(_viewModel.TotalCredit),
+            _viewModel.Localization.FormatDate(
+                DateOnly.FromDateTime(_viewModel.PostingDate)));
 
         if (MessageBox.Show(
                 Window.GetWindow(this),

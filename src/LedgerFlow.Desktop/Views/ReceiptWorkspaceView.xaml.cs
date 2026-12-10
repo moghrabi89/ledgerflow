@@ -65,9 +65,9 @@ public partial class ReceiptWorkspaceView : UserControl
     {
         var confirmation = _viewModel.Localization.Format(
             "ReceiptPostConfirmation",
-            _viewModel.Amount.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
-            _viewModel.TotalAllocated.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
-            _viewModel.PostingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+            _viewModel.Localization.FormatNumber(_viewModel.Amount),
+            _viewModel.Localization.FormatNumber(_viewModel.TotalAllocated),
+            _viewModel.Localization.FormatDate(DateOnly.FromDateTime(_viewModel.PostingDate)));
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
@@ -99,8 +99,8 @@ public partial class ReceiptWorkspaceView : UserControl
         var confirmation = _viewModel.Localization.Format(
             "ReceiptReverseConfirmation",
             _viewModel.OfficialNumberDisplay,
-            _viewModel.Amount.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
-            _viewModel.ReversalPostingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            _viewModel.Localization.FormatNumber(_viewModel.Amount),
+            _viewModel.Localization.FormatDate(DateOnly.FromDateTime(_viewModel.ReversalPostingDate)),
             reason);
 
         if (MessageBox.Show(

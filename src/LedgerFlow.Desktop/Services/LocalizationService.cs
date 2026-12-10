@@ -22,6 +22,8 @@ public sealed class LocalizationService
 
     public FlowDirection FlowDirection => GetFlowDirection(CurrentCultureName);
 
+    public CultureInfo Culture => CultureInfo.GetCultureInfo(CurrentCultureName);
+
     public string ResourceDictionaryPath => GetResourceDictionaryPath(CurrentCultureName);
 
     public static IReadOnlyList<string> SupportedCultureNames { get; } =
@@ -43,9 +45,53 @@ public sealed class LocalizationService
     public string Format(string key, params object?[] arguments)
     {
         return string.Format(
-            CultureInfo.GetCultureInfo(CurrentCultureName),
+            Culture,
             GetString(key),
             arguments);
+    }
+
+    public string FormatNumber(decimal value, int decimalPlaces = 3)
+    {
+        if (decimalPlaces is < 0 or > 28)
+        {
+            throw new ArgumentOutOfRangeException(nameof(decimalPlaces));
+        }
+
+        return value.ToString($"N{decimalPlaces}", Culture);
+    }
+
+    public bool TryParseNumber(string? text, out decimal value)
+    {
+        value = default;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        return decimal.TryParse(
+            NormalizeDecimalDigits(text.Trim()),
+            NumberStyles.Number,
+            Culture,
+            out value);
+    }
+
+    public string FormatDate(DateOnly value) => value.ToString("d", Culture);
+
+    public string FormatDate(DateTime value) => value.ToString("d", Culture);
+
+    public bool TryParseDate(string? text, out DateOnly value)
+    {
+        value = default;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        return DateOnly.TryParse(
+            NormalizeDecimalDigits(text.Trim()),
+            Culture,
+            DateTimeStyles.AllowWhiteSpaces,
+            out value);
     }
 
     public void SetCulture(string cultureName)
@@ -85,6 +131,26 @@ public sealed class LocalizationService
         return CultureInfo.GetCultureInfo(normalized).TextInfo.IsRightToLeft
             ? FlowDirection.RightToLeft
             : FlowDirection.LeftToRight;
+    }
+
+    private static string NormalizeDecimalDigits(string value)
+    {
+        var builder = new System.Text.StringBuilder(value.Length);
+        foreach (var character in value)
+        {
+            var numericValue = char.GetNumericValue(character);
+            if (char.GetUnicodeCategory(character) == UnicodeCategory.DecimalDigitNumber &&
+                numericValue is >= 0 and <= 9)
+            {
+                builder.Append((char)('0' + (int)numericValue));
+            }
+            else
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static ResourceDictionary LoadResources(string cultureName)

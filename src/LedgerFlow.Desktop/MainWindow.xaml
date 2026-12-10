@@ -7,7 +7,8 @@
         MinHeight="720"
         MinWidth="1280"
         Background="#FFF7F7F7"
-        FlowDirection="{Binding LayoutDirection}">
+        FlowDirection="{Binding LayoutDirection}"
+        Language="{Binding UiLanguage}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

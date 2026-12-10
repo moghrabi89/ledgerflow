@@ -232,8 +232,8 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
 
     public string BalanceStatus =>
         IsBalanced
-            ? T("JournalBalanced", TotalDebit.ToString("N3", CultureInfo.CurrentCulture))
-            : T("JournalUnbalanced", Difference.ToString("N3", CultureInfo.CurrentCulture));
+            ? T("JournalBalanced", Localization.FormatNumber(TotalDebit))
+            : T("JournalUnbalanced", Localization.FormatNumber(Difference));
 
     public string OfficialNumberDisplay =>
         string.IsNullOrWhiteSpace(JournalNo)

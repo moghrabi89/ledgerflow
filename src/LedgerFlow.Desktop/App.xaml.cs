@@ -89,7 +89,9 @@ public partial class App : System.Windows.Application
     private void ApplyLocalizationResources(LocalizationService localizationService)
     {
         var culture = CultureInfo.GetCultureInfo(localizationService.CurrentCultureName);
+        CultureInfo.CurrentCulture = culture;
         CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentCulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
 
         var replacement = new ResourceDictionary
