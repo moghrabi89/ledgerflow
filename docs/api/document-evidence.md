@@ -174,4 +174,3 @@ See `docs/operations/document-evidence-recovery.md`.
 ## Frozen V1 provenance boundary
 
 The historical frozen V1 release manifest/notes intentionally retain their statement that binary attachment storage was deferred in that V1 candidate. P20 is a later ERP-expansion capability and does not rewrite the immutable meaning of the closed V1 release evidence.
-
