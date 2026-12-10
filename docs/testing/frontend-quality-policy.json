@@ -1,6 +1,6 @@
 {
-  "schema_version": 4,
-  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware number/date presentation, exact three-decimal JOD display, Arabic search normalization, localized validation UX and canonical-value-safe option display.",
+  "schema_version": 5,
+  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware presentation, three-decimal JOD, Arabic search normalization, keyboard-first accounting UX, focus/accessibility foundations, permission-persona home behavior, localized validation UX and canonical-value-safe option display.",
   "view_models": [
     {
       "class": "AuditViewerViewModel",
@@ -85,8 +85,6 @@
       "ShellAppName",
       "ShellAppSubtitle",
       "ShellNavHome",
-      "ShellHomeTitle",
-      "ShellHomeDescription",
       "ShellNavChartOfAccounts",
       "ShellNavParties",
       "ShellNavDimensions",
@@ -100,7 +98,11 @@
       "ShellServerLabel",
       "ShellLanguageLabel",
       "ShellLanguageEnglish",
-      "ShellLanguageArabic"
+      "ShellLanguageArabic",
+      "ShellHomeAccessibleName",
+      "ShellHomeHighlightsAccessibleName",
+      "ShellHomeUserLabel",
+      "ShellHomeRoleLabel"
     ],
     "arabic_invariant_keys": [
       "ShellAppName",
@@ -150,6 +152,41 @@
         "src/LedgerFlow.Application/Accounting/AccountMasterService.cs",
         "src/LedgerFlow.Application/Parties/PartyMasterService.cs",
         "src/LedgerFlow.Application/Dimensions/OrganizationalDimensionService.cs"
+      ]
+    }
+  },
+  "keyboard_accessibility": {
+    "router": "src/LedgerFlow.Desktop/Services/AccountingKeyboardShortcutRouter.cs",
+    "test": "tests/LedgerFlow.Api.IntegrationTests/KeyboardAccessibilityFoundationTests.cs",
+    "critical_views": [
+      {
+        "xaml": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "code_behind": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs"
+      },
+      {
+        "xaml": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "code_behind": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs"
+      },
+      {
+        "xaml": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "code_behind": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs"
+      }
+    ],
+    "role_home": {
+      "resolver": "src/LedgerFlow.Desktop/Services/HomeRoleProfileResolver.cs",
+      "main_view_model": "src/LedgerFlow.Desktop/ViewModels/MainWindowViewModel.cs",
+      "main_window": "src/LedgerFlow.Desktop/MainWindow.xaml",
+      "required_resource_keys": [
+        "ShellHomePersonaGeneral",
+        "ShellHomePersonaAccountant",
+        "ShellHomePersonaReviewerAuditor",
+        "ShellHomePersonaAdministrator",
+        "ShellHomePersonaSupport",
+        "ShellHomeGeneralTitle",
+        "ShellHomeAccountantTitle",
+        "ShellHomeReviewerAuditorTitle",
+        "ShellHomeAdministratorTitle",
+        "ShellHomeSupportTitle"
       ]
     }
   }

@@ -35,6 +35,7 @@ public partial class App : System.Windows.Application
         });
         builder.Services.AddSingleton<ServerHealthClient>();
         builder.Services.AddSingleton<NavigationService>();
+        builder.Services.AddSingleton<HomeRoleProfileResolver>();
         builder.Services.AddTransient<IPrintDialogAdapter, WpfPrintDialogAdapter>();
         builder.Services.AddTransient<PhysicalPrinterService>();
         builder.Services.AddSingleton<IFixedDocumentPdfExporter, FixedDocumentPdfExporter>();

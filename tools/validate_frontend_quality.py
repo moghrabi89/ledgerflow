@@ -395,6 +395,128 @@ def main() -> None:
                 f"application search normalization missing from {relative}"
             )
 
+    keyboard_accessibility = policy["keyboard_accessibility"]
+    router_path = ROOT / keyboard_accessibility["router"]
+    keyboard_test_path = ROOT / keyboard_accessibility["test"]
+
+    if not router_path.is_file():
+        errors.append("accounting keyboard shortcut router is missing")
+    else:
+        router_text = router_path.read_text(encoding="utf-8")
+        for symbol in [
+            "Key.N",
+            "Key.S",
+            "Key.F",
+            "Key.P",
+            "Key.F5",
+            "Key.Escape",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel",
+        ]:
+            if symbol not in router_text:
+                errors.append(f"keyboard shortcut router missing {symbol}")
+
+    if not keyboard_test_path.is_file():
+        errors.append("keyboard/accessibility executable tests are missing")
+    else:
+        keyboard_test = keyboard_test_path.read_text(encoding="utf-8")
+        if "KeyboardAccessibilityFoundationTests" not in keyboard_test:
+            errors.append("keyboard/accessibility test declaration is missing")
+        for symbol in [
+            "GovernedAccountingShortcutsResolveDeterministically",
+            "NonGovernedKeysRemainAvailableToNativeControlBehavior",
+            "HomePersonaIsDerivedFromEffectiveServerPermissions",
+        ]:
+            if symbol not in keyboard_test:
+                errors.append(f"keyboard/accessibility tests missing {symbol}")
+
+    for entry in keyboard_accessibility["critical_views"]:
+        xaml_relative = entry["xaml"]
+        code_relative = entry["code_behind"]
+        xaml_text = (ROOT / xaml_relative).read_text(encoding="utf-8")
+        code_text = (ROOT / code_relative).read_text(encoding="utf-8")
+
+        for marker_text in [
+            'PreviewKeyDown="',
+            'KeyboardNavigation.TabNavigation="Continue"',
+            'KeyboardNavigation.DirectionalNavigation="Continue"',
+            'x:Name="StatusMessageTextBlock"',
+            'Focusable="True"',
+            'AutomationProperties.Name="{DynamicResource UiValidationSummary}"',
+            'AutomationProperties.LiveSetting="Assertive"',
+        ]:
+            if marker_text not in xaml_text:
+                errors.append(
+                    f"critical accessibility marker missing {marker_text}: {xaml_relative}"
+                )
+
+        for symbol in [
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel",
+            "FocusValidationSummaryIfNeeded",
+            "Keyboard.ClearFocus",
+        ]:
+            if symbol not in code_text:
+                errors.append(
+                    f"critical keyboard/focus behavior missing {symbol}: {code_relative}"
+                )
+
+    role_home = keyboard_accessibility["role_home"]
+    resolver_text = (ROOT / role_home["resolver"]).read_text(encoding="utf-8")
+    main_view_model_text = (
+        ROOT / role_home["main_view_model"]
+    ).read_text(encoding="utf-8")
+    main_window_text = (ROOT / role_home["main_window"]).read_text(encoding="utf-8")
+
+    for symbol in [
+        "PermissionKeys.UsersManage",
+        "PermissionKeys.JournalCreate",
+        "PermissionKeys.AuditView",
+        "HomePersona.Administrator",
+        "HomePersona.Accountant",
+        "HomePersona.ReviewerAuditor",
+        "HomePersona.Support",
+    ]:
+        if symbol not in resolver_text:
+            errors.append(f"role-home resolver missing {symbol}")
+
+    for symbol in [
+        "ApplyAuthenticatedUser",
+        "HomeRoleName",
+        "HomeTitle",
+        "HomeDescription",
+        "HomeHighlights",
+        "AuthenticatedDisplayName",
+    ]:
+        if symbol not in main_view_model_text:
+            errors.append(f"role-home ViewModel missing {symbol}")
+
+    for binding in [
+        "{Binding HomeTitle}",
+        "{Binding HomeDescription}",
+        "{Binding HomeRoleName}",
+        "{Binding HomeHighlights}",
+        "{Binding AuthenticatedDisplayName}",
+    ]:
+        if binding not in main_window_text:
+            errors.append(f"role-home shell binding missing {binding}")
+
+    for key in role_home["required_resource_keys"]:
+        for culture, values in catalogs.items():
+            if key not in values:
+                errors.append(
+                    f"{culture} missing role-home resource key {key}"
+                )
+
     feature_views, dynamic_keys = validate_feature_localization(
         localization,
         catalogs,
@@ -413,7 +535,8 @@ def main() -> None:
         f"feature_views={feature_views}; "
         f"dynamic_resource_keys={dynamic_keys}; "
         "runtime_switch=enabled; feature_localization=guarded; "
-        "locale_presentation=guarded; arabic_search=normalized)"
+        "locale_presentation=guarded; arabic_search=normalized; "
+        "keyboard_accessibility=guarded; role_home=permission_persona)"
     )
 
 

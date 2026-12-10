@@ -10,27 +10,59 @@
       "evidence": [
         {
           "kind": "source",
-          "file": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs",
+          "file": "src/LedgerFlow.Desktop/Services/AccountingKeyboardShortcutRouter.cs",
           "contains": [
             "Key.N",
             "Key.S",
-            "Key.F5"
+            "Key.F",
+            "Key.P",
+            "Key.F5",
+            "Key.Escape"
+          ]
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/KeyboardAccessibilityFoundationTests.cs",
+          "test": "GovernedAccountingShortcutsResolveDeterministically"
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs",
+          "contains": [
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel"
           ]
         },
         {
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs",
           "contains": [
-            "Key.N",
-            "Key.S"
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel"
           ]
         },
         {
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs",
           "contains": [
-            "Key.N",
-            "Key.S"
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel"
           ]
         }
       ]

@@ -23,14 +23,21 @@ public abstract class LocalizedViewModelBase : ObservableObject
     public string StatusMessage =>
         Localization.Format(_statusResourceKey, _statusArguments);
 
+    public bool HasValidationSummary =>
+        string.Equals(_statusResourceKey, "CommonMessage", StringComparison.Ordinal);
+
     protected string T(string key, params object?[] arguments) =>
         Localization.Format(key, arguments);
+
+    public void AnnouncePrintPreviewShortcut() =>
+        SetStatus("CommonPrintPreviewShortcutReserved");
 
     protected void SetStatus(string key, params object?[] arguments)
     {
         _statusResourceKey = key;
         _statusArguments = arguments;
         OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(HasValidationSummary));
     }
 
     protected void RaiseLocalized(params string[] propertyNames)
@@ -48,6 +55,7 @@ public abstract class LocalizedViewModelBase : ObservableObject
     private void HandleCultureChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(HasValidationSummary));
         OnCultureChanged();
     }
 }

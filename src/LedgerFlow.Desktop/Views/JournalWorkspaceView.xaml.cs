@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 
 namespace LedgerFlow.Desktop.Views;
@@ -64,8 +65,11 @@ public partial class JournalWorkspaceView : UserControl
     private void RemoveLine_Click(object sender, RoutedEventArgs e) =>
         _viewModel.RemoveSelectedLine();
 
-    private async void Save_Click(object sender, RoutedEventArgs e) =>
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
         await _viewModel.SaveAsync();
+        FocusValidationSummaryIfNeeded();
+    }
 
     private async void Discard_Click(object sender, RoutedEventArgs e)
     {
@@ -106,6 +110,7 @@ public partial class JournalWorkspaceView : UserControl
         }
 
         await _viewModel.PostAsync();
+        FocusValidationSummaryIfNeeded();
     }
 
     private async void ReloadLatest_Click(object sender, RoutedEventArgs e) =>
@@ -116,24 +121,67 @@ public partial class JournalWorkspaceView : UserControl
 
     private async void JournalWorkspaceView_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.N)
+        var action = AccountingKeyboardShortcutRouter.Resolve(e.Key, Keyboard.Modifiers);
+        switch (action)
         {
-            _viewModel.NewDraft();
-            e.Handled = true;
+            case AccountingShortcutAction.NewDraft:
+                _viewModel.NewDraft();
+                AccountSearchTextBox.Focus();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.SaveDraft:
+                await _viewModel.SaveAsync();
+                FocusValidationSummaryIfNeeded();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.Search:
+                AccountSearchTextBox.Focus();
+                AccountSearchTextBox.SelectAll();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.PrintPreview:
+                _viewModel.AnnouncePrintPreviewShortcut();
+                StatusMessageTextBlock.Focus();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.Refresh:
+                if (_viewModel.JournalId is not null)
+                {
+                    await _viewModel.ReloadLatestAsync();
+                }
+                else
+                {
+                    await _viewModel.RefreshLookupsAsync(
+                        AccountSearchTextBox.Text,
+                        PartySearchTextBox.Text);
+                }
+
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.Cancel:
+                Keyboard.ClearFocus();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.None:
+            default:
+                break;
+        }
+    }
+
+    private void FocusValidationSummaryIfNeeded()
+    {
+        if (!_viewModel.HasValidationSummary)
+        {
             return;
         }
 
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S)
-        {
-            await _viewModel.SaveAsync();
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.F5 && _viewModel.JournalId is not null)
-        {
-            await _viewModel.ReloadLatestAsync();
-            e.Handled = true;
-        }
+        StatusMessageTextBlock.Focus();
+        StatusMessageTextBlock.BringIntoView();
     }
 }

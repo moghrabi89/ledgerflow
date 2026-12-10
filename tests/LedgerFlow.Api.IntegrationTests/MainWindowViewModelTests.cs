@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
+using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
@@ -68,6 +69,30 @@ public sealed class MainWindowViewModelTests
             "en-US",
             viewModel.UiLanguage.IetfLanguageTag,
             ignoreCase: true);
+    }
+
+
+    [Fact]
+    public void AuthenticatedPermissionsDriveLocalizedHomePersonaWithoutGrantingAuthority()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                12,
+                "accountant",
+                "Accounting User",
+                [PermissionKeys.JournalCreate]));
+
+        Assert.Equal("Accounting User", viewModel.AuthenticatedDisplayName);
+        Assert.Equal("Accountant", viewModel.HomeRoleName);
+        Assert.Equal("Accounting operations home", viewModel.HomeTitle);
+        Assert.NotEmpty(viewModel.HomeHighlights);
+
+        viewModel.SetCultureCommand.Execute("ar-JO");
+
+        Assert.Equal("محاسب", viewModel.HomeRoleName);
+        Assert.Equal("الصفحة الرئيسية للعمليات المحاسبية", viewModel.HomeTitle);
+        Assert.All(viewModel.HomeHighlights, value => Assert.NotEmpty(value));
     }
 
     private static MainWindowViewModel CreateViewModel(ServerMode mode)
