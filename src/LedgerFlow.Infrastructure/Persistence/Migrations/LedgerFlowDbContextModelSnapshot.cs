@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210110000_AddCompanyPresentationSettings";
+    public override string LastMigrationId => "20261210144500_AddIntegrationPersistenceFoundation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2744,6 +2744,342 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationInboxMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("ContractMajor")
+                    .HasColumnType("int");
+
+                b.Property<int>("ContractMinor")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("CorrelationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ExternalId")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("FailureCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("IdentityKeySha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.Property<string>("PayloadHashSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime?>("ProcessedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<DateTime>("ReceivedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("SystemKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "CorrelationId");
+
+                b.HasIndex("CompanyId", "Status", "ReceivedAtUtc");
+
+                b.HasIndex("CompanyId", "SystemKey", "IdentityKeySha256")
+                    .IsUnique();
+
+                b.ToTable("InboxMessage", "integration", t =>
+                    {
+                        t.HasCheckConstraint("CK_IntegrationInboxMessage_ContractVersion", "[ContractMajor] >= 0 AND [ContractMinor] >= 0");
+                        t.HasCheckConstraint("CK_IntegrationInboxMessage_FailureState", "([Status] IN (0, 1, 2) AND [FailureCode] IS NULL) OR ([Status] IN (3, 4) AND [FailureCode] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_IntegrationInboxMessage_IdentityHash", "LEN([IdentityKeySha256]) = 64");
+                        t.HasCheckConstraint("CK_IntegrationInboxMessage_Payload", "DATALENGTH([Payload]) > 0 AND LEN([PayloadHashSha256]) = 64");
+                        t.HasCheckConstraint("CK_IntegrationInboxMessage_ProcessingState", "([Status] IN (0, 1) AND [ProcessedAtUtc] IS NULL) OR ([Status] IN (2, 3, 4) AND [ProcessedAtUtc] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_IntegrationInboxMessage_Status", "[Status] BETWEEN 0 AND 4");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationOutboxMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("int");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("CompletedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<int>("ContractMajor")
+                    .HasColumnType("int");
+
+                b.Property<int>("ContractMinor")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("CorrelationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<DateTime?>("DeadLetteredAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<string>("IdempotencyKeySha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("LastFailureCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte?>("LastFailureKind")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime?>("LastAttemptAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<int>("MaxAttempts")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("NextAttemptAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<string>("Operation")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.Property<string>("PayloadHashSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<bool>("RemoteAcknowledged")
+                    .HasColumnType("bit");
+
+                b.Property<string>("RemoteExternalId")
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("SystemKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CorrelationId");
+
+                b.HasIndex("CompanyId", "Status", "NextAttemptAtUtc");
+
+                b.HasIndex("CompanyId", "SystemKey", "IdempotencyKeySha256")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "SystemKey", "RemoteExternalId");
+
+                b.ToTable("OutboxMessage", "integration", t =>
+                    {
+                        t.HasCheckConstraint("CK_IntegrationOutboxMessage_Attempts", "[MaxAttempts] BETWEEN 1 AND 10 AND [AttemptCount] BETWEEN 0 AND [MaxAttempts]");
+                        t.HasCheckConstraint("CK_IntegrationOutboxMessage_ContractVersion", "[ContractMajor] >= 0 AND [ContractMinor] >= 0");
+                        t.HasCheckConstraint("CK_IntegrationOutboxMessage_IdempotencyHash", "LEN([IdempotencyKeySha256]) = 64");
+                        t.HasCheckConstraint("CK_IntegrationOutboxMessage_Payload", "DATALENGTH([Payload]) > 0 AND LEN([PayloadHashSha256]) = 64");
+                        t.HasCheckConstraint("CK_IntegrationOutboxMessage_State", "([Status] IN (0, 1) AND [CompletedAtUtc] IS NULL AND [DeadLetteredAtUtc] IS NULL) OR ([Status] = 2 AND [CompletedAtUtc] IS NOT NULL AND [DeadLetteredAtUtc] IS NULL AND [RemoteAcknowledged] = 1) OR ([Status] = 3 AND [CompletedAtUtc] IS NULL AND [DeadLetteredAtUtc] IS NOT NULL AND [LastFailureKind] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_IntegrationOutboxMessage_Status", "[Status] BETWEEN 0 AND 3");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationDeliveryAttempt", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("AttemptNumber")
+                    .HasColumnType("int");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("CompletedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<string>("FailureCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte?>("FailureKind")
+                    .HasColumnType("tinyint");
+
+                b.Property<byte>("Outcome")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("OutboxMessageId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("RemoteAcknowledged")
+                    .HasColumnType("bit");
+
+                b.Property<string>("RemoteExternalId")
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("ResponseHashSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime>("StartedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "OutboxMessageId", "AttemptNumber")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "Outcome", "StartedAtUtc");
+
+                b.ToTable("DeliveryAttempt", "integration", t =>
+                    {
+                        t.HasCheckConstraint("CK_IntegrationDeliveryAttempt_Number", "[AttemptNumber] > 0");
+                        t.HasCheckConstraint("CK_IntegrationDeliveryAttempt_Outcome", "[Outcome] BETWEEN 0 AND 3");
+                        t.HasCheckConstraint("CK_IntegrationDeliveryAttempt_ResponseHash", "[ResponseHashSha256] IS NULL OR LEN([ResponseHashSha256]) = 64");
+                        t.HasCheckConstraint("CK_IntegrationDeliveryAttempt_State", "([Outcome] = 0 AND [CompletedAtUtc] IS NULL AND [FailureKind] IS NULL AND [FailureCode] IS NULL AND [RemoteAcknowledged] = 0) OR ([Outcome] = 1 AND [CompletedAtUtc] IS NOT NULL AND [FailureKind] IS NULL AND [FailureCode] IS NULL AND [RemoteAcknowledged] = 1) OR ([Outcome] IN (2, 3) AND [CompletedAtUtc] IS NOT NULL AND [FailureKind] IS NOT NULL AND [RemoteAcknowledged] = 0)");
+                        t.HasCheckConstraint("CK_IntegrationDeliveryAttempt_Timeline", "[CompletedAtUtc] IS NULL OR [CompletedAtUtc] >= [StartedAtUtc]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationAuditRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long?>("ActorUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("CorrelationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("DetailHashSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long?>("SubjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("SystemKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "ActorUserId");
+
+                b.HasIndex("CompanyId", "CorrelationId", "OccurredAtUtc");
+
+                b.HasIndex("CompanyId", "SystemKey", "EventType", "OccurredAtUtc");
+
+                b.ToTable("AuditRecord", "integration", t =>
+                    {
+                        t.HasCheckConstraint("CK_IntegrationAuditRecord_DetailHash", "[DetailHashSha256] IS NULL OR LEN([DetailHashSha256]) = 64");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidence", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -3484,6 +3820,55 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null).WithMany()
                     .HasForeignKey("CompanyId", "UpdatedByUserId")
                     .HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationInboxMessage", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationOutboxMessage", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationDeliveryAttempt", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Integrations.IntegrationOutboxMessage", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "OutboxMessageId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationAuditRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ActorUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
 #pragma warning restore 612, 618

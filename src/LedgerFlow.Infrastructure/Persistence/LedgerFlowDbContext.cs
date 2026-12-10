@@ -1,5 +1,6 @@
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Privacy;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,6 +51,10 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<PrivacyIncident> PrivacyIncidents => Set<PrivacyIncident>();
     public DbSet<DocumentEvidence> DocumentEvidences => Set<DocumentEvidence>();
     public DbSet<DocumentEvidenceVersion> DocumentEvidenceVersions => Set<DocumentEvidenceVersion>();
+    public DbSet<IntegrationInboxMessage> IntegrationInboxMessages => Set<IntegrationInboxMessage>();
+    public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
+    public DbSet<IntegrationDeliveryAttempt> IntegrationDeliveryAttempts => Set<IntegrationDeliveryAttempt>();
+    public DbSet<IntegrationAuditRecord> IntegrationAuditRecords => Set<IntegrationAuditRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
