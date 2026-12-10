@@ -496,6 +496,8 @@ jobs:
           grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/migrations.txt
           grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/migrations.txt
           grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/migrations.txt
+          grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/migrations.txt
+          grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -519,6 +521,8 @@ jobs:
           grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/ledger-schema.sql
           grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/ledger-schema.sql
           grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/ledger-schema.sql
+          grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/ledger-schema.sql
+          grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/ledger-schema.sql
           grep -q "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8" artifacts/ledger-schema.sql
           if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-schema.sql; then
             echo "Destructive operation detected in the forward migration script."
@@ -530,6 +534,55 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261209235000_AddDocumentEvidenceAssurance \
+            20261209213000_AddDocumentEvidencePersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/document-evidence-assurance-rollback.sql
+
+          test -s artifacts/document-evidence-assurance-rollback.sql
+          grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP CONSTRAINT [FK_Evidence_User_CompanyId_DeletionRequestedByUserId]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP CONSTRAINT [CK_DocumentEvidence_DeletionState]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP CONSTRAINT [CK_DocumentEvidenceVersion_MalwareScan]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP COLUMN [DeletedAtUtc]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP COLUMN [MalwareScanStatus]" artifacts/document-evidence-assurance-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/document-evidence-assurance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in document-evidence assurance rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209213000_AddDocumentEvidencePersistence'" artifacts/document-evidence-assurance-rollback.sql; then
+            echo "Document-evidence assurance rollback attempts to remove the retained document-evidence persistence migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209213000_AddDocumentEvidencePersistence \
+            20261209200000_AddPrivacyOperationalAssurance \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/document-evidence-rollback.sql
+
+          test -s artifacts/document-evidence-rollback.sql
+          grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/document-evidence-rollback.sql
+          grep -Fq "DROP TABLE [docs].[EvidenceVersion]" artifacts/document-evidence-rollback.sql
+          grep -Fq "DROP TABLE [docs].[Evidence]" artifacts/document-evidence-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/document-evidence-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in document-evidence rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209200000_AddPrivacyOperationalAssurance'" artifacts/document-evidence-rollback.sql; then
+            echo "Document-evidence rollback attempts to remove the retained privacy operational-assurance migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261209200000_AddPrivacyOperationalAssurance \
@@ -734,10 +787,12 @@ jobs:
             echo "privacy_subject_request_migration=20261209190000_AddPrivacySubjectRequestWorkflow"
             echo "privacy_processing_governance_migration=20261209193000_AddPrivacyProcessingGovernanceRegistry"
             echo "privacy_operational_assurance_migration=20261209200000_AddPrivacyOperationalAssurance"
+            echo "document_evidence_migration=20261209213000_AddDocumentEvidencePersistence"
+            echo "document_evidence_assurance_migration=20261209235000_AddDocumentEvidenceAssurance"
             echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
-            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-and-operational-assurance-upgrade+legacy-readback+six-stage-rollback-restore"
+            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-operational-assurance-document-evidence-and-document-assurance-upgrade+legacy-readback+document-assurance-plus-existing-rollback-chain"
             echo "rollback_sql_generation=${{ steps.rollback.outcome }}"
             echo "performance_regression_policy=${{ steps.performance.outcome }}"
           } > artifacts/database-persistence-evidence.txt

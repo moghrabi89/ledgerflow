@@ -28,6 +28,11 @@
       "test": "tests/LedgerFlow.Api.IntegrationTests/DimensionsViewModelTests.cs"
     },
     {
+      "class": "DocumentEvidencePanelViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/DocumentEvidencePanelViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/DocumentEvidencePanelViewModelTests.cs"
+    },
+    {
       "class": "JournalWorkspaceViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/JournalWorkspaceViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/JournalWorkspaceViewModelTests.cs"

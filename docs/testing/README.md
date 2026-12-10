@@ -15,6 +15,7 @@ Current output evidence:
 - [Administration and operations validation](administration-operations-validation.md)
 - [Recovery assurance validation](recovery-assurance-validation.md)
 - [Approval workflow validation](approval-workflow-validation.md)
+- [Document evidence navigation and recovery validation](document-evidence-navigation-validation.md)
 
 Release acceptance evidence:
 

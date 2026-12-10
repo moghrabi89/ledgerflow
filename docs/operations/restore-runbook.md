@@ -77,6 +77,20 @@ For both Accounts Receivable and Accounts Payable:
 
 Trial Balance total debit must equal total credit.
 
+## Document evidence recovery
+
+When the recovery scope includes managed document evidence, SQL Server and the configured document-storage root are one coordinated recovery set.
+
+Before reopening document writes:
+
+- restore the matching binary-storage recovery point while maintenance remains active;
+- run the privileged read-only document recovery audit;
+- require every active expected binary to pass length and SHA-256 verification;
+- require zero missing, corrupt, unreadable, orphan, deletion-pending residual, deleted residual and temporary-artifact counts;
+- preserve and investigate any mismatch rather than deleting it automatically.
+
+The detailed procedure and crash-boundary rationale are in `docs/operations/document-evidence-recovery.md`.
+
 ## Recovery acceptance evidence
 
 Record:

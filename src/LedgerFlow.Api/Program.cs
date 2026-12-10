@@ -5,6 +5,7 @@ using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.Audit;
 using LedgerFlow.Api.Dimensions;
+using LedgerFlow.Api.Documents;
 using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
@@ -22,6 +23,7 @@ using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.Dimensions;
+using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -35,10 +37,12 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
+using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.Dimensions;
+using LedgerFlow.Infrastructure.Documents;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -80,8 +84,85 @@ builder.Services.AddOpenApi("v1", options =>
 
 var securityOptions = SecurityRuntimeOptions.FromConfiguration(builder.Configuration);
 var ledgerFlowConnectionString = builder.Configuration.GetConnectionString("LedgerFlow");
+var documentStorageRootPath =
+    builder.Configuration["DocumentStorage:RootPath"] ?? "document-storage";
+var documentMaximumFileBytes = long.TryParse(
+        builder.Configuration["DocumentStorage:MaximumFileBytes"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredMaximumFileBytes) &&
+    configuredMaximumFileBytes > 0
+        ? configuredMaximumFileBytes
+        : 25L * 1024 * 1024;
+var documentStorageOptions = new DocumentStorageOptions(
+    documentStorageRootPath,
+    documentMaximumFileBytes);
+var malwareScannerSection =
+    builder.Configuration.GetSection("DocumentSecurity:MalwareScanner");
+var malwareScannerArguments = malwareScannerSection
+    .GetSection("Arguments")
+    .GetChildren()
+    .Select(child => child.Value)
+    .Where(value => !string.IsNullOrWhiteSpace(value))
+    .Select(value => value!)
+    .ToArray();
+var malwareScannerCleanExitCode = int.TryParse(
+        malwareScannerSection["CleanExitCode"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredCleanExitCode)
+    ? configuredCleanExitCode
+    : 0;
+var malwareScannerThreatExitCode = int.TryParse(
+        malwareScannerSection["ThreatExitCode"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredThreatExitCode)
+    ? configuredThreatExitCode
+    : 1;
+var malwareScannerTimeoutSeconds = int.TryParse(
+        malwareScannerSection["TimeoutSeconds"],
+        NumberStyles.Integer,
+        CultureInfo.InvariantCulture,
+        out var configuredTimeoutSeconds) &&
+    configuredTimeoutSeconds > 0
+        ? configuredTimeoutSeconds
+        : 60;
+var malwareScannerOptions = new DocumentMalwareScannerOptions(
+    malwareScannerSection["ExecutablePath"],
+    malwareScannerArguments,
+    malwareScannerCleanExitCode,
+    malwareScannerThreatExitCode,
+    TimeSpan.FromSeconds(malwareScannerTimeoutSeconds));
+var documentGovernanceSection =
+    builder.Configuration.GetSection("DocumentGovernance");
+var documentGovernanceRetentionPolicyKey =
+    documentGovernanceSection["RetentionPolicyKey"] ?? "ACCOUNTING-EVIDENCE";
+var documentGovernanceBaselineClassification =
+    Enum.TryParse<DataClassification>(
+        documentGovernanceSection["BaselineClassification"],
+        true,
+        out var configuredBaselineClassification) &&
+    Enum.IsDefined(configuredBaselineClassification)
+        ? configuredBaselineClassification
+        : DataClassification.Confidential;
+var documentGovernancePartyLinkedClassification =
+    Enum.TryParse<DataClassification>(
+        documentGovernanceSection["PartyLinkedClassification"],
+        true,
+        out var configuredPartyLinkedClassification) &&
+    Enum.IsDefined(configuredPartyLinkedClassification)
+        ? configuredPartyLinkedClassification
+        : DataClassification.SensitivePersonal;
+var documentGovernanceOptions = new DocumentEvidenceGovernanceOptions(
+    documentGovernanceRetentionPolicyKey,
+    documentGovernanceBaselineClassification,
+    documentGovernancePartyLinkedClassification);
 
 builder.Services.AddSingleton(securityOptions);
+builder.Services.AddSingleton(documentStorageOptions);
+builder.Services.AddSingleton(malwareScannerOptions);
+builder.Services.AddSingleton(documentGovernanceOptions);
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddRateLimiter(options =>
 {
@@ -138,6 +219,23 @@ builder.Services.AddSingleton<PrivacyGovernanceAdministrationService>();
 builder.Services.AddSingleton<IPrivacyIncidentStore>(_ =>
     new EfPrivacyIncidentStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<PrivacyIncidentService>();
+builder.Services.AddSingleton<IDocumentEvidenceStore>(_ =>
+    new EfDocumentEvidenceStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IDocumentEvidenceGovernanceProvisioner>(_ =>
+    new EfDocumentEvidenceGovernanceProvisioner(
+        ledgerFlowConnectionString,
+        documentGovernanceOptions));
+builder.Services.AddSingleton<IDocumentEvidenceRecoveryStore>(_ =>
+    new EfDocumentEvidenceRecoveryStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton(_ =>
+    new FileSystemDocumentBinaryStore(documentStorageOptions.RootPath));
+builder.Services.AddSingleton<IDocumentBinaryStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<FileSystemDocumentBinaryStore>());
+builder.Services.AddSingleton<IDocumentBinaryInventory>(serviceProvider =>
+    serviceProvider.GetRequiredService<FileSystemDocumentBinaryStore>());
+builder.Services.AddSingleton<IDocumentMalwareScanner, ExternalProcessDocumentMalwareScanner>();
+builder.Services.AddSingleton<DocumentEvidenceService>();
+builder.Services.AddSingleton<DocumentEvidenceRecoveryService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();
@@ -228,6 +326,21 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.PrivacyGovernanceManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PrivacyGovernanceManage)))
+    .AddPolicy(
+        PermissionKeys.DocumentsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsView)))
+    .AddPolicy(
+        PermissionKeys.DocumentsDownload,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsDownload)))
+    .AddPolicy(
+        PermissionKeys.DocumentsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsManage)))
+    .AddPolicy(
+        PermissionKeys.DocumentsDelete,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsDelete)))
+    .AddPolicy(
+        PermissionKeys.DocumentsRestricted,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.DocumentsRestricted)))
     .AddPolicy(
         PermissionPolicyNames.UserRoleAdministration,
         policy =>
@@ -409,6 +522,7 @@ app.MapAuditViewerEndpoints();
 app.MapPrivacySubjectRequestEndpoints();
 app.MapPrivacyGovernanceAdministrationEndpoints();
 app.MapPrivacyIncidentEndpoints();
+app.MapDocumentEvidenceEndpoints();
 app.MapCompanyEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();

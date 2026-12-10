@@ -743,7 +743,12 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
             : _connectionString;
 
         var options = new DbContextOptionsBuilder<LedgerFlowDbContext>()
-            .UseSqlServer(connectionString)
+            .UseSqlServer(
+                connectionString,
+                sqlServer => sqlServer.EnableRetryOnFailure(
+                    maxRetryCount: 2,
+                    maxRetryDelay: TimeSpan.FromMilliseconds(100),
+                    errorNumbersToAdd: [1205]))
             .Options;
         return new LedgerFlowDbContext(options);
     }

@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209200000_AddPrivacyOperationalAssurance";
+    public override string LastMigrationId => "20261209235000_AddDocumentEvidenceAssurance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,170 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidence", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<byte>("Classification")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("datetime2(7)")
+                    .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("CurrentVersionNumber")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("DeletedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<string>("DeletionReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("DeletionRequestedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long?>("DeletionRequestedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("DocumentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("PrivacyGovernedRecordId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("RetentionUntil")
+                    .HasColumnType("date");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "DeletionRequestedByUserId");
+
+                b.HasIndex("CompanyId", "PrivacyGovernedRecordId");
+
+                b.HasIndex("CompanyId", "PrivacyGovernedRecordId", "DocumentType");
+
+                b.ToTable("Evidence", "docs", t =>
+                    {
+                        t.HasCheckConstraint("CK_DocumentEvidence_Classification", "[Classification] BETWEEN 0 AND 4");
+
+                        t.HasCheckConstraint("CK_DocumentEvidence_CurrentVersion", "[CurrentVersionNumber] > 0");
+
+                        t.HasCheckConstraint("CK_DocumentEvidence_DeletionState", "([DeletionRequestedAtUtc] IS NULL AND [DeletionRequestedByUserId] IS NULL AND [DeletionReason] IS NULL AND [DeletedAtUtc] IS NULL) OR ([DeletionRequestedAtUtc] IS NOT NULL AND [DeletionRequestedByUserId] IS NOT NULL AND [DeletionReason] IS NOT NULL AND ([DeletedAtUtc] IS NULL OR [DeletedAtUtc] >= [DeletionRequestedAtUtc]))");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidenceVersion", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ContentHashSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("ContentLengthBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long>("DocumentEvidenceId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<string>("MalwareScanEngine")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("MalwareScanSignatureVersion")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<byte?>("MalwareScanStatus")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime?>("MalwareScannedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTime>("UploadedAtUtc")
+                    .HasColumnType("datetime2(7)");
+
+                b.Property<long>("UploadedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "DocumentEvidenceId");
+
+                b.HasIndex("CompanyId", "DocumentEvidenceId", "VersionNumber")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "StorageKey")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "UploadedByUserId");
+
+                b.ToTable("EvidenceVersion", "docs", t =>
+                    {
+                        t.HasCheckConstraint("CK_DocumentEvidenceVersion_Hash", "LEN([ContentHashSha256]) = 64");
+
+                        t.HasCheckConstraint("CK_DocumentEvidenceVersion_Length", "[ContentLengthBytes] > 0");
+
+                        t.HasCheckConstraint("CK_DocumentEvidenceVersion_MalwareScan", "([MalwareScanStatus] IS NULL AND [MalwareScanEngine] IS NULL AND [MalwareScanSignatureVersion] IS NULL AND [MalwareScannedAtUtc] IS NULL) OR ([MalwareScanStatus] = 0 AND [MalwareScanEngine] IS NOT NULL AND [MalwareScannedAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_DocumentEvidenceVersion_Number", "[VersionNumber] > 0");
+                    });
+            });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
             {
@@ -2566,6 +2730,58 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_PrivacyIncident_Status", "[Status] BETWEEN 1 AND 4");
                         t.HasCheckConstraint("CK_PrivacyIncident_SubjectNotificationPair", "([SubjectsNotifiedAtUtc] IS NULL AND [SubjectNotificationReference] IS NULL) OR ([SubjectsNotifiedAtUtc] IS NOT NULL AND [SubjectNotificationReference] IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidence", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DeletionRequestedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PrivacyGovernedRecordId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidenceVersion", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Documents.DocumentEvidence", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DocumentEvidenceId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UploadedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>

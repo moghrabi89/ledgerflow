@@ -11,6 +11,8 @@ The first production-grade schema consists of four schemas and twenty controlled
 - `sec`: User, Role, Permission, UserRole, RolePermission;
 - `audit`: AuditEvent.
 
+Subsequent governed ERP expansions add bounded schemas without changing the accounting-core ownership model. The current expansion set includes `wf` for approval workflow, `privacy` for governed-record/retention/privacy state, and `docs` for controlled document-evidence metadata and immutable version lineage. Binary document content is deliberately excluded from SQL financial rows and is accessed only through the document binary-store abstraction.
+
 ## Relational integrity
 
 The persistence model uses `bigint` identities, explicit unique/filtered indexes, `decimal(19,4)`, `date`, UTC `datetime2(7)`, `rowversion`, check constraints and composite same-company foreign keys. Referential actions use non-cascading behavior so financial history is not silently removed by relationship deletion.

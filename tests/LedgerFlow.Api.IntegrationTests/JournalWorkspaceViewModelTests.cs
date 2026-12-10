@@ -130,16 +130,38 @@ public sealed class JournalWorkspaceViewModelTests
         Assert.Equal(100.000m, viewModel.TotalCredit);
     }
 
+    [Fact]
+    public async Task SavedJournalBindsSupportingEvidenceToExactJournalIdentity()
+    {
+        var evidence = new DocumentEvidencePanelViewModelTests.RecordingDocumentEvidenceApiClient();
+        var viewModel = CreateViewModel(out _, out _, out _, evidence);
+        await viewModel.InitializeAsync(TestContext.Current.CancellationToken);
+        PrepareBalancedDraft(viewModel);
+
+        await viewModel.SaveAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("JournalEntry", viewModel.Evidence.RecordType);
+        Assert.Equal(1001, viewModel.Evidence.RecordId);
+        Assert.Equal(("JournalEntry", 1001L), evidence.LastPolicyIdentity);
+        Assert.Equal(("JournalEntry", 1001L), evidence.LastListIdentity);
+    }
+
     private static JournalWorkspaceViewModel CreateViewModel(
         out RecordingAccountsApiClient accounts,
         out RecordingPartiesApiClient parties,
-        out RecordingJournalsApiClient journals)
+        out RecordingJournalsApiClient journals,
+        IDocumentEvidenceApiClient? evidenceApiClient = null)
     {
         accounts = new RecordingAccountsApiClient();
         parties = new RecordingPartiesApiClient();
         journals = new RecordingJournalsApiClient();
 
-        return new JournalWorkspaceViewModel(journals, accounts, parties);
+        return new JournalWorkspaceViewModel(
+            journals,
+            accounts,
+            parties,
+            null,
+            evidenceApiClient);
     }
 
     private static void PrepareBalancedDraft(JournalWorkspaceViewModel viewModel)
