@@ -1,13 +1,20 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class DimensionsViewModel(
-    IOrganizationalDimensionsApiClient client) : ObservableObject
+public sealed class DimensionsViewModel : LocalizedViewModelBase
 {
+    private readonly IOrganizationalDimensionsApiClient _client;
+
+    public DimensionsViewModel(
+        IOrganizationalDimensionsApiClient client,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
+    {
+        _client = client;
+    }
     private string _dimensionType = "CostCenter";
     private string? _searchText;
     private bool _activeOnly;
@@ -19,10 +26,15 @@ public sealed class DimensionsViewModel(
     private DateTime? _effectiveTo;
     private bool _isNew = true;
     private bool _isBusy;
-    private string _statusMessage = "Not loaded";
 
-    public IReadOnlyList<string> DimensionTypes { get; } =
-        ["CostCenter", "Department", "Branch", "Project", "ProfitCenter"];
+    public IReadOnlyList<LocalizedOption> DimensionTypes =>
+        [
+            new("CostCenter", T("OptionDimensionCostCenter")),
+            new("Department", T("OptionDimensionDepartment")),
+            new("Branch", T("OptionDimensionBranch")),
+            new("Project", T("OptionDimensionProject")),
+            new("ProfitCenter", T("OptionDimensionProfitCenter"))
+        ];
 
     public ObservableCollection<OrganizationalDimensionResponse> Dimensions { get; } = [];
 
@@ -104,18 +116,11 @@ public sealed class DimensionsViewModel(
         get => _isBusy;
         private set => SetProperty(ref _isBusy, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
-    public async Task LoadAsync(
+public async Task LoadAsync(
         CancellationToken cancellationToken = default) =>
         await ExecuteAsync(async () =>
         {
-            var response = await client.SearchAsync(
+            var response = await _client.SearchAsync(
                 DimensionType,
                 SearchText,
                 ActiveOnly,
@@ -130,8 +135,7 @@ public sealed class DimensionsViewModel(
                 Dimensions.Add(item);
             }
 
-            StatusMessage =
-                $"Loaded {response.TotalCount} {DimensionType} record(s).";
+            SetStatus("DimensionsLoaded", response.TotalCount, DimensionType);
         });
 
     public void BeginNew()
@@ -143,7 +147,7 @@ public sealed class DimensionsViewModel(
         NameAr = null;
         EffectiveFrom = DateTime.Today;
         EffectiveTo = null;
-        StatusMessage = $"New {DimensionType}.";
+        SetStatus("DimensionsNew", DimensionType);
     }
 
     public async Task SaveAsync(
@@ -152,7 +156,7 @@ public sealed class DimensionsViewModel(
         if (string.IsNullOrWhiteSpace(Code) ||
             string.IsNullOrWhiteSpace(NameEn))
         {
-            StatusMessage = "Code and English name are required.";
+            SetStatus("DimensionsCodeEnglishNameRequired");
             return;
         }
 
@@ -161,7 +165,7 @@ public sealed class DimensionsViewModel(
             OrganizationalDimensionResponse saved;
             if (IsNew)
             {
-                saved = await client.CreateAsync(
+                saved = await _client.CreateAsync(
                     new CreateOrganizationalDimensionRequest(
                         DimensionType,
                         Code,
@@ -179,7 +183,7 @@ public sealed class DimensionsViewModel(
                     ?? throw new InvalidOperationException(
                         "Select a dimension before editing.");
 
-                saved = await client.UpdateAsync(
+                saved = await _client.UpdateAsync(
                     DimensionType,
                     selected.Id,
                     new UpdateOrganizationalDimensionRequest(
@@ -196,7 +200,7 @@ public sealed class DimensionsViewModel(
             }
 
             await ReloadAndSelectAsync(saved.Id, cancellationToken);
-            StatusMessage = $"Saved {saved.DimensionType} {saved.Code}.";
+            SetStatus("DimensionsSaved", saved.DimensionType, saved.Code);
         });
     }
 
@@ -213,18 +217,17 @@ public sealed class DimensionsViewModel(
         CancellationToken cancellationToken)
     {
         var selected = SelectedDimension
-            ?? throw new InvalidOperationException(
-                "Select a dimension before changing its state.");
+            ?? throw new InvalidOperationException(T("DimensionsSelectBeforeStateChange"));
 
         await ExecuteAsync(async () =>
         {
             var updated = active
-                ? await client.ReactivateAsync(
+                ? await _client.ReactivateAsync(
                     DimensionType,
                     selected.Id,
                     selected.RowVersion,
                     cancellationToken)
-                : await client.DeactivateAsync(
+                : await _client.DeactivateAsync(
                     DimensionType,
                     selected.Id,
                     selected.RowVersion,
@@ -232,9 +235,9 @@ public sealed class DimensionsViewModel(
 
             await ReloadAndSelectAsync(updated.Id, cancellationToken);
 
-            StatusMessage = active
-                ? $"Reactivated {updated.Code}."
-                : $"Deactivated {updated.Code}. Historical assignments remain readable.";
+            SetStatus(
+                active ? "DimensionsReactivated" : "DimensionsDeactivated",
+                updated.Code);
         });
     }
 
@@ -242,7 +245,7 @@ public sealed class DimensionsViewModel(
         long id,
         CancellationToken cancellationToken)
     {
-        var response = await client.SearchAsync(
+        var response = await _client.SearchAsync(
             DimensionType,
             null,
             false,
@@ -273,6 +276,11 @@ public sealed class DimensionsViewModel(
         EffectiveTo =
             item.EffectiveTo?.ToDateTime(TimeOnly.MinValue);
     }
+    protected override void OnCultureChanged()
+    {
+        RaiseLocalized(nameof(DimensionTypes));
+    }
+
 
     private async Task ExecuteAsync(Func<Task> action)
     {
@@ -288,14 +296,12 @@ public sealed class DimensionsViewModel(
         }
         catch (OrganizationalDimensionApiException exception)
         {
-            StatusMessage =
-                $"Server rejected the dimension operation ({(int)exception.StatusCode}).";
+            SetStatus("DimensionsServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception)
             when (exception is not OperationCanceledException)
         {
-            StatusMessage =
-                $"Dimension operation failed: {exception.Message}";
+            SetStatus("DimensionsOperationFailed");
         }
         finally
         {

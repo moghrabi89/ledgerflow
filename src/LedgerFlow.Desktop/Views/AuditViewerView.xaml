@@ -28,19 +28,19 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="Event Type" />
+            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiEventType}" />
             <TextBox Grid.Column="1" Text="{Binding EventTypeFilter, UpdateSourceTrigger=PropertyChanged}" />
 
-            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="Entity Type" />
+            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiEntityType}" />
             <TextBox Grid.Column="4" Text="{Binding EntityTypeFilter, UpdateSourceTrigger=PropertyChanged}" />
 
-            <TextBlock Grid.Column="6" Margin="0,0,8,0" VerticalAlignment="Center" Text="User ID" />
+            <TextBlock Grid.Column="6" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiUserID}" />
             <TextBox Grid.Column="7" Text="{Binding UserIdFilter, UpdateSourceTrigger=PropertyChanged}" />
 
-            <Button Grid.Column="9" Width="90" Content="Load" Click="Load_Click" />
+            <Button Grid.Column="9" Width="90" Content="{DynamicResource UiLoad}" Click="Load_Click" />
             <Button Grid.Column="11"
                     Width="90"
-                    Content="Next"
+                    Content="{DynamicResource UiNext}"
                     IsEnabled="{Binding HasNextPage}"
                     Click="Next_Click" />
         </Grid>
@@ -53,13 +53,13 @@
                   SelectionMode="Single"
                   SelectionUnit="FullRow">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="UTC" Binding="{Binding OccurredAtUtc}" Width="165" />
-                <DataGridTextColumn Header="User" Binding="{Binding UserId}" Width="70" />
-                <DataGridTextColumn Header="Event" Binding="{Binding EventType}" Width="170" />
-                <DataGridTextColumn Header="Entity" Binding="{Binding EntityType}" Width="130" />
-                <DataGridTextColumn Header="Entity ID" Binding="{Binding EntityId}" Width="90" />
-                <DataGridTextColumn Header="Document" Binding="{Binding DocumentNo}" Width="110" />
-                <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource UiUtc}" Binding="{Binding OccurredAtUtc}" Width="165" />
+                <DataGridTextColumn Header="{DynamicResource UiUser}" Binding="{Binding UserId}" Width="70" />
+                <DataGridTextColumn Header="{DynamicResource UiEvent}" Binding="{Binding EventType}" Width="170" />
+                <DataGridTextColumn Header="{DynamicResource UiEntity}" Binding="{Binding EntityType}" Width="130" />
+                <DataGridTextColumn Header="{DynamicResource UiEntityID}" Binding="{Binding EntityId}" Width="90" />
+                <DataGridTextColumn Header="{DynamicResource UiDocument}" Binding="{Binding DocumentNo}" Width="110" />
+                <DataGridTextColumn Header="{DynamicResource UiReason}" Binding="{Binding Reason}" Width="*" />
             </DataGrid.Columns>
         </DataGrid>
 
@@ -70,7 +70,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <GroupBox Grid.Column="0" Header="Before">
+            <GroupBox Grid.Column="0" Header="{DynamicResource UiBefore}">
                 <TextBox Text="{Binding SelectedEvent.BeforeJson}"
                          IsReadOnly="True"
                          AcceptsReturn="True"
@@ -78,7 +78,7 @@
                          VerticalScrollBarVisibility="Auto" />
             </GroupBox>
 
-            <GroupBox Grid.Column="2" Header="After">
+            <GroupBox Grid.Column="2" Header="{DynamicResource UiAfter}">
                 <TextBox Text="{Binding SelectedEvent.AfterJson}"
                          IsReadOnly="True"
                          AcceptsReturn="True"
@@ -88,7 +88,7 @@
         </Grid>
 
         <DockPanel Grid.Row="6">
-            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
             <TextBlock Margin="8,0,0,0"
                        Text="{Binding StatusMessage}"
                        TextWrapping="Wrap" />

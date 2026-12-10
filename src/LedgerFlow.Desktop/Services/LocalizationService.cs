@@ -6,12 +6,14 @@ namespace LedgerFlow.Desktop.Services;
 public sealed class LocalizationService
 {
     private static readonly string[] SupportedCultureNameValues = ["en-US", "ar-JO"];
+    private ResourceDictionary _resources;
 
     public const string DefaultCultureName = "en-US";
 
     public LocalizationService(string initialCultureName)
     {
         CurrentCultureName = NormalizeCultureName(initialCultureName);
+        _resources = LoadResources(CurrentCultureName);
     }
 
     public event EventHandler? CultureChanged;
@@ -25,6 +27,27 @@ public sealed class LocalizationService
     public static IReadOnlyList<string> SupportedCultureNames { get; } =
         Array.AsReadOnly(SupportedCultureNameValues);
 
+    public string GetString(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+
+        if (_resources[key] is string value && !string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        throw new InvalidOperationException(
+            $"Localization resource '{key}' is missing for culture '{CurrentCultureName}'.");
+    }
+
+    public string Format(string key, params object?[] arguments)
+    {
+        return string.Format(
+            CultureInfo.GetCultureInfo(CurrentCultureName),
+            GetString(key),
+            arguments);
+    }
+
     public void SetCulture(string cultureName)
     {
         var normalized = NormalizeCultureName(cultureName);
@@ -33,7 +56,9 @@ public sealed class LocalizationService
             return;
         }
 
+        var resources = LoadResources(normalized);
         CurrentCultureName = normalized;
+        _resources = resources;
         CultureChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -60,6 +85,14 @@ public sealed class LocalizationService
         return CultureInfo.GetCultureInfo(normalized).TextInfo.IsRightToLeft
             ? FlowDirection.RightToLeft
             : FlowDirection.LeftToRight;
+    }
+
+    private static ResourceDictionary LoadResources(string cultureName)
+    {
+        return new ResourceDictionary
+        {
+            Source = new Uri(GetResourceDictionaryPath(cultureName), UriKind.RelativeOrAbsolute)
+        };
     }
 
     private static string NormalizeCultureName(string cultureName)

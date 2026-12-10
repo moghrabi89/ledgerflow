@@ -17,14 +17,14 @@
             <StackPanel DockPanel.Dock="Left">
                 <TextBlock FontSize="24"
                            FontWeight="SemiBold"
-                           Text="Approval Inbox" />
+                           Text="{DynamicResource UiApprovalInbox}" />
                 <TextBlock Margin="0,4,0,0"
                            Foreground="#FF475467"
-                           Text="Only workflows matching your current approval permission or active delegation are shown." />
+                           Text="{DynamicResource UiOnlyWorkflowsMatchingYourCurrentApprovalPermissionOrActiveDelegationAreShown}" />
             </StackPanel>
             <Button DockPanel.Dock="Right"
                     Width="100"
-                    Content="Refresh"
+                    Content="{DynamicResource UiRefresh}"
                     Click="Refresh_Click" />
         </DockPanel>
 
@@ -36,14 +36,14 @@
                   SelectionMode="Single"
                   SelectionUnit="FullRow">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Workflow" Binding="{Binding Id}" Width="90" />
-                <DataGridTextColumn Header="Subject" Binding="{Binding SubjectType}" Width="150" />
-                <DataGridTextColumn Header="Subject ID" Binding="{Binding SubjectId}" Width="100" />
-                <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=N3}" Width="110" />
-                <DataGridTextColumn Header="Maker" Binding="{Binding MakerUserId}" Width="90" />
-                <DataGridTextColumn Header="Step" Binding="{Binding CurrentStepSequence}" Width="70" />
-                <DataGridTextColumn Header="State" Binding="{Binding State}" Width="100" />
-                <DataGridTextColumn Header="Policy" Binding="{Binding PolicyKey}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource UiWorkflow}" Binding="{Binding Id}" Width="90" />
+                <DataGridTextColumn Header="{DynamicResource UiSubject}" Binding="{Binding SubjectType}" Width="150" />
+                <DataGridTextColumn Header="{DynamicResource UiSubjectID}" Binding="{Binding SubjectId}" Width="100" />
+                <DataGridTextColumn Header="{DynamicResource UiAmount}" Binding="{Binding Amount, StringFormat=N3}" Width="110" />
+                <DataGridTextColumn Header="{DynamicResource UiMaker}" Binding="{Binding MakerUserId}" Width="90" />
+                <DataGridTextColumn Header="{DynamicResource UiStep}" Binding="{Binding CurrentStepSequence}" Width="70" />
+                <DataGridTextColumn Header="{DynamicResource UiState}" Binding="{Binding State}" Width="100" />
+                <DataGridTextColumn Header="{DynamicResource UiPolicy}" Binding="{Binding PolicyKey}" Width="*" />
             </DataGrid.Columns>
         </DataGrid>
 
@@ -55,7 +55,7 @@
             </Grid.ColumnDefinitions>
             <TextBlock VerticalAlignment="Center"
                        FontWeight="SemiBold"
-                       Text="Reason" />
+                       Text="{DynamicResource UiReason}" />
             <TextBox Grid.Column="1"
                      Margin="10,0,18,0"
                      Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}"
@@ -63,23 +63,23 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <Button Width="90"
                         Margin="0,0,8,0"
-                        Content="Approve"
+                        Content="{DynamicResource UiApprove}"
                         IsEnabled="{Binding CanDecide}"
                         Click="Approve_Click" />
                 <Button Width="90"
                         Margin="0,0,8,0"
-                        Content="Return"
+                        Content="{DynamicResource UiReturn}"
                         IsEnabled="{Binding CanDecide}"
                         Click="Return_Click" />
                 <Button Width="90"
-                        Content="Reject"
+                        Content="{DynamicResource UiReject}"
                         IsEnabled="{Binding CanDecide}"
                         Click="Reject_Click" />
             </StackPanel>
         </Grid>
 
         <DockPanel Grid.Row="6">
-            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
             <TextBlock Margin="8,0,0,0"
                        Text="{Binding StatusMessage}"
                        TextWrapping="Wrap" />

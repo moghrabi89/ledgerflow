@@ -37,8 +37,8 @@ public partial class FiscalPeriodsView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Code, start date and end date are required.",
-                "Fiscal Year",
+                _viewModel.Localization.GetString("FiscalCodeDatesRequired"),
+                _viewModel.Localization.GetString("FiscalYearTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
@@ -69,8 +69,8 @@ public partial class FiscalPeriodsView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Select a fiscal year first.",
-                "Fiscal Periods",
+                _viewModel.Localization.GetString("FiscalSelectYearFirst"),
+                _viewModel.Localization.GetString("FiscalPeriodsTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
@@ -107,8 +107,8 @@ public partial class FiscalPeriodsView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Select an accounting period first.",
-                "Fiscal Periods",
+                _viewModel.Localization.GetString("FiscalSelectPeriodFirst"),
+                _viewModel.Localization.GetString("FiscalPeriodsTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return false;
@@ -118,8 +118,8 @@ public partial class FiscalPeriodsView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "A reason is required for lock/reopen.",
-                "Fiscal Periods",
+                _viewModel.Localization.GetString("FiscalReasonRequired"),
+                _viewModel.Localization.GetString("FiscalPeriodsTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return false;

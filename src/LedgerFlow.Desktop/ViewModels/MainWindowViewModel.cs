@@ -10,7 +10,8 @@ public sealed class MainWindowViewModel : ObservableObject
 {
     private readonly LocalizationService _localizationService;
     private readonly ServerHealthClient _serverHealthClient;
-    private string _connectionStatus = "Not checked";
+    private string _connectionStatusKey = "ShellConnectionNotChecked";
+    private object?[] _connectionStatusArguments = [];
 
     public MainWindowViewModel(
         ServerHealthClient serverHealthClient,
@@ -26,14 +27,14 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(CurrentCultureName));
             OnPropertyChanged(nameof(LayoutDirection));
+            OnPropertyChanged(nameof(ConnectionStatus));
         };
     }
 
-    public string ConnectionStatus
-    {
-        get => _connectionStatus;
-        private set => SetProperty(ref _connectionStatus, value);
-    }
+    public string ConnectionStatus =>
+        _localizationService.Format(
+            _connectionStatusKey,
+            _connectionStatusArguments);
 
     public string CurrentCultureName => _localizationService.CurrentCultureName;
 
@@ -44,11 +45,26 @@ public sealed class MainWindowViewModel : ObservableObject
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         var result = await _serverHealthClient.ProbeAsync(cancellationToken);
-        ConnectionStatus = result.IsReachable && result.Compatibility.IsCompatible
-            ? "Connected / compatible"
-            : result.IsReachable
-                ? $"Incompatible: {result.Compatibility.Message}"
-                : $"Unavailable: {result.Message}";
+        if (result.IsReachable && result.Compatibility.IsCompatible)
+        {
+            SetConnectionStatus("ShellConnectionCompatible");
+        }
+        else if (result.IsReachable)
+        {
+            SetConnectionStatus(
+                "ShellConnectionIncompatible",
+                result.Compatibility.Message);
+        }
+        else
+        {
+            SetConnectionStatus("ShellConnectionUnavailable");
+        }
+    }
+    private void SetConnectionStatus(string key, params object?[] arguments)
+    {
+        _connectionStatusKey = key;
+        _connectionStatusArguments = arguments;
+        OnPropertyChanged(nameof(ConnectionStatus));
     }
 
     private void SetCulture(string? cultureName)

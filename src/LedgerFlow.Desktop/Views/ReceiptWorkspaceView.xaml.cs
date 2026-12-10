@@ -50,8 +50,8 @@ public partial class ReceiptWorkspaceView : UserControl
         if (_viewModel.VoucherId is not null &&
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Discard this Receipt Draft? This removes the unposted Draft.",
-                "Discard Receipt Draft",
+                _viewModel.Localization.GetString("ReceiptDiscardConfirmation"),
+                _viewModel.Localization.GetString("ReceiptDiscardTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -63,17 +63,16 @@ public partial class ReceiptWorkspaceView : UserControl
 
     private async void Post_Click(object sender, RoutedEventArgs e)
     {
-        var confirmation =
-            $"Post Receipt Voucher?{Environment.NewLine}{Environment.NewLine}" +
-            $"Receipt Amount: {_viewModel.Amount:N3} JOD{Environment.NewLine}" +
-            $"Allocated: {_viewModel.TotalAllocated:N3} JOD{Environment.NewLine}" +
-            $"Posting Date: {_viewModel.PostingDate:yyyy-MM-dd}{Environment.NewLine}{Environment.NewLine}" +
-            "Posting creates one immutable Receipt Journal with JournalNo equal to VoucherNo. Corrections require reversal.";
+        var confirmation = _viewModel.Localization.Format(
+            "ReceiptPostConfirmation",
+            _viewModel.Amount.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
+            _viewModel.TotalAllocated.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
+            _viewModel.PostingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
                 confirmation,
-                "Post Receipt Voucher",
+                _viewModel.Localization.GetString("ReceiptPostTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -90,19 +89,19 @@ public partial class ReceiptWorkspaceView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Enter a reversal reason before reversing the Receipt.",
-                "Reverse Receipt Voucher",
+                _viewModel.Localization.GetString("ReceiptReverseReasonRequired"),
+                _viewModel.Localization.GetString("ReceiptReverseTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
         }
 
-        var confirmation =
-            $"Reverse Receipt {_viewModel.OfficialNumberDisplay}?{Environment.NewLine}{Environment.NewLine}" +
-            $"Amount: {_viewModel.Amount:N3} JOD{Environment.NewLine}" +
-            $"Reversal Date: {_viewModel.ReversalPostingDate:yyyy-MM-dd}{Environment.NewLine}" +
-            $"Reason: {reason}{Environment.NewLine}{Environment.NewLine}" +
-            "The original Receipt and Journal remain immutable. A separate RX reversal Journal will be posted.";
+        var confirmation = _viewModel.Localization.Format(
+            "ReceiptReverseConfirmation",
+            _viewModel.OfficialNumberDisplay,
+            _viewModel.Amount.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
+            _viewModel.ReversalPostingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            reason);
 
         if (MessageBox.Show(
                 Window.GetWindow(this),

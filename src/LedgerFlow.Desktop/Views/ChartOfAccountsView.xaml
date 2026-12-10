@@ -11,8 +11,11 @@
                            Foreground="#FF777777"
                            Text="{Binding Account.AccountClass}" />
                 <TextBlock Margin="8,0,0,0"
-                           Foreground="#FF777777"
-                           Text="{Binding Account.IsActive, StringFormat='Active: {0}'}" />
+                           Foreground="#FF777777">
+                    <Run Text="{DynamicResource UiActive}" />
+                    <Run Text=": " />
+                    <Run Text="{Binding Account.IsActive}" />
+                </TextBlock>
             </StackPanel>
         </HierarchicalDataTemplate>
     </UserControl.Resources>
@@ -27,11 +30,11 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Orientation="Horizontal">
-            <Button Width="90" Margin="0,0,8,0" Content="Reload" Click="Reload_Click" />
-            <Button Width="90" Margin="0,0,8,0" Content="New" Click="New_Click" />
-            <Button Width="90" Margin="0,0,8,0" Content="Edit" Click="Edit_Click" />
-            <Button Width="100" Margin="0,0,8,0" Content="Deactivate" Click="Deactivate_Click" />
-            <Button Width="100" Content="Reactivate" Click="Reactivate_Click" />
+            <Button Width="90" Margin="0,0,8,0" Content="{DynamicResource UiReload}" Click="Reload_Click" />
+            <Button Width="90" Margin="0,0,8,0" Content="{DynamicResource UiNew}" Click="New_Click" />
+            <Button Width="90" Margin="0,0,8,0" Content="{DynamicResource UiEdit}" Click="Edit_Click" />
+            <Button Width="100" Margin="0,0,8,0" Content="{DynamicResource UiDeactivate}" Click="Deactivate_Click" />
+            <Button Width="100" Content="{DynamicResource UiReactivate}" Click="Reactivate_Click" />
         </StackPanel>
 
         <Border Grid.Row="2"
@@ -44,7 +47,7 @@
         </Border>
 
         <DockPanel Grid.Row="4">
-            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
             <TextBlock Margin="8,0,0,0"
                        Text="{Binding StatusMessage}"
                        TextWrapping="Wrap" />

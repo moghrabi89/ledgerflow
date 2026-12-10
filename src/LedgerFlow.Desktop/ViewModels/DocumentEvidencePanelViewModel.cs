@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts.Documents;
 using LedgerFlow.Desktop.Services;
 
@@ -14,25 +13,27 @@ public sealed record VerifiedDocumentEvidenceContent(
     string FileName,
     string ContentHashSha256);
 
-public sealed class DocumentEvidencePanelViewModel : ObservableObject
+public sealed class DocumentEvidencePanelViewModel : LocalizedViewModelBase
 {
     private readonly IDocumentEvidenceApiClient? _apiClient;
 
     private string? _recordType;
     private long? _recordId;
-    private string _recordDisplay = "No business record selected";
+    private string _recordDisplay;
     private DocumentEvidencePolicyResponse? _policy;
     private DocumentEvidenceResponse? _selectedEvidence;
     private DocumentEvidenceVersionResponse? _selectedVersion;
     private string _documentType = "SupportingEvidence";
-    private string _statusMessage = "Save or load a business record to inspect supporting evidence.";
-    private string? _lastVerifiedHashSha256;
+        private string? _lastVerifiedHashSha256;
     private bool _isBusy;
 
     public DocumentEvidencePanelViewModel(
-        IDocumentEvidenceApiClient? apiClient = null)
+        IDocumentEvidenceApiClient? apiClient = null,
+        LocalizationService? localizationService = null)
+        : base(localizationService, "EvidenceInspectPrompt")
     {
         _apiClient = apiClient;
+        _recordDisplay = T("EvidenceNoRecordSelected");
     }
 
     public ObservableCollection<DocumentEvidenceResponse> Evidence { get; } = [];
@@ -108,14 +109,7 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
             }
         }
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
-    public string? LastVerifiedHashSha256
+public string? LastVerifiedHashSha256
     {
         get => _lastVerifiedHashSha256;
         private set => SetProperty(ref _lastVerifiedHashSha256, value);
@@ -160,8 +154,11 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
 
     public string PolicyDisplay =>
         Policy is null
-            ? "Evidence governance: not registered"
-            : $"Evidence governance: {ClassificationName(Policy.Classification)}; retain until {Policy.RetentionUntil:yyyy-MM-dd}";
+            ? T("EvidenceGovernanceNotRegistered")
+            : T(
+                "EvidenceGovernanceRegistered",
+                ClassificationName(Policy.Classification),
+                Policy.RetentionUntil.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
 
     public void BindRecord(
         string recordType,
@@ -179,7 +176,7 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
         RecordType = normalizedType;
         RecordId = validId;
         RecordDisplay = validId is null
-            ? "No business record selected"
+            ? T("EvidenceNoRecordSelected")
             : recordDisplay;
 
         if (identityChanged)
@@ -187,11 +184,12 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
             ClearLoadedEvidence();
         }
 
-        StatusMessage = validId is null
-            ? "Save or load a business record to inspect supporting evidence."
-            : _apiClient is null
-                ? "Evidence navigation is unavailable in this host."
-                : "Evidence context ready. Refreshing verifies the linked governance policy and supporting evidence.";
+        SetStatus(
+            validId is null
+                ? "EvidenceInspectPrompt"
+                : _apiClient is null
+                    ? "EvidenceNavigationUnavailable"
+                    : "EvidenceContextReady");
         NotifyCapabilities();
     }
 
@@ -230,9 +228,11 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
                 await LoadVersionsCoreAsync(cancellationToken);
             }
 
-            StatusMessage = Evidence.Count == 0
-                ? "Governance verified. No supporting evidence is attached to this business record."
-                : $"{Evidence.Count} supporting evidence item(s) loaded from the linked business record.";
+            SetStatus(
+                Evidence.Count == 0
+                    ? "EvidenceNoneAttached"
+                    : "EvidenceItemsLoaded",
+                Evidence.Count);
         }
         catch (DocumentEvidenceApiException exception)
         {
@@ -243,34 +243,31 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
                     "DOCUMENT_GOVERNANCE_POLICY_UNAVAILABLE",
                     StringComparison.Ordinal))
             {
-                StatusMessage =
-                    exception.ProblemDetail ??
-                    "Evidence governance is unavailable. Finalize the accounting record and configure an applicable P21 retention policy before attaching evidence.";
+                SetStatus("EvidenceGovernanceUnavailable");
             }
             else if (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                StatusMessage =
-                    "The linked accounting record is unavailable for evidence governance.";
+                SetStatus("EvidenceLinkedRecordUnavailable");
             }
             else
             {
-                StatusMessage =
-                    $"Evidence service rejected the request ({(int)exception.StatusCode}{ProblemSuffix(exception.ProblemCode)}).";
+                SetStatus(
+                    "EvidenceRequestRejected",
+                    (int)exception.StatusCode,
+                    ProblemSuffix(exception.ProblemCode));
             }
         }
         catch (HttpRequestException)
         {
-            StatusMessage =
-                "Evidence service is unavailable. The accounting transaction remains unchanged.";
+            SetStatus("EvidenceServiceUnavailableTransactionUnchanged");
         }
         catch (OperationCanceledException)
         {
-            StatusMessage =
-                "Evidence refresh was interrupted. The accounting transaction remains unchanged.";
+            SetStatus("EvidenceRefreshInterrupted");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Evidence refresh failed: {exception.Message}";
+            SetStatus("EvidenceRefreshFailed");
         }
         finally
         {
@@ -289,21 +286,25 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
         try
         {
             await LoadVersionsCoreAsync(cancellationToken);
-            StatusMessage =
-                $"{Versions.Count} immutable version(s) loaded for {SelectedEvidence.LatestVersion.FileName}.";
+            SetStatus(
+                "EvidenceVersionsLoaded",
+                Versions.Count,
+                SelectedEvidence.LatestVersion.FileName);
         }
         catch (DocumentEvidenceApiException exception)
         {
-            StatusMessage =
-                $"Evidence versions could not be loaded ({(int)exception.StatusCode}{ProblemSuffix(exception.ProblemCode)}).";
+            SetStatus(
+                "EvidenceVersionsRejected",
+                (int)exception.StatusCode,
+                ProblemSuffix(exception.ProblemCode));
         }
         catch (HttpRequestException)
         {
-            StatusMessage = "Evidence service is unavailable while loading versions.";
+            SetStatus("EvidenceVersionsServiceUnavailable");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Evidence version lookup failed: {exception.Message}";
+            SetStatus("EvidenceVersionLookupFailed");
         }
         finally
         {
@@ -317,9 +318,10 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
     {
         if (!CanAttach)
         {
-            StatusMessage = Policy is null && HasRecord
-                ? "Attachment is blocked until the business record has an authorized evidence-governance policy."
-                : "Select a persisted business record and document type before attaching evidence.";
+            SetStatus(
+                Policy is null && HasRecord
+                    ? "EvidenceAttachmentPolicyRequired"
+                    : "EvidenceSelectRecordAndType");
             return;
         }
 
@@ -332,7 +334,7 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
     {
         if (!CanAddVersion)
         {
-            StatusMessage = "Select an existing evidence item before adding an immutable version.";
+            SetStatus("EvidenceSelectBeforeVersion");
             return;
         }
 
@@ -348,7 +350,7 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
     {
         if (!CanDownload)
         {
-            StatusMessage = "Select an evidence item or version before verification.";
+            SetStatus("EvidenceSelectBeforeVerification");
             return null;
         }
 
@@ -368,14 +370,12 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
                     StringComparison.OrdinalIgnoreCase))
             {
                 LastVerifiedHashSha256 = actualHash;
-                StatusMessage =
-                    "Integrity verification FAILED. Downloaded content does not match the persisted SHA-256 and was not accepted.";
+                SetStatus("EvidenceIntegrityFailed");
                 return null;
             }
 
             LastVerifiedHashSha256 = actualHash;
-            StatusMessage =
-                $"Integrity verified for version {target.VersionNumber}: SHA-256 {actualHash}.";
+            SetStatus("EvidenceIntegrityVerified", target.VersionNumber, actualHash);
 
             return new VerifiedDocumentEvidenceContent(
                 downloaded.Content,
@@ -387,18 +387,20 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
         }
         catch (DocumentEvidenceApiException exception)
         {
-            StatusMessage =
-                $"Evidence content could not be verified ({(int)exception.StatusCode}{ProblemSuffix(exception.ProblemCode)}).";
+            SetStatus(
+                "EvidenceVerificationRejected",
+                (int)exception.StatusCode,
+                ProblemSuffix(exception.ProblemCode));
             return null;
         }
         catch (HttpRequestException)
         {
-            StatusMessage = "Evidence service is unavailable during integrity verification.";
+            SetStatus("EvidenceVerificationServiceUnavailable");
             return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Evidence verification failed: {exception.Message}";
+            SetStatus("EvidenceVerificationFailed");
             return null;
         }
         finally
@@ -425,18 +427,17 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
                 destinationPath,
                 verified.Content,
                 cancellationToken);
-            StatusMessage =
-                $"Verified copy saved. SHA-256 {verified.ContentHashSha256}.";
+            SetStatus("EvidenceVerifiedCopySaved", verified.ContentHashSha256);
             return true;
         }
         catch (IOException exception)
         {
-            StatusMessage = $"Verified content could not be saved: {exception.Message}";
+            SetStatus("EvidenceVerifiedCopySaveFailed");
             return false;
         }
         catch (UnauthorizedAccessException exception)
         {
-            StatusMessage = $"Verified content could not be saved: {exception.Message}";
+            SetStatus("EvidenceVerifiedCopySaveFailed");
             return false;
         }
     }
@@ -454,7 +455,7 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
             var info = new FileInfo(filePath);
             if (!info.Exists || info.Length <= 0)
             {
-                StatusMessage = "Select a non-empty file for document evidence.";
+                SetStatus("EvidenceSelectNonEmptyFile");
                 return;
             }
 
@@ -498,9 +499,11 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
             }
 
             await RefreshCoreAfterMutationAsync(cancellationToken);
-            StatusMessage = addVersion
-                ? $"Immutable document version added with SHA-256 {hash}."
-                : $"Supporting evidence attached with SHA-256 {hash}.";
+            SetStatus(
+                addVersion
+                    ? "EvidenceVersionAdded"
+                    : "EvidenceAttached",
+                hash);
         }
         catch (DocumentEvidenceApiException exception)
         {
@@ -510,34 +513,32 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
                     StringComparison.Ordinal))
             {
                 Policy = null;
-                StatusMessage =
-                    exception.ProblemDetail ??
-                    "Attachment is blocked until the record is finalized and an applicable P21 evidence-retention policy is configured.";
+                SetStatus("EvidenceAttachmentGovernanceUnavailable");
             }
             else if (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 Policy = null;
-                StatusMessage =
-                    "Attachment is blocked because the linked accounting record is unavailable.";
+                SetStatus("EvidenceAttachmentRecordUnavailable");
             }
             else
             {
-                StatusMessage =
-                    $"Evidence upload was rejected ({(int)exception.StatusCode}{ProblemSuffix(exception.ProblemCode)}).";
+                SetStatus(
+                    "EvidenceUploadRejected",
+                    (int)exception.StatusCode,
+                    ProblemSuffix(exception.ProblemCode));
             }
         }
         catch (HttpRequestException)
         {
-            StatusMessage =
-                "Evidence service is unavailable. No accounting state was changed.";
+            SetStatus("EvidenceUploadServiceUnavailable");
         }
         catch (IOException exception)
         {
-            StatusMessage = $"Evidence file could not be read: {exception.Message}";
+            SetStatus("EvidenceFileReadFailed");
         }
         catch (UnauthorizedAccessException exception)
         {
-            StatusMessage = $"Evidence file could not be read: {exception.Message}";
+            SetStatus("EvidenceFileReadFailed");
         }
         finally
         {
@@ -611,16 +612,26 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
         OnPropertyChanged(nameof(PolicyDisplay));
     }
 
-    private static string ClassificationName(byte classification) =>
+    private string ClassificationName(byte classification) =>
         classification switch
         {
-            0 => "Public",
-            1 => "Internal",
-            2 => "Confidential",
-            3 => "Sensitive Personal",
-            4 => "Restricted",
-            _ => $"Unknown ({classification})"
+            0 => T("ClassificationPublic"),
+            1 => T("ClassificationInternal"),
+            2 => T("ClassificationConfidential"),
+            3 => T("ClassificationSensitivePersonal"),
+            4 => T("ClassificationRestricted"),
+            _ => T("ClassificationUnknown", classification)
         };
+
+    protected override void OnCultureChanged()
+    {
+        if (RecordId is null)
+        {
+            RecordDisplay = T("EvidenceNoRecordSelected");
+        }
+
+        RaiseLocalized(nameof(PolicyDisplay));
+    }
 
     private static string ContentType(string extension) =>
         extension.ToLowerInvariant() switch

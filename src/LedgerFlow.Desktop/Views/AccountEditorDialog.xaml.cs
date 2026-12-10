@@ -1,29 +1,62 @@
 using System.Globalization;
 using System.Windows;
 using LedgerFlow.Contracts;
+using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.Views;
 
 public partial class AccountEditorDialog : Window
 {
     private readonly AccountResponse? _existing;
+    private readonly LocalizationService _localization;
 
-    public AccountEditorDialog(AccountResponse? existing, long? defaultParentAccountId = null)
+    public AccountEditorDialog(
+        AccountResponse? existing,
+        long? defaultParentAccountId = null,
+        LocalizationService? localizationService = null)
     {
         InitializeComponent();
         _existing = existing;
+        _localization = localizationService ??
+            new LocalizationService(LocalizationService.DefaultCultureName);
 
-        AccountClassComboBox.ItemsSource = new[] { "Asset", "Liability", "Equity", "Revenue", "Expense" };
-        NormalBalanceComboBox.ItemsSource = new[] { "Debit", "Credit" };
-        PartyRoleComboBox.ItemsSource = new[] { "None", "CustomerOrBoth", "SupplierOrBoth", "AnyParty" };
-        ControlTypeComboBox.ItemsSource = new[] { "None", "AccountsReceivable", "AccountsPayable" };
+        ConfigureOptions(
+            AccountClassComboBox,
+            [
+                new("Asset", _localization.GetString("OptionAccountClassAsset")),
+                new("Liability", _localization.GetString("OptionAccountClassLiability")),
+                new("Equity", _localization.GetString("OptionAccountClassEquity")),
+                new("Revenue", _localization.GetString("OptionAccountClassRevenue")),
+                new("Expense", _localization.GetString("OptionAccountClassExpense"))
+            ]);
+        ConfigureOptions(
+            NormalBalanceComboBox,
+            [
+                new("Debit", _localization.GetString("OptionNormalBalanceDebit")),
+                new("Credit", _localization.GetString("OptionNormalBalanceCredit"))
+            ]);
+        ConfigureOptions(
+            PartyRoleComboBox,
+            [
+                new("None", _localization.GetString("OptionPartyRoleNone")),
+                new("CustomerOrBoth", _localization.GetString("OptionPartyRoleCustomerOrBoth")),
+                new("SupplierOrBoth", _localization.GetString("OptionPartyRoleSupplierOrBoth")),
+                new("AnyParty", _localization.GetString("OptionPartyRoleAny"))
+            ]);
+        ConfigureOptions(
+            ControlTypeComboBox,
+            [
+                new("None", _localization.GetString("OptionControlTypeNone")),
+                new("AccountsReceivable", _localization.GetString("OptionControlTypeAccountsReceivable")),
+                new("AccountsPayable", _localization.GetString("OptionControlTypeAccountsPayable"))
+            ]);
 
         if (existing is null)
         {
-            AccountClassComboBox.SelectedItem = "Asset";
-            NormalBalanceComboBox.SelectedItem = "Debit";
-            PartyRoleComboBox.SelectedItem = "None";
-            ControlTypeComboBox.SelectedItem = "None";
+            AccountClassComboBox.SelectedValue = "Asset";
+            NormalBalanceComboBox.SelectedValue = "Debit";
+            PartyRoleComboBox.SelectedValue = "None";
+            ControlTypeComboBox.SelectedValue = "None";
             ParentAccountIdTextBox.Text = defaultParentAccountId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         }
         else
@@ -32,15 +65,15 @@ public partial class AccountEditorDialog : Window
             NameEnTextBox.Text = existing.NameEn;
             NameArTextBox.Text = existing.NameAr ?? string.Empty;
             ParentAccountIdTextBox.Text = existing.ParentAccountId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-            AccountClassComboBox.SelectedItem = existing.AccountClass;
-            NormalBalanceComboBox.SelectedItem = existing.NormalBalance;
+            AccountClassComboBox.SelectedValue = existing.AccountClass;
+            NormalBalanceComboBox.SelectedValue = existing.NormalBalance;
             PostingCheckBox.IsChecked = existing.IsPostingAccount;
             RequiresPartyCheckBox.IsChecked = existing.RequiresParty;
-            PartyRoleComboBox.SelectedItem = existing.PartyRoleRequirement;
+            PartyRoleComboBox.SelectedValue = existing.PartyRoleRequirement;
             CashCheckBox.IsChecked = existing.IsCashAccount;
             BankCheckBox.IsChecked = existing.IsBankAccount;
             ControlCheckBox.IsChecked = existing.IsControlAccount;
-            ControlTypeComboBox.SelectedItem = existing.ControlAccountType;
+            ControlTypeComboBox.SelectedValue = existing.ControlAccountType;
         }
     }
 
@@ -54,8 +87,8 @@ public partial class AccountEditorDialog : Window
         {
             MessageBox.Show(
                 this,
-                "Parent Account ID must be empty or a positive integer.",
-                "Invalid account",
+                _localization.GetString("AccountParentIdInvalid"),
+                _localization.GetString("AccountInvalidTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
@@ -67,7 +100,7 @@ public partial class AccountEditorDialog : Window
         {
             MessageBox.Show(
                 this,
-                "Code and English name are required.",
+                _localization.GetString("AccountCodeEnglishNameRequired"),
                 "Invalid account",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -77,10 +110,10 @@ public partial class AccountEditorDialog : Window
         var nameAr = string.IsNullOrWhiteSpace(NameArTextBox.Text)
             ? null
             : NameArTextBox.Text.Trim();
-        var accountClass = AccountClassComboBox.SelectedItem?.ToString() ?? "Asset";
-        var normalBalance = NormalBalanceComboBox.SelectedItem?.ToString() ?? "Debit";
-        var partyRole = PartyRoleComboBox.SelectedItem?.ToString() ?? "None";
-        var controlType = ControlTypeComboBox.SelectedItem?.ToString() ?? "None";
+        var accountClass = AccountClassComboBox.SelectedValue?.ToString() ?? "Asset";
+        var normalBalance = NormalBalanceComboBox.SelectedValue?.ToString() ?? "Debit";
+        var partyRole = PartyRoleComboBox.SelectedValue?.ToString() ?? "None";
+        var controlType = ControlTypeComboBox.SelectedValue?.ToString() ?? "None";
 
         if (_existing is null)
         {
@@ -119,6 +152,14 @@ public partial class AccountEditorDialog : Window
         }
 
         DialogResult = true;
+    }
+    private static void ConfigureOptions(
+        System.Windows.Controls.ComboBox comboBox,
+        IReadOnlyList<LocalizedOption> options)
+    {
+        comboBox.ItemsSource = options;
+        comboBox.DisplayMemberPath = nameof(LocalizedOption.DisplayName);
+        comboBox.SelectedValuePath = nameof(LocalizedOption.Value);
     }
 
     private bool TryParentAccountId(out long? parentAccountId)

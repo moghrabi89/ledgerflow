@@ -5,14 +5,16 @@ using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class ChartOfAccountsViewModel : ObservableObject
+public sealed class ChartOfAccountsViewModel : LocalizedViewModelBase
 {
     private readonly IAccountsApiClient _accountsApiClient;
     private AccountTreeItemViewModel? _selectedAccount;
-    private string _statusMessage = "Not loaded";
     private bool _isBusy;
 
-    public ChartOfAccountsViewModel(IAccountsApiClient accountsApiClient)
+    public ChartOfAccountsViewModel(
+        IAccountsApiClient accountsApiClient,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
     {
         _accountsApiClient = accountsApiClient;
     }
@@ -24,14 +26,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
         get => _selectedAccount;
         set => SetProperty(ref _selectedAccount, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
-    public bool IsBusy
+public bool IsBusy
     {
         get => _isBusy;
         private set => SetProperty(ref _isBusy, value);
@@ -49,7 +44,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
                     Roots.Add(AccountTreeItemViewModel.FromContract(root));
                 }
 
-                StatusMessage = $"Loaded {Count(Roots)} account(s).";
+                SetStatus("AccountsLoaded", Count(Roots));
             });
     }
 
@@ -63,7 +58,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
             async () =>
             {
                 var created = await _accountsApiClient.CreateAsync(request, cancellationToken);
-                StatusMessage = $"Created account {created.Code}.";
+                SetStatus("AccountsCreated", created.Code);
                 await ReloadPreservingSelectionAsync(created.Id, cancellationToken);
             });
     }
@@ -75,7 +70,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(request);
 
         var selected = SelectedAccount
-            ?? throw new InvalidOperationException("Select an account before editing.");
+            ?? throw new InvalidOperationException(T("AccountsSelectBeforeEditing"));
 
         await ExecuteAsync(
             async () =>
@@ -84,7 +79,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
                     selected.Account.Id,
                     request,
                     cancellationToken);
-                StatusMessage = $"Updated account {updated.Code}.";
+                SetStatus("AccountsUpdated", updated.Code);
                 await ReloadPreservingSelectionAsync(updated.Id, cancellationToken);
             });
     }
@@ -92,7 +87,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
     public async Task DeactivateSelectedAsync(CancellationToken cancellationToken = default)
     {
         var selected = SelectedAccount
-            ?? throw new InvalidOperationException("Select an account before deactivation.");
+            ?? throw new InvalidOperationException(T("AccountsSelectBeforeDeactivation"));
 
         await ExecuteAsync(
             async () =>
@@ -100,7 +95,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
                 var updated = await _accountsApiClient.DeactivateAsync(
                     selected.Account.Id,
                     cancellationToken);
-                StatusMessage = $"Deactivated account {updated.Code}.";
+                SetStatus("AccountsDeactivated", updated.Code);
                 await ReloadPreservingSelectionAsync(updated.Id, cancellationToken);
             });
     }
@@ -108,7 +103,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
     public async Task ReactivateSelectedAsync(CancellationToken cancellationToken = default)
     {
         var selected = SelectedAccount
-            ?? throw new InvalidOperationException("Select an account before reactivation.");
+            ?? throw new InvalidOperationException(T("AccountsSelectBeforeReactivation"));
 
         await ExecuteAsync(
             async () =>
@@ -116,7 +111,7 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
                 var updated = await _accountsApiClient.ReactivateAsync(
                     selected.Account.Id,
                     cancellationToken);
-                StatusMessage = $"Reactivated account {updated.Code}.";
+                SetStatus("AccountsReactivated", updated.Code);
                 await ReloadPreservingSelectionAsync(updated.Id, cancellationToken);
             });
     }
@@ -149,11 +144,11 @@ public sealed class ChartOfAccountsViewModel : ObservableObject
         }
         catch (AccountApiException exception)
         {
-            StatusMessage = $"Server rejected the account operation ({(int)exception.StatusCode}).";
+            SetStatus("AccountsServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Account operation failed: {exception.Message}";
+            SetStatus("AccountsOperationFailed");
         }
         finally
         {
