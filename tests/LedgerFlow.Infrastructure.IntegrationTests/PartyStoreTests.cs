@@ -222,6 +222,13 @@ public sealed class PartyStoreTests
                 cancellationToken));
             Assert.True(reactivated.IsActive);
 
+            var normalizedArabicSearch = await store.SearchAsync(
+                companyId,
+                new PartySearchCriteria(null, "شَرِيك", 1, 100),
+                cancellationToken);
+            var normalizedArabicParty = Assert.Single(normalizedArabicSearch.Items);
+            Assert.Equal(created.Id, normalizedArabicParty.Id);
+
             await SeedVoucherHistoryAsync(
                 connectionString,
                 companyId,

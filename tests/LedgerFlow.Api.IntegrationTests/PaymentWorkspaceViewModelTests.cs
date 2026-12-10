@@ -514,6 +514,11 @@ public sealed class PaymentWorkspaceViewModelTests
         {
         }
 
+        public Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(
+            long voucherId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<VoucherResponse> CreateDraftAsync(
             CreatePaymentDraftRequest request,
             CancellationToken cancellationToken)

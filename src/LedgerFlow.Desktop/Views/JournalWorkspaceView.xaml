@@ -4,6 +4,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LedgerFlow.Desktop.Views"
              Loaded="JournalWorkspaceView_Loaded"
+             KeyboardNavigation.TabNavigation="Continue"
+             KeyboardNavigation.DirectionalNavigation="Continue"
              PreviewKeyDown="JournalWorkspaceView_PreviewKeyDown">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
@@ -26,7 +28,7 @@
             <StackPanel DockPanel.Dock="Left">
                 <TextBlock FontSize="24"
                            FontWeight="SemiBold"
-                           Text="Manual Journal" />
+                           Text="{DynamicResource UiManualJournal}" />
                 <TextBlock Margin="0,4,0,0"
                            Foreground="#FF475467"
                            Text="{Binding JournalIdentityDisplay}" />
@@ -37,19 +39,19 @@
                         HorizontalAlignment="Right">
                 <Button Width="96"
                         Margin="8,0,0,0"
-                        AutomationProperties.Name="New Journal Draft"
-                        Content="New Draft"
+                        AutomationProperties.Name="{DynamicResource UiNewJournalDraft}"
+                        Content="{DynamicResource UiNewDraft}"
                         Click="NewDraft_Click" />
                 <TextBox x:Name="JournalIdTextBox"
                          Width="110"
                          Margin="8,0,0,0"
                          VerticalContentAlignment="Center"
-                         AutomationProperties.Name="Journal ID to load"
+                         AutomationProperties.Name="{DynamicResource UiJournalIDToLoad}"
                          ToolTip="Journal ID" />
                 <Button Width="80"
                         Margin="8,0,0,0"
-                        AutomationProperties.Name="Load Journal"
-                        Content="Load"
+                        AutomationProperties.Name="{DynamicResource UiLoadJournal}"
+                        Content="{DynamicResource UiLoad}"
                         Click="Load_Click" />
             </StackPanel>
         </DockPanel>
@@ -68,17 +70,24 @@
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold"
                                Text="{Binding Status}" />
-                    <TextBlock Margin="0,4,0,0"
+                    <TextBlock x:Name="StatusMessageTextBlock"
+                               Margin="0,4,0,0"
                                Text="{Binding StatusMessage}"
-                               TextWrapping="Wrap" />
+                               TextWrapping="Wrap"
+                               Focusable="True"
+                               AutomationProperties.Name="{DynamicResource UiValidationSummary}"
+                               AutomationProperties.LiveSetting="Assertive" />
                     <TextBlock Margin="0,4,0,0"
                                Foreground="#FF475467"
                                Text="{Binding PendingCommandDisplay}"
                                TextWrapping="Wrap" />
                     <TextBlock Margin="0,4,0,0"
                                Foreground="#FF475467"
-                               Text="{Binding LastCorrelationId, StringFormat='Correlation: {0}'}"
-                               TextWrapping="Wrap" />
+                               TextWrapping="Wrap">
+                        <Run Text="{DynamicResource UiCorrelation}" />
+                        <Run Text=": " />
+                        <Run Text="{Binding LastCorrelationId}" />
+                    </TextBlock>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1"
@@ -87,10 +96,10 @@
                             Visibility="{Binding HasConcurrencyConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Button Width="110"
                             Margin="0,0,8,0"
-                            Content="Reload Latest"
+                            Content="{DynamicResource UiReloadLatest}"
                             Click="ReloadLatest_Click" />
                     <Button Width="130"
-                            Content="Review My Changes"
+                            Content="{DynamicResource UiReviewMyChanges}"
                             Click="ReviewChanges_Click" />
                 </StackPanel>
             </Grid>
@@ -139,43 +148,45 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock VerticalAlignment="Center" Text="Type" />
+                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiType}" />
                     <ComboBox Grid.Column="1"
                               ItemsSource="{Binding JournalTypes}"
-                              SelectedItem="{Binding JournalType, UpdateSourceTrigger=PropertyChanged}"
-                              AutomationProperties.Name="Journal Type" />
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding JournalType, UpdateSourceTrigger=PropertyChanged}"
+                              AutomationProperties.Name="{DynamicResource UiJournalType}" />
 
                     <TextBlock Grid.Column="3"
                                VerticalAlignment="Center"
-                               Text="Document Date" />
+                               Text="{DynamicResource UiDocumentDate}" />
                     <DatePicker Grid.Column="4"
                                 SelectedDate="{Binding DocumentDate, Mode=TwoWay}"
-                                AutomationProperties.Name="Document Date" />
+                                AutomationProperties.Name="{DynamicResource UiDocumentDate}" />
 
                     <TextBlock Grid.Column="6"
                                VerticalAlignment="Center"
-                               Text="Posting Date" />
+                               Text="{DynamicResource UiPostingDate}" />
                     <DatePicker Grid.Column="7"
                                 SelectedDate="{Binding PostingDate, Mode=TwoWay}"
-                                AutomationProperties.Name="Posting Date" />
+                                AutomationProperties.Name="{DynamicResource UiPostingDate}" />
 
                     <TextBlock Grid.Row="2"
                                VerticalAlignment="Center"
-                               Text="Reference" />
+                               Text="{DynamicResource UiReference}" />
                     <TextBox Grid.Row="2"
                              Grid.Column="1"
                              Text="{Binding ReferenceNo, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Journal Reference" />
+                             AutomationProperties.Name="{DynamicResource UiJournalReference}" />
 
                     <TextBlock Grid.Row="2"
                                Grid.Column="3"
                                VerticalAlignment="Center"
-                               Text="Description" />
+                               Text="{DynamicResource UiDescription}" />
                     <TextBox Grid.Row="2"
                              Grid.Column="4"
                              Grid.ColumnSpan="4"
                              Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Journal Description" />
+                             AutomationProperties.Name="{DynamicResource UiJournalDescription}" />
                 </Grid>
             </Border>
 
@@ -190,21 +201,21 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock VerticalAlignment="Center" Text="Account lookup" />
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiAccountLookup}" />
                 <TextBox x:Name="AccountSearchTextBox"
                          Grid.Column="1"
                          Margin="8,0,0,0"
-                         AutomationProperties.Name="Account lookup search" />
+                         AutomationProperties.Name="{DynamicResource UiAccountLookupSearch}" />
                 <TextBlock Grid.Column="3"
                            VerticalAlignment="Center"
-                           Text="Party lookup" />
+                           Text="{DynamicResource UiPartyLookup}" />
                 <TextBox x:Name="PartySearchTextBox"
                          Grid.Column="4"
                          Margin="8,0,0,0"
-                         AutomationProperties.Name="Party lookup search" />
+                         AutomationProperties.Name="{DynamicResource UiPartyLookupSearch}" />
                 <Button Grid.Column="6"
                         Width="130"
-                        Content="Refresh Lookups"
+                        Content="{DynamicResource UiRefreshLookups}"
                         Click="RefreshLookups_Click" />
             </Grid>
 
@@ -216,14 +227,14 @@
                       HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal"
                       SelectionMode="Single"
-                      AutomationProperties.Name="Journal lines">
+                      AutomationProperties.Name="{DynamicResource UiJournalLines}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Width="55"
-                                        Header="Line"
+                                        Header="{DynamicResource UiLine}"
                                         IsReadOnly="True"
                                         Binding="{Binding LineNo}" />
 
-                    <DataGridTemplateColumn Width="2.2*" Header="Account">
+                    <DataGridTemplateColumn Width="2.2*" Header="{DynamicResource UiAccount}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.EligibleAccounts, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -231,12 +242,12 @@
                                           DisplayMemberPath="DisplayName"
                                           SelectedValue="{Binding AccountId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           IsTextSearchEnabled="True"
-                                          AutomationProperties.Name="Posting Account" />
+                                          AutomationProperties.Name="{DynamicResource UiPostingAccount}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Width="1.8*" Header="Party">
+                    <DataGridTemplateColumn Width="1.8*" Header="{DynamicResource UiParty}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Grid>
@@ -245,18 +256,18 @@
                                               DisplayMemberPath="DisplayName"
                                               SelectedValue="{Binding PartyId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsTextSearchEnabled="True"
-                                              AutomationProperties.Name="Party" />
+                                              AutomationProperties.Name="{DynamicResource UiParty}" />
                                     <TextBlock Margin="0,22,0,0"
                                                FontSize="10"
                                                Foreground="#FFB42318"
-                                               Text="Party required"
+                                               Text="{DynamicResource UiPartyRequired}"
                                                Visibility="{Binding PartyRequired, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </Grid>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Width="1.5*" Header="Cost Center">
+                    <DataGridTemplateColumn Width="1.5*" Header="{DynamicResource UiCostCenter}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.CostCenters, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -267,7 +278,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.4*" Header="Department">
+                    <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiDepartment}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.Departments, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -278,7 +289,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.2*" Header="Branch">
+                    <DataGridTemplateColumn Width="1.2*" Header="{DynamicResource UiBranch}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.Branches, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -289,7 +300,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.4*" Header="Project">
+                    <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiProject}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.Projects, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -300,7 +311,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.4*" Header="Profit Center">
+                    <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiProfitCenter}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.ProfitCenters, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -313,13 +324,13 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTextColumn Width="2*"
-                                        Header="Description"
+                                        Header="{DynamicResource UiDescription}"
                                         Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
                     <DataGridTextColumn Width="120"
-                                        Header="Debit"
+                                        Header="{DynamicResource UiDebit}"
                                         Binding="{Binding Debit, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
                     <DataGridTextColumn Width="120"
-                                        Header="Credit"
+                                        Header="{DynamicResource UiCredit}"
                                         Binding="{Binding Credit, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
                 </DataGrid.Columns>
             </DataGrid>
@@ -334,11 +345,11 @@
                 <StackPanel Orientation="Horizontal">
                     <Button Width="90"
                             Margin="0,0,8,0"
-                            Content="Add Line"
+                            Content="{DynamicResource UiAddLine}"
                             IsEnabled="{Binding IsEditable}"
                             Click="AddLine_Click" />
                     <Button Width="100"
-                            Content="Remove Line"
+                            Content="{DynamicResource UiRemoveLine}"
                             IsEnabled="{Binding IsEditable}"
                             Click="RemoveLine_Click" />
                 </StackPanel>
@@ -346,12 +357,20 @@
                 <StackPanel Grid.Column="1"
                             HorizontalAlignment="Center"
                             Orientation="Horizontal">
-                    <TextBlock Margin="0,0,18,0"
-                               FontWeight="SemiBold"
-                               Text="{Binding TotalDebit, StringFormat='Debit {0:N3} JOD'}" />
-                    <TextBlock Margin="0,0,18,0"
-                               FontWeight="SemiBold"
-                               Text="{Binding TotalCredit, StringFormat='Credit {0:N3} JOD'}" />
+                    <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
+                        <Run Text="{DynamicResource UiDebit}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding TotalDebit, StringFormat=N3}" />
+                        <Run Text=" " />
+                        <Run Text="{DynamicResource UiJodCode}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
+                        <Run Text="{DynamicResource UiCredit}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding TotalCredit, StringFormat=N3}" />
+                        <Run Text=" " />
+                        <Run Text="{DynamicResource UiJodCode}" />
+                    </TextBlock>
                     <TextBlock FontWeight="SemiBold"
                                Text="{Binding BalanceStatus}" />
                 </StackPanel>
@@ -360,21 +379,21 @@
                             Orientation="Horizontal">
                     <Button Width="110"
                             Margin="0,0,8,0"
-                            Content="Discard Draft"
+                            Content="{DynamicResource UiDiscardDraft}"
                             IsEnabled="{Binding IsEditable}"
                             Click="Discard_Click" />
                     <Button Width="110"
                             Margin="0,0,8,0"
-                            Content="Save Draft"
+                            Content="{DynamicResource UiSaveDraft}"
                             IsEnabled="{Binding CanSave}"
                             Click="Save_Click" />
                     <Button Width="130"
                             Margin="0,0,8,0"
-                            Content="Submit Approval"
+                            Content="{DynamicResource UiSubmitApproval}"
                             IsEnabled="{Binding CanPost}"
                             Click="SubmitApproval_Click" />
                     <Button Width="100"
-                            Content="Post"
+                            Content="{DynamicResource UiPost}"
                             IsDefault="False"
                             IsEnabled="{Binding CanPost}"
                             Click="Post_Click" />
@@ -421,37 +440,37 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock FontWeight="SemiBold" Text="Official No" />
+                    <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiOfficialNo}" />
                     <TextBlock Grid.Column="1"
                                Margin="12,0,24,0"
                                FontWeight="SemiBold"
                                Text="{Binding OfficialNumberDisplay}" />
                     <TextBlock Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Status" />
+                               Text="{DynamicResource UiStatus}" />
                     <TextBlock Grid.Column="3"
                                Margin="12,0,0,0"
                                Text="{Binding Status}" />
 
                     <TextBlock Grid.Row="2"
                                FontWeight="SemiBold"
-                               Text="Posting Date" />
+                               Text="{DynamicResource UiPostingDate}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="1"
                                Margin="12,0,24,0"
-                               Text="{Binding PostingDate, StringFormat={}{0:yyyy-MM-dd}}" />
+                               Text="{Binding PostingDate, StringFormat={}{0:d}}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Document Date" />
+                               Text="{DynamicResource UiDocumentDate}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="3"
                                Margin="12,0,0,0"
-                               Text="{Binding DocumentDate, StringFormat={}{0:yyyy-MM-dd}}" />
+                               Text="{Binding DocumentDate, StringFormat={}{0:d}}" />
 
                     <TextBlock Grid.Row="4"
                                FontWeight="SemiBold"
-                               Text="Reference" />
+                               Text="{DynamicResource UiReference}" />
                     <TextBlock Grid.Row="4"
                                Grid.Column="1"
                                Margin="12,0,24,0"
@@ -459,7 +478,7 @@
                     <TextBlock Grid.Row="4"
                                Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Posted At (UTC)" />
+                               Text="{DynamicResource UiPostedAtUtc}" />
                     <TextBlock Grid.Row="4"
                                Grid.Column="3"
                                Margin="12,0,0,0"
@@ -474,35 +493,43 @@
                       CanUserAddRows="False"
                       HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal"
-                      AutomationProperties.Name="Posted Journal accounting effect">
+                      AutomationProperties.Name="{DynamicResource UiPostedJournalAccountingEffect}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Width="55" Header="Line" Binding="{Binding LineNo}" />
-                    <DataGridTextColumn Width="2.2*" Header="Account" Binding="{Binding AccountDisplay}" />
-                    <DataGridTextColumn Width="1.8*" Header="Party" Binding="{Binding PartyDisplay}" />
-                    <DataGridTextColumn Width="2*" Header="Description" Binding="{Binding Description}" />
-                    <DataGridTextColumn Width="120" Header="Debit" Binding="{Binding Debit, StringFormat=N3}" />
-                    <DataGridTextColumn Width="120" Header="Credit" Binding="{Binding Credit, StringFormat=N3}" />
+                    <DataGridTextColumn Width="55" Header="{DynamicResource UiLine}" Binding="{Binding LineNo}" />
+                    <DataGridTextColumn Width="2.2*" Header="{DynamicResource UiAccount}" Binding="{Binding AccountDisplay}" />
+                    <DataGridTextColumn Width="1.8*" Header="{DynamicResource UiParty}" Binding="{Binding PartyDisplay}" />
+                    <DataGridTextColumn Width="2*" Header="{DynamicResource UiDescription}" Binding="{Binding Description}" />
+                    <DataGridTextColumn Width="120" Header="{DynamicResource UiDebit}" Binding="{Binding Debit, StringFormat=N3}" />
+                    <DataGridTextColumn Width="120" Header="{DynamicResource UiCredit}" Binding="{Binding Credit, StringFormat=N3}" />
                 </DataGrid.Columns>
             </DataGrid>
 
             <StackPanel Grid.Row="4"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right">
-                <TextBlock Margin="0,0,18,0"
-                           FontWeight="SemiBold"
-                           Text="{Binding TotalDebit, StringFormat='Total Debit {0:N3} JOD'}" />
-                <TextBlock Margin="0,0,18,0"
-                           FontWeight="SemiBold"
-                           Text="{Binding TotalCredit, StringFormat='Total Credit {0:N3} JOD'}" />
+                <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
+                    <Run Text="{DynamicResource UiTotalDebit}" />
+                    <Run Text=" " />
+                    <Run Text="{Binding TotalDebit, StringFormat=N3}" />
+                    <Run Text=" " />
+                    <Run Text="{DynamicResource UiJodCode}" />
+                </TextBlock>
+                <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
+                    <Run Text="{DynamicResource UiTotalCredit}" />
+                    <Run Text=" " />
+                    <Run Text="{Binding TotalCredit, StringFormat=N3}" />
+                    <Run Text=" " />
+                    <Run Text="{DynamicResource UiJodCode}" />
+                </TextBlock>
                 <TextBlock FontWeight="SemiBold"
                            Text="{Binding BalanceStatus}" />
             </StackPanel>
         </Grid>
 
         <Expander Grid.Row="6"
-                  Header="Supporting Evidence"
+                  Header="{DynamicResource UiSupportingEvidence}"
                   IsExpanded="False"
-                  AutomationProperties.Name="Journal supporting evidence">
+                  AutomationProperties.Name="{DynamicResource UiJournalSupportingEvidence}">
             <Border Margin="0,8,0,0"
                     Padding="4"
                     BorderBrush="#FFD0D5DD"
@@ -514,7 +541,7 @@
 
         <TextBlock Grid.Row="8"
                    Foreground="#FF475467"
-                   Text="Keyboard: Ctrl+N New Draft · Ctrl+S Save Draft · F5 Reload current Journal"
+                   Text="{DynamicResource UiKeyboardCtrlNNewDraftCtrlSSaveDraftF5ReloadCurrentJournal}"
                    TextWrapping="Wrap" />
     </Grid>
 </UserControl>

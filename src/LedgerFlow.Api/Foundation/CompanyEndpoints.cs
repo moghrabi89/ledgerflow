@@ -142,7 +142,10 @@ public static class CompanyEndpoints
                 request.AllowSoftClose,
                 request.RequireReversalReason,
                 request.TimeZoneId ?? string.Empty,
-                rowVersion),
+                rowVersion,
+                request.ReportHeaderEn,
+                request.ReportHeaderAr,
+                request.ReportLogoAssetName),
             cancellationToken);
 
         return result.Status switch
@@ -200,7 +203,10 @@ public static class CompanyEndpoints
             settings.AllowSoftClose,
             settings.RequireReversalReason,
             settings.TimeZoneId,
-            Convert.ToBase64String(settings.RowVersion));
+            Convert.ToBase64String(settings.RowVersion),
+            settings.ReportHeaderEn,
+            settings.ReportHeaderAr,
+            settings.ReportLogoAssetName);
 
     private static bool TryGetIdentity(
         ClaimsPrincipal principal,

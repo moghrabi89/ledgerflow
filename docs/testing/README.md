@@ -7,6 +7,7 @@ Current output evidence:
 - [Report print-model validation](report-print-model-validation.md)
 - [FixedDocument rendering validation](fixed-document-rendering-validation.md)
 - [Accounting output template validation](accounting-output-template-validation.md)
+- [Bilingual financial output and company presentation validation](bilingual-financial-output-validation.md)
 - [Printer and PDF delivery validation](output-delivery-validation.md)
 - [Reprint audit validation](reprint-audit-validation.md)
 - [Security administration validation](security-administration-validation.md)

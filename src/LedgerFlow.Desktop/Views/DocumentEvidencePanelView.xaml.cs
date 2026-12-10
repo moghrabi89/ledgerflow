@@ -42,7 +42,7 @@ public partial class DocumentEvidencePanelView : UserControl
             return;
         }
 
-        var dialog = EvidenceOpenDialog("Attach supporting evidence");
+        var dialog = EvidenceOpenDialog(viewModel.Localization.GetString("EvidenceAttachDialogTitle"));
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
         {
             await viewModel.AttachAsync(dialog.FileName);
@@ -56,7 +56,7 @@ public partial class DocumentEvidencePanelView : UserControl
             return;
         }
 
-        var dialog = EvidenceOpenDialog("Add immutable evidence version");
+        var dialog = EvidenceOpenDialog(viewModel.Localization.GetString("EvidenceAddVersionDialogTitle"));
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
         {
             await viewModel.AddVersionAsync(dialog.FileName);
@@ -81,7 +81,7 @@ public partial class DocumentEvidencePanelView : UserControl
         var fileName = SelectedFileName(viewModel);
         var dialog = new SaveFileDialog
         {
-            Title = "Save verified evidence copy",
+            Title = viewModel.Localization.GetString("EvidenceSaveVerifiedCopyTitle"),
             FileName = fileName,
             AddExtension = true,
             OverwritePrompt = true
@@ -131,7 +131,7 @@ public partial class DocumentEvidencePanelView : UserControl
             new Window
             {
                 Owner = Window.GetWindow(this),
-                Title = $"Verified evidence preview — {verified.FileName}",
+                Title = viewModel.Localization.Format("EvidencePreviewTitle", verified.FileName),
                 Width = 900,
                 Height = 700,
                 Content = viewer
@@ -148,8 +148,8 @@ public partial class DocumentEvidencePanelView : UserControl
             {
                 MessageBox.Show(
                     Window.GetWindow(this),
-                    "The verified text evidence is larger than the 1 MiB in-memory preview limit. Use Save Verified Copy instead.",
-                    "Supporting Evidence",
+                    viewModel.Localization.GetString("EvidencePreviewTooLarge"),
+                    viewModel.Localization.GetString("UiSupportingEvidence"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
                 return;
@@ -170,7 +170,7 @@ public partial class DocumentEvidencePanelView : UserControl
             new Window
             {
                 Owner = Window.GetWindow(this),
-                Title = $"Verified evidence preview — {verified.FileName}",
+                Title = viewModel.Localization.Format("EvidencePreviewTitle", verified.FileName),
                 Width = 900,
                 Height = 700,
                 Content = textBox
@@ -180,20 +180,22 @@ public partial class DocumentEvidencePanelView : UserControl
 
         MessageBox.Show(
             Window.GetWindow(this),
-            $"The content passed SHA-256 verification, but in-memory preview is not available for {verified.ContentType}. Use Save Verified Copy to open it with an authorized local application.",
-            "Supporting Evidence",
+            viewModel.Localization.Format("EvidencePreviewUnavailable", verified.ContentType),
+            viewModel.Localization.GetString("UiSupportingEvidence"),
             MessageBoxButton.OK,
             MessageBoxImage.Information);
     }
 
-    private static OpenFileDialog EvidenceOpenDialog(string title) =>
+    private OpenFileDialog EvidenceOpenDialog(string title) =>
         new()
         {
             Title = title,
             CheckFileExists = true,
             Multiselect = false,
-            Filter =
-                "Evidence files|*.pdf;*.png;*.jpg;*.jpeg;*.gif;*.txt;*.csv;*.xml;*.json|All files|*.*"
+            Filter = ViewModel!.Localization.Format(
+                "EvidenceFileFilter",
+                "*.pdf;*.png;*.jpg;*.jpeg;*.gif;*.txt;*.csv;*.xml;*.json",
+                "*.*")
         };
 
     private static string SelectedFileName(

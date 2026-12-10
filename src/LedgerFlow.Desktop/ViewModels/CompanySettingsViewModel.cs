@@ -1,16 +1,21 @@
 using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class CompanySettingsViewModel : ObservableObject
+public sealed class CompanySettingsViewModel : LocalizedViewModelBase
 {
     private readonly ICompanySettingsApiClient _client;
     private string _companyCode = "-";
     private string _companyName = "-";
-    private string _monetaryPolicy = "JOD / 3 decimals";
+    private string _baseCurrencyCode = "JOD";
+    private byte _currencyScale = 3;
+    private string _taxRegistrationNo = "—";
+    private string _nationalOrCompanyNo = "—";
+    private string _reportHeaderEn = string.Empty;
+    private string _reportHeaderAr = string.Empty;
+    private string _reportLogoAssetName = string.Empty;
     private string _defaultFiscalStartMonth = "1";
     private string _defaultFiscalStartDay = "1";
     private string _retentionYears = "5";
@@ -19,10 +24,12 @@ public sealed class CompanySettingsViewModel : ObservableObject
     private bool _requireReversalReason = true;
     private string _timeZoneId = "Asia/Amman";
     private string? _rowVersion;
-    private string _statusMessage = "Not loaded";
     private bool _isBusy;
 
-    public CompanySettingsViewModel(ICompanySettingsApiClient client)
+    public CompanySettingsViewModel(
+        ICompanySettingsApiClient client,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
     {
         _client = client;
     }
@@ -39,10 +46,37 @@ public sealed class CompanySettingsViewModel : ObservableObject
         private set => SetProperty(ref _companyName, value);
     }
 
-    public string MonetaryPolicy
+    public string MonetaryPolicy =>
+        T("CompanyMonetaryPolicy", _baseCurrencyCode, _currencyScale);
+
+    public string TaxRegistrationNo
     {
-        get => _monetaryPolicy;
-        private set => SetProperty(ref _monetaryPolicy, value);
+        get => _taxRegistrationNo;
+        private set => SetProperty(ref _taxRegistrationNo, value);
+    }
+
+    public string NationalOrCompanyNo
+    {
+        get => _nationalOrCompanyNo;
+        private set => SetProperty(ref _nationalOrCompanyNo, value);
+    }
+
+    public string ReportHeaderEn
+    {
+        get => _reportHeaderEn;
+        set => SetProperty(ref _reportHeaderEn, value);
+    }
+
+    public string ReportHeaderAr
+    {
+        get => _reportHeaderAr;
+        set => SetProperty(ref _reportHeaderAr, value);
+    }
+
+    public string ReportLogoAssetName
+    {
+        get => _reportLogoAssetName;
+        set => SetProperty(ref _reportLogoAssetName, value);
     }
 
     public string DefaultFiscalStartMonth
@@ -87,12 +121,6 @@ public sealed class CompanySettingsViewModel : ObservableObject
         set => SetProperty(ref _timeZoneId, value);
     }
 
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -110,9 +138,17 @@ public sealed class CompanySettingsViewModel : ObservableObject
             CompanyName = string.IsNullOrWhiteSpace(company.NameAr)
                 ? company.NameEn
                 : $"{company.NameEn} / {company.NameAr}";
-            MonetaryPolicy = $"{company.BaseCurrencyCode} / {company.CurrencyScale} decimals";
+            _baseCurrencyCode = company.BaseCurrencyCode;
+            _currencyScale = company.CurrencyScale;
+            TaxRegistrationNo = string.IsNullOrWhiteSpace(company.TaxRegistrationNo)
+                ? "—"
+                : company.TaxRegistrationNo;
+            NationalOrCompanyNo = string.IsNullOrWhiteSpace(company.NationalOrCompanyNo)
+                ? "—"
+                : company.NationalOrCompanyNo;
+            OnPropertyChanged(nameof(MonetaryPolicy));
             ApplySettings(settings);
-            StatusMessage = "Company settings loaded.";
+            SetStatus("CompanySettingsLoaded");
         });
     }
 
@@ -120,7 +156,7 @@ public sealed class CompanySettingsViewModel : ObservableObject
     {
         if (!TryBuildRequest(out var request, out var validationMessage))
         {
-            StatusMessage = validationMessage;
+            SetStatus(validationMessage);
             return;
         }
 
@@ -128,7 +164,7 @@ public sealed class CompanySettingsViewModel : ObservableObject
         {
             var updated = await _client.UpdateSettingsAsync(request!, cancellationToken);
             ApplySettings(updated);
-            StatusMessage = "Company settings saved.";
+            SetStatus("CompanySettingsSaved");
         });
     }
 
@@ -154,13 +190,13 @@ public sealed class CompanySettingsViewModel : ObservableObject
                 CultureInfo.InvariantCulture,
                 out var retentionYears))
         {
-            validationMessage = "Month, day and retention years must be valid whole numbers.";
+            validationMessage = "CompanySettingsWholeNumbersRequired";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(_rowVersion))
         {
-            validationMessage = "Reload company settings before saving.";
+            validationMessage = "CompanySettingsReloadBeforeSaving";
             return false;
         }
 
@@ -172,7 +208,10 @@ public sealed class CompanySettingsViewModel : ObservableObject
             AllowSoftClose,
             RequireReversalReason,
             TimeZoneId,
-            _rowVersion);
+            _rowVersion,
+            ReportHeaderEn,
+            ReportHeaderAr,
+            ReportLogoAssetName);
         validationMessage = string.Empty;
         return true;
     }
@@ -188,7 +227,14 @@ public sealed class CompanySettingsViewModel : ObservableObject
         AllowSoftClose = settings.AllowSoftClose;
         RequireReversalReason = settings.RequireReversalReason;
         TimeZoneId = settings.TimeZoneId;
+        ReportHeaderEn = settings.ReportHeaderEn ?? string.Empty;
+        ReportHeaderAr = settings.ReportHeaderAr ?? string.Empty;
+        ReportLogoAssetName = settings.ReportLogoAssetName ?? string.Empty;
         _rowVersion = settings.RowVersion;
+    }
+    protected override void OnCultureChanged()
+    {
+        RaiseLocalized(nameof(MonetaryPolicy));
     }
 
     private async Task ExecuteAsync(Func<Task> action)
@@ -205,12 +251,11 @@ public sealed class CompanySettingsViewModel : ObservableObject
         }
         catch (CompanySettingsApiException exception)
         {
-            StatusMessage =
-                $"Server rejected the company-settings operation ({(int)exception.StatusCode}).";
+            SetStatus("CompanySettingsServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Company-settings operation failed: {exception.Message}";
+            SetStatus("CompanySettingsOperationFailed");
         }
         finally
         {

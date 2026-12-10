@@ -15,21 +15,23 @@
         <StackPanel Orientation="Horizontal">
             <ComboBox Width="150"
                       ItemsSource="{Binding DimensionTypes}"
-                      SelectedItem="{Binding DimensionType, Mode=TwoWay}" />
+                      DisplayMemberPath="DisplayName"
+                      SelectedValuePath="Value"
+                      SelectedValue="{Binding DimensionType, Mode=TwoWay}" />
             <TextBox Width="240"
                      Margin="8,0,0,0"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
             <CheckBox Margin="12,0,0,0"
                       VerticalAlignment="Center"
-                      Content="Active only"
+                      Content="{DynamicResource UiActiveOnly}"
                       IsChecked="{Binding ActiveOnly}" />
             <Button Width="90"
                     Margin="12,0,0,0"
-                    Content="Search"
+                    Content="{DynamicResource UiSearch}"
                     Click="Search_Click" />
             <Button Width="90"
                     Margin="8,0,0,0"
-                    Content="New"
+                    Content="{DynamicResource UiNew}"
                     Click="New_Click" />
         </StackPanel>
 
@@ -40,12 +42,12 @@
                   IsReadOnly="True"
                   SelectionMode="Single">
             <DataGrid.Columns>
-                <DataGridTextColumn Width="110" Header="Code" Binding="{Binding Code}" />
-                <DataGridTextColumn Width="*" Header="English name" Binding="{Binding NameEn}" />
-                <DataGridTextColumn Width="*" Header="Arabic name" Binding="{Binding NameAr}" />
-                <DataGridTextColumn Width="120" Header="Effective from" Binding="{Binding EffectiveFrom}" />
-                <DataGridTextColumn Width="120" Header="Effective to" Binding="{Binding EffectiveTo}" />
-                <DataGridCheckBoxColumn Width="80" Header="Active" Binding="{Binding IsActive}" />
+                <DataGridTextColumn Width="110" Header="{DynamicResource UiCode}" Binding="{Binding Code}" />
+                <DataGridTextColumn Width="*" Header="{DynamicResource UiEnglishName}" Binding="{Binding NameEn}" />
+                <DataGridTextColumn Width="*" Header="{DynamicResource UiArabicName}" Binding="{Binding NameAr}" />
+                <DataGridTextColumn Width="120" Header="{DynamicResource UiEffectiveFrom}" Binding="{Binding EffectiveFrom}" />
+                <DataGridTextColumn Width="120" Header="{DynamicResource UiEffectiveTo}" Binding="{Binding EffectiveTo}" />
+                <DataGridCheckBoxColumn Width="80" Header="{DynamicResource UiActive}" Binding="{Binding IsActive}" />
             </DataGrid.Columns>
         </DataGrid>
 
@@ -64,30 +66,30 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <TextBlock VerticalAlignment="Center" Text="Code" />
+            <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiCode}" />
             <TextBox Grid.Column="1"
                      Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Grid.Column="2"
                        VerticalAlignment="Center"
-                       Text="English name" />
+                       Text="{DynamicResource UiEnglishName}" />
             <TextBox Grid.Column="3"
                      Text="{Binding NameEn, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Grid.Column="4"
                        VerticalAlignment="Center"
-                       Text="Arabic name" />
+                       Text="{DynamicResource UiArabicName}" />
             <TextBox Grid.Column="5"
                      Text="{Binding NameAr, UpdateSourceTrigger=PropertyChanged}" />
 
             <TextBlock Grid.Row="2"
                        VerticalAlignment="Center"
-                       Text="Effective from" />
+                       Text="{DynamicResource UiEffectiveFrom}" />
             <DatePicker Grid.Row="2"
                         Grid.Column="1"
                         SelectedDate="{Binding EffectiveFrom}" />
             <TextBlock Grid.Row="2"
                        Grid.Column="2"
                        VerticalAlignment="Center"
-                       Text="Effective to" />
+                       Text="{DynamicResource UiEffectiveTo}" />
             <DatePicker Grid.Row="2"
                         Grid.Column="3"
                         SelectedDate="{Binding EffectiveTo}" />
@@ -95,14 +97,14 @@
                         Grid.Column="4"
                         Grid.ColumnSpan="2"
                         Orientation="Horizontal">
-                <Button Width="90" Content="Save" Click="Save_Click" />
+                <Button Width="90" Content="{DynamicResource UiSave}" Click="Save_Click" />
                 <Button Width="100"
                         Margin="8,0,0,0"
-                        Content="Deactivate"
+                        Content="{DynamicResource UiDeactivate}"
                         Click="Deactivate_Click" />
                 <Button Width="100"
                         Margin="8,0,0,0"
-                        Content="Reactivate"
+                        Content="{DynamicResource UiReactivate}"
                         Click="Reactivate_Click" />
             </StackPanel>
         </Grid>

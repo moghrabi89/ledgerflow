@@ -1,3 +1,4 @@
+using LedgerFlow.Application.Localization;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Accounting;
 
@@ -191,7 +192,7 @@ public sealed class AccountMasterService(IAccountStore store)
             return Invalid<PagedResult<AccountSnapshot>>(errors);
         }
 
-        var normalized = criteria with { Search = NormalizeOptional(criteria.Search) };
+        var normalized = criteria with { Search = ArabicSearchNormalizer.NormalizeOptional(criteria.Search) };
         var result = await store.SearchAsync(actor.CompanyId, normalized, cancellationToken);
         return Success(result);
     }

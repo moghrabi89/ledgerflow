@@ -1,4 +1,5 @@
 using LedgerFlow.Application.Accounting;
+using LedgerFlow.Application.Localization;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
@@ -228,7 +229,7 @@ public sealed class OrganizationalDimensionService(
             return Invalid<OrganizationalDimensionPage>(errors);
         }
 
-        var normalized = criteria with { Search = NormalizeOptional(criteria.Search) };
+        var normalized = criteria with { Search = ArabicSearchNormalizer.NormalizeOptional(criteria.Search) };
         return Success(await store.SearchAsync(actor.CompanyId, normalized, cancellationToken));
     }
 

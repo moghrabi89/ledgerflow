@@ -1,22 +1,23 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class AuditViewerViewModel : ObservableObject
+public sealed class AuditViewerViewModel : LocalizedViewModelBase
 {
     private readonly IAuditViewerApiClient _client;
     private AuditEventResponse? _selectedEvent;
     private string _eventTypeFilter = string.Empty;
     private string _entityTypeFilter = string.Empty;
     private string _userIdFilter = string.Empty;
-    private string _statusMessage = "Not loaded";
     private bool _isBusy;
     private long? _nextBeforeId;
 
-    public AuditViewerViewModel(IAuditViewerApiClient client)
+    public AuditViewerViewModel(
+        IAuditViewerApiClient client,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
     {
         _client = client;
     }
@@ -46,13 +47,6 @@ public sealed class AuditViewerViewModel : ObservableObject
         get => _userIdFilter;
         set => SetProperty(ref _userIdFilter, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -76,13 +70,13 @@ public sealed class AuditViewerViewModel : ObservableObject
 
         if (!TryParseUserId(UserIdFilter, out var userId))
         {
-            StatusMessage = "User ID filter must be a positive whole number.";
+            SetStatus("AuditUserIdFilterInvalid");
             return;
         }
 
         if (!reset && !_nextBeforeId.HasValue)
         {
-            StatusMessage = "No additional audit records are available.";
+            SetStatus("AuditNoAdditionalRecords");
             return;
         }
 
@@ -110,17 +104,17 @@ public sealed class AuditViewerViewModel : ObservableObject
             _nextBeforeId = page.NextBeforeId;
             OnPropertyChanged(nameof(HasNextPage));
             SelectedEvent = Events.FirstOrDefault();
-            StatusMessage = _nextBeforeId.HasValue
-                ? $"Loaded {Events.Count} audit record(s). More records are available."
-                : $"Loaded {Events.Count} audit record(s).";
+            SetStatus(
+                _nextBeforeId.HasValue ? "AuditLoadedWithMore" : "AuditLoaded",
+                Events.Count);
         }
         catch (AuditViewerApiException exception)
         {
-            StatusMessage = $"Server rejected the audit query ({(int)exception.StatusCode}).";
+            SetStatus("AuditServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Audit query failed: {exception.Message}";
+            SetStatus("AuditQueryFailed");
         }
         finally
         {

@@ -19,8 +19,16 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
         var company = await context.Companies
             .AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == companyId, cancellationToken);
+        if (company is null)
+        {
+            return null;
+        }
 
-        return company is null ? null : ToSnapshot(company);
+        var settings = await context.CompanySettings
+            .AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.CompanyId == companyId, cancellationToken);
+
+        return ToSnapshot(company, settings);
     }
 
     public async Task<CompanySettingsSnapshot?> GetSettingsAsync(
@@ -73,6 +81,9 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
         settings.AllowSoftClose = mutation.AllowSoftClose;
         settings.RequireReversalReason = mutation.RequireReversalReason;
         settings.TimeZoneId = mutation.TimeZoneId;
+        settings.ReportHeaderEn = mutation.ReportHeaderEn;
+        settings.ReportHeaderAr = mutation.ReportHeaderAr;
+        settings.ReportLogoAssetName = mutation.ReportLogoAssetName;
         settings.UpdatedAtUtc = occurredAtUtc;
 
         context.AuditEvents.Add(new AuditEvent
@@ -120,7 +131,9 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
         return new LedgerFlowDbContext(options);
     }
 
-    private static CompanyProfileSnapshot ToSnapshot(Company company) =>
+    private static CompanyProfileSnapshot ToSnapshot(
+        Company company,
+        CompanySettings? settings) =>
         new(
             company.Id,
             company.Code,
@@ -131,7 +144,10 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
             company.BaseCurrencyCode,
             company.CurrencyScale,
             company.IsActive,
-            company.RowVersion.ToArray());
+            company.RowVersion.ToArray(),
+            settings?.ReportHeaderEn,
+            settings?.ReportHeaderAr,
+            settings?.ReportLogoAssetName);
 
     private static CompanySettingsSnapshot ToSnapshot(CompanySettings settings) =>
         new(
@@ -143,7 +159,10 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
             settings.AllowSoftClose,
             settings.RequireReversalReason,
             settings.TimeZoneId,
-            settings.RowVersion.ToArray());
+            settings.RowVersion.ToArray(),
+            settings.ReportHeaderEn,
+            settings.ReportHeaderAr,
+            settings.ReportLogoAssetName);
 
     private static CompanySettingsAuditState AuditState(CompanySettings settings) =>
         new(
@@ -153,7 +172,10 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
             settings.LegalHoldEnabled,
             settings.AllowSoftClose,
             settings.RequireReversalReason,
-            settings.TimeZoneId);
+            settings.TimeZoneId,
+            settings.ReportHeaderEn,
+            settings.ReportHeaderAr,
+            settings.ReportLogoAssetName);
 
     private sealed record CompanySettingsAuditState(
         byte DefaultFiscalStartMonth,
@@ -162,5 +184,8 @@ public sealed class EfCompanySettingsStore(string? connectionString) : ICompanyS
         bool LegalHoldEnabled,
         bool AllowSoftClose,
         bool RequireReversalReason,
-        string TimeZoneId);
+        string TimeZoneId,
+        string? ReportHeaderEn,
+        string? ReportHeaderAr,
+        string? ReportLogoAssetName);
 }

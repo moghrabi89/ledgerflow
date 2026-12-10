@@ -8,7 +8,8 @@ public static class ReportPrintTemplates
 {
     public static PrintLayoutDocument GeneralJournal(
         GeneralJournalPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ValidateContext(model.Context, applicationVersion);
@@ -63,12 +64,14 @@ public static class ReportPrintTemplates
             $"{Date(report.FromDate)} to {Date(report.ToDate)}",
             PrintPageProfiles.A4Landscape,
             applicationVersion,
-            blocks);
+            blocks,
+            cultureName);
     }
 
     public static PrintLayoutDocument GeneralLedger(
         GeneralLedgerPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ValidateContext(model.Context, applicationVersion);
@@ -94,12 +97,14 @@ public static class ReportPrintTemplates
             AccountDisplay(report.AccountCode, report.AccountNameEn, report.AccountNameAr),
             PrintPageProfiles.A4Portrait,
             applicationVersion,
-            blocks);
+            blocks,
+            cultureName);
     }
 
     public static PrintLayoutDocument TrialBalance(
         TrialBalancePrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ValidateContext(model.Context, applicationVersion);
@@ -149,12 +154,14 @@ public static class ReportPrintTemplates
             $"{Date(report.FromDate)} to {Date(report.ToDate)}",
             PrintPageProfiles.A4Landscape,
             applicationVersion,
-            blocks);
+            blocks,
+            cultureName);
     }
 
     public static PrintLayoutDocument AccountStatement(
         AccountStatementPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ValidateContext(model.Context, applicationVersion);
@@ -180,12 +187,14 @@ public static class ReportPrintTemplates
             AccountDisplay(report.AccountCode, report.AccountNameEn, report.AccountNameAr),
             PrintPageProfiles.A4Portrait,
             applicationVersion,
-            blocks);
+            blocks,
+            cultureName);
     }
 
     public static PrintLayoutDocument PartyStatement(
         PartyStatementPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ValidateContext(model.Context, applicationVersion);
@@ -244,12 +253,14 @@ public static class ReportPrintTemplates
             PartyDisplay(report.PartyCode, report.PartyNameEn, report.PartyNameAr),
             PrintPageProfiles.A4Portrait,
             applicationVersion,
-            blocks);
+            blocks,
+            cultureName);
     }
 
     public static PrintLayoutDocument Reconciliation(
         ControlAccountReconciliationPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ValidateContext(model.Context, applicationVersion);
@@ -314,7 +325,8 @@ public static class ReportPrintTemplates
             report.ControlAccountType,
             PrintPageProfiles.A4Landscape,
             applicationVersion,
-            blocks);
+            blocks,
+            cultureName);
     }
 
     private static IReadOnlyList<PrintLayoutBlock> LedgerLikeBlocks(
@@ -388,7 +400,9 @@ public static class ReportPrintTemplates
         string subtitle,
         PrintPageProfile profile,
         string applicationVersion,
-        IReadOnlyList<PrintLayoutBlock> blocks) =>
+        IReadOnlyList<PrintLayoutBlock> blocks,
+        string? cultureName) =>
+        FinancialOutputLocalizer.Apply(
         new(
             context.CompanyNameEn,
             context.CompanyNameAr,
@@ -400,7 +414,9 @@ public static class ReportPrintTemplates
             false,
             profile,
             blocks,
-            $"Report:{context.ReportType}:{context.GeneratedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)}");
+            $"Report:{context.ReportType}:{context.GeneratedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)}"),
+            context,
+            cultureName);
 
     private static void ValidateContext(
         ReportPrintContextResponse context,

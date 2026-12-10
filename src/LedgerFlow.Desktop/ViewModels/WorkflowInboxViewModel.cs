@@ -1,15 +1,22 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : ObservableObject
+public sealed class WorkflowInboxViewModel : LocalizedViewModelBase
 {
+    private readonly IWorkflowApiClient _client;
+
+    public WorkflowInboxViewModel(
+        IWorkflowApiClient client,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
+    {
+        _client = client;
+    }
     private WorkflowResponse? _selectedWorkflow;
     private string _reason = string.Empty;
-    private string _statusMessage = "Not loaded";
     private bool _isBusy;
 
     public ObservableCollection<WorkflowResponse> Items { get; } = [];
@@ -31,13 +38,6 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
         get => _reason;
         set => SetProperty(ref _reason, value ?? string.Empty);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -55,7 +55,7 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
     public async Task LoadAsync(CancellationToken cancellationToken = default) =>
         await ExecuteAsync(async () =>
         {
-            var workflows = await client.ListInboxAsync(cancellationToken);
+            var workflows = await _client.ListInboxAsync(cancellationToken);
             Items.Clear();
             foreach (var workflow in workflows)
             {
@@ -63,7 +63,7 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
             }
 
             SelectedWorkflow = Items.FirstOrDefault();
-            StatusMessage = $"Loaded {Items.Count} approval item(s).";
+            SetStatus("WorkflowLoaded", Items.Count);
         });
 
     public Task ApproveAsync(CancellationToken cancellationToken = default) =>
@@ -81,11 +81,11 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
         CancellationToken cancellationToken)
     {
         var selected = SelectedWorkflow
-            ?? throw new InvalidOperationException("Select a workflow before deciding.");
+            ?? throw new InvalidOperationException(T("WorkflowSelectBeforeDecision"));
 
         await ExecuteAsync(async () =>
         {
-            var updated = await client.DecideAsync(
+            var updated = await _client.DecideAsync(
                 selected.Id,
                 new DecideWorkflowRequest(
                     decision,
@@ -95,8 +95,7 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
                     reason),
                 cancellationToken);
 
-            StatusMessage =
-                $"{decision} recorded for {updated.SubjectType} #{updated.SubjectId}.";
+            SetStatus("WorkflowDecisionRecorded", decision, updated.SubjectType, updated.SubjectId);
             Reason = string.Empty;
             await ReloadAfterDecisionAsync(updated.Id, cancellationToken);
         });
@@ -109,7 +108,7 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
     {
         if (string.IsNullOrWhiteSpace(Reason))
         {
-            StatusMessage = $"Enter a reason before choosing {action}.";
+            SetStatus("WorkflowReasonRequired", action);
             return;
         }
 
@@ -120,7 +119,7 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
         long completedWorkflowId,
         CancellationToken cancellationToken)
     {
-        var workflows = await client.ListInboxAsync(cancellationToken);
+        var workflows = await _client.ListInboxAsync(cancellationToken);
         Items.Clear();
         foreach (var workflow in workflows)
         {
@@ -145,12 +144,11 @@ public sealed class WorkflowInboxViewModel(IWorkflowApiClient client) : Observab
         }
         catch (WorkflowApiException exception)
         {
-            StatusMessage =
-                $"Server rejected the workflow operation ({(int)exception.StatusCode}).";
+            SetStatus("WorkflowServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Workflow operation failed: {exception.Message}";
+            SetStatus("WorkflowOperationFailed");
         }
         finally
         {

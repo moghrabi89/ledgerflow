@@ -8,7 +8,8 @@ public static class AccountingDocumentPrintTemplates
 {
     public static PrintLayoutDocument Voucher(
         VoucherDocumentPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(applicationVersion);
@@ -107,12 +108,14 @@ public static class AccountingDocumentPrintTemplates
             applicationVersion,
             blocks,
             $"Voucher:{model.VoucherId.ToString(CultureInfo.InvariantCulture)}:{model.VoucherNo}",
-            new PrintAuditIdentity("Voucher", model.VoucherId, model.VoucherNo));
+            new PrintAuditIdentity("Voucher", model.VoucherId, model.VoucherNo),
+            cultureName);
     }
 
     public static PrintLayoutDocument Journal(
         JournalDocumentPrintModelResponse model,
-        string applicationVersion)
+        string applicationVersion,
+        string? cultureName = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(applicationVersion);
@@ -182,7 +185,8 @@ public static class AccountingDocumentPrintTemplates
             applicationVersion,
             blocks,
             $"Journal:{model.JournalEntryId.ToString(CultureInfo.InvariantCulture)}:{model.JournalNo}",
-            new PrintAuditIdentity("JournalEntry", model.JournalEntryId, model.JournalNo));
+            new PrintAuditIdentity("JournalEntry", model.JournalEntryId, model.JournalNo),
+            cultureName);
     }
 
     private static PrintTableBlock AccountingLines(
@@ -219,7 +223,9 @@ public static class AccountingDocumentPrintTemplates
         string applicationVersion,
         IReadOnlyList<PrintLayoutBlock> blocks,
         string traceIdentity,
-        PrintAuditIdentity auditIdentity) =>
+        PrintAuditIdentity auditIdentity,
+        string? cultureName) =>
+        FinancialOutputLocalizer.Apply(
         new(
             context.Company.CompanyNameEn,
             context.Company.CompanyNameAr,
@@ -232,7 +238,9 @@ public static class AccountingDocumentPrintTemplates
             PrintPageProfiles.A4Portrait,
             blocks,
             traceIdentity,
-            auditIdentity);
+            auditIdentity),
+            context,
+            cultureName);
 
     private static void ValidateMoneyPolicy(
         AccountingDocumentPrintContextResponse context)

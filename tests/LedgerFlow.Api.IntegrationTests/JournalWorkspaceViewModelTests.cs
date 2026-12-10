@@ -399,6 +399,11 @@ public sealed class JournalWorkspaceViewModelTests
         {
         }
 
+        public Task<JournalDocumentPrintModelResponse> GetPrintModelAsync(
+            long journalId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<JournalResponse> GetAsync(
             long journalId,
             CancellationToken cancellationToken)

@@ -8,7 +8,7 @@ using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class JournalWorkspaceViewModel : ObservableObject
+public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
 {
     private const int LookupPageSize = 500;
 
@@ -30,7 +30,6 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
     private string _status = "Draft";
     private string? _rowVersion;
     private DateTime? _postedAtUtc;
-    private string _statusMessage = "New Draft";
     private bool _isBusy;
     private bool _isDirty;
     private bool _hasConcurrencyConflict;
@@ -44,17 +43,20 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         IAccountsApiClient accountsApiClient,
         IPartiesApiClient partiesApiClient,
         IOrganizationalDimensionsApiClient? dimensionsApiClient = null,
-        IDocumentEvidenceApiClient? documentEvidenceApiClient = null)
+        IDocumentEvidenceApiClient? documentEvidenceApiClient = null,
+        LocalizationService? localizationService = null)
+        : base(localizationService, "JournalNewDraft")
     {
         _journalsApiClient = journalsApiClient;
         _accountsApiClient = accountsApiClient;
         _partiesApiClient = partiesApiClient;
         _dimensionsApiClient = dimensionsApiClient;
-        Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient);
+        Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient, Localization);
         ResetLocalDraft();
     }
 
-    public IReadOnlyList<string> JournalTypes { get; } = ["General"];
+    public IReadOnlyList<LocalizedOption> JournalTypes =>
+        [new("General", T("OptionJournalTypeGeneral"))];
 
     public ObservableCollection<AccountLookupItem> EligibleAccounts { get; } = [];
 
@@ -151,13 +153,6 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         get => _postedAtUtc;
         private set => SetProperty(ref _postedAtUtc, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -237,24 +232,24 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
 
     public string BalanceStatus =>
         IsBalanced
-            ? $"Balanced · {TotalDebit.ToString("N3", CultureInfo.CurrentCulture)} JOD"
-            : $"Unbalanced · Difference {Difference.ToString("N3", CultureInfo.CurrentCulture)} JOD";
+            ? T("JournalBalanced", Localization.FormatNumber(TotalDebit))
+            : T("JournalUnbalanced", Localization.FormatNumber(Difference));
 
     public string OfficialNumberDisplay =>
         string.IsNullOrWhiteSpace(JournalNo)
-            ? "No official number"
+            ? T("CommonNoOfficialNumber")
             : JournalNo;
 
     public string JournalIdentityDisplay =>
         !string.IsNullOrWhiteSpace(JournalNo)
             ? JournalNo
             : JournalId is { } id
-                ? $"Draft #{id.ToString(CultureInfo.InvariantCulture)}"
-                : "New Draft";
+                ? T("CommonDraftNumber", id.ToString(CultureInfo.InvariantCulture))
+                : T("JournalNewDraft");
 
     public string PendingCommandDisplay =>
         PendingCommandId is { } commandId
-            ? $"Command ID: {commandId}"
+            ? T("CommonCommandId", commandId)
             : string.Empty;
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -269,7 +264,10 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             {
                 await LoadAllLookupReferencesAsync(cancellationToken);
                 await RefreshLookupsCoreAsync(null, null, cancellationToken);
-                StatusMessage = JournalId.HasValue ? StatusMessage : "New Draft";
+                if (!JournalId.HasValue)
+                {
+                    SetStatus("JournalNewDraft");
+                }
             });
     }
 
@@ -281,7 +279,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             async () =>
             {
                 await RefreshLookupsCoreAsync(accountSearch, partySearch, cancellationToken);
-                StatusMessage = "Account and Party lookups refreshed.";
+                SetStatus("JournalLookupsRefreshed");
             });
 
     public void NewDraft()
@@ -330,9 +328,9 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                 var journal = await _journalsApiClient.GetAsync(journalId, cancellationToken);
                 ApplyJournal(journal);
                 await Evidence.RefreshAsync(cancellationToken);
-                StatusMessage = IsPosted
-                    ? $"Loaded Posted Journal {OfficialNumberDisplay} in read-only mode."
-                    : $"Loaded {JournalIdentityDisplay}.";
+                SetStatus(
+                    IsPosted ? "JournalLoadedPosted" : "JournalLoaded",
+                    IsPosted ? OfficialNumberDisplay : JournalIdentityDisplay);
             });
 
     public async Task SaveAsync(CancellationToken cancellationToken = default)
@@ -345,7 +343,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         var issues = ValidateLocalDraft();
         if (issues.Count > 0)
         {
-            StatusMessage = string.Join(" ", issues);
+            SetStatus("CommonMessage", string.Join(" ", issues));
             return;
         }
 
@@ -371,7 +369,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                 {
                     if (string.IsNullOrWhiteSpace(_rowVersion))
                     {
-                        throw new InvalidOperationException("The Draft has no rowversion.");
+                        throw new InvalidOperationException(T("JournalDraftRowVersionMissing"));
                     }
 
                     saved = await _journalsApiClient.ReplaceDraftAsync(
@@ -389,7 +387,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
 
                 ApplyJournal(saved);
                 await Evidence.RefreshAsync(cancellationToken);
-                StatusMessage = $"Saved {JournalIdentityDisplay}.";
+                SetStatus("JournalSaved", JournalIdentityDisplay);
             });
     }
 
@@ -408,7 +406,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(_rowVersion))
         {
-            StatusMessage = "Reload the Draft before discarding it.";
+            SetStatus("JournalReloadBeforeDiscard");
             return;
         }
 
@@ -420,7 +418,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                     new JournalDraftDiscardRequest(_rowVersion),
                     cancellationToken);
                 ResetLocalDraft();
-                StatusMessage = "Draft discarded.";
+                SetStatus("JournalDraftDiscarded");
             });
     }
 
@@ -434,20 +432,20 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
 
         if (JournalId is null || string.IsNullOrWhiteSpace(_rowVersion))
         {
-            StatusMessage = "Save the Draft before submitting it for approval.";
+            SetStatus("JournalSaveBeforeApproval");
             return;
         }
 
         if (IsDirty)
         {
-            StatusMessage = "Save the latest Draft changes before submitting for approval.";
+            SetStatus("JournalSaveLatestBeforeApproval");
             return;
         }
 
         var issues = ValidateLocalDraft();
         if (issues.Count > 0)
         {
-            StatusMessage = string.Join(" ", issues);
+            SetStatus("CommonMessage", string.Join(" ", issues));
             return;
         }
 
@@ -457,8 +455,11 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
                 JournalId.Value,
                 new SubmitJournalApprovalRequest(_rowVersion),
                 cancellationToken);
-            StatusMessage =
-                $"Submitted {JournalIdentityDisplay} for approval as Workflow #{workflow.Id} ({workflow.State}).";
+            SetStatus(
+                "JournalSubmittedApproval",
+                JournalIdentityDisplay,
+                workflow.Id,
+                workflow.State);
         });
     }
 
@@ -471,20 +472,20 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
 
         if (JournalId is null || string.IsNullOrWhiteSpace(_rowVersion))
         {
-            StatusMessage = "Save the Draft before posting.";
+            SetStatus("JournalSaveBeforePosting");
             return;
         }
 
         if (IsDirty)
         {
-            StatusMessage = "Save the latest Draft changes before posting.";
+            SetStatus("JournalSaveLatestBeforePosting");
             return;
         }
 
         var issues = ValidateLocalPosting();
         if (issues.Count > 0)
         {
-            StatusMessage = string.Join(" ", issues);
+            SetStatus("CommonMessage", string.Join(" ", issues));
             return;
         }
 
@@ -507,7 +508,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             ApplyJournal(posted);
             await Evidence.RefreshAsync(cancellationToken);
             PendingCommandId = null;
-            StatusMessage = $"Posted {OfficialNumberDisplay}. The financial payload is read-only.";
+            SetStatus("JournalPosted", OfficialNumberDisplay);
         }
         catch (JournalApiException exception)
         {
@@ -516,18 +517,16 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         }
         catch (HttpRequestException)
         {
-            StatusMessage =
-                $"Posting status unknown. Do not post again with a new command. {PendingCommandDisplay}";
+            SetStatus("JournalPostingUnknown", PendingCommandDisplay);
         }
         catch (OperationCanceledException)
         {
-            StatusMessage =
-                $"Posting status unknown because the request was interrupted. {PendingCommandDisplay}";
+            SetStatus("JournalPostingInterrupted", PendingCommandDisplay);
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             PendingCommandId = null;
-            StatusMessage = $"Journal posting could not be completed: {exception.Message}";
+            SetStatus("JournalPostingFailed");
         }
         finally
         {
@@ -552,8 +551,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             return;
         }
 
-        StatusMessage =
-            "Your local Draft changes remain visible. Review them before choosing Reload Latest; no silent merge was applied.";
+        SetStatus("JournalReviewLocalChanges");
     }
 
     private async Task ExecuteAsync(Func<Task> action)
@@ -576,11 +574,11 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         }
         catch (HttpRequestException)
         {
-            StatusMessage = "The LedgerFlow server is unavailable.";
+            SetStatus("CommonServerUnavailable");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Journal operation failed: {exception.Message}";
+            SetStatus("JournalOperationFailed");
         }
         finally
         {
@@ -597,28 +595,22 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         {
             case "CONCURRENCY_CONFLICT":
                 HasConcurrencyConflict = true;
-                StatusMessage =
-                    "This Draft changed in another session. Your changes were not applied.";
+                SetStatus("JournalConcurrencyConflict");
                 break;
             case "PERIOD_LOCKED":
-                StatusMessage =
-                    "Cannot post: the posting date belongs to a locked accounting period.";
+                SetStatus("JournalPeriodLocked");
                 break;
             case "PERMISSION_DENIED":
-                StatusMessage =
-                    "Permission denied. The server did not authorize this Journal action.";
+                SetStatus("JournalPermissionDenied");
                 break;
             case "JOURNAL_UNBALANCED":
-                StatusMessage =
-                    "Cannot post: Total Debit and Total Credit must be equal.";
+                SetStatus("JournalUnbalancedServer");
                 break;
             case "JOURNAL_ALREADY_POSTED":
-                StatusMessage =
-                    "This Journal is already Posted and cannot be edited or discarded.";
+                SetStatus("JournalAlreadyPosted");
                 break;
             default:
-                StatusMessage =
-                    $"Server rejected the Journal operation ({(int)exception.StatusCode}).";
+                SetStatus("JournalServerRejected", (int)exception.StatusCode);
                 break;
         }
     }
@@ -749,46 +741,46 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
 
         if (!string.Equals(JournalType, "General", StringComparison.Ordinal))
         {
-            issues.Add("Manual Journal Type must be General.");
+            issues.Add(T("JournalValidationTypeGeneral"));
         }
 
         if ((ReferenceNo?.Length ?? 0) > 100)
         {
-            issues.Add("Reference must not exceed 100 characters.");
+            issues.Add(T("ValidationReferenceMax100"));
         }
 
         if (Description.Length > 1000)
         {
-            issues.Add("Description must not exceed 1000 characters.");
+            issues.Add(T("ValidationDescriptionMax1000"));
         }
 
         foreach (var line in EffectiveLines())
         {
             if (line.AccountId is null)
             {
-                issues.Add($"Line {line.LineNo}: select an Account.");
+                issues.Add(T("ValidationLineSelectAccount", line.LineNo));
             }
 
             if (line.Debit < 0m || line.Credit < 0m)
             {
-                issues.Add($"Line {line.LineNo}: negative Debit/Credit is not allowed.");
+                issues.Add(T("JournalValidationLineNegativeSides", line.LineNo));
             }
 
             var debitPositive = line.Debit > 0m;
             var creditPositive = line.Credit > 0m;
             if (debitPositive == creditPositive)
             {
-                issues.Add($"Line {line.LineNo}: enter exactly one positive Debit or Credit.");
+                issues.Add(T("JournalValidationLineOneSide", line.LineNo));
             }
 
             if (Scale(line.Debit) > 3 || Scale(line.Credit) > 3)
             {
-                issues.Add($"Line {line.LineNo}: JOD amounts allow at most three decimals.");
+                issues.Add(T("ValidationLineJodThreeDecimals", line.LineNo));
             }
 
             if (line.PartyRequired && line.PartyId is null)
             {
-                issues.Add($"Line {line.LineNo}: the selected Account requires a Party.");
+                issues.Add(T("ValidationLinePartyRequired", line.LineNo));
             }
         }
 
@@ -800,12 +792,12 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
         var issues = new List<string>(ValidateLocalDraft());
         if (EffectiveLines().Count < 2)
         {
-            issues.Add("Posting requires at least two Journal lines.");
+            issues.Add(T("JournalValidationAtLeastTwoLines"));
         }
 
         if (!IsBalanced)
         {
-            issues.Add("Cannot post an unbalanced Journal.");
+            issues.Add(T("JournalValidationUnbalanced"));
         }
 
         return issues;
@@ -862,7 +854,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             Evidence.BindRecord(
                 "JournalEntry",
                 journal.Id,
-                $"Journal {JournalIdentityDisplay}");
+                T("JournalEvidenceRecordDisplay", JournalIdentityDisplay));
 
             Lines.Clear();
             foreach (var line in journal.Lines.OrderBy(line => line.LineNo))
@@ -915,7 +907,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             Status = "Draft";
             _rowVersion = null;
             PostedAtUtc = null;
-            Evidence.BindRecord("JournalEntry", null, "Journal");
+            Evidence.BindRecord("JournalEntry", null, T("JournalEvidenceRecordLabel"));
             Lines.Clear();
             Lines.Add(NewLine(1));
             Lines.Add(NewLine(2));
@@ -924,7 +916,7 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             HasConcurrencyConflict = false;
             PendingCommandId = null;
             ClearServerProblem();
-            StatusMessage = "New Draft";
+            SetStatus("JournalNewDraft");
             NotifyTotals();
         }
         finally
@@ -932,6 +924,22 @@ public sealed class JournalWorkspaceViewModel : ObservableObject
             _suppressDirty = false;
         }
     }
+    protected override void OnCultureChanged()
+    {
+        RaiseLocalized(
+            nameof(BalanceStatus),
+            nameof(OfficialNumberDisplay),
+            nameof(JournalIdentityDisplay),
+            nameof(PendingCommandDisplay),
+            nameof(JournalTypes));
+        Evidence.BindRecord(
+            "JournalEntry",
+            JournalId,
+            JournalId.HasValue
+                ? T("JournalEvidenceRecordDisplay", JournalIdentityDisplay)
+                : T("JournalEvidenceRecordLabel"));
+    }
+
 
     private JournalLineEditorViewModel NewLine(int lineNo) =>
         new(

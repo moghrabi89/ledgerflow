@@ -18,7 +18,7 @@ Use synthetic data only. The candidate must be the exact release candidate SHA, 
 
 ## Accountant tasks
 
-1. Navigate by keyboard through Manual Journal, Receipt and Payment workflows. Verify Ctrl+N and Ctrl+S behavior and Journal F5 reload without accidental posting.
+1. Navigate by keyboard through Manual Journal, Receipt and Payment workflows. Verify Ctrl+N, Ctrl+S, Ctrl+F, F5 and Esc behavior; confirm Ctrl+P resolves to the Print/Preview intent without accidental posting. Actual preview/export fidelity is verified in task 8.
 2. Select Cash/Bank, counterpart Accounts and Customer/Supplier Parties. Payment must label its primary Party as **Supplier**, never Customer.
 3. Create and save a multi-line Receipt and Payment using three-decimal JOD values. Verify allocation feedback is understandable before posting.
 4. Post Journal/Receipt/Payment and confirm the immutable Posted state and official number are obvious.

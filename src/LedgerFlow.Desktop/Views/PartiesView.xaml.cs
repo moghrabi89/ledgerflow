@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 
 namespace LedgerFlow.Desktop.Views;
@@ -23,7 +24,7 @@ public partial class PartiesView : UserControl
 
     private async void New_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new PartyEditorDialog(null)
+        var dialog = new PartyEditorDialog(null, _viewModel.Localization)
         {
             Owner = Window.GetWindow(this)
         };
@@ -40,8 +41,8 @@ public partial class PartiesView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Select a Party first.",
-                "Parties",
+                _viewModel.Localization.GetString("PartySelectFirst"),
+                _viewModel.Localization.GetString("PartiesTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
@@ -56,14 +57,14 @@ public partial class PartiesView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Select a Party first.",
-                "Parties",
+                _viewModel.Localization.GetString("PartySelectFirst"),
+                _viewModel.Localization.GetString("PartiesTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
         }
 
-        var dialog = new PartyEditorDialog(_viewModel.SelectedParty)
+        var dialog = new PartyEditorDialog(_viewModel.SelectedParty, _viewModel.Localization)
         {
             Owner = Window.GetWindow(this)
         };
@@ -116,7 +117,7 @@ public partial class PartiesView : UserControl
 
     private void ApplyFilters()
     {
-        var selected = (PartyTypeFilterComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString();
+        var selected = (PartyTypeFilterComboBox.SelectedItem as LocalizedOption)?.Value;
         _viewModel.PartyTypeFilter = string.Equals(selected, "All", StringComparison.Ordinal)
             ? null
             : selected;

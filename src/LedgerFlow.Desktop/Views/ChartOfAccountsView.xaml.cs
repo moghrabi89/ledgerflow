@@ -26,7 +26,7 @@ public partial class ChartOfAccountsView : UserControl
             ? _viewModel.SelectedAccount.Account.Id
             : null;
 
-        var dialog = new AccountEditorDialog(null, defaultParentId)
+        var dialog = new AccountEditorDialog(null, defaultParentId, _viewModel.Localization)
         {
             Owner = Window.GetWindow(this)
         };
@@ -43,14 +43,14 @@ public partial class ChartOfAccountsView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Select an account first.",
-                "Chart of Accounts",
+                _viewModel.Localization.GetString("AccountsSelectFirst"),
+                _viewModel.Localization.GetString("AccountsTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
         }
 
-        var dialog = new AccountEditorDialog(_viewModel.SelectedAccount.Account)
+        var dialog = new AccountEditorDialog(_viewModel.SelectedAccount.Account, localizationService: _viewModel.Localization)
         {
             Owner = Window.GetWindow(this)
         };

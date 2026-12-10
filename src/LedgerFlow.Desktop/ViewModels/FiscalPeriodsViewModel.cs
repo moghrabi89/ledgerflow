@@ -1,19 +1,20 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class FiscalPeriodsViewModel : ObservableObject
+public sealed class FiscalPeriodsViewModel : LocalizedViewModelBase
 {
     private readonly IFiscalPeriodsApiClient _client;
     private FiscalYearResponse? _selectedFiscalYear;
     private AccountingPeriodResponse? _selectedPeriod;
-    private string _statusMessage = "Not loaded";
     private bool _isBusy;
 
-    public FiscalPeriodsViewModel(IFiscalPeriodsApiClient client)
+    public FiscalPeriodsViewModel(
+        IFiscalPeriodsApiClient client,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
     {
         _client = client;
     }
@@ -33,13 +34,6 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         get => _selectedPeriod;
         set => SetProperty(ref _selectedPeriod, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -57,7 +51,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
                 FiscalYears.Add(year);
             }
 
-            StatusMessage = $"Loaded {years.Count} fiscal year(s).";
+            SetStatus("FiscalYearsLoaded", years.Count);
         });
     }
 
@@ -67,7 +61,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         if (selected is null)
         {
             Periods.Clear();
-            StatusMessage = "Select a fiscal year.";
+            SetStatus("FiscalSelectYear");
             return;
         }
 
@@ -75,7 +69,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         {
             var periods = await _client.ListPeriodsAsync(selected.Id, cancellationToken);
             ReplacePeriods(periods);
-            StatusMessage = $"Loaded {periods.Count} accounting period(s) for {selected.Code}.";
+            SetStatus("FiscalPeriodsLoaded", periods.Count, selected.Code);
         });
     }
 
@@ -89,20 +83,20 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         {
             var created = await _client.CreateFiscalYearAsync(request, cancellationToken);
             await ReloadYearsAndSelectAsync(created.Id, cancellationToken);
-            StatusMessage = $"Created fiscal year {created.Code}.";
+            SetStatus("FiscalYearCreated", created.Code);
         });
     }
 
     public async Task GeneratePeriodsAsync(CancellationToken cancellationToken = default)
     {
         var selected = SelectedFiscalYear
-            ?? throw new InvalidOperationException("Select a fiscal year before generating periods.");
+            ?? throw new InvalidOperationException(T("FiscalSelectYearBeforeGenerating"));
 
         await ExecuteAsync(async () =>
         {
             var periods = await _client.GeneratePeriodsAsync(selected.Id, cancellationToken);
             ReplacePeriods(periods);
-            StatusMessage = $"Generated {periods.Count} accounting periods.";
+            SetStatus("FiscalPeriodsGenerated", periods.Count);
         });
     }
 
@@ -111,7 +105,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         CancellationToken cancellationToken = default)
     {
         var selected = SelectedPeriod
-            ?? throw new InvalidOperationException("Select a period before locking.");
+            ?? throw new InvalidOperationException(T("FiscalSelectPeriodBeforeLocking"));
 
         await ExecuteAsync(async () =>
         {
@@ -121,7 +115,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
                 reason,
                 cancellationToken);
             await ReloadPeriodsAndSelectAsync(updated.Id, cancellationToken);
-            StatusMessage = $"Locked {updated.Name}.";
+            SetStatus("FiscalPeriodLocked", updated.Name);
         });
     }
 
@@ -130,7 +124,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         CancellationToken cancellationToken = default)
     {
         var selected = SelectedPeriod
-            ?? throw new InvalidOperationException("Select a period before reopening.");
+            ?? throw new InvalidOperationException(T("FiscalSelectPeriodBeforeReopening"));
 
         await ExecuteAsync(async () =>
         {
@@ -140,7 +134,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
                 reason,
                 cancellationToken);
             await ReloadPeriodsAndSelectAsync(updated.Id, cancellationToken);
-            StatusMessage = $"Reopened {updated.Name}.";
+            SetStatus("FiscalPeriodReopened", updated.Name);
         });
     }
 
@@ -164,7 +158,7 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         CancellationToken cancellationToken)
     {
         var selectedYear = SelectedFiscalYear
-            ?? throw new InvalidOperationException("Fiscal year selection was lost.");
+            ?? throw new InvalidOperationException(T("FiscalYearSelectionLost"));
 
         var periods = await _client.ListPeriodsAsync(selectedYear.Id, cancellationToken);
         ReplacePeriods(periods);
@@ -194,11 +188,11 @@ public sealed class FiscalPeriodsViewModel : ObservableObject
         }
         catch (FiscalPeriodApiException exception)
         {
-            StatusMessage = $"Server rejected the fiscal-period operation ({(int)exception.StatusCode}).";
+            SetStatus("FiscalServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Fiscal-period operation failed: {exception.Message}";
+            SetStatus("FiscalOperationFailed");
         }
         finally
         {

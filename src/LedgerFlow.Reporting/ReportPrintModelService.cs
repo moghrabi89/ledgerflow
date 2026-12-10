@@ -41,7 +41,12 @@ public sealed record ReportPrintContext(
     byte CurrencyScale,
     string ReportType,
     DateTime GeneratedAtUtc,
-    long GeneratedByUserId);
+    long GeneratedByUserId,
+    string? TaxRegistrationNo = null,
+    string? NationalOrCompanyNo = null,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record ReportPrintSnapshot<TReport>(
     ReportPrintContext Context,
@@ -220,7 +225,12 @@ public sealed class ReportPrintModelService(
             company.CurrencyScale,
             reportType,
             timeProvider.GetUtcNow().UtcDateTime,
-            actor.UserId);
+            actor.UserId,
+            company.TaxRegistrationNo,
+            company.NationalOrCompanyNo,
+            company.ReportHeaderEn,
+            company.ReportHeaderAr,
+            company.ReportLogoAssetName);
 
         return new ReportResult<ReportPrintSnapshot<TReport>>(
             ReportOperationStatus.Success,

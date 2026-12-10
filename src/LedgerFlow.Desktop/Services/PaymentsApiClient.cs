@@ -11,6 +11,10 @@ public interface IPaymentsApiClient
 {
     void SetAccessToken(string accessToken);
 
+    Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(
+        long voucherId,
+        CancellationToken cancellationToken);
+
     Task<VoucherResponse> CreateDraftAsync(
         CreatePaymentDraftRequest request,
         CancellationToken cancellationToken);
@@ -45,6 +49,18 @@ public sealed class PaymentsApiClient(HttpClient httpClient) : IPaymentsApiClien
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
         httpClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
+    }
+
+    public async Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(
+        long voucherId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(
+            $"/api/v1/payments/{voucherId}/print-model",
+            cancellationToken);
+        return await ReadRequiredAsync<VoucherDocumentPrintModelResponse>(
+            response,
+            cancellationToken);
     }
 
     public async Task<VoucherResponse> CreateDraftAsync(

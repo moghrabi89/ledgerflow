@@ -10,27 +10,59 @@
       "evidence": [
         {
           "kind": "source",
-          "file": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs",
+          "file": "src/LedgerFlow.Desktop/Services/AccountingKeyboardShortcutRouter.cs",
           "contains": [
             "Key.N",
             "Key.S",
-            "Key.F5"
+            "Key.F",
+            "Key.P",
+            "Key.F5",
+            "Key.Escape"
+          ]
+        },
+        {
+          "kind": "test",
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/KeyboardAccessibilityFoundationTests.cs",
+          "test": "GovernedAccountingShortcutsResolveDeterministically"
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs",
+          "contains": [
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel"
           ]
         },
         {
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs",
           "contains": [
-            "Key.N",
-            "Key.S"
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel"
           ]
         },
         {
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs",
           "contains": [
-            "Key.N",
-            "Key.S"
+            "AccountingKeyboardShortcutRouter.Resolve",
+            "AccountingShortcutAction.NewDraft",
+            "AccountingShortcutAction.SaveDraft",
+            "AccountingShortcutAction.Search",
+            "AccountingShortcutAction.PrintPreview",
+            "AccountingShortcutAction.Refresh",
+            "AccountingShortcutAction.Cancel"
           ]
         }
       ]
@@ -57,12 +89,12 @@
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
           "contains": [
-            "Text=\"Supplier\"",
+            "Text=\"{DynamicResource UiSupplier}\"",
             "ItemsSource=\"{Binding SupplierParties}\"",
-            "AutomationProperties.Name=\"Payment Primary Supplier\""
+            "AutomationProperties.Name=\"{DynamicResource UiPaymentPrimarySupplier}\""
           ],
           "excludes": [
-            "AutomationProperties.Name=\"Payment Primary Customer\""
+            "AutomationProperties.Name=\"{DynamicResource UiPaymentPrimaryCustomer}\""
           ]
         }
       ]
@@ -155,16 +187,23 @@
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs",
           "contains": [
-            "original Receipt and Journal remain immutable",
-            "separate RX reversal Journal"
+            "ReceiptReverseConfirmation"
           ]
         },
         {
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs",
           "contains": [
-            "original Payment and Journal remain immutable",
-            "separate RX reversal Journal"
+            "PaymentReverseConfirmation"
+          ]
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Resources/Strings.en-US.xaml",
+          "contains": [
+            "The original Receipt and Journal remain immutable",
+            "separate RX reversal Journal",
+            "The original Payment and Journal remain immutable"
           ]
         }
       ]

@@ -8,7 +8,7 @@ using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class PaymentWorkspaceViewModel : ObservableObject
+public sealed class PaymentWorkspaceViewModel : LocalizedViewModelBase
 {
     private const int LookupPageSize = 500;
 
@@ -40,7 +40,6 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
     private string? _reversalJournalNo;
     private DateTime? _reversedAtUtc;
     private string? _rowVersion;
-    private string _statusMessage = "New Payment Draft";
     private bool _isBusy;
     private bool _isDirty;
     private bool _hasConcurrencyConflict;
@@ -53,17 +52,24 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         IPaymentsApiClient paymentsApiClient,
         IAccountsApiClient accountsApiClient,
         IPartiesApiClient partiesApiClient,
-        IDocumentEvidenceApiClient? documentEvidenceApiClient = null)
+        IDocumentEvidenceApiClient? documentEvidenceApiClient = null,
+        LocalizationService? localizationService = null)
+        : base(localizationService, "PaymentNewDraft")
     {
         _paymentsApiClient = paymentsApiClient;
         _accountsApiClient = accountsApiClient;
         _partiesApiClient = partiesApiClient;
-        Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient);
+        Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient, Localization);
         ResetLocalDraft();
     }
 
-    public IReadOnlyList<string> PaymentMethods { get; } =
-        ["Cash", "BankTransfer", "Cheque", "Other"];
+    public IReadOnlyList<LocalizedOption> PaymentMethods =>
+        [
+            new("Cash", T("OptionPaymentMethodCash")),
+            new("BankTransfer", T("OptionPaymentMethodBankTransfer")),
+            new("Cheque", T("OptionPaymentMethodCheque")),
+            new("Other", T("OptionPaymentMethodOther"))
+        ];
 
     public ObservableCollection<PaymentAccountLookupItem> CashBankAccounts { get; } = [];
 
@@ -249,13 +255,6 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         get => _reversedAtUtc;
         private set => SetProperty(ref _reversedAtUtc, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -345,34 +344,36 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
 
     public string AllocationStatus =>
         AllocationDifference == 0m
-            ? $"Allocated {TotalAllocated.ToString("N3", CultureInfo.CurrentCulture)} JOD"
-            : $"Allocation difference {AllocationDifference.ToString("N3", CultureInfo.CurrentCulture)} JOD";
+            ? T("VoucherAllocated", Localization.FormatNumber(TotalAllocated))
+            : T(
+                "VoucherAllocationDifference",
+                AllocationDifference);
 
     public string OfficialNumberDisplay =>
         string.IsNullOrWhiteSpace(VoucherNo)
-            ? "No official number"
+            ? T("CommonNoOfficialNumber")
             : VoucherNo;
 
     public string VoucherIdentityDisplay =>
         !string.IsNullOrWhiteSpace(VoucherNo)
             ? VoucherNo
             : VoucherId is { } id
-                ? $"Draft #{id.ToString(CultureInfo.InvariantCulture)}"
-                : "New Payment Draft";
+                ? T("CommonDraftNumber", id.ToString(CultureInfo.InvariantCulture))
+                : T("PaymentNewDraft");
 
     public string JournalDisplay =>
         string.IsNullOrWhiteSpace(JournalNo)
-            ? "Not posted"
+            ? T("CommonNotPosted")
             : JournalNo;
 
     public string ReversalJournalDisplay =>
         string.IsNullOrWhiteSpace(ReversalJournalNo)
-            ? "Not reversed"
+            ? T("CommonNotReversed")
             : ReversalJournalNo;
 
     public string PendingCommandDisplay =>
         PendingCommandId is { } commandId
-            ? $"Command ID: {commandId}"
+            ? T("CommonCommandId", commandId)
             : string.Empty;
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -387,7 +388,10 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             {
                 await LoadAllLookupReferencesAsync(cancellationToken);
                 await RefreshLookupsCoreAsync(null, null, cancellationToken);
-                StatusMessage = VoucherId.HasValue ? StatusMessage : "New Payment Draft";
+                if (!VoucherId.HasValue)
+                {
+                    SetStatus("PaymentNewDraft");
+                }
             });
     }
 
@@ -399,7 +403,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             async () =>
             {
                 await RefreshLookupsCoreAsync(accountSearch, partySearch, cancellationToken);
-                StatusMessage = "Cash/Bank, Account and Party lookups refreshed.";
+                SetStatus("VoucherLookupsRefreshed");
             });
 
     public void NewDraft()
@@ -449,7 +453,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         var issues = ValidateLocalDraft();
         if (issues.Count > 0)
         {
-            StatusMessage = string.Join(" ", issues);
+            SetStatus("CommonMessage", string.Join(" ", issues));
             return;
         }
 
@@ -478,7 +482,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
                 {
                     if (string.IsNullOrWhiteSpace(_rowVersion))
                     {
-                        throw new InvalidOperationException("The Payment Draft has no rowversion.");
+                        throw new InvalidOperationException(T("PaymentDraftRowVersionMissing"));
                     }
 
                     saved = await _paymentsApiClient.ReplaceDraftAsync(
@@ -499,7 +503,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
 
                 ApplyVoucher(saved);
                 await Evidence.RefreshAsync(cancellationToken);
-                StatusMessage = $"Saved {VoucherIdentityDisplay}.";
+                SetStatus("PaymentSaved", VoucherIdentityDisplay);
             });
     }
 
@@ -518,7 +522,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(_rowVersion))
         {
-            StatusMessage = "The Draft rowversion is unavailable; create a new Payment Draft.";
+            SetStatus("PaymentDraftRowVersionUnavailable");
             return;
         }
 
@@ -530,7 +534,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
                     new VoucherDraftDiscardRequest(_rowVersion),
                     cancellationToken);
                 ResetLocalDraft();
-                StatusMessage = "Payment Draft discarded.";
+                SetStatus("PaymentDraftDiscarded");
             });
     }
 
@@ -543,20 +547,20 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
 
         if (VoucherId is null || string.IsNullOrWhiteSpace(_rowVersion))
         {
-            StatusMessage = "Save the Payment Draft before posting.";
+            SetStatus("PaymentSaveBeforePosting");
             return;
         }
 
         if (IsDirty)
         {
-            StatusMessage = "Save the latest Payment Draft changes before posting.";
+            SetStatus("PaymentSaveLatestBeforePosting");
             return;
         }
 
         var issues = ValidateLocalPosting();
         if (issues.Count > 0)
         {
-            StatusMessage = string.Join(" ", issues);
+            SetStatus("CommonMessage", string.Join(" ", issues));
             return;
         }
 
@@ -575,8 +579,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             ApplyPostOutcome(posted);
             await Evidence.RefreshAsync(cancellationToken);
             PendingCommandId = null;
-            StatusMessage =
-                $"Posted {OfficialNumberDisplay}. Journal {JournalDisplay} is the canonical accounting entry.";
+            SetStatus("PaymentPosted", OfficialNumberDisplay, JournalDisplay);
         }
         catch (PaymentApiException exception)
         {
@@ -586,18 +589,16 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         catch (PaymentOutcomeUnknownException exception)
         {
             PendingCommandId = exception.CommandId;
-            StatusMessage =
-                $"Posting status unknown. Do not create a new command or post again manually. {PendingCommandDisplay}";
+            SetStatus("PaymentPostingUnknown", PendingCommandDisplay);
         }
         catch (OperationCanceledException)
         {
-            StatusMessage =
-                $"Posting status unknown because the request was interrupted. {PendingCommandDisplay}";
+            SetStatus("PaymentPostingInterrupted", PendingCommandDisplay);
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             PendingCommandId = null;
-            StatusMessage = $"Payment posting could not be completed: {exception.Message}";
+            SetStatus("PaymentPostingFailed");
         }
         finally
         {
@@ -616,20 +617,20 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             VoucherId is null ||
             string.IsNullOrWhiteSpace(_rowVersion))
         {
-            StatusMessage = "Only a Posted Payment with a current rowversion can be reversed.";
+            SetStatus("PaymentReverseRequiresPosted");
             return;
         }
 
         var reason = ReversalReason.Trim();
         if (reason.Length == 0)
         {
-            StatusMessage = "Enter a reversal reason.";
+            SetStatus("VoucherReversalReasonRequired");
             return;
         }
 
         if (reason.Length > 500)
         {
-            StatusMessage = "Reversal reason must not exceed 500 characters.";
+            SetStatus("VoucherReversalReasonMax500");
             return;
         }
 
@@ -652,8 +653,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             ApplyReversalOutcome(reversed);
             await Evidence.RefreshAsync(cancellationToken);
             PendingCommandId = null;
-            StatusMessage =
-                $"Reversed {OfficialNumberDisplay} with {ReversalJournalDisplay}. The original Payment and Journal remain immutable.";
+            SetStatus("PaymentReversed", OfficialNumberDisplay, ReversalJournalDisplay);
         }
         catch (PaymentApiException exception)
         {
@@ -663,18 +663,16 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         catch (PaymentOutcomeUnknownException exception)
         {
             PendingCommandId = exception.CommandId;
-            StatusMessage =
-                $"Reversal status unknown. Do not create a new reversal command manually. {PendingCommandDisplay}";
+            SetStatus("PaymentReversalUnknown", PendingCommandDisplay);
         }
         catch (OperationCanceledException)
         {
-            StatusMessage =
-                $"Reversal status unknown because the request was interrupted. {PendingCommandDisplay}";
+            SetStatus("PaymentReversalInterrupted", PendingCommandDisplay);
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             PendingCommandId = null;
-            StatusMessage = $"Payment reversal could not be completed: {exception.Message}";
+            SetStatus("PaymentReversalFailed");
         }
         finally
         {
@@ -689,8 +687,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             return;
         }
 
-        StatusMessage =
-            "Your local Payment Draft changes remain visible. No silent merge was applied. Review them before saving as a new Draft.";
+        SetStatus("PaymentReviewLocalChanges");
     }
 
     private async Task ExecuteAsync(Func<Task> action)
@@ -713,11 +710,11 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         }
         catch (HttpRequestException)
         {
-            StatusMessage = "The LedgerFlow server is unavailable.";
+            SetStatus("CommonServerUnavailable");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Payment operation failed: {exception.Message}";
+            SetStatus("PaymentOperationFailed");
         }
         finally
         {
@@ -734,48 +731,37 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         {
             case "CONCURRENCY_CONFLICT":
                 HasConcurrencyConflict = true;
-                StatusMessage =
-                    "This Payment Draft changed in another session. Your local changes were not applied.";
+                SetStatus("PaymentConcurrencyConflict");
                 break;
             case "PERIOD_LOCKED":
-                StatusMessage =
-                    "Cannot post: the Payment posting date belongs to a locked accounting period.";
+                SetStatus("PaymentPeriodLocked");
                 break;
             case "PERMISSION_DENIED":
-                StatusMessage =
-                    "Permission denied. The server did not authorize this Payment action.";
+                SetStatus("PaymentPermissionDenied");
                 break;
             case "CASH_BANK_ACCOUNT_INVALID":
-                StatusMessage =
-                    "Select an active posting Cash or Bank account.";
+                SetStatus("VoucherCashBankInvalid");
                 break;
             case "ACCOUNT_PARTY_REQUIRED":
-                StatusMessage =
-                    "A counterpart Account requires a Party on its allocation line.";
+                SetStatus("VoucherCounterpartPartyRequired");
                 break;
             case "VOUCHER_ALREADY_POSTED":
-                StatusMessage =
-                    "This Payment is already Posted and cannot be edited or discarded.";
+                SetStatus("PaymentAlreadyPosted");
                 break;
             case "VOUCHER_ALREADY_REVERSED":
-                StatusMessage =
-                    "This Payment is already Reversed; the original financial history remains read-only.";
+                SetStatus("PaymentAlreadyReversed");
                 break;
             case "VOUCHER_NOT_POSTED":
-                StatusMessage =
-                    "Only a Posted Payment can be reversed.";
+                SetStatus("PaymentNotPostedForReversal");
                 break;
             case "VOUCHER_REVERSAL_SOURCE_INVALID":
-                StatusMessage =
-                    "The Payment cannot be reversed because its canonical Journal linkage is inconsistent.";
+                SetStatus("PaymentReversalSourceInvalid");
                 break;
             case "COMMAND_ID_REUSE_MISMATCH":
-                StatusMessage =
-                    "The posting CommandId was reused with different material and was rejected.";
+                SetStatus("VoucherCommandIdReuseMismatch");
                 break;
             default:
-                StatusMessage =
-                    $"Server rejected the Payment operation ({(int)exception.StatusCode}).";
+                SetStatus("PaymentServerRejected", (int)exception.StatusCode);
                 break;
         }
     }
@@ -881,49 +867,52 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
 
         if (CashBankAccountId is not { } cashBankId)
         {
-            issues.Add("Select a Cash/Bank account.");
+            issues.Add(T("VoucherSelectCashBank"));
         }
         else if (!_allAccounts.TryGetValue(cashBankId, out var cashBank) ||
                  !cashBank.IsActive ||
                  !cashBank.IsPostingAccount ||
                  !cashBank.IsCashOrBank)
         {
-            issues.Add("Select an active posting Cash/Bank account.");
+            issues.Add(T("VoucherSelectActiveCashBank"));
         }
 
-        if (!PaymentMethods.Contains(PaymentMethod, StringComparer.Ordinal))
+        if (!PaymentMethods.Any(
+                option => string.Equals(
+                    option.Value,
+                    PaymentMethod,
+                    StringComparison.Ordinal)))
         {
-            issues.Add("Select a valid Payment Method.");
+            issues.Add(T("VoucherSelectValidPaymentMethod"));
         }
 
         if (Amount <= 0m)
         {
-            issues.Add("Payment Amount must be greater than zero.");
+            issues.Add(T("PaymentAmountPositive"));
         }
         else if (!HasCurrencyScale(Amount))
         {
-            issues.Add("Payment Amount allows at most three decimals.");
+            issues.Add(T("PaymentAmountThreeDecimals"));
         }
 
         if (AllocationDifference != 0m)
         {
-            issues.Add(
-                $"Allocation lines must equal Payment Amount; difference is {AllocationDifference.ToString("N3", CultureInfo.CurrentCulture)} JOD.");
+            issues.Add(T("PaymentAllocationMustMatch", Localization.FormatNumber(AllocationDifference)));
         }
 
         if ((CounterpartyName?.Trim().Length ?? 0) > 200)
         {
-            issues.Add("Paid To must not exceed 200 characters.");
+            issues.Add(T("PaymentCounterpartyNameMax200"));
         }
 
         if ((ReferenceNo?.Trim().Length ?? 0) > 100)
         {
-            issues.Add("Reference must not exceed 100 characters.");
+            issues.Add(T("ValidationReferenceMax100"));
         }
 
         if (Description.Trim().Length > 1000)
         {
-            issues.Add("Description must not exceed 1000 characters.");
+            issues.Add(T("ValidationDescriptionMax1000"));
         }
 
         if (PrimaryPartyId is { } primaryPartyId)
@@ -932,21 +921,21 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
                 !primaryParty.IsActive ||
                 !primaryParty.IsSupplier)
             {
-                issues.Add("Primary Party must be an active Supplier or Both.");
+                issues.Add(T("PaymentPrimaryPartyInvalid"));
             }
         }
 
         var lines = EffectiveLines();
         if (lines.Count == 0)
         {
-            issues.Add("Add at least one counterpart allocation line.");
+            issues.Add(T("VoucherAddAllocationLine"));
         }
 
         foreach (var line in lines)
         {
             if (line.AccountId is not { } accountId)
             {
-                issues.Add($"Line {line.LineNo}: select an Account.");
+                issues.Add(T("ValidationLineSelectAccount", line.LineNo));
                 continue;
             }
 
@@ -954,22 +943,22 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
                 !account.IsActive ||
                 !account.IsPostingAccount)
             {
-                issues.Add($"Line {line.LineNo}: select an active posting Account.");
+                issues.Add(T("ValidationLineSelectActiveAccount", line.LineNo));
                 continue;
             }
 
             if (line.Amount <= 0m)
             {
-                issues.Add($"Line {line.LineNo}: Amount must be greater than zero.");
+                issues.Add(T("ValidationLineAmountPositive", line.LineNo));
             }
             else if (!HasCurrencyScale(line.Amount))
             {
-                issues.Add($"Line {line.LineNo}: JOD Amount allows at most three decimals.");
+                issues.Add(T("ValidationLineJodThreeDecimals", line.LineNo));
             }
 
             if (line.PartyRequired && line.PartyId is null)
             {
-                issues.Add($"Line {line.LineNo}: the selected Account requires a Party.");
+                issues.Add(T("ValidationLinePartyRequired", line.LineNo));
                 continue;
             }
 
@@ -980,13 +969,13 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
 
             if (!_allParties.TryGetValue(partyId, out var party) || !party.IsActive)
             {
-                issues.Add($"Line {line.LineNo}: select an active Party.");
+                issues.Add(T("ValidationLineSelectActiveParty", line.LineNo));
                 continue;
             }
 
             if (!IsPartyRoleAllowed(account.PartyRoleRequirement, party.PartyType))
             {
-                issues.Add($"Line {line.LineNo}: Party type is incompatible with the selected Account.");
+                issues.Add(T("ValidationLinePartyIncompatible", line.LineNo));
             }
         }
 
@@ -998,7 +987,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
         var issues = ValidateLocalDraft();
         if (VoucherId is null || string.IsNullOrWhiteSpace(_rowVersion))
         {
-            issues.Add("Save the Payment Draft before posting.");
+            issues.Add(T("PaymentSaveBeforePosting"));
         }
 
         return issues;
@@ -1048,7 +1037,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             Evidence.BindRecord(
                 "Voucher",
                 voucher.Id,
-                $"Payment {VoucherIdentityDisplay}");
+                T("PaymentEvidenceRecordDisplay", VoucherIdentityDisplay));
 
             Lines.Clear();
             foreach (var line in voucher.Lines.OrderBy(line => line.LineNo))
@@ -1104,7 +1093,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             Evidence.BindRecord(
                 "Voucher",
                 posted.VoucherId,
-                $"Payment {VoucherIdentityDisplay}");
+                T("PaymentEvidenceRecordDisplay", VoucherIdentityDisplay));
             IsDirty = false;
             HasConcurrencyConflict = false;
             NotifyAllocationTotals();
@@ -1135,7 +1124,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             Evidence.BindRecord(
                 "Voucher",
                 reversed.VoucherId,
-                $"Payment {VoucherIdentityDisplay}");
+                T("PaymentEvidenceRecordDisplay", VoucherIdentityDisplay));
             IsDirty = false;
             HasConcurrencyConflict = false;
             NotifyAllocationTotals();
@@ -1172,7 +1161,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             ReversalJournalNo = null;
             ReversedAtUtc = null;
             _rowVersion = null;
-            Evidence.BindRecord("Voucher", null, "Payment");
+            Evidence.BindRecord("Voucher", null, T("PaymentEvidenceRecordLabel"));
             Lines.Clear();
             Lines.Add(NewLine(1));
             SelectedLine = Lines[0];
@@ -1180,7 +1169,7 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             HasConcurrencyConflict = false;
             PendingCommandId = null;
             ClearServerProblem();
-            StatusMessage = "New Payment Draft";
+            SetStatus("PaymentNewDraft");
             NotifyAllocationTotals();
         }
         finally
@@ -1188,6 +1177,24 @@ public sealed class PaymentWorkspaceViewModel : ObservableObject
             _suppressDirty = false;
         }
     }
+    protected override void OnCultureChanged()
+    {
+        RaiseLocalized(
+            nameof(AllocationStatus),
+            nameof(OfficialNumberDisplay),
+            nameof(VoucherIdentityDisplay),
+            nameof(JournalDisplay),
+            nameof(ReversalJournalDisplay),
+            nameof(PendingCommandDisplay),
+            nameof(PaymentMethods));
+        Evidence.BindRecord(
+            "Voucher",
+            VoucherId,
+            VoucherId.HasValue
+                ? T("PaymentEvidenceRecordDisplay", VoucherIdentityDisplay)
+                : T("PaymentEvidenceRecordLabel"));
+    }
+
 
     private PaymentAllocationLineViewModel NewLine(int lineNo) =>
         new(

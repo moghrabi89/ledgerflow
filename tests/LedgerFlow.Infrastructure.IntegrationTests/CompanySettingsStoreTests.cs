@@ -89,7 +89,10 @@ public sealed class CompanySettingsStoreTests
                 true,
                 true,
                 true,
-                "Asia/Amman");
+                "Asia/Amman",
+                "Financial Reports",
+                "التقارير المالية",
+                "ledgerflow.png");
 
             var updated = await store.UpdateSettingsAsync(
                 companyId,
@@ -105,6 +108,9 @@ public sealed class CompanySettingsStoreTests
             Assert.Equal(CompanySettingsStoreUpdateStatus.Updated, updated.Status);
             Assert.Equal((short)7, updatedSettings.RetentionYears);
             Assert.True(updatedSettings.LegalHoldEnabled);
+            Assert.Equal("Financial Reports", updatedSettings.ReportHeaderEn);
+            Assert.Equal("التقارير المالية", updatedSettings.ReportHeaderAr);
+            Assert.Equal("ledgerflow.png", updatedSettings.ReportLogoAssetName);
             Assert.NotEqual(
                 Convert.ToHexString(original.RowVersion),
                 Convert.ToHexString(updatedSettings.RowVersion));
@@ -133,6 +139,9 @@ public sealed class CompanySettingsStoreTests
 
             Assert.Equal((short)7, persisted.RetentionYears);
             Assert.True(persisted.LegalHoldEnabled);
+            Assert.Equal("Financial Reports", persisted.ReportHeaderEn);
+            Assert.Equal("التقارير المالية", persisted.ReportHeaderAr);
+            Assert.Equal("ledgerflow.png", persisted.ReportLogoAssetName);
             Assert.Single(auditEvents);
             Assert.True(auditEvents[0].UserId.HasValue);
             Assert.Equal(userId, auditEvents[0].UserId.GetValueOrDefault());
@@ -146,6 +155,9 @@ public sealed class CompanySettingsStoreTests
             using var afterDocument = JsonDocument.Parse(afterJson);
             Assert.Equal(5, beforeDocument.RootElement.GetProperty("RetentionYears").GetInt32());
             Assert.Equal(7, afterDocument.RootElement.GetProperty("RetentionYears").GetInt32());
+            Assert.Equal(
+                "ledgerflow.png",
+                afterDocument.RootElement.GetProperty("ReportLogoAssetName").GetString());
         }
         finally
         {

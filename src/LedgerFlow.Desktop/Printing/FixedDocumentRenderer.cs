@@ -1,13 +1,15 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace LedgerFlow.Desktop.Printing;
 
 public static class FixedDocumentRenderer
 {
-    private const double HeaderHeight = 78d;
+    private const double HeaderHeight = 118d;
     private const double FooterHeight = 34d;
     private const double BlockGap = 8d;
     private const double TableCellPadding = 4d;
@@ -99,7 +101,8 @@ public static class FixedDocumentRenderer
         {
             Width = profile.PageWidth,
             Height = profile.PageHeight,
-            Background = Brushes.White
+            Background = Brushes.White,
+            FlowDirection = layout.ContentFlowDirection
         };
 
         var header = CreateHeader(layout, bodyWidth);
@@ -117,7 +120,8 @@ public static class FixedDocumentRenderer
         var body = new StackPanel
         {
             Width = bodyWidth,
-            Height = bodyHeight
+            Height = bodyHeight,
+            FlowDirection = layout.ContentFlowDirection
         };
         FixedPage.SetLeft(body, profile.Margin.Left);
         FixedPage.SetTop(body, profile.Margin.Top + HeaderHeight);
@@ -139,29 +143,67 @@ public static class FixedDocumentRenderer
         var panel = new Grid
         {
             Width = width,
-            Height = HeaderHeight
+            Height = HeaderHeight,
+            FlowDirection = layout.ContentFlowDirection
         };
-        panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1d, GridUnitType.Star) });
+
+        var content = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        Grid.SetColumn(content, 1);
+        panel.Children.Add(content);
+
+        var isArabic = layout.ContentFlowDirection == FlowDirection.RightToLeft;
+        var primaryCompany = isArabic && !string.IsNullOrWhiteSpace(layout.CompanyNameAr)
+            ? layout.CompanyNameAr!
+            : layout.CompanyNameEn;
+        var secondaryCompany = isArabic
+            ? layout.CompanyNameEn
+            : layout.CompanyNameAr;
 
         var company = CreateText(
-            layout.CompanyNameEn,
+            primaryCompany,
             11.5d,
             FontWeights.SemiBold,
-            TextAlignment.Left);
-        panel.Children.Add(company);
+            isArabic ? TextAlignment.Right : TextAlignment.Left);
+        company.FlowDirection = layout.ContentFlowDirection;
+        content.Children.Add(company);
 
-        if (!string.IsNullOrWhiteSpace(layout.CompanyNameAr))
+        if (!string.IsNullOrWhiteSpace(secondaryCompany) &&
+            !string.Equals(primaryCompany, secondaryCompany, StringComparison.Ordinal))
         {
-            var companyAr = CreateText(
-                layout.CompanyNameAr,
-                10.5d,
+            var secondary = CreateText(
+                secondaryCompany,
+                9.5d,
                 FontWeights.Normal,
-                TextAlignment.Right);
-            companyAr.FlowDirection = FlowDirection.RightToLeft;
-            Grid.SetRow(companyAr, 1);
-            panel.Children.Add(companyAr);
+                isArabic ? TextAlignment.Right : TextAlignment.Left);
+            secondary.FlowDirection = ResolveFlowDirection(secondaryCompany);
+            content.Children.Add(secondary);
+        }
+
+        if (!string.IsNullOrWhiteSpace(layout.CompanyHeader))
+        {
+            var configuredHeader = CreateText(
+                layout.CompanyHeader,
+                9.5d,
+                FontWeights.Normal,
+                isArabic ? TextAlignment.Right : TextAlignment.Left);
+            configuredHeader.FlowDirection = ResolveFlowDirection(layout.CompanyHeader);
+            content.Children.Add(configuredHeader);
+        }
+
+        if (!string.IsNullOrWhiteSpace(layout.CompanyIdentityLine))
+        {
+            var identity = CreateText(
+                layout.CompanyIdentityLine,
+                8.5d,
+                FontWeights.Normal,
+                isArabic ? TextAlignment.Right : TextAlignment.Left);
+            identity.FlowDirection = layout.ContentFlowDirection;
+            content.Children.Add(identity);
         }
 
         var titleText = string.IsNullOrWhiteSpace(layout.Subtitle)
@@ -169,13 +211,81 @@ public static class FixedDocumentRenderer
             : $"{layout.Title} — {layout.Subtitle}";
         var title = CreateText(
             titleText,
-            15d,
+            14d,
             FontWeights.Bold,
             TextAlignment.Center);
-        Grid.SetRow(title, 2);
-        panel.Children.Add(title);
+        title.Margin = new Thickness(0d, 5d, 0d, 0d);
+        title.FlowDirection = layout.ContentFlowDirection;
+        content.Children.Add(title);
+
+        var logo = CreateCompanyLogo(layout.CompanyLogoAssetName);
+        if (logo is not null)
+        {
+            logo.Margin = isArabic
+                ? new Thickness(12d, 0d, 0d, 0d)
+                : new Thickness(0d, 0d, 12d, 0d);
+            Grid.SetColumn(logo, 0);
+            panel.Children.Add(logo);
+        }
 
         return panel;
+    }
+
+    private static Image? CreateCompanyLogo(string? assetName)
+    {
+        if (string.IsNullOrWhiteSpace(assetName))
+        {
+            return null;
+        }
+
+        var normalized = assetName.Trim();
+        if (!string.Equals(Path.GetFileName(normalized), normalized, StringComparison.Ordinal) ||
+            normalized.Contains("..", StringComparison.Ordinal) ||
+            normalized.Contains(':'))
+        {
+            throw new InvalidOperationException(
+                "Configured report logo must be a safe file name inside the LedgerFlow branding directory.");
+        }
+
+        var extension = Path.GetExtension(normalized);
+        if (!string.Equals(extension, ".png", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Configured report logo must be PNG, JPG or JPEG.");
+        }
+
+        var brandingDirectory = Path.Combine(AppContext.BaseDirectory, "branding");
+        var fullPath = Path.GetFullPath(Path.Combine(brandingDirectory, normalized));
+        var directoryPrefix = Path.GetFullPath(brandingDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+            Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(directoryPrefix, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullPath))
+        {
+            throw new InvalidOperationException(
+                "Configured report logo is unavailable in the trusted LedgerFlow branding directory.");
+        }
+
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        using (var stream = File.OpenRead(fullPath))
+        {
+            image.StreamSource = stream;
+            image.EndInit();
+        }
+        image.Freeze();
+
+        return new Image
+        {
+            Source = image,
+            Width = 72d,
+            Height = 72d,
+            Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Top
+        };
     }
 
     private static void AddParagraph(
@@ -563,20 +673,24 @@ public static class FixedDocumentRenderer
             var footer = new Grid
             {
                 Width = page.BodyWidth,
-                Height = FooterHeight
+                Height = FooterHeight,
+                FlowDirection = layout.ContentFlowDirection
             };
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1d, GridUnitType.Star) });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+            var isArabic = layout.ContentFlowDirection == FlowDirection.RightToLeft;
             var leftParts = new List<string>
             {
-                $"Generated {layout.GeneratedAtUtc:yyyy-MM-dd HH:mm:ss} UTC",
-                $"By {layout.GeneratedBy}",
+                isArabic
+                    ? $"أُنشئ {layout.GeneratedAtUtc:yyyy-MM-dd HH:mm:ss} UTC"
+                    : $"Generated {layout.GeneratedAtUtc:yyyy-MM-dd HH:mm:ss} UTC",
+                isArabic ? $"بواسطة {layout.GeneratedBy}" : $"By {layout.GeneratedBy}",
                 $"v{layout.ApplicationVersion}"
             };
             if (layout.IsReprint)
             {
-                leftParts.Add("REPRINT");
+                leftParts.Add(isArabic ? "إعادة طباعة" : "REPRINT");
             }
 
             var left = CreateText(
@@ -587,7 +701,9 @@ public static class FixedDocumentRenderer
             footer.Children.Add(left);
 
             var pageNumber = CreateText(
-                $"Page {index + 1} of {pages.Count}",
+                isArabic
+                    ? $"صفحة {index + 1} من {pages.Count}"
+                    : $"Page {index + 1} of {pages.Count}",
                 8d,
                 FontWeights.Normal,
                 TextAlignment.Right);

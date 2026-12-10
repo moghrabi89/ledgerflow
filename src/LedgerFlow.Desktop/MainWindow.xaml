@@ -6,7 +6,9 @@
         Width="1366"
         MinHeight="720"
         MinWidth="1280"
-        Background="#FFF7F7F7">
+        Background="#FFF7F7F7"
+        FlowDirection="{Binding LayoutDirection}"
+        Language="{Binding UiLanguage}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -15,16 +17,45 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock Text="{DynamicResource ShellAppName}"
-                       FontSize="30"
-                       FontWeight="SemiBold"
-                       Foreground="#FF202020" />
-            <TextBlock Margin="0,6,0,0"
-                       Text="{DynamicResource ShellAppSubtitle}"
-                       FontSize="15"
-                       Foreground="#FF666666" />
-        </StackPanel>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{DynamicResource ShellAppName}"
+                           FontSize="30"
+                           FontWeight="SemiBold"
+                           Foreground="#FF202020" />
+                <TextBlock Margin="0,6,0,0"
+                           Text="{DynamicResource ShellAppSubtitle}"
+                           FontSize="15"
+                           Foreground="#FF666666" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Margin="24,0,0,0"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Top">
+                <TextBlock Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           Text="{DynamicResource ShellLanguageLabel}"
+                           FontWeight="SemiBold"
+                           Foreground="#FF444444" />
+                <Button MinWidth="72"
+                        Padding="10,5"
+                        Content="{DynamicResource ShellLanguageEnglish}"
+                        Command="{Binding SetCultureCommand}"
+                        CommandParameter="en-US" />
+                <Button MinWidth="72"
+                        Margin="8,0,0,0"
+                        Padding="10,5"
+                        Content="{DynamicResource ShellLanguageArabic}"
+                        Command="{Binding SetCultureCommand}"
+                        CommandParameter="ar-JO" />
+            </StackPanel>
+        </Grid>
 
         <TabControl Grid.Row="2">
             <TabItem Header="{DynamicResource ShellNavHome}">
@@ -33,14 +64,45 @@
                         BorderThickness="1"
                         Background="White">
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource ShellHomeTitle}"
+                        <TextBlock Text="{Binding HomeTitle}"
                                    FontSize="18"
                                    FontWeight="SemiBold"
-                                   Foreground="#FF303030" />
-                        <TextBlock Margin="0,12,0,0"
-                                   Text="{DynamicResource ShellHomeDescription}"
+                                   Foreground="#FF303030"
+                                   AutomationProperties.Name="{DynamicResource ShellHomeAccessibleName}" />
+                        <TextBlock Margin="0,8,0,0"
+                                   Text="{Binding HomeDescription}"
                                    TextWrapping="Wrap"
                                    Foreground="#FF555555" />
+
+                        <Border Margin="0,18,0,0"
+                                Padding="14"
+                                BorderBrush="#FFD0D5DD"
+                                BorderThickness="1"
+                                Background="#FFF8FAFC">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold">
+                                    <Run Text="{DynamicResource ShellHomeUserLabel}" />
+                                    <Run Text=": " />
+                                    <Run Text="{Binding AuthenticatedDisplayName}" />
+                                </TextBlock>
+                                <TextBlock Margin="0,6,0,0">
+                                    <Run Text="{DynamicResource ShellHomeRoleLabel}" />
+                                    <Run Text=": " />
+                                    <Run Text="{Binding HomeRoleName}" />
+                                </TextBlock>
+                                <ItemsControl Margin="0,10,0,0"
+                                              ItemsSource="{Binding HomeHighlights}"
+                                              AutomationProperties.Name="{DynamicResource ShellHomeHighlightsAccessibleName}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="0,3,0,0"
+                                                       Text="{Binding}"
+                                                       TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
             </TabItem>

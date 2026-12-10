@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Windows;
+using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
@@ -26,7 +28,10 @@ public sealed class MainWindowViewModelTests
 
         await viewModel.InitializeAsync(TestContext.Current.CancellationToken);
 
-        Assert.StartsWith("Incompatible:", viewModel.ConnectionStatus, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Incompatible:",
+            viewModel.ConnectionStatus,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -36,7 +41,58 @@ public sealed class MainWindowViewModelTests
 
         await viewModel.InitializeAsync(TestContext.Current.CancellationToken);
 
-        Assert.StartsWith("Unavailable:", viewModel.ConnectionStatus, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Unavailable:",
+            viewModel.ConnectionStatus,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RuntimeCultureChangeUpdatesShellDirection()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+
+        viewModel.SetCultureCommand.Execute("ar-JO");
+
+        Assert.Equal("ar-JO", viewModel.CurrentCultureName);
+        Assert.Equal(FlowDirection.RightToLeft, viewModel.LayoutDirection);
+        Assert.Equal(
+            "ar-JO",
+            viewModel.UiLanguage.IetfLanguageTag,
+            ignoreCase: true);
+
+        viewModel.SetCultureCommand.Execute("en-US");
+
+        Assert.Equal("en-US", viewModel.CurrentCultureName);
+        Assert.Equal(FlowDirection.LeftToRight, viewModel.LayoutDirection);
+        Assert.Equal(
+            "en-US",
+            viewModel.UiLanguage.IetfLanguageTag,
+            ignoreCase: true);
+    }
+
+
+    [Fact]
+    public void AuthenticatedPermissionsDriveLocalizedHomePersonaWithoutGrantingAuthority()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                12,
+                "accountant",
+                "Accounting User",
+                [PermissionKeys.JournalCreate]));
+
+        Assert.Equal("Accounting User", viewModel.AuthenticatedDisplayName);
+        Assert.Equal("Accountant", viewModel.HomeRoleName);
+        Assert.Equal("Accounting operations home", viewModel.HomeTitle);
+        Assert.NotEmpty(viewModel.HomeHighlights);
+
+        viewModel.SetCultureCommand.Execute("ar-JO");
+
+        Assert.Equal("محاسب", viewModel.HomeRoleName);
+        Assert.Equal("الصفحة الرئيسية للعمليات المحاسبية", viewModel.HomeTitle);
+        Assert.All(viewModel.HomeHighlights, value => Assert.NotEmpty(value));
     }
 
     private static MainWindowViewModel CreateViewModel(ServerMode mode)
@@ -45,7 +101,9 @@ public sealed class MainWindowViewModelTests
         {
             BaseAddress = new Uri("https://ledgerflow.test")
         };
-        return new MainWindowViewModel(new ServerHealthClient(client));
+        return new MainWindowViewModel(
+            new ServerHealthClient(client),
+            new LocalizationService("en-US"));
     }
 
     private enum ServerMode
@@ -69,7 +127,8 @@ public sealed class MainWindowViewModelTests
             var path = request.RequestUri?.AbsolutePath;
             if (path is "/health/live" or "/health/ready")
             {
-                return Task.FromResult(Json(HttpStatusCode.OK, new HealthResponse("Healthy")));
+                return Task.FromResult(
+                    Json(HttpStatusCode.OK, new HealthResponse("Healthy")));
             }
 
             if (path == "/api/v1/system/version")
@@ -89,10 +148,13 @@ public sealed class MainWindowViewModelTests
                             false)));
             }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.NotFound));
         }
 
-        private static HttpResponseMessage Json<T>(HttpStatusCode statusCode, T value) =>
+        private static HttpResponseMessage Json<T>(
+            HttpStatusCode statusCode,
+            T value) =>
             new(statusCode)
             {
                 Content = new StringContent(

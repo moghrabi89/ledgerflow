@@ -1,4 +1,5 @@
 using System.Windows;
+using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 using LedgerFlow.Desktop.Views;
 
@@ -17,7 +18,8 @@ public partial class MainWindow : Window
         JournalWorkspaceViewModel journalWorkspaceViewModel,
         WorkflowInboxViewModel workflowInboxViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
-        PaymentWorkspaceViewModel paymentWorkspaceViewModel)
+        PaymentWorkspaceViewModel paymentWorkspaceViewModel,
+        FinancialOutputPreviewService financialOutputPreviewService)
     {
         InitializeComponent();
         DataContext = viewModel;
@@ -27,9 +29,15 @@ public partial class MainWindow : Window
         FiscalPeriodsHost.Content = new FiscalPeriodsView(fiscalPeriodsViewModel);
         AuditHost.Content = new AuditViewerView(auditViewerViewModel);
         CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);
-        JournalsHost.Content = new JournalWorkspaceView(journalWorkspaceViewModel);
+        JournalsHost.Content = new JournalWorkspaceView(
+            journalWorkspaceViewModel,
+            financialOutputPreviewService);
         ApprovalsHost.Content = new WorkflowInboxView(workflowInboxViewModel);
-        ReceiptsHost.Content = new ReceiptWorkspaceView(receiptWorkspaceViewModel);
-        PaymentsHost.Content = new PaymentWorkspaceView(paymentWorkspaceViewModel);
+        ReceiptsHost.Content = new ReceiptWorkspaceView(
+            receiptWorkspaceViewModel,
+            financialOutputPreviewService);
+        PaymentsHost.Content = new PaymentWorkspaceView(
+            paymentWorkspaceViewModel,
+            financialOutputPreviewService);
     }
 }

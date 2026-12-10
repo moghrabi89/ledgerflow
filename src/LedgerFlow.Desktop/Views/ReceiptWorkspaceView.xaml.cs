@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 
 namespace LedgerFlow.Desktop.Views;
@@ -8,12 +9,16 @@ namespace LedgerFlow.Desktop.Views;
 public partial class ReceiptWorkspaceView : UserControl
 {
     private readonly ReceiptWorkspaceViewModel _viewModel;
+    private readonly FinancialOutputPreviewService? _previewService;
     private bool _initialized;
 
-    public ReceiptWorkspaceView(ReceiptWorkspaceViewModel viewModel)
+    public ReceiptWorkspaceView(
+        ReceiptWorkspaceViewModel viewModel,
+        FinancialOutputPreviewService? previewService = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _previewService = previewService;
         DataContext = viewModel;
     }
 
@@ -42,16 +47,19 @@ public partial class ReceiptWorkspaceView : UserControl
     private void RemoveLine_Click(object sender, RoutedEventArgs e) =>
         _viewModel.RemoveSelectedLine();
 
-    private async void Save_Click(object sender, RoutedEventArgs e) =>
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
         await _viewModel.SaveAsync();
+        FocusValidationSummaryIfNeeded();
+    }
 
     private async void Discard_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel.VoucherId is not null &&
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Discard this Receipt Draft? This removes the unposted Draft.",
-                "Discard Receipt Draft",
+                _viewModel.Localization.GetString("ReceiptDiscardConfirmation"),
+                _viewModel.Localization.GetString("ReceiptDiscardTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -63,17 +71,16 @@ public partial class ReceiptWorkspaceView : UserControl
 
     private async void Post_Click(object sender, RoutedEventArgs e)
     {
-        var confirmation =
-            $"Post Receipt Voucher?{Environment.NewLine}{Environment.NewLine}" +
-            $"Receipt Amount: {_viewModel.Amount:N3} JOD{Environment.NewLine}" +
-            $"Allocated: {_viewModel.TotalAllocated:N3} JOD{Environment.NewLine}" +
-            $"Posting Date: {_viewModel.PostingDate:yyyy-MM-dd}{Environment.NewLine}{Environment.NewLine}" +
-            "Posting creates one immutable Receipt Journal with JournalNo equal to VoucherNo. Corrections require reversal.";
+        var confirmation = _viewModel.Localization.Format(
+            "ReceiptPostConfirmation",
+            _viewModel.Localization.FormatNumber(_viewModel.Amount),
+            _viewModel.Localization.FormatNumber(_viewModel.TotalAllocated),
+            _viewModel.Localization.FormatDate(DateOnly.FromDateTime(_viewModel.PostingDate)));
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
                 confirmation,
-                "Post Receipt Voucher",
+                _viewModel.Localization.GetString("ReceiptPostTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -81,6 +88,7 @@ public partial class ReceiptWorkspaceView : UserControl
         }
 
         await _viewModel.PostAsync();
+        FocusValidationSummaryIfNeeded();
     }
 
     private async void Reverse_Click(object sender, RoutedEventArgs e)
@@ -90,24 +98,24 @@ public partial class ReceiptWorkspaceView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Enter a reversal reason before reversing the Receipt.",
-                "Reverse Receipt Voucher",
+                _viewModel.Localization.GetString("ReceiptReverseReasonRequired"),
+                _viewModel.Localization.GetString("ReceiptReverseTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
         }
 
-        var confirmation =
-            $"Reverse Receipt {_viewModel.OfficialNumberDisplay}?{Environment.NewLine}{Environment.NewLine}" +
-            $"Amount: {_viewModel.Amount:N3} JOD{Environment.NewLine}" +
-            $"Reversal Date: {_viewModel.ReversalPostingDate:yyyy-MM-dd}{Environment.NewLine}" +
-            $"Reason: {reason}{Environment.NewLine}{Environment.NewLine}" +
-            "The original Receipt and Journal remain immutable. A separate RX reversal Journal will be posted.";
+        var confirmation = _viewModel.Localization.Format(
+            "ReceiptReverseConfirmation",
+            _viewModel.OfficialNumberDisplay,
+            _viewModel.Localization.FormatNumber(_viewModel.Amount),
+            _viewModel.Localization.FormatDate(DateOnly.FromDateTime(_viewModel.ReversalPostingDate)),
+            reason);
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
                 confirmation,
-                "Reverse Receipt Voucher",
+                _viewModel.Localization.GetString("ReceiptReverseTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -122,17 +130,80 @@ public partial class ReceiptWorkspaceView : UserControl
 
     private async void ReceiptWorkspaceView_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.N)
+        var action = AccountingKeyboardShortcutRouter.Resolve(e.Key, Keyboard.Modifiers);
+        switch (action)
         {
-            _viewModel.NewDraft();
-            e.Handled = true;
+            case AccountingShortcutAction.NewDraft:
+                _viewModel.NewDraft();
+                AccountSearchTextBox.Focus();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.SaveDraft:
+                await _viewModel.SaveAsync();
+                FocusValidationSummaryIfNeeded();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.Search:
+                AccountSearchTextBox.Focus();
+                AccountSearchTextBox.SelectAll();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.PrintPreview:
+                if (_previewService is null ||
+                    _viewModel.VoucherId is not { } outputId ||
+                    string.Equals(_viewModel.Status, "Draft", StringComparison.Ordinal))
+                {
+                    _viewModel.AnnouncePrintPreviewRequiresPostedDocument();
+                    StatusMessageTextBlock.Focus();
+                    e.Handled = true;
+                    break;
+                }
+
+                try
+                {
+                    await _previewService.ShowReceiptAsync(
+                        outputId,
+                        Window.GetWindow(this));
+                    _viewModel.AnnouncePrintPreviewOpened();
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    _viewModel.AnnouncePrintPreviewFailed();
+                    StatusMessageTextBlock.Focus();
+                }
+
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.Refresh:
+                await _viewModel.RefreshLookupsAsync(
+                    AccountSearchTextBox.Text,
+                    PartySearchTextBox.Text);
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.Cancel:
+                Keyboard.ClearFocus();
+                e.Handled = true;
+                break;
+
+            case AccountingShortcutAction.None:
+            default:
+                break;
+        }
+    }
+
+    private void FocusValidationSummaryIfNeeded()
+    {
+        if (!_viewModel.HasValidationSummary)
+        {
             return;
         }
 
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S)
-        {
-            await _viewModel.SaveAsync();
-            e.Handled = true;
-        }
+        StatusMessageTextBlock.Focus();
+        StatusMessageTextBlock.BringIntoView();
     }
 }

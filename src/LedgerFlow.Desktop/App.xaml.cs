@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http;
 using System.Windows;
 using LedgerFlow.Desktop.Printing;
@@ -18,13 +19,23 @@ public partial class App : System.Windows.Application
 
         var builder = Host.CreateApplicationBuilder();
         var baseUrl = builder.Configuration["Server:BaseUrl"] ?? "https://localhost:7181";
+        var defaultCulture =
+            builder.Configuration["Localization:DefaultCulture"] ??
+            LocalizationService.DefaultCultureName;
+        var localizationService = new LocalizationService(defaultCulture);
 
+        ApplyLocalizationResources(localizationService);
+        localizationService.CultureChanged += (_, _) =>
+            ApplyLocalizationResources(localizationService);
+
+        builder.Services.AddSingleton(localizationService);
         builder.Services.AddSingleton(new HttpClient
         {
             BaseAddress = new Uri(baseUrl, UriKind.Absolute)
         });
         builder.Services.AddSingleton<ServerHealthClient>();
         builder.Services.AddSingleton<NavigationService>();
+        builder.Services.AddSingleton<HomeRoleProfileResolver>();
         builder.Services.AddTransient<IPrintDialogAdapter, WpfPrintDialogAdapter>();
         builder.Services.AddTransient<PhysicalPrinterService>();
         builder.Services.AddSingleton<IFixedDocumentPdfExporter, FixedDocumentPdfExporter>();
@@ -51,6 +62,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<ReceiptWorkspaceViewModel>();
         builder.Services.AddSingleton<IPaymentsApiClient, PaymentsApiClient>();
         builder.Services.AddSingleton<PaymentWorkspaceViewModel>();
+        builder.Services.AddSingleton<FinancialOutputPreviewService>();
         builder.Services.AddSingleton<MainWindowViewModel>();
         builder.Services.AddSingleton<MainWindow>();
 
@@ -74,5 +86,43 @@ public partial class App : System.Windows.Application
         }
 
         base.OnExit(e);
+    }
+
+    private void ApplyLocalizationResources(LocalizationService localizationService)
+    {
+        var culture = CultureInfo.GetCultureInfo(localizationService.CurrentCultureName);
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+
+        var replacement = new ResourceDictionary
+        {
+            Source = new Uri(
+                localizationService.ResourceDictionaryPath,
+                UriKind.RelativeOrAbsolute)
+        };
+
+        var dictionaries = Resources.MergedDictionaries;
+        for (var index = 0; index < dictionaries.Count; index++)
+        {
+            if (!IsLocalizationDictionary(dictionaries[index].Source))
+            {
+                continue;
+            }
+
+            dictionaries[index] = replacement;
+            return;
+        }
+
+        dictionaries.Insert(0, replacement);
+    }
+
+    private static bool IsLocalizationDictionary(Uri? source)
+    {
+        return source is not null &&
+               source.OriginalString.Contains(
+                   "/Resources/Strings.",
+                   StringComparison.Ordinal);
     }
 }

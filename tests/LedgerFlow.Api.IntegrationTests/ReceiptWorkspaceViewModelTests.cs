@@ -487,6 +487,11 @@ public sealed class ReceiptWorkspaceViewModelTests
         {
         }
 
+        public Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(
+            long voucherId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<VoucherResponse> CreateDraftAsync(
             CreateReceiptDraftRequest request,
             CancellationToken cancellationToken)

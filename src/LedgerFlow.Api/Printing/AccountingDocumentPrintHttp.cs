@@ -156,7 +156,10 @@ internal static class AccountingDocumentPrintHttp
             company.TaxRegistrationNo,
             company.NationalOrCompanyNo,
             company.BaseCurrencyCode,
-            company.CurrencyScale);
+            company.CurrencyScale,
+            company.ReportHeaderEn,
+            company.ReportHeaderAr,
+            company.ReportLogoAssetName);
 
     private static DocumentPrintUserResponse ToResponse(
         DocumentPrintUserSnapshot user) =>

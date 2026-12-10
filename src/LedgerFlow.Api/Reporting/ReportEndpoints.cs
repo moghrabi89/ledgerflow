@@ -919,7 +919,12 @@ public static class ReportEndpoints
             context.CurrencyScale,
             context.ReportType,
             context.GeneratedAtUtc,
-            context.GeneratedByUserId);
+            context.GeneratedByUserId,
+            context.TaxRegistrationNo,
+            context.NationalOrCompanyNo,
+            context.ReportHeaderEn,
+            context.ReportHeaderAr,
+            context.ReportLogoAssetName);
 
     private static GeneralJournalReportResponse ToResponse(
         GeneralJournalReport report) =>

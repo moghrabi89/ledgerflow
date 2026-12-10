@@ -104,6 +104,19 @@ public sealed class OrganizationalDimensionStoreTests
             Assert.Equal("OPS", item.Code);
             Assert.Equal("العمليات", item.NameAr);
 
+            var normalizedArabicSearch = await store.SearchAsync(
+                companyId,
+                new OrganizationalDimensionSearchCriteria(
+                    OrganizationalDimensionType.CostCenter,
+                    "الـعَمَلِيَّات",
+                    true,
+                    new DateOnly(2026, 12, 8),
+                    1,
+                    50),
+                cancellationToken);
+            var normalizedArabicDimension = Assert.Single(normalizedArabicSearch.Items);
+            Assert.Equal(item.Id, normalizedArabicDimension.Id);
+
             var otherCompany = await store.SearchAsync(
                 secondCompanyId,
                 new OrganizationalDimensionSearchCriteria(

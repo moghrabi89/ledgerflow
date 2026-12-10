@@ -12,7 +12,10 @@ public sealed record CompanyProfileSnapshot(
     string BaseCurrencyCode,
     byte CurrencyScale,
     bool IsActive,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record CompanySettingsSnapshot(
     long CompanyId,
@@ -23,7 +26,10 @@ public sealed record CompanySettingsSnapshot(
     bool AllowSoftClose,
     bool RequireReversalReason,
     string TimeZoneId,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record CompanySettingsActor(
     long CompanyId,
@@ -40,7 +46,10 @@ public sealed record UpdateCompanySettingsCommand(
     bool AllowSoftClose,
     bool RequireReversalReason,
     string TimeZoneId,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record CompanySettingsMutation(
     byte DefaultFiscalStartMonth,
@@ -49,7 +58,10 @@ public sealed record CompanySettingsMutation(
     bool LegalHoldEnabled,
     bool AllowSoftClose,
     bool RequireReversalReason,
-    string TimeZoneId);
+    string TimeZoneId,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public enum CompanySettingsStoreUpdateStatus
 {
@@ -140,7 +152,10 @@ public sealed class CompanySettingsService(ICompanySettingsStore store)
             command.LegalHoldEnabled,
             command.AllowSoftClose,
             command.RequireReversalReason,
-            command.TimeZoneId.Trim());
+            command.TimeZoneId.Trim(),
+            NormalizeOptional(command.ReportHeaderEn),
+            NormalizeOptional(command.ReportHeaderAr),
+            NormalizeOptional(command.ReportLogoAssetName));
 
         var storeResult = await store.UpdateSettingsAsync(
             actor.CompanyId,
@@ -209,11 +224,59 @@ public sealed class CompanySettingsService(ICompanySettingsStore store)
             errors.Add("TimeZoneId must not exceed 100 characters.");
         }
 
+        ValidateOptionalLength(command.ReportHeaderEn, 200, "ReportHeaderEn", errors);
+        ValidateOptionalLength(command.ReportHeaderAr, 200, "ReportHeaderAr", errors);
+
+        var logoAssetName = NormalizeOptional(command.ReportLogoAssetName);
+        if (logoAssetName is not null && !IsSafeLogoAssetName(logoAssetName))
+        {
+            errors.Add("ReportLogoAssetName must be a safe PNG/JPG/JPEG file name without path separators.");
+        }
+
         if (command.RowVersion is not { Length: 8 })
         {
             errors.Add("RowVersion must be an 8-byte SQL Server rowversion token.");
         }
 
         return errors;
+    }
+
+    private static void ValidateOptionalLength(
+        string? value,
+        int maximumLength,
+        string fieldName,
+        List<string> errors)
+    {
+        var normalized = NormalizeOptional(value);
+        if (normalized is not null && normalized.Length > maximumLength)
+        {
+            errors.Add($"{fieldName} must not exceed {maximumLength} characters.");
+        }
+    }
+
+    private static string? NormalizeOptional(string? value)
+    {
+        var normalized = value?.Trim();
+        return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
+    }
+
+    private static bool IsSafeLogoAssetName(string value)
+    {
+        if (value.Length > 128 ||
+            value.Contains('/') ||
+            value.Contains('\\') ||
+            value.Contains(':') ||
+            value is "." or ".." ||
+            value.Any(character =>
+                !char.IsLetterOrDigit(character) &&
+                character is not '.' and not '-' and not '_'))
+        {
+            return false;
+        }
+
+        var extension = System.IO.Path.GetExtension(value);
+        return string.Equals(extension, ".png", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase);
     }
 }

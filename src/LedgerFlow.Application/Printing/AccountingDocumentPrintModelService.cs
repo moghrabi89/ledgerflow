@@ -45,7 +45,10 @@ public sealed record DocumentPrintCompanySnapshot(
     string? TaxRegistrationNo,
     string? NationalOrCompanyNo,
     string BaseCurrencyCode,
-    byte CurrencyScale);
+    byte CurrencyScale,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record DocumentPrintUserSnapshot(
     long UserId,
@@ -584,7 +587,10 @@ public sealed class AccountingDocumentPrintModelService(
             company.TaxRegistrationNo,
             company.NationalOrCompanyNo,
             company.BaseCurrencyCode,
-            company.CurrencyScale);
+            company.CurrencyScale,
+            company.ReportHeaderEn,
+            company.ReportHeaderAr,
+            company.ReportLogoAssetName);
 
         return new ContextResolution(
             new AccountingDocumentPrintContext(

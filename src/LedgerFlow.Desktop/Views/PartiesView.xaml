@@ -23,29 +23,28 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="Type" />
+            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiType}" />
             <ComboBox x:Name="PartyTypeFilterComboBox"
                       Grid.Column="1"
-                      SelectionChanged="Filter_Changed">
-                <ComboBoxItem Content="All" IsSelected="True" />
-                <ComboBoxItem Content="Customer" />
-                <ComboBoxItem Content="Supplier" />
-                <ComboBoxItem Content="Both" />
-            </ComboBox>
+                      ItemsSource="{Binding PartyTypeOptions}"
+                      DisplayMemberPath="DisplayName"
+                      SelectedValuePath="Value"
+                      SelectedIndex="0"
+                      SelectionChanged="Filter_Changed" />
 
-            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="Search" />
+            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiSearch}" />
             <TextBox x:Name="SearchTextBox"
                      Grid.Column="4"
                      TextChanged="SearchTextBox_TextChanged" />
 
-            <Button Grid.Column="6" Width="90" Content="Reload" Click="Reload_Click" />
+            <Button Grid.Column="6" Width="90" Content="{DynamicResource UiReload}" Click="Reload_Click" />
 
             <StackPanel Grid.Column="8" Orientation="Horizontal">
-                <Button Width="80" Margin="0,0,8,0" Content="New" Click="New_Click" />
-                <Button Width="80" Margin="0,0,8,0" Content="Edit" Click="Edit_Click" />
-                <Button Width="130" Margin="0,0,8,0" Content="Submit Approval" Click="SubmitApproval_Click" />
-                <Button Width="100" Margin="0,0,8,0" Content="Deactivate" Click="Deactivate_Click" />
-                <Button Width="100" Content="Reactivate" Click="Reactivate_Click" />
+                <Button Width="80" Margin="0,0,8,0" Content="{DynamicResource UiNew}" Click="New_Click" />
+                <Button Width="80" Margin="0,0,8,0" Content="{DynamicResource UiEdit}" Click="Edit_Click" />
+                <Button Width="130" Margin="0,0,8,0" Content="{DynamicResource UiSubmitApproval}" Click="SubmitApproval_Click" />
+                <Button Width="100" Margin="0,0,8,0" Content="{DynamicResource UiDeactivate}" Click="Deactivate_Click" />
+                <Button Width="100" Content="{DynamicResource UiReactivate}" Click="Reactivate_Click" />
             </StackPanel>
         </Grid>
 
@@ -58,19 +57,19 @@
                   SelectionMode="Single"
                   SelectionUnit="FullRow">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Code" Binding="{Binding PartyCode}" Width="110" />
-                <DataGridTextColumn Header="Type" Binding="{Binding PartyType}" Width="100" />
-                <DataGridTextColumn Header="English Name" Binding="{Binding NameEn}" Width="*" />
-                <DataGridTextColumn Header="Arabic Name" Binding="{Binding NameAr}" Width="*" />
-                <DataGridTextColumn Header="AR" Binding="{Binding DefaultReceivableAccountId}" Width="80" />
-                <DataGridTextColumn Header="AP" Binding="{Binding DefaultPayableAccountId}" Width="80" />
-                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="70" />
-                <DataGridCheckBoxColumn Header="Pending Approval" Binding="{Binding IsPendingApproval}" Width="120" />
+                <DataGridTextColumn Header="{DynamicResource UiCode}" Binding="{Binding PartyCode}" Width="110" />
+                <DataGridTextColumn Header="{DynamicResource UiType}" Binding="{Binding PartyType}" Width="100" />
+                <DataGridTextColumn Header="{DynamicResource UiEnglishName}" Binding="{Binding NameEn}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource UiArabicName}" Binding="{Binding NameAr}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource UiAr}" Binding="{Binding DefaultReceivableAccountId}" Width="80" />
+                <DataGridTextColumn Header="{DynamicResource UiAp}" Binding="{Binding DefaultPayableAccountId}" Width="80" />
+                <DataGridCheckBoxColumn Header="{DynamicResource UiActive}" Binding="{Binding IsActive}" Width="70" />
+                <DataGridCheckBoxColumn Header="{DynamicResource UiPendingApproval}" Binding="{Binding IsPendingApproval}" Width="120" />
             </DataGrid.Columns>
         </DataGrid>
 
         <DockPanel Grid.Row="4">
-            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
             <TextBlock Margin="8,0,0,0" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
         </DockPanel>
     </Grid>

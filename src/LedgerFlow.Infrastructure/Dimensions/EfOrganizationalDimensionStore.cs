@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LedgerFlow.Application.Dimensions;
+using LedgerFlow.Application.Localization;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Entities;
@@ -291,11 +292,36 @@ public sealed class EfOrganizationalDimensionStore(string? connectionString)
         var query = context.Set<TEntity>().AsNoTracking().Where(x => x.CompanyId == companyId);
         if (!string.IsNullOrWhiteSpace(criteria.Search))
         {
-            var search = criteria.Search.Trim();
-            query = query.Where(x =>
-                x.Code.Contains(search) ||
-                x.NameEn.Contains(search) ||
-                (x.NameAr != null && x.NameAr.Contains(search)));
+            var search = ArabicSearchNormalizer.NormalizeOptional(criteria.Search)!;
+            if (ArabicSearchNormalizer.ContainsArabic(search))
+            {
+                query = query.Where(x =>
+                    x.Code.Contains(search) ||
+                    EF.Functions.Collate(
+                        x.NameEn,
+                        DatabaseTextSemantics.SearchTextCollation).Contains(search) ||
+                    (x.NameAr != null &&
+                     EF.Functions.Collate(
+                        x.NameAr!
+                        .Replace("أ", "ا")
+                        .Replace("إ", "ا")
+                        .Replace("آ", "ا")
+                        .Replace("ٱ", "ا")
+                        .Replace("ى", "ي")
+                        .Replace("ؤ", "و")
+                        .Replace("ئ", "ي")
+                        .Replace("ک", "ك")
+                        .Replace("ی", "ي")
+                        .Replace("ـ", ""),
+                        DatabaseTextSemantics.SearchTextCollation).Contains(search)));
+            }
+            else
+            {
+                query = query.Where(x =>
+                    x.Code.Contains(search) ||
+                    x.NameEn.Contains(search) ||
+                    (x.NameAr != null && x.NameAr.Contains(search)));
+            }
         }
 
         if (criteria.ActiveOnly)
