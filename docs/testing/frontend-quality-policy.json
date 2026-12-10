@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "purpose": "Enforce current P17 desktop quality evidence while reserving complete bilingual UX migration for P22.",
+  "schema_version": 2,
+  "purpose": "Enforce Desktop behavior coverage and the shared bilingual UX platform foundation.",
   "view_models": [
     {
       "class": "AuditViewerViewModel",
@@ -69,11 +69,18 @@
   },
   "localization": {
     "default_culture": "en-US",
+    "supported_cultures": [
+      "en-US",
+      "ar-JO"
+    ],
     "catalogs": {
       "en-US": "src/LedgerFlow.Desktop/Resources/Strings.en-US.xaml",
       "ar-JO": "src/LedgerFlow.Desktop/Resources/Strings.ar-JO.xaml"
     },
     "consumer": "src/LedgerFlow.Desktop/MainWindow.xaml",
+    "runtime_service": "src/LedgerFlow.Desktop/Services/LocalizationService.cs",
+    "runtime_service_test": "tests/LedgerFlow.Api.IntegrationTests/LocalizationServiceTests.cs",
+    "runtime_consumer": "src/LedgerFlow.Desktop/App.xaml.cs",
     "required_keys": [
       "ShellAppName",
       "ShellAppSubtitle",
@@ -87,10 +94,13 @@
       "ShellNavAudit",
       "ShellNavCompanySettings",
       "ShellNavJournals",
+      "ShellNavApprovals",
       "ShellNavReceipts",
       "ShellNavPayments",
-      "ShellServerLabel"
-    ],
-    "full_feature_localization_stage": "P22"
+      "ShellServerLabel",
+      "ShellLanguageLabel",
+      "ShellLanguageEnglish",
+      "ShellLanguageArabic"
+    ]
   }
 }

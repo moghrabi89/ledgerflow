@@ -17,4 +17,7 @@
     <sys:String x:Key="ShellNavReceipts">سندات القبض</sys:String>
     <sys:String x:Key="ShellNavPayments">سندات الصرف</sys:String>
     <sys:String x:Key="ShellServerLabel">الخادم:</sys:String>
+    <sys:String x:Key="ShellLanguageLabel">اللغة:</sys:String>
+    <sys:String x:Key="ShellLanguageEnglish">الإنجليزية</sys:String>
+    <sys:String x:Key="ShellLanguageArabic">العربية</sys:String>
 </ResourceDictionary>

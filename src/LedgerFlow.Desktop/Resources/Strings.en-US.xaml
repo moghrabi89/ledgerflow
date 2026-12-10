@@ -17,4 +17,7 @@
     <sys:String x:Key="ShellNavReceipts">Receipts</sys:String>
     <sys:String x:Key="ShellNavPayments">Payments</sys:String>
     <sys:String x:Key="ShellServerLabel">Server:</sys:String>
+    <sys:String x:Key="ShellLanguageLabel">Language:</sys:String>
+    <sys:String x:Key="ShellLanguageEnglish">English</sys:String>
+    <sys:String x:Key="ShellLanguageArabic">Arabic</sys:String>
 </ResourceDictionary>
