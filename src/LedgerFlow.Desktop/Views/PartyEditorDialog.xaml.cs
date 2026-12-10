@@ -1,28 +1,40 @@
 using System.Globalization;
 using System.Windows;
 using LedgerFlow.Contracts;
+using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.Views;
 
 public partial class PartyEditorDialog : Window
 {
     private readonly PartyResponse? _existing;
+    private readonly LocalizationService _localization;
 
-    public PartyEditorDialog(PartyResponse? existing)
+    public PartyEditorDialog(
+        PartyResponse? existing,
+        LocalizationService? localizationService = null)
     {
         InitializeComponent();
         _existing = existing;
-
-        PartyTypeComboBox.ItemsSource = new[] { "Customer", "Supplier", "Both" };
+        _localization = localizationService ??
+            new LocalizationService(LocalizationService.DefaultCultureName);
+        PartyTypeComboBox.ItemsSource = new LocalizedOption[]
+        {
+            new("Customer", _localization.GetString("UiCustomer")),
+            new("Supplier", _localization.GetString("UiSupplier")),
+            new("Both", _localization.GetString("UiBoth"))
+        };
+        PartyTypeComboBox.DisplayMemberPath = nameof(LocalizedOption.DisplayName);
+        PartyTypeComboBox.SelectedValuePath = nameof(LocalizedOption.Value);
 
         if (existing is null)
         {
-            PartyTypeComboBox.SelectedItem = "Customer";
+            PartyTypeComboBox.SelectedValue = "Customer";
             return;
         }
 
         PartyCodeTextBox.Text = existing.PartyCode;
-        PartyTypeComboBox.SelectedItem = existing.PartyType;
+        PartyTypeComboBox.SelectedValue = existing.PartyType;
         NameEnTextBox.Text = existing.NameEn;
         NameArTextBox.Text = existing.NameAr ?? string.Empty;
         TaxRegistrationTextBox.Text = existing.TaxRegistrationNo ?? string.Empty;
@@ -48,8 +60,8 @@ public partial class PartyEditorDialog : Window
         {
             MessageBox.Show(
                 this,
-                "Default account IDs must be empty or positive integers.",
-                "Invalid Party",
+                _localization.GetString("PartyDefaultAccountsInvalid"),
+                _localization.GetString("PartyInvalidTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
@@ -61,14 +73,14 @@ public partial class PartyEditorDialog : Window
         {
             MessageBox.Show(
                 this,
-                "Party Code and English name are required.",
-                "Invalid Party",
+                _localization.GetString("PartyCodeEnglishNameRequired"),
+                _localization.GetString("PartyInvalidTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
         }
 
-        var partyType = PartyTypeComboBox.SelectedItem?.ToString() ?? "Customer";
+        var partyType = PartyTypeComboBox.SelectedValue?.ToString() ?? "Customer";
 
         if (_existing is null)
         {

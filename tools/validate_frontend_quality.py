@@ -9,6 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "docs" / "testing" / "frontend-quality-policy.json"
 XAML_KEY = "{http://schemas.microsoft.com/winfx/2006/xaml}Key"
 ARABIC = re.compile(r"[\u0600-\u06ff]")
+DYNAMIC_RESOURCE = re.compile(r"DynamicResource\s+([A-Za-z0-9_]+)")
+VISIBLE_XAML_ATTRIBUTE = re.compile(
+    r'\b(?:Title|Text|Content|Header|AutomationProperties\.Name)="([^"]*)"'
+)
+QUOTED_STRING_FORMAT = re.compile(r"StringFormat='([^']+)'")
+FORMAT_PLACEHOLDER = re.compile(r"\{(\d+)(?:[^}]*)\}")
 
 
 def fail(errors: list[str]) -> None:
@@ -30,6 +36,109 @@ def resource_catalog(path: Path) -> dict[str, str]:
             raise ValueError(f"duplicate resource key {key!r} in {path}")
         values[key] = value
     return values
+
+
+def contains_user_text(value: str) -> bool:
+    return bool(re.search(r"[A-Za-z\u0600-\u06ff]{2,}", value))
+
+
+def validate_feature_localization(
+    localization: dict[str, object],
+    catalogs: dict[str, dict[str, str]],
+    errors: list[str],
+) -> tuple[int, int]:
+    feature = localization["feature_localization"]
+    views_root = ROOT / feature["views_root"]
+    view_models_root = ROOT / feature["view_models_root"]
+    reference_keys = set(catalogs.get(localization["default_culture"], {}))
+
+    xaml_files = sorted(views_root.glob("*.xaml"))
+    dynamic_keys: set[str] = set()
+    for path in xaml_files:
+        text = path.read_text(encoding="utf-8")
+        dynamic_keys.update(DYNAMIC_RESOURCE.findall(text))
+
+        for value in VISIBLE_XAML_ATTRIBUTE.findall(text):
+            if value.startswith("{") or not contains_user_text(value):
+                continue
+            errors.append(
+                f"hard-coded user-visible XAML text in "
+                f"{path.relative_to(ROOT)}: {value!r}"
+            )
+
+        for value in QUOTED_STRING_FORMAT.findall(text):
+            if contains_user_text(value):
+                errors.append(
+                    f"localized label embedded in XAML StringFormat in "
+                    f"{path.relative_to(ROOT)}: {value!r}"
+                )
+
+    missing_dynamic = sorted(dynamic_keys - reference_keys)
+    if missing_dynamic:
+        errors.append(
+            "DynamicResource keys missing from localization catalogs: "
+            + ", ".join(missing_dynamic)
+        )
+
+    forbidden_patterns = {
+        "direct StatusMessage assignment": re.compile(r"\bStatusMessage\s*="),
+        "legacy status backing field": re.compile(r"\b_statusMessage\b"),
+        "hard-coded validation issue": re.compile(r'issues\.Add\(\s*\$?"'),
+    }
+    base_path = (ROOT / feature["localized_view_model_base"]).resolve()
+    for path in sorted(view_models_root.glob("*.cs")):
+        if path.resolve() == base_path:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for label, pattern in forbidden_patterns.items():
+            if pattern.search(text):
+                errors.append(
+                    f"{label} in localized ViewModel: {path.relative_to(ROOT)}"
+                )
+
+    for path in sorted(views_root.glob("*.xaml.cs")):
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"MessageBox\.Show\((.*?)\);", text, re.DOTALL):
+            block = re.sub(
+                r'(?:GetString|Format)\("[A-Za-z0-9_]+"',
+                "(localized",
+                match.group(1),
+            )
+            for literal in re.findall(r'"([^"]*)"', block):
+                if contains_user_text(literal):
+                    errors.append(
+                        f"hard-coded MessageBox text in "
+                        f"{path.relative_to(ROOT)}: {literal!r}"
+                    )
+        for pattern_name, pattern in [
+            ("window/dialog title", re.compile(r'\bTitle\s*=\s*\$?"([^"]+)')),
+            ("file-dialog filter", re.compile(r'\bFilter\s*=\s*\$?"([^"]+)')),
+            ("dialog invocation", re.compile(r'\bEvidenceOpenDialog\(\s*"([^"]+)')),
+        ]:
+            for match in pattern.finditer(text):
+                if contains_user_text(match.group(1)):
+                    errors.append(
+                        f"hard-coded {pattern_name} in "
+                        f"{path.relative_to(ROOT)}: {match.group(1)!r}"
+                    )
+
+    for relative in feature["canonical_option_consumers"]:
+        path = ROOT / relative
+        text = path.read_text(encoding="utf-8")
+        if 'DisplayMemberPath="DisplayName"' not in text:
+            errors.append(f"localized option display path missing: {relative}")
+        if 'SelectedValuePath="Value"' not in text:
+            errors.append(f"canonical option value path missing: {relative}")
+
+    for relative in feature["canonical_option_sources"]:
+        path = ROOT / relative
+        text = path.read_text(encoding="utf-8")
+        if "LocalizedOption" not in text:
+            errors.append(f"localized canonical options missing: {relative}")
+        if "SelectedValuePath = nameof(LocalizedOption.Value)" not in text:
+            errors.append(f"canonical SelectedValuePath missing: {relative}")
+
+    return len(xaml_files), len(dynamic_keys)
 
 
 def main() -> None:
@@ -60,7 +169,8 @@ def main() -> None:
     for test_name in navigation["required_tests"]:
         if not re.search(rf"\b{re.escape(test_name)}\s*\(", nav_test):
             errors.append(
-                f"required navigation failure/behavior test missing: {test_name}")
+                f"required navigation failure/behavior test missing: {test_name}"
+            )
 
     localization = policy["localization"]
     catalogs: dict[str, dict[str, str]] = {}
@@ -68,7 +178,8 @@ def main() -> None:
         path = ROOT / relative
         if not path.is_file():
             errors.append(
-                f"missing localization catalog for {culture}: {relative}")
+                f"missing localization catalog for {culture}: {relative}"
+            )
             continue
         try:
             catalogs[culture] = resource_catalog(path)
@@ -78,54 +189,77 @@ def main() -> None:
     supported = localization["supported_cultures"]
     if set(supported) != set(localization["catalogs"]):
         errors.append(
-            "supported localization cultures must exactly match catalog cultures")
+            "supported localization cultures must exactly match catalog cultures"
+        )
 
     default_culture = localization["default_culture"]
     if default_culture not in supported:
         errors.append("default localization culture is not supported")
 
     required = set(localization["required_keys"])
+    invariant_arabic = set(localization["arabic_invariant_keys"])
     if catalogs:
-        reference_keys = set(next(iter(catalogs.values())).keys())
+        reference = catalogs.get(default_culture, next(iter(catalogs.values())))
+        reference_keys = set(reference)
         for culture, values in catalogs.items():
             keys = set(values)
             missing = sorted(required - keys)
             parity = sorted(reference_keys ^ keys)
-            blanks = sorted(
-                key for key, value in values.items() if not value.strip())
+            blanks = sorted(key for key, value in values.items() if not value.strip())
             if missing:
                 errors.append(
-                    f"{culture} missing required keys: {', '.join(missing)}")
+                    f"{culture} missing required keys: {', '.join(missing)}"
+                )
             if parity:
                 errors.append(
-                    f"{culture} resource-key parity mismatch: {', '.join(parity)}")
+                    f"{culture} resource-key parity mismatch: {', '.join(parity)}"
+                )
             if blanks:
                 errors.append(
-                    f"{culture} blank resource values: {', '.join(blanks)}")
+                    f"{culture} blank resource values: {', '.join(blanks)}"
+                )
 
         arabic = catalogs.get("ar-JO", {})
-        localized_values = [
-            value for key, value in arabic.items() if key != "ShellAppName"
-        ]
-        if localized_values and not all(
-                ARABIC.search(value) for value in localized_values):
+        missing_arabic = sorted(
+            key
+            for key, value in arabic.items()
+            if key not in invariant_arabic and not ARABIC.search(value)
+        )
+        if missing_arabic:
             errors.append(
-                "ar-JO shell resources must contain Arabic text "
-                "for every localized shell value")
+                "ar-JO resources without Arabic text: "
+                + ", ".join(missing_arabic)
+            )
+
+        if "en-US" in catalogs and "ar-JO" in catalogs:
+            for key, english_value in catalogs["en-US"].items():
+                english_placeholders = set(FORMAT_PLACEHOLDER.findall(english_value))
+                arabic_placeholders = set(
+                    FORMAT_PLACEHOLDER.findall(catalogs["ar-JO"][key])
+                )
+                if english_placeholders != arabic_placeholders:
+                    errors.append(
+                        f"format-placeholder mismatch for {key}: "
+                        f"en={sorted(english_placeholders)} "
+                        f"ar={sorted(arabic_placeholders)}"
+                    )
 
     consumer_path = ROOT / localization["consumer"]
     consumer = consumer_path.read_text(encoding="utf-8")
     for key in required:
         if f"DynamicResource {key}" not in consumer:
             errors.append(
-                f"shell resource is not consumed by MainWindow: {key}")
+                f"shell resource is not consumed by MainWindow: {key}"
+            )
 
     if 'FlowDirection="{Binding LayoutDirection}"' not in consumer:
         errors.append(
-            "MainWindow must bind FlowDirection to the shared localization state")
+            "MainWindow must bind FlowDirection to the shared localization state"
+        )
     if 'Command="{Binding SetCultureCommand}"' not in consumer:
         errors.append(
-            "MainWindow must expose the shared runtime culture switch command")
+            "MainWindow must expose the shared runtime culture switch command"
+        )
 
     runtime_service_path = ROOT / localization["runtime_service"]
     runtime_test_path = ROOT / localization["runtime_service_test"]
@@ -134,25 +268,32 @@ def main() -> None:
     if not runtime_service_path.is_file():
         errors.append(
             f"missing localization runtime service: "
-            f"{localization['runtime_service']}")
+            f"{localization['runtime_service']}"
+        )
     else:
         runtime_service = runtime_service_path.read_text(encoding="utf-8")
         for culture in supported:
             if culture not in runtime_service:
                 errors.append(
-                    f"runtime localization service does not declare {culture}")
+                    f"runtime localization service does not declare {culture}"
+                )
         for required_symbol in [
-                "CultureChanged",
-                "GetResourceDictionaryPath",
-                "GetFlowDirection"]:
+            "CultureChanged",
+            "GetResourceDictionaryPath",
+            "GetFlowDirection",
+            "GetString",
+            "Format",
+        ]:
             if required_symbol not in runtime_service:
                 errors.append(
-                    f"runtime localization service missing {required_symbol}")
+                    f"runtime localization service missing {required_symbol}"
+                )
 
     if not runtime_test_path.is_file():
         errors.append(
             f"missing localization runtime test: "
-            f"{localization['runtime_service_test']}")
+            f"{localization['runtime_service_test']}"
+        )
     else:
         runtime_test = runtime_test_path.read_text(encoding="utf-8")
         if not re.search(r"\bclass\s+LocalizationServiceTests\b", runtime_test):
@@ -163,16 +304,25 @@ def main() -> None:
     if not runtime_consumer_path.is_file():
         errors.append(
             f"missing localization runtime consumer: "
-            f"{localization['runtime_consumer']}")
+            f"{localization['runtime_consumer']}"
+        )
     else:
         runtime_consumer = runtime_consumer_path.read_text(encoding="utf-8")
         for required_symbol in [
-                "ApplyLocalizationResources",
-                "CultureInfo.CurrentUICulture",
-                "DefaultThreadCurrentUICulture"]:
+            "ApplyLocalizationResources",
+            "CultureInfo.CurrentUICulture",
+            "DefaultThreadCurrentUICulture",
+        ]:
             if required_symbol not in runtime_consumer:
                 errors.append(
-                    f"localization runtime consumer missing {required_symbol}")
+                    f"localization runtime consumer missing {required_symbol}"
+                )
+
+    feature_views, dynamic_keys = validate_feature_localization(
+        localization,
+        catalogs,
+        errors,
+    )
 
     if errors:
         fail(errors)
@@ -181,8 +331,11 @@ def main() -> None:
         "frontend-quality-validation: PASS "
         f"(viewmodels={len(policy['view_models'])}; "
         f"navigation_tests={len(navigation['required_tests'])}; "
-        f"cultures={len(catalogs)}; resource_keys={len(required)}; "
-        "runtime_switch=enabled)"
+        f"cultures={len(catalogs)}; "
+        f"catalog_keys={len(next(iter(catalogs.values()))) if catalogs else 0}; "
+        f"feature_views={feature_views}; "
+        f"dynamic_resource_keys={dynamic_keys}; "
+        "runtime_switch=enabled; feature_localization=guarded)"
     )
 
 

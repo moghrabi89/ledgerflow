@@ -1,6 +1,6 @@
 {
-  "schema_version": 2,
-  "purpose": "Enforce Desktop behavior coverage and the shared bilingual UX platform foundation.",
+  "schema_version": 3,
+  "purpose": "Enforce Desktop behavior coverage, the shared bilingual runtime, complete feature-resource migration, localized validation UX and canonical-value-safe option display.",
   "view_models": [
     {
       "class": "AuditViewerViewModel",
@@ -101,6 +101,29 @@
       "ShellLanguageLabel",
       "ShellLanguageEnglish",
       "ShellLanguageArabic"
-    ]
+    ],
+    "arabic_invariant_keys": [
+      "ShellAppName",
+      "CommonMessage",
+      "UiNumberSign",
+      "UiSha256",
+      "UiUtc"
+    ],
+    "feature_localization": {
+      "views_root": "src/LedgerFlow.Desktop/Views",
+      "view_models_root": "src/LedgerFlow.Desktop/ViewModels",
+      "localized_view_model_base": "src/LedgerFlow.Desktop/ViewModels/LocalizedViewModelBase.cs",
+      "canonical_option_consumers": [
+        "src/LedgerFlow.Desktop/Views/DimensionsView.xaml",
+        "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PartiesView.xaml"
+      ],
+      "canonical_option_sources": [
+        "src/LedgerFlow.Desktop/Views/AccountEditorDialog.xaml.cs",
+        "src/LedgerFlow.Desktop/Views/PartyEditorDialog.xaml.cs"
+      ]
+    }
   }
 }

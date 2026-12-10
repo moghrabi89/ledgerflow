@@ -35,7 +35,7 @@
                     <TextBlock Grid.Row="0"
                                Grid.Column="0"
                                FontWeight="SemiBold"
-                               Text="Company code" />
+                               Text="{DynamicResource UiCompanyCode}" />
                     <TextBlock Grid.Row="0"
                                Grid.Column="1"
                                Text="{Binding CompanyCode}" />
@@ -43,7 +43,7 @@
                     <TextBlock Grid.Row="2"
                                Grid.Column="0"
                                FontWeight="SemiBold"
-                               Text="Company" />
+                               Text="{DynamicResource UiCompany}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="1"
                                Text="{Binding CompanyName}"
@@ -52,7 +52,7 @@
                     <TextBlock Grid.Row="4"
                                Grid.Column="0"
                                FontWeight="SemiBold"
-                               Text="Monetary policy" />
+                               Text="{DynamicResource UiMonetaryPolicy}" />
                     <TextBlock Grid.Row="4"
                                Grid.Column="1"
                                Text="{Binding MonetaryPolicy}" />
@@ -80,7 +80,7 @@
                 <TextBlock Grid.Row="0"
                            Grid.Column="0"
                            VerticalAlignment="Center"
-                           Text="Fiscal start month" />
+                           Text="{DynamicResource UiFiscalStartMonth}" />
                 <TextBox Grid.Row="0"
                          Grid.Column="1"
                          Text="{Binding DefaultFiscalStartMonth, UpdateSourceTrigger=PropertyChanged}" />
@@ -88,7 +88,7 @@
                 <TextBlock Grid.Row="0"
                            Grid.Column="3"
                            VerticalAlignment="Center"
-                           Text="Fiscal start day" />
+                           Text="{DynamicResource UiFiscalStartDay}" />
                 <TextBox Grid.Row="0"
                          Grid.Column="4"
                          Text="{Binding DefaultFiscalStartDay, UpdateSourceTrigger=PropertyChanged}" />
@@ -96,7 +96,7 @@
                 <TextBlock Grid.Row="2"
                            Grid.Column="0"
                            VerticalAlignment="Center"
-                           Text="Retention years" />
+                           Text="{DynamicResource UiRetentionYears}" />
                 <TextBox Grid.Row="2"
                          Grid.Column="1"
                          Text="{Binding RetentionYears, UpdateSourceTrigger=PropertyChanged}" />
@@ -104,7 +104,7 @@
                 <TextBlock Grid.Row="2"
                            Grid.Column="3"
                            VerticalAlignment="Center"
-                           Text="Time zone" />
+                           Text="{DynamicResource UiTimeZone}" />
                 <TextBox Grid.Row="2"
                          Grid.Column="4"
                          Text="{Binding TimeZoneId, UpdateSourceTrigger=PropertyChanged}" />
@@ -113,34 +113,34 @@
                           Grid.Column="0"
                           Grid.ColumnSpan="2"
                           IsChecked="{Binding LegalHoldEnabled}"
-                          Content="Legal hold enabled" />
+                          Content="{DynamicResource UiLegalHoldEnabled}" />
                 <CheckBox Grid.Row="4"
                           Grid.Column="3"
                           Grid.ColumnSpan="2"
                           IsChecked="{Binding AllowSoftClose}"
-                          Content="Allow soft close" />
+                          Content="{DynamicResource UiAllowSoftClose}" />
 
                 <CheckBox Grid.Row="6"
                           Grid.Column="0"
                           Grid.ColumnSpan="2"
                           IsChecked="{Binding RequireReversalReason}"
-                          Content="Require reversal reason" />
+                          Content="{DynamicResource UiRequireReversalReason}" />
             </Grid>
 
             <StackPanel Grid.Row="4"
                         Orientation="Horizontal">
                 <Button Width="100"
-                        Content="Reload"
+                        Content="{DynamicResource UiReload}"
                         Click="Reload_Click" />
                 <Button Margin="10,0,0,0"
                         Width="100"
-                        Content="Save"
+                        Content="{DynamicResource UiSave}"
                         Click="Save_Click" />
             </StackPanel>
 
             <DockPanel Grid.Row="6">
                 <TextBlock FontWeight="SemiBold"
-                           Text="Status:" />
+                           Text="{DynamicResource UiStatus}" />
                 <TextBlock Margin="8,0,0,0"
                            Text="{Binding StatusMessage}"
                            TextWrapping="Wrap" />

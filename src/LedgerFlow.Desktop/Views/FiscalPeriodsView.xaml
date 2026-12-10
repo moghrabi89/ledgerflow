@@ -30,22 +30,22 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="Code" />
+            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiCode}" />
             <TextBox x:Name="FiscalYearCodeTextBox" Grid.Column="1" />
 
-            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="Start" />
+            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiStart}" />
             <DatePicker x:Name="FiscalYearStartDatePicker" Grid.Column="4" />
 
-            <TextBlock Grid.Column="6" Margin="0,0,8,0" VerticalAlignment="Center" Text="End" />
+            <TextBlock Grid.Column="6" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiEnd}" />
             <DatePicker x:Name="FiscalYearEndDatePicker" Grid.Column="7" />
 
             <CheckBox x:Name="IsCurrentCheckBox"
                       Grid.Column="9"
                       VerticalAlignment="Center"
-                      Content="Current" />
+                      Content="{DynamicResource UiCurrent}" />
 
-            <Button Grid.Column="11" Width="90" Content="Create" Click="CreateYear_Click" />
-            <Button Grid.Column="13" Width="90" Content="Reload" Click="Reload_Click" />
+            <Button Grid.Column="11" Width="90" Content="{DynamicResource UiCreate}" Click="CreateYear_Click" />
+            <Button Grid.Column="13" Width="90" Content="{DynamicResource UiReload}" Click="Reload_Click" />
         </Grid>
 
         <DataGrid x:Name="FiscalYearsGrid"
@@ -58,11 +58,11 @@
                   SelectionUnit="FullRow"
                   SelectionChanged="FiscalYearsGrid_SelectionChanged">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="120" />
-                <DataGridTextColumn Header="Start" Binding="{Binding StartDate}" Width="120" />
-                <DataGridTextColumn Header="End" Binding="{Binding EndDate}" Width="120" />
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" />
-                <DataGridCheckBoxColumn Header="Current" Binding="{Binding IsCurrent}" Width="80" />
+                <DataGridTextColumn Header="{DynamicResource UiCode}" Binding="{Binding Code}" Width="120" />
+                <DataGridTextColumn Header="{DynamicResource UiStart}" Binding="{Binding StartDate}" Width="120" />
+                <DataGridTextColumn Header="{DynamicResource UiEnd}" Binding="{Binding EndDate}" Width="120" />
+                <DataGridTextColumn Header="{DynamicResource UiStatus}" Binding="{Binding Status}" Width="100" />
+                <DataGridCheckBoxColumn Header="{DynamicResource UiCurrent}" Binding="{Binding IsCurrent}" Width="80" />
             </DataGrid.Columns>
         </DataGrid>
 
@@ -86,7 +86,7 @@
 
                 <Button Grid.Column="0"
                         Width="130"
-                        Content="Generate Periods"
+                        Content="{DynamicResource UiGeneratePeriods}"
                         Click="GeneratePeriods_Click" />
 
                 <TextBox x:Name="ReasonTextBox"
@@ -96,12 +96,12 @@
 
                 <Button Grid.Column="4"
                         Width="90"
-                        Content="Lock"
+                        Content="{DynamicResource UiLock}"
                         Click="LockPeriod_Click" />
 
                 <Button Grid.Column="6"
                         Width="90"
-                        Content="Reopen"
+                        Content="{DynamicResource UiReopen}"
                         Click="ReopenPeriod_Click" />
             </Grid>
 
@@ -114,18 +114,18 @@
                       SelectionMode="Single"
                       SelectionUnit="FullRow">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="#" Binding="{Binding PeriodNo}" Width="50" />
-                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="110" />
-                    <DataGridTextColumn Header="Start" Binding="{Binding StartDate}" Width="120" />
-                    <DataGridTextColumn Header="End" Binding="{Binding EndDate}" Width="120" />
-                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" />
-                    <DataGridTextColumn Header="Lock Reason" Binding="{Binding LockReason}" Width="*" />
+                    <DataGridTextColumn Header="{DynamicResource UiNumberSign}" Binding="{Binding PeriodNo}" Width="50" />
+                    <DataGridTextColumn Header="{DynamicResource UiName}" Binding="{Binding Name}" Width="110" />
+                    <DataGridTextColumn Header="{DynamicResource UiStart}" Binding="{Binding StartDate}" Width="120" />
+                    <DataGridTextColumn Header="{DynamicResource UiEnd}" Binding="{Binding EndDate}" Width="120" />
+                    <DataGridTextColumn Header="{DynamicResource UiStatus}" Binding="{Binding Status}" Width="100" />
+                    <DataGridTextColumn Header="{DynamicResource UiLockReason}" Binding="{Binding LockReason}" Width="*" />
                 </DataGrid.Columns>
             </DataGrid>
         </Grid>
 
         <DockPanel Grid.Row="6">
-            <TextBlock FontWeight="SemiBold" Text="Status:" />
+            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
             <TextBlock Margin="8,0,0,0"
                        Text="{Binding StatusMessage}"
                        TextWrapping="Wrap" />

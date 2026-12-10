@@ -26,7 +26,7 @@
             <StackPanel DockPanel.Dock="Left">
                 <TextBlock FontSize="24"
                            FontWeight="SemiBold"
-                           Text="Payment Voucher" />
+                           Text="{DynamicResource UiPaymentVoucher}" />
                 <TextBlock Margin="0,4,0,0"
                            Foreground="#FF475467"
                            Text="{Binding VoucherIdentityDisplay}" />
@@ -35,8 +35,8 @@
             <Button DockPanel.Dock="Right"
                     Width="110"
                     HorizontalAlignment="Right"
-                    AutomationProperties.Name="New Payment Draft"
-                    Content="New Draft"
+                    AutomationProperties.Name="{DynamicResource UiNewPaymentDraft}"
+                    Content="{DynamicResource UiNewDraft}"
                     Click="NewDraft_Click" />
         </DockPanel>
 
@@ -63,15 +63,18 @@
                                TextWrapping="Wrap" />
                     <TextBlock Margin="0,4,0,0"
                                Foreground="#FF475467"
-                               Text="{Binding LastCorrelationId, StringFormat='Correlation: {0}'}"
-                               TextWrapping="Wrap" />
+                               TextWrapping="Wrap">
+                        <Run Text="{DynamicResource UiCorrelation}" />
+                        <Run Text=": " />
+                        <Run Text="{Binding LastCorrelationId}" />
+                    </TextBlock>
                 </StackPanel>
 
                 <Button Grid.Column="1"
                         Width="150"
                         Margin="16,0,0,0"
                         VerticalAlignment="Center"
-                        Content="Review My Changes"
+                        Content="{DynamicResource UiReviewMyChanges}"
                         Visibility="{Binding HasConcurrencyConflict, Converter={StaticResource BooleanToVisibilityConverter}}"
                         Click="ReviewChanges_Click" />
             </Grid>
@@ -124,29 +127,31 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock VerticalAlignment="Center" Text="Voucher Date" />
+                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiVoucherDate}" />
                     <DatePicker Grid.Column="1"
                                 SelectedDate="{Binding VoucherDate, Mode=TwoWay}"
-                                AutomationProperties.Name="Payment Voucher Date" />
+                                AutomationProperties.Name="{DynamicResource UiPaymentVoucherDate}" />
 
                     <TextBlock Grid.Column="3"
                                VerticalAlignment="Center"
-                               Text="Posting Date" />
+                               Text="{DynamicResource UiPostingDate}" />
                     <DatePicker Grid.Column="4"
                                 SelectedDate="{Binding PostingDate, Mode=TwoWay}"
-                                AutomationProperties.Name="Payment Posting Date" />
+                                AutomationProperties.Name="{DynamicResource UiPaymentPostingDate}" />
 
                     <TextBlock Grid.Column="6"
                                VerticalAlignment="Center"
-                               Text="Payment Method" />
+                               Text="{DynamicResource UiPaymentMethod}" />
                     <ComboBox Grid.Column="7"
                               ItemsSource="{Binding PaymentMethods}"
-                              SelectedItem="{Binding PaymentMethod, UpdateSourceTrigger=PropertyChanged}"
-                              AutomationProperties.Name="Payment Payment Method" />
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding PaymentMethod, UpdateSourceTrigger=PropertyChanged}"
+                              AutomationProperties.Name="{DynamicResource UiPaymentPaymentMethod}" />
 
                     <TextBlock Grid.Row="2"
                                VerticalAlignment="Center"
-                               Text="Cash / Bank" />
+                               Text="{DynamicResource UiCashBank}" />
                     <ComboBox Grid.Row="2"
                               Grid.Column="1"
                               ItemsSource="{Binding CashBankAccounts}"
@@ -154,12 +159,12 @@
                               DisplayMemberPath="DisplayName"
                               SelectedValue="{Binding CashBankAccountId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               IsTextSearchEnabled="True"
-                              AutomationProperties.Name="Payment Cash or Bank Account" />
+                              AutomationProperties.Name="{DynamicResource UiPaymentCashOrBankAccount}" />
 
                     <TextBlock Grid.Row="2"
                                Grid.Column="3"
                                VerticalAlignment="Center"
-                               Text="Supplier" />
+                               Text="{DynamicResource UiSupplier}" />
                     <ComboBox Grid.Row="2"
                               Grid.Column="4"
                               ItemsSource="{Binding SupplierParties}"
@@ -167,38 +172,38 @@
                               DisplayMemberPath="DisplayName"
                               SelectedValue="{Binding PrimaryPartyId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                               IsTextSearchEnabled="True"
-                              AutomationProperties.Name="Payment Primary Supplier" />
+                              AutomationProperties.Name="{DynamicResource UiPaymentPrimarySupplier}" />
 
                     <TextBlock Grid.Row="2"
                                Grid.Column="6"
                                VerticalAlignment="Center"
-                               Text="Payment Amount" />
+                               Text="{DynamicResource UiPaymentAmount}" />
                     <TextBox Grid.Row="2"
                              Grid.Column="7"
                              Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}"
-                             AutomationProperties.Name="Payment Amount JOD" />
+                             AutomationProperties.Name="{DynamicResource UiPaymentAmountJod}" />
 
                     <TextBlock Grid.Row="4"
                                VerticalAlignment="Center"
-                               Text="Paid To" />
+                               Text="{DynamicResource UiPaidTo}" />
                     <TextBox Grid.Row="4"
                              Grid.Column="1"
                              Text="{Binding CounterpartyName, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Payment Paid To" />
+                             AutomationProperties.Name="{DynamicResource UiPaymentPaidTo}" />
 
                     <TextBlock Grid.Row="4"
                                Grid.Column="3"
                                VerticalAlignment="Center"
-                               Text="Reference" />
+                               Text="{DynamicResource UiReference}" />
                     <TextBox Grid.Row="4"
                              Grid.Column="4"
                              Text="{Binding ReferenceNo, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Payment Reference" />
+                             AutomationProperties.Name="{DynamicResource UiPaymentReference}" />
 
                     <TextBlock Grid.Row="4"
                                Grid.Column="6"
                                VerticalAlignment="Center"
-                               Text="Allocation" />
+                               Text="{DynamicResource UiAllocation}" />
                     <TextBlock Grid.Row="4"
                                Grid.Column="7"
                                VerticalAlignment="Center"
@@ -207,12 +212,12 @@
 
                     <TextBlock Grid.Row="6"
                                VerticalAlignment="Center"
-                               Text="Description" />
+                               Text="{DynamicResource UiDescription}" />
                     <TextBox Grid.Row="6"
                              Grid.Column="1"
                              Grid.ColumnSpan="7"
                              Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Payment Description" />
+                             AutomationProperties.Name="{DynamicResource UiPaymentDescription}" />
                 </Grid>
             </Border>
 
@@ -227,23 +232,23 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock VerticalAlignment="Center" Text="Account lookup" />
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiAccountLookup}" />
                 <TextBox x:Name="AccountSearchTextBox"
                          Grid.Column="1"
                          Margin="8,0,0,0"
-                         AutomationProperties.Name="Payment account lookup search" />
+                         AutomationProperties.Name="{DynamicResource UiPaymentAccountLookupSearch}" />
 
                 <TextBlock Grid.Column="3"
                            VerticalAlignment="Center"
-                           Text="Party lookup" />
+                           Text="{DynamicResource UiPartyLookup}" />
                 <TextBox x:Name="PartySearchTextBox"
                          Grid.Column="4"
                          Margin="8,0,0,0"
-                         AutomationProperties.Name="Payment party lookup search" />
+                         AutomationProperties.Name="{DynamicResource UiPaymentPartyLookupSearch}" />
 
                 <Button Grid.Column="6"
                         Width="140"
-                        Content="Refresh Lookups"
+                        Content="{DynamicResource UiRefreshLookups}"
                         Click="RefreshLookups_Click" />
             </Grid>
 
@@ -255,14 +260,14 @@
                       HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal"
                       SelectionMode="Single"
-                      AutomationProperties.Name="Payment allocation lines">
+                      AutomationProperties.Name="{DynamicResource UiPaymentAllocationLines}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Width="55"
-                                        Header="Line"
+                                        Header="{DynamicResource UiLine}"
                                         IsReadOnly="True"
                                         Binding="{Binding LineNo}" />
 
-                    <DataGridTemplateColumn Width="2.2*" Header="Counterpart Account">
+                    <DataGridTemplateColumn Width="2.2*" Header="{DynamicResource UiCounterpartAccount}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding DataContext.CounterpartAccounts, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -270,12 +275,12 @@
                                           DisplayMemberPath="DisplayName"
                                           SelectedValue="{Binding AccountId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           IsTextSearchEnabled="True"
-                                          AutomationProperties.Name="Payment Counterpart Account" />
+                                          AutomationProperties.Name="{DynamicResource UiPaymentCounterpartAccount}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Width="1.8*" Header="Party">
+                    <DataGridTemplateColumn Width="1.8*" Header="{DynamicResource UiParty}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Grid>
@@ -284,11 +289,11 @@
                                               DisplayMemberPath="DisplayName"
                                               SelectedValue="{Binding PartyId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsTextSearchEnabled="True"
-                                              AutomationProperties.Name="Payment Allocation Party" />
+                                              AutomationProperties.Name="{DynamicResource UiPaymentAllocationParty}" />
                                     <TextBlock Margin="0,22,0,0"
                                                FontSize="10"
                                                Foreground="#FFB42318"
-                                               Text="Party required"
+                                               Text="{DynamicResource UiPartyRequired}"
                                                Visibility="{Binding PartyRequired, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </Grid>
                             </DataTemplate>
@@ -296,13 +301,13 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTextColumn Width="2*"
-                                        Header="Description"
+                                        Header="{DynamicResource UiDescription}"
                                         Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
                     <DataGridTextColumn Width="130"
-                                        Header="Amount (JOD)"
+                                        Header="{DynamicResource UiAmountJod}"
                                         Binding="{Binding Amount, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
                     <DataGridTextColumn Width="1.2*"
-                                        Header="Reference"
+                                        Header="{DynamicResource UiReference}"
                                         Binding="{Binding ReferenceNo, UpdateSourceTrigger=PropertyChanged}" />
                 </DataGrid.Columns>
             </DataGrid>
@@ -317,11 +322,11 @@
                 <StackPanel Orientation="Horizontal">
                     <Button Width="90"
                             Margin="0,0,8,0"
-                            Content="Add Line"
+                            Content="{DynamicResource UiAddLine}"
                             IsEnabled="{Binding IsEditable}"
                             Click="AddLine_Click" />
                     <Button Width="100"
-                            Content="Remove Line"
+                            Content="{DynamicResource UiRemoveLine}"
                             IsEnabled="{Binding IsEditable}"
                             Click="RemoveLine_Click" />
                 </StackPanel>
@@ -329,12 +334,20 @@
                 <StackPanel Grid.Column="1"
                             HorizontalAlignment="Center"
                             Orientation="Horizontal">
-                    <TextBlock Margin="0,0,18,0"
-                               FontWeight="SemiBold"
-                               Text="{Binding Amount, StringFormat='Payment {0:N3} JOD'}" />
-                    <TextBlock Margin="0,0,18,0"
-                               FontWeight="SemiBold"
-                               Text="{Binding TotalAllocated, StringFormat='Allocated {0:N3} JOD'}" />
+                    <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
+                        <Run Text="{DynamicResource UiPayment}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding Amount, StringFormat=N3}" />
+                        <Run Text=" " />
+                        <Run Text="{DynamicResource UiJodCode}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
+                        <Run Text="{DynamicResource UiAllocated}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding TotalAllocated, StringFormat=N3}" />
+                        <Run Text=" " />
+                        <Run Text="{DynamicResource UiJodCode}" />
+                    </TextBlock>
                     <TextBlock FontWeight="SemiBold"
                                Text="{Binding AllocationStatus}" />
                 </StackPanel>
@@ -343,16 +356,16 @@
                             Orientation="Horizontal">
                     <Button Width="110"
                             Margin="0,0,8,0"
-                            Content="Discard Draft"
+                            Content="{DynamicResource UiDiscardDraft}"
                             IsEnabled="{Binding IsEditable}"
                             Click="Discard_Click" />
                     <Button Width="110"
                             Margin="0,0,8,0"
-                            Content="Save Draft"
+                            Content="{DynamicResource UiSaveDraft}"
                             IsEnabled="{Binding CanSave}"
                             Click="Save_Click" />
                     <Button Width="100"
-                            Content="Post"
+                            Content="{DynamicResource UiPost}"
                             IsEnabled="{Binding CanPost}"
                             Click="Post_Click" />
                 </StackPanel>
@@ -398,14 +411,14 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock FontWeight="SemiBold" Text="Official Payment No" />
+                    <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiOfficialPaymentNo}" />
                     <TextBlock Grid.Column="1"
                                Margin="12,0,24,0"
                                FontWeight="SemiBold"
                                Text="{Binding OfficialNumberDisplay}" />
                     <TextBlock Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Journal No" />
+                               Text="{DynamicResource UiJournalNo}" />
                     <TextBlock Grid.Column="3"
                                Margin="12,0,0,0"
                                FontWeight="SemiBold"
@@ -413,15 +426,15 @@
 
                     <TextBlock Grid.Row="2"
                                FontWeight="SemiBold"
-                               Text="Amount" />
+                               Text="{DynamicResource UiAmount}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="1"
                                Margin="12,0,24,0"
-                               Text="{Binding Amount, StringFormat='{}{0:N3} JOD'}" />
+                               Text="{Binding Amount, StringFormat=N3}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Posting Date" />
+                               Text="{DynamicResource UiPostingDate}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="3"
                                Margin="12,0,0,0"
@@ -429,7 +442,7 @@
 
                     <TextBlock Grid.Row="4"
                                FontWeight="SemiBold"
-                               Text="Status" />
+                               Text="{DynamicResource UiStatus}" />
                     <TextBlock Grid.Row="4"
                                Grid.Column="1"
                                Margin="12,0,24,0"
@@ -437,7 +450,7 @@
                     <TextBlock Grid.Row="4"
                                Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Posted At (UTC)" />
+                               Text="{DynamicResource UiPostedAtUtc}" />
                     <TextBlock Grid.Row="4"
                                Grid.Column="3"
                                Margin="12,0,0,0"
@@ -452,14 +465,14 @@
                       CanUserAddRows="False"
                       HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal"
-                      AutomationProperties.Name="Posted Payment allocations">
+                      AutomationProperties.Name="{DynamicResource UiPostedPaymentAllocations}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Width="55" Header="Line" Binding="{Binding LineNo}" />
-                    <DataGridTextColumn Width="2.2*" Header="Counterpart Account" Binding="{Binding AccountDisplay}" />
-                    <DataGridTextColumn Width="1.8*" Header="Party" Binding="{Binding PartyDisplay}" />
-                    <DataGridTextColumn Width="2*" Header="Description" Binding="{Binding Description}" />
-                    <DataGridTextColumn Width="130" Header="Credit Amount" Binding="{Binding Amount, StringFormat=N3}" />
-                    <DataGridTextColumn Width="1.2*" Header="Reference" Binding="{Binding ReferenceNo}" />
+                    <DataGridTextColumn Width="55" Header="{DynamicResource UiLine}" Binding="{Binding LineNo}" />
+                    <DataGridTextColumn Width="2.2*" Header="{DynamicResource UiCounterpartAccount}" Binding="{Binding AccountDisplay}" />
+                    <DataGridTextColumn Width="1.8*" Header="{DynamicResource UiParty}" Binding="{Binding PartyDisplay}" />
+                    <DataGridTextColumn Width="2*" Header="{DynamicResource UiDescription}" Binding="{Binding Description}" />
+                    <DataGridTextColumn Width="130" Header="{DynamicResource UiCreditAmount}" Binding="{Binding Amount, StringFormat=N3}" />
+                    <DataGridTextColumn Width="1.2*" Header="{DynamicResource UiReference}" Binding="{Binding ReferenceNo}" />
                 </DataGrid.Columns>
             </DataGrid>
 
@@ -482,26 +495,26 @@
 
                     <TextBlock VerticalAlignment="Center"
                                FontWeight="SemiBold"
-                               Text="Reversal Date" />
+                               Text="{DynamicResource UiReversalDate}" />
                     <DatePicker Grid.Column="1"
                                 Margin="8,0,0,0"
                                 SelectedDate="{Binding ReversalPostingDate, Mode=TwoWay}"
-                                AutomationProperties.Name="Payment Reversal Posting Date" />
+                                AutomationProperties.Name="{DynamicResource UiPaymentReversalPostingDate}" />
 
                     <TextBlock Grid.Column="3"
                                VerticalAlignment="Center"
                                FontWeight="SemiBold"
-                               Text="Reason" />
+                               Text="{DynamicResource UiReason}" />
                     <TextBox Grid.Column="4"
                              Margin="8,0,0,0"
                              Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Payment Reversal Reason" />
+                             AutomationProperties.Name="{DynamicResource UiPaymentReversalReason}" />
 
                     <Button Grid.Column="6"
                             Width="120"
-                            Content="Reverse Payment"
+                            Content="{DynamicResource UiReversePayment}"
                             IsEnabled="{Binding CanReverse}"
-                            AutomationProperties.Name="Reverse Payment Voucher"
+                            AutomationProperties.Name="{DynamicResource UiReversePaymentVoucher}"
                             Click="Reverse_Click" />
                 </Grid>
             </Border>
@@ -526,21 +539,21 @@
                     </Grid.RowDefinitions>
 
                     <TextBlock FontWeight="SemiBold"
-                               Text="Reversal Journal" />
+                               Text="{DynamicResource UiReversalJournal}" />
                     <TextBlock Grid.Column="1"
                                Margin="12,0,24,0"
                                FontWeight="SemiBold"
                                Text="{Binding ReversalJournalDisplay}" />
                     <TextBlock Grid.Column="2"
                                FontWeight="SemiBold"
-                               Text="Reversed At (UTC)" />
+                               Text="{DynamicResource UiReversedAtUtc}" />
                     <TextBlock Grid.Column="3"
                                Margin="12,0,0,0"
                                Text="{Binding ReversedAtUtc, StringFormat={}{0:u}}" />
 
                     <TextBlock Grid.Row="2"
                                FontWeight="SemiBold"
-                               Text="Reversal Reason" />
+                               Text="{DynamicResource UiReversalReason}" />
                     <TextBlock Grid.Row="2"
                                Grid.Column="1"
                                Grid.ColumnSpan="3"
@@ -552,9 +565,9 @@
         </Grid>
 
         <Expander Grid.Row="6"
-                  Header="Supporting Evidence"
+                  Header="{DynamicResource UiSupportingEvidence}"
                   IsExpanded="False"
-                  AutomationProperties.Name="Payment supporting evidence">
+                  AutomationProperties.Name="{DynamicResource UiPaymentSupportingEvidence}">
             <Border Margin="0,8,0,0"
                     Padding="4"
                     BorderBrush="#FFD0D5DD"
@@ -566,7 +579,7 @@
 
         <TextBlock Grid.Row="8"
                    Foreground="#FF475467"
-                   Text="Keyboard: Ctrl+N New Payment · Ctrl+S Save Draft"
+                   Text="{DynamicResource UiKeyboardCtrlNNewPaymentCtrlSSaveDraft}"
                    TextWrapping="Wrap" />
     </Grid>
 </UserControl>

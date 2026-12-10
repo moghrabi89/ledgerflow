@@ -50,8 +50,8 @@ public partial class PaymentWorkspaceView : UserControl
         if (_viewModel.VoucherId is not null &&
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Discard this Payment Draft? This removes the unposted Draft.",
-                "Discard Payment Draft",
+                _viewModel.Localization.GetString("PaymentDiscardConfirmation"),
+                _viewModel.Localization.GetString("PaymentDiscardTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -63,17 +63,16 @@ public partial class PaymentWorkspaceView : UserControl
 
     private async void Post_Click(object sender, RoutedEventArgs e)
     {
-        var confirmation =
-            $"Post Payment Voucher?{Environment.NewLine}{Environment.NewLine}" +
-            $"Payment Amount: {_viewModel.Amount:N3} JOD{Environment.NewLine}" +
-            $"Allocated: {_viewModel.TotalAllocated:N3} JOD{Environment.NewLine}" +
-            $"Posting Date: {_viewModel.PostingDate:yyyy-MM-dd}{Environment.NewLine}{Environment.NewLine}" +
-            "Posting creates one immutable Payment Journal with JournalNo equal to VoucherNo. Corrections require reversal.";
+        var confirmation = _viewModel.Localization.Format(
+            "PaymentPostConfirmation",
+            _viewModel.Amount.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
+            _viewModel.TotalAllocated.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
+            _viewModel.PostingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
                 confirmation,
-                "Post Payment Voucher",
+                _viewModel.Localization.GetString("PaymentPostTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -90,24 +89,24 @@ public partial class PaymentWorkspaceView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Enter a reversal reason before reversing the Payment.",
-                "Reverse Payment Voucher",
+                _viewModel.Localization.GetString("PaymentReverseReasonRequired"),
+                _viewModel.Localization.GetString("PaymentReverseTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
         }
 
-        var confirmation =
-            $"Reverse Payment {_viewModel.OfficialNumberDisplay}?{Environment.NewLine}{Environment.NewLine}" +
-            $"Amount: {_viewModel.Amount:N3} JOD{Environment.NewLine}" +
-            $"Reversal Date: {_viewModel.ReversalPostingDate:yyyy-MM-dd}{Environment.NewLine}" +
-            $"Reason: {reason}{Environment.NewLine}{Environment.NewLine}" +
-            "The original Payment and Journal remain immutable. A separate RX reversal Journal will be posted.";
+        var confirmation = _viewModel.Localization.Format(
+            "PaymentReverseConfirmation",
+            _viewModel.OfficialNumberDisplay,
+            _viewModel.Amount.ToString("N3", System.Globalization.CultureInfo.CurrentCulture),
+            _viewModel.ReversalPostingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            reason);
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
                 confirmation,
-                "Reverse Payment Voucher",
+                _viewModel.Localization.GetString("PaymentReverseTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {

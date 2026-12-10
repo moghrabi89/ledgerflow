@@ -57,12 +57,12 @@
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
           "contains": [
-            "Text=\"Supplier\"",
+            "Text=\"{DynamicResource UiSupplier}\"",
             "ItemsSource=\"{Binding SupplierParties}\"",
-            "AutomationProperties.Name=\"Payment Primary Supplier\""
+            "AutomationProperties.Name=\"{DynamicResource UiPaymentPrimarySupplier}\""
           ],
           "excludes": [
-            "AutomationProperties.Name=\"Payment Primary Customer\""
+            "AutomationProperties.Name=\"{DynamicResource UiPaymentPrimaryCustomer}\""
           ]
         }
       ]
@@ -155,16 +155,23 @@
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs",
           "contains": [
-            "original Receipt and Journal remain immutable",
-            "separate RX reversal Journal"
+            "ReceiptReverseConfirmation"
           ]
         },
         {
           "kind": "source",
           "file": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs",
           "contains": [
-            "original Payment and Journal remain immutable",
-            "separate RX reversal Journal"
+            "PaymentReverseConfirmation"
+          ]
+        },
+        {
+          "kind": "source",
+          "file": "src/LedgerFlow.Desktop/Resources/Strings.en-US.xaml",
+          "contains": [
+            "The original Receipt and Journal remain immutable",
+            "separate RX reversal Journal",
+            "The original Payment and Journal remain immutable"
           ]
         }
       ]

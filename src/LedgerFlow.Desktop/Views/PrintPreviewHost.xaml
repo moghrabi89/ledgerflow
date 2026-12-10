@@ -13,6 +13,6 @@
     <Border Style="{StaticResource PrintPreviewSurfaceStyle}">
         <DocumentViewer x:Name="PreviewViewer"
                         Style="{StaticResource PrintPreviewViewerStyle}"
-                        AutomationProperties.Name="Print Preview" />
+                        AutomationProperties.Name="{DynamicResource UiPrintPreview}" />
     </Border>
 </UserControl>

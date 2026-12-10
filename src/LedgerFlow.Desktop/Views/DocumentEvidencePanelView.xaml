@@ -37,34 +37,34 @@
                          Margin="0,0,8,0"
                          Text="{Binding DocumentType, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Document type"
-                         AutomationProperties.Name="Evidence document type" />
+                         AutomationProperties.Name="{DynamicResource UiEvidenceDocumentType}" />
                 <Button Width="80"
                         Margin="0,0,8,0"
-                        Content="Refresh"
+                        Content="{DynamicResource UiRefresh}"
                         IsEnabled="{Binding CanRefresh}"
                         Click="Refresh_Click" />
                 <Button Width="80"
                         Margin="0,0,8,0"
-                        Content="Attach"
+                        Content="{DynamicResource UiAttach}"
                         IsEnabled="{Binding CanAttach}"
                         Click="Attach_Click" />
                 <Button Width="95"
                         Margin="0,0,8,0"
-                        Content="Add Version"
+                        Content="{DynamicResource UiAddVersion}"
                         IsEnabled="{Binding CanAddVersion}"
                         Click="AddVersion_Click" />
                 <Button Width="90"
                         Margin="0,0,8,0"
-                        Content="Verify"
+                        Content="{DynamicResource UiVerify}"
                         IsEnabled="{Binding CanDownload}"
                         Click="Verify_Click" />
                 <Button Width="90"
                         Margin="0,0,8,0"
-                        Content="Preview"
+                        Content="{DynamicResource UiPreview}"
                         IsEnabled="{Binding CanDownload}"
                         Click="Preview_Click" />
                 <Button Width="125"
-                        Content="Save Verified Copy"
+                        Content="{DynamicResource UiSaveVerifiedCopy}"
                         IsEnabled="{Binding CanDownload}"
                         Click="SaveVerifiedCopy_Click" />
             </StackPanel>
@@ -86,14 +86,14 @@
                       HeadersVisibility="Column"
                       SelectionMode="Single"
                       SelectionChanged="EvidenceGrid_SelectionChanged"
-                      AutomationProperties.Name="Supporting evidence">
+                      AutomationProperties.Name="{DynamicResource UiSupportingEvidence}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Width="1.2*" Header="Type" Binding="{Binding DocumentType}" />
-                    <DataGridTextColumn Width="1.6*" Header="Latest File" Binding="{Binding LatestVersion.FileName}" />
-                    <DataGridTextColumn Width="80" Header="Version" Binding="{Binding CurrentVersionNumber}" />
-                    <DataGridTextColumn Width="100" Header="Class" Binding="{Binding Classification}" />
-                    <DataGridTextColumn Width="110" Header="Retain Until" Binding="{Binding RetentionUntil, StringFormat={}{0:yyyy-MM-dd}}" />
-                    <DataGridTextColumn Width="2*" Header="SHA-256" Binding="{Binding LatestVersion.ContentHashSha256}" />
+                    <DataGridTextColumn Width="1.2*" Header="{DynamicResource UiType}" Binding="{Binding DocumentType}" />
+                    <DataGridTextColumn Width="1.6*" Header="{DynamicResource UiLatestFile}" Binding="{Binding LatestVersion.FileName}" />
+                    <DataGridTextColumn Width="80" Header="{DynamicResource UiVersion}" Binding="{Binding CurrentVersionNumber}" />
+                    <DataGridTextColumn Width="100" Header="{DynamicResource UiClass}" Binding="{Binding Classification}" />
+                    <DataGridTextColumn Width="110" Header="{DynamicResource UiRetainUntil}" Binding="{Binding RetentionUntil, StringFormat={}{0:yyyy-MM-dd}}" />
+                    <DataGridTextColumn Width="2*" Header="{DynamicResource UiSha256}" Binding="{Binding LatestVersion.ContentHashSha256}" />
                 </DataGrid.Columns>
             </DataGrid>
 
@@ -105,20 +105,23 @@
                       CanUserAddRows="False"
                       HeadersVisibility="Column"
                       SelectionMode="Single"
-                      AutomationProperties.Name="Evidence version lineage">
+                      AutomationProperties.Name="{DynamicResource UiEvidenceVersionLineage}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Width="75" Header="Version" Binding="{Binding VersionNumber}" />
-                    <DataGridTextColumn Width="1.4*" Header="File" Binding="{Binding FileName}" />
-                    <DataGridTextColumn Width="110" Header="Uploaded" Binding="{Binding UploadedAtUtc, StringFormat={}{0:u}}" />
-                    <DataGridTextColumn Width="1.8*" Header="SHA-256" Binding="{Binding ContentHashSha256}" />
-                    <DataGridTextColumn Width="1.2*" Header="Scanner" Binding="{Binding MalwareScanEngine}" />
+                    <DataGridTextColumn Width="75" Header="{DynamicResource UiVersion}" Binding="{Binding VersionNumber}" />
+                    <DataGridTextColumn Width="1.4*" Header="{DynamicResource UiFile}" Binding="{Binding FileName}" />
+                    <DataGridTextColumn Width="110" Header="{DynamicResource UiUploaded}" Binding="{Binding UploadedAtUtc, StringFormat={}{0:u}}" />
+                    <DataGridTextColumn Width="1.8*" Header="{DynamicResource UiSha256}" Binding="{Binding ContentHashSha256}" />
+                    <DataGridTextColumn Width="1.2*" Header="{DynamicResource UiScanner}" Binding="{Binding MalwareScanEngine}" />
                 </DataGrid.Columns>
             </DataGrid>
         </Grid>
 
         <TextBlock Grid.Row="4"
                    Foreground="#FF475467"
-                   Text="{Binding LastVerifiedHashSha256, StringFormat='Last verified SHA-256: {0}'}"
-                   TextWrapping="Wrap" />
+                   TextWrapping="Wrap">
+            <Run Text="{DynamicResource UiLastVerifiedSha256}" />
+            <Run Text=": " />
+            <Run Text="{Binding LastVerifiedHashSha256}" />
+        </TextBlock>
     </Grid>
 </UserControl>

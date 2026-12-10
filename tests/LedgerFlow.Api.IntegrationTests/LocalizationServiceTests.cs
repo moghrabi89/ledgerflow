@@ -28,6 +28,34 @@ public sealed class LocalizationServiceTests
     }
 
     [Fact]
+    public void ResourceLookupAndFormattingSwitchWithCulture()
+    {
+        var service = new LocalizationService("en-US");
+
+        Assert.Equal("Save", service.GetString("UiSave"));
+        Assert.Equal("Loaded 2 account(s).", service.Format("AccountsLoaded", 2));
+
+        service.SetCulture("ar-JO");
+
+        Assert.Equal("حفظ", service.GetString("UiSave"));
+        Assert.Equal("تم تحميل 2 حسابًا.", service.Format("AccountsLoaded", 2));
+    }
+
+    [Fact]
+    public void MissingResourceFailsClosed()
+    {
+        var service = new LocalizationService("en-US");
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => service.GetString("ResourceThatDoesNotExist"));
+
+        Assert.Contains(
+            "ResourceThatDoesNotExist",
+            exception.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UnsupportedCultureIsRejectedWithoutChangingCurrentCulture()
     {
         var service = new LocalizationService("en-US");

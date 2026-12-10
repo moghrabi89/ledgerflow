@@ -1,25 +1,34 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
-public sealed class PartiesViewModel : ObservableObject
+public sealed class PartiesViewModel : LocalizedViewModelBase
 {
     private readonly IPartiesApiClient _client;
     private PartyResponse? _selectedParty;
     private string? _partyTypeFilter;
     private string? _searchText;
-    private string _statusMessage = "Not loaded";
     private bool _isBusy;
 
-    public PartiesViewModel(IPartiesApiClient client)
+    public PartiesViewModel(
+        IPartiesApiClient client,
+        LocalizationService? localizationService = null)
+        : base(localizationService)
     {
         _client = client;
     }
 
     public ObservableCollection<PartyResponse> Parties { get; } = [];
+
+    public IReadOnlyList<LocalizedOption> PartyTypeOptions =>
+        [
+            new("All", T("UiAll")),
+            new("Customer", T("UiCustomer")),
+            new("Supplier", T("UiSupplier")),
+            new("Both", T("UiBoth"))
+        ];
 
     public PartyResponse? SelectedParty
     {
@@ -38,13 +47,6 @@ public sealed class PartiesViewModel : ObservableObject
         get => _searchText;
         set => SetProperty(ref _searchText, value);
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -68,7 +70,7 @@ public sealed class PartiesViewModel : ObservableObject
                 Parties.Add(party);
             }
 
-            StatusMessage = $"Loaded {result.TotalCount} Party record(s), including inactive history.";
+            SetStatus("PartiesLoaded", result.TotalCount);
         });
     }
 
@@ -80,7 +82,7 @@ public sealed class PartiesViewModel : ObservableObject
         await ExecuteAsync(async () =>
         {
             var created = await _client.CreateAsync(request, cancellationToken);
-            StatusMessage = $"Created Party {created.PartyCode}.";
+            SetStatus("PartyCreated", created.PartyCode);
             await ReloadAndSelectAsync(created.Id, cancellationToken);
         });
     }
@@ -89,11 +91,11 @@ public sealed class PartiesViewModel : ObservableObject
         CancellationToken cancellationToken = default)
     {
         var selected = SelectedParty
-            ?? throw new InvalidOperationException("Select a Party before submitting approval.");
+            ?? throw new InvalidOperationException(T("PartySelectBeforeApproval"));
 
         if (!selected.IsPendingApproval)
         {
-            StatusMessage = "The selected Party is not pending creation approval.";
+            SetStatus("PartyNotPendingApproval");
             return;
         }
 
@@ -102,8 +104,7 @@ public sealed class PartiesViewModel : ObservableObject
             var workflow = await _client.SubmitForApprovalAsync(
                 selected.Id,
                 cancellationToken);
-            StatusMessage =
-                $"Submitted Party {selected.PartyCode} as Workflow #{workflow.Id} ({workflow.State}).";
+            SetStatus("PartySubmittedApproval", selected.PartyCode, workflow.Id, workflow.State);
         });
     }
 
@@ -113,12 +114,12 @@ public sealed class PartiesViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(request);
         var selected = SelectedParty
-            ?? throw new InvalidOperationException("Select a Party before editing.");
+            ?? throw new InvalidOperationException(T("PartySelectBeforeEditing"));
 
         await ExecuteAsync(async () =>
         {
             var updated = await _client.UpdateAsync(selected.Id, request, cancellationToken);
-            StatusMessage = $"Updated Party {updated.PartyCode}.";
+            SetStatus("PartyUpdated", updated.PartyCode);
             await ReloadAndSelectAsync(updated.Id, cancellationToken);
         });
     }
@@ -126,7 +127,7 @@ public sealed class PartiesViewModel : ObservableObject
     public async Task DeactivateSelectedAsync(CancellationToken cancellationToken = default)
     {
         var selected = SelectedParty
-            ?? throw new InvalidOperationException("Select a Party before deactivation.");
+            ?? throw new InvalidOperationException(T("PartySelectBeforeDeactivation"));
 
         await ExecuteAsync(async () =>
         {
@@ -134,7 +135,7 @@ public sealed class PartiesViewModel : ObservableObject
                 selected.Id,
                 selected.RowVersion,
                 cancellationToken);
-            StatusMessage = $"Deactivated Party {updated.PartyCode}.";
+            SetStatus("PartyDeactivated", updated.PartyCode);
             await ReloadAndSelectAsync(updated.Id, cancellationToken);
         });
     }
@@ -142,7 +143,7 @@ public sealed class PartiesViewModel : ObservableObject
     public async Task ReactivateSelectedAsync(CancellationToken cancellationToken = default)
     {
         var selected = SelectedParty
-            ?? throw new InvalidOperationException("Select a Party before reactivation.");
+            ?? throw new InvalidOperationException(T("PartySelectBeforeReactivation"));
 
         await ExecuteAsync(async () =>
         {
@@ -150,7 +151,7 @@ public sealed class PartiesViewModel : ObservableObject
                 selected.Id,
                 selected.RowVersion,
                 cancellationToken);
-            StatusMessage = $"Reactivated Party {updated.PartyCode}.";
+            SetStatus("PartyReactivated", updated.PartyCode);
             await ReloadAndSelectAsync(updated.Id, cancellationToken);
         });
     }
@@ -172,6 +173,11 @@ public sealed class PartiesViewModel : ObservableObject
 
         SelectedParty = Parties.SingleOrDefault(party => party.Id == partyId);
     }
+    protected override void OnCultureChanged()
+    {
+        RaiseLocalized(nameof(PartyTypeOptions));
+    }
+
 
     private async Task ExecuteAsync(Func<Task> action)
     {
@@ -187,11 +193,11 @@ public sealed class PartiesViewModel : ObservableObject
         }
         catch (PartyApiException exception)
         {
-            StatusMessage = $"Server rejected the Party operation ({(int)exception.StatusCode}).";
+            SetStatus("PartyServerRejected", (int)exception.StatusCode);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Party operation failed: {exception.Message}";
+            SetStatus("PartyOperationFailed");
         }
         finally
         {

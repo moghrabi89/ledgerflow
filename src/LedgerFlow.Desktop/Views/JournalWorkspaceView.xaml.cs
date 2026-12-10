@@ -43,8 +43,8 @@ public partial class JournalWorkspaceView : UserControl
         {
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Enter a valid positive Journal ID.",
-                "Journals",
+                _viewModel.Localization.GetString("JournalIdPositiveRequired"),
+                _viewModel.Localization.GetString("JournalsTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
@@ -72,8 +72,8 @@ public partial class JournalWorkspaceView : UserControl
         if (_viewModel.JournalId is not null &&
             MessageBox.Show(
                 Window.GetWindow(this),
-                "Discard this Draft? This action removes the unposted Draft.",
-                "Discard Draft",
+                _viewModel.Localization.GetString("JournalDiscardConfirmation"),
+                _viewModel.Localization.GetString("JournalDiscardTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
@@ -88,17 +88,16 @@ public partial class JournalWorkspaceView : UserControl
 
     private async void Post_Click(object sender, RoutedEventArgs e)
     {
-        var confirmation =
-            $"Post Manual Journal?{Environment.NewLine}{Environment.NewLine}" +
-            $"Total Debit: {_viewModel.TotalDebit:N3} JOD{Environment.NewLine}" +
-            $"Total Credit: {_viewModel.TotalCredit:N3} JOD{Environment.NewLine}" +
-            $"Posting Date: {_viewModel.PostingDate:yyyy-MM-dd}{Environment.NewLine}{Environment.NewLine}" +
-            "This creates an immutable Posted Journal. Corrections require reversal.";
+        var confirmation = _viewModel.Localization.Format(
+            "JournalPostConfirmation",
+            _viewModel.TotalDebit.ToString("N3", CultureInfo.CurrentCulture),
+            _viewModel.TotalCredit.ToString("N3", CultureInfo.CurrentCulture),
+            _viewModel.PostingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
         if (MessageBox.Show(
                 Window.GetWindow(this),
                 confirmation,
-                "Post Manual Journal",
+                _viewModel.Localization.GetString("JournalPostTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
