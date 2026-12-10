@@ -11,6 +11,11 @@ public sealed class CompanySettingsViewModel : LocalizedViewModelBase
     private string _companyName = "-";
     private string _baseCurrencyCode = "JOD";
     private byte _currencyScale = 3;
+    private string _taxRegistrationNo = "—";
+    private string _nationalOrCompanyNo = "—";
+    private string _reportHeaderEn = string.Empty;
+    private string _reportHeaderAr = string.Empty;
+    private string _reportLogoAssetName = string.Empty;
     private string _defaultFiscalStartMonth = "1";
     private string _defaultFiscalStartDay = "1";
     private string _retentionYears = "5";
@@ -43,6 +48,36 @@ public sealed class CompanySettingsViewModel : LocalizedViewModelBase
 
     public string MonetaryPolicy =>
         T("CompanyMonetaryPolicy", _baseCurrencyCode, _currencyScale);
+
+    public string TaxRegistrationNo
+    {
+        get => _taxRegistrationNo;
+        private set => SetProperty(ref _taxRegistrationNo, value);
+    }
+
+    public string NationalOrCompanyNo
+    {
+        get => _nationalOrCompanyNo;
+        private set => SetProperty(ref _nationalOrCompanyNo, value);
+    }
+
+    public string ReportHeaderEn
+    {
+        get => _reportHeaderEn;
+        set => SetProperty(ref _reportHeaderEn, value);
+    }
+
+    public string ReportHeaderAr
+    {
+        get => _reportHeaderAr;
+        set => SetProperty(ref _reportHeaderAr, value);
+    }
+
+    public string ReportLogoAssetName
+    {
+        get => _reportLogoAssetName;
+        set => SetProperty(ref _reportLogoAssetName, value);
+    }
 
     public string DefaultFiscalStartMonth
     {
@@ -105,6 +140,12 @@ public sealed class CompanySettingsViewModel : LocalizedViewModelBase
                 : $"{company.NameEn} / {company.NameAr}";
             _baseCurrencyCode = company.BaseCurrencyCode;
             _currencyScale = company.CurrencyScale;
+            TaxRegistrationNo = string.IsNullOrWhiteSpace(company.TaxRegistrationNo)
+                ? "—"
+                : company.TaxRegistrationNo;
+            NationalOrCompanyNo = string.IsNullOrWhiteSpace(company.NationalOrCompanyNo)
+                ? "—"
+                : company.NationalOrCompanyNo;
             OnPropertyChanged(nameof(MonetaryPolicy));
             ApplySettings(settings);
             SetStatus("CompanySettingsLoaded");
@@ -167,7 +208,10 @@ public sealed class CompanySettingsViewModel : LocalizedViewModelBase
             AllowSoftClose,
             RequireReversalReason,
             TimeZoneId,
-            _rowVersion);
+            _rowVersion,
+            ReportHeaderEn,
+            ReportHeaderAr,
+            ReportLogoAssetName);
         validationMessage = string.Empty;
         return true;
     }
@@ -183,6 +227,9 @@ public sealed class CompanySettingsViewModel : LocalizedViewModelBase
         AllowSoftClose = settings.AllowSoftClose;
         RequireReversalReason = settings.RequireReversalReason;
         TimeZoneId = settings.TimeZoneId;
+        ReportHeaderEn = settings.ReportHeaderEn ?? string.Empty;
+        ReportHeaderAr = settings.ReportHeaderAr ?? string.Empty;
+        ReportLogoAssetName = settings.ReportLogoAssetName ?? string.Empty;
         _rowVersion = settings.RowVersion;
     }
     protected override void OnCultureChanged()

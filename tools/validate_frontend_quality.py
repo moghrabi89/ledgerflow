@@ -517,6 +517,137 @@ def main() -> None:
                     f"{culture} missing role-home resource key {key}"
                 )
 
+    financial_output = policy["financial_output"]
+    financial_paths = {
+        key: ROOT / financial_output[key]
+        for key in [
+            "localizer",
+            "report_template",
+            "document_template",
+            "renderer",
+            "preview_service",
+            "preview_host",
+            "company_settings_view",
+            "company_settings_service",
+            "validation_test",
+        ]
+    }
+    for key, path in financial_paths.items():
+        if not path.is_file():
+            errors.append(
+                f"bilingual financial-output {key} is missing: "
+                f"{financial_output[key]}"
+            )
+
+    if set(financial_output["supported_cultures"]) != {"en-US", "ar-JO"}:
+        errors.append("financial output must be governed for en-US and ar-JO")
+
+    if financial_paths["localizer"].is_file():
+        text = financial_paths["localizer"].read_text(encoding="utf-8")
+        for symbol in [
+            "EnglishCultureName = \"en-US\"",
+            "ArabicCultureName = \"ar-JO\"",
+            "FlowDirection.RightToLeft",
+            "CompanyIdentityLine",
+            "د.أ",
+        ]:
+            if symbol not in text:
+                errors.append(
+                    f"financial-output localizer missing {symbol}"
+                )
+
+    for key in ["report_template", "document_template"]:
+        if financial_paths[key].is_file():
+            text = financial_paths[key].read_text(encoding="utf-8")
+            for symbol in ["FinancialOutputLocalizer.Apply", "cultureName"]:
+                if symbol not in text:
+                    errors.append(
+                        f"{key} is not routed through bilingual output: {symbol}"
+                    )
+
+    if financial_paths["renderer"].is_file():
+        text = financial_paths["renderer"].read_text(encoding="utf-8")
+        for symbol in [
+            "ContentFlowDirection",
+            "CompanyLogoAssetName",
+            "CompanyIdentityLine",
+            "\"branding\"",
+            "Path.GetFileName",
+        ]:
+            if symbol not in text:
+                errors.append(f"financial renderer missing {symbol}")
+
+    if financial_paths["preview_service"].is_file():
+        text = financial_paths["preview_service"].read_text(encoding="utf-8")
+        for symbol in [
+            "ShowJournalAsync",
+            "ShowReceiptAsync",
+            "ShowPaymentAsync",
+            "GetPrintModelAsync",
+            "CurrentCultureName",
+        ]:
+            if symbol not in text:
+                errors.append(f"financial preview service missing {symbol}")
+
+    if financial_paths["preview_host"].is_file():
+        text = financial_paths["preview_host"].read_text(encoding="utf-8")
+        for symbol in [
+            "ApplicationCommands.Print",
+            "BlockDirectPrint_CanExecute",
+            "args.CanExecute = false",
+        ]:
+            if symbol not in text:
+                errors.append(
+                    f"print preview direct-print bypass guard missing {symbol}"
+                )
+
+    if financial_paths["company_settings_view"].is_file():
+        text = financial_paths["company_settings_view"].read_text(encoding="utf-8")
+        for key in [
+            "UiTaxRegistrationNo",
+            "UiNationalCompanyNo",
+            "UiFinancialOutputPresentation",
+            "UiReportHeaderEnglish",
+            "UiReportHeaderArabic",
+            "UiReportLogoAssetName",
+        ]:
+            if f"DynamicResource {key}" not in text:
+                errors.append(
+                    f"company presentation setting is not localized: {key}"
+                )
+
+    if financial_paths["company_settings_service"].is_file():
+        text = financial_paths["company_settings_service"].read_text(encoding="utf-8")
+        for symbol in [
+            "ReportHeaderEn",
+            "ReportHeaderAr",
+            "ReportLogoAssetName",
+            "IsSafeLogoAssetName",
+        ]:
+            if symbol not in text:
+                errors.append(
+                    f"company presentation validation missing {symbol}"
+                )
+
+    if financial_paths["validation_test"].is_file():
+        text = financial_paths["validation_test"].read_text(encoding="utf-8")
+        for symbol in [
+            "ArabicTrialBalanceUsesRtlLocalizedLabelsAndAuthoritativeCompanyIdentity",
+            "EnglishAndArabicPdfSamplesRenderFromTheExactFixedDocument",
+            "LogoRenderingIsRestrictedToTheTrustedBrandingDirectory",
+        ]:
+            if symbol not in text:
+                errors.append(
+                    f"bilingual financial-output test missing {symbol}"
+                )
+
+    for key in financial_output["required_resource_keys"]:
+        for culture, values in catalogs.items():
+            if key not in values:
+                errors.append(
+                    f"{culture} missing financial-output resource key {key}"
+                )
+
     feature_views, dynamic_keys = validate_feature_localization(
         localization,
         catalogs,
@@ -536,7 +667,8 @@ def main() -> None:
         f"dynamic_resource_keys={dynamic_keys}; "
         "runtime_switch=enabled; feature_localization=guarded; "
         "locale_presentation=guarded; arabic_search=normalized; "
-        "keyboard_accessibility=guarded; role_home=permission_persona)"
+        "keyboard_accessibility=guarded; role_home=permission_persona; "
+        "financial_output=bilingual_rtl)"
     )
 
 

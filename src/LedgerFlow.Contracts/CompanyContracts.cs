@@ -20,7 +20,10 @@ public sealed record CompanySettingsResponse(
     bool AllowSoftClose,
     bool RequireReversalReason,
     string TimeZoneId,
-    string RowVersion);
+    string RowVersion,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record UpdateCompanySettingsRequest(
     byte DefaultFiscalStartMonth,
@@ -30,4 +33,7 @@ public sealed record UpdateCompanySettingsRequest(
     bool AllowSoftClose,
     bool RequireReversalReason,
     string TimeZoneId,
-    string RowVersion);
+    string RowVersion,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);

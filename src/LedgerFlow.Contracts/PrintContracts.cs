@@ -9,7 +9,12 @@ public sealed record ReportPrintContextResponse(
     byte CurrencyScale,
     string ReportType,
     DateTime GeneratedAtUtc,
-    long GeneratedByUserId);
+    long GeneratedByUserId,
+    string? TaxRegistrationNo = null,
+    string? NationalOrCompanyNo = null,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record GeneralJournalPrintModelResponse(
     ReportPrintContextResponse Context,
@@ -43,7 +48,10 @@ public sealed record DocumentPrintCompanyResponse(
     string? TaxRegistrationNo,
     string? NationalOrCompanyNo,
     string BaseCurrencyCode,
-    byte CurrencyScale);
+    byte CurrencyScale,
+    string? ReportHeaderEn = null,
+    string? ReportHeaderAr = null,
+    string? ReportLogoAssetName = null);
 
 public sealed record DocumentPrintUserResponse(
     long UserId,

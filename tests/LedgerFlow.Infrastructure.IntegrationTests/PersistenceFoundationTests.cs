@@ -21,6 +21,7 @@ public sealed class PersistenceFoundationTests
     private const string PrivacyOperationalAssuranceMigrationId = "20261209200000_AddPrivacyOperationalAssurance";
     private const string DocumentEvidenceMigrationId = "20261209213000_AddDocumentEvidencePersistence";
     private const string DocumentEvidenceAssuranceMigrationId = "20261209235000_AddDocumentEvidenceAssurance";
+    private const string CompanyPresentationMigrationId = "20261210110000_AddCompanyPresentationSettings";
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -38,7 +39,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 11);
+            VerifyMigrationHistory(connectionString, expectedCount: 12);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -82,7 +83,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 11);
+            VerifyMigrationHistory(connectionString, expectedCount: 12);
 
             using (var context = CreateContext(connectionString))
             {
@@ -100,7 +101,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 11);
+            VerifyMigrationHistory(connectionString, expectedCount: 12);
         }
         finally
         {
@@ -148,6 +149,9 @@ public sealed class PersistenceFoundationTests
 
         var expectedDocumentEvidenceAssuranceCount = expectedCount >= 11 ? 1 : 0;
         Assert.Equal(expectedDocumentEvidenceAssuranceCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{DocumentEvidenceAssuranceMigrationId}';"));
+
+        var expectedCompanyPresentationCount = expectedCount >= 12 ? 1 : 0;
+        Assert.Equal(expectedCompanyPresentationCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{CompanyPresentationMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)

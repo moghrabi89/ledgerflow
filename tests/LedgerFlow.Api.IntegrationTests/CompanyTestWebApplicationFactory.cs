@@ -126,7 +126,10 @@ public sealed class TestCompanySettingsStore : ICompanySettingsStore
                 mutation.AllowSoftClose,
                 mutation.RequireReversalReason,
                 mutation.TimeZoneId,
-                BitConverter.GetBytes(_rowVersion));
+                BitConverter.GetBytes(_rowVersion),
+                mutation.ReportHeaderEn,
+                mutation.ReportHeaderAr,
+                mutation.ReportLogoAssetName);
             _auditCount++;
 
             return Task.FromResult(new CompanySettingsStoreUpdateResult(

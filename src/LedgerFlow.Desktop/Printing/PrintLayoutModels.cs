@@ -53,7 +53,12 @@ public sealed record PrintLayoutDocument(
     PrintPageProfile PageProfile,
     IReadOnlyList<PrintLayoutBlock> Blocks,
     string? TraceIdentity = null,
-    PrintAuditIdentity? AuditIdentity = null);
+    PrintAuditIdentity? AuditIdentity = null,
+    string CultureName = "en-US",
+    FlowDirection ContentFlowDirection = FlowDirection.LeftToRight,
+    string? CompanyHeader = null,
+    string? CompanyLogoAssetName = null,
+    string? CompanyIdentityLine = null);
 
 public abstract record PrintLayoutBlock;
 

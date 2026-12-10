@@ -39,6 +39,9 @@ public sealed class CompanySettingsConfiguration : IEntityTypeConfiguration<Comp
         builder.HasKey(x => x.CompanyId);
         builder.Property(x => x.RetentionYears).HasDefaultValue((short)5);
         builder.Property(x => x.TimeZoneId).HasMaxLength(100);
+        builder.Property(x => x.ReportHeaderEn).HasMaxLength(200);
+        builder.Property(x => x.ReportHeaderAr).HasMaxLength(200);
+        builder.Property(x => x.ReportLogoAssetName).HasMaxLength(128);
         builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
         builder.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
         builder.Property(x => x.RowVersion).IsRowVersion();

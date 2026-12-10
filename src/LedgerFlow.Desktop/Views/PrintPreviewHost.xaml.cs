@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using LedgerFlow.Desktop.Printing;
 
 namespace LedgerFlow.Desktop.Views;
@@ -18,6 +19,11 @@ public partial class PrintPreviewHost : UserControl
     public PrintPreviewHost()
     {
         InitializeComponent();
+        CommandBindings.Add(
+            new CommandBinding(
+                ApplicationCommands.Print,
+                BlockDirectPrint_Executed,
+                BlockDirectPrint_CanExecute));
     }
 
     public FixedDocument? Document
@@ -90,6 +96,19 @@ public partial class PrintPreviewHost : UserControl
             outputPath,
             cancellationToken);
     }
+
+    private static void BlockDirectPrint_CanExecute(
+        object sender,
+        CanExecuteRoutedEventArgs args)
+    {
+        args.CanExecute = false;
+        args.Handled = true;
+    }
+
+    private static void BlockDirectPrint_Executed(
+        object sender,
+        ExecutedRoutedEventArgs args) =>
+        args.Handled = true;
 
     private static void OnDocumentChanged(
         DependencyObject dependencyObject,

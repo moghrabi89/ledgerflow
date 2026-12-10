@@ -66,6 +66,68 @@ public sealed class CompanySettingsServiceTests
         Assert.Equal("Asia/Amman", store.LastMutation?.TimeZoneId);
     }
 
+    [Fact]
+    public async Task PresentationSettingsAreNormalizedWithoutRedefiningCompanyIdentity()
+    {
+        var store = new RecordingCompanySettingsStore();
+        var service = new CompanySettingsService(store);
+
+        var result = await service.UpdateSettingsAsync(
+            Actor(new HashSet<string>(StringComparer.Ordinal) { PermissionKeys.SettingsManage }),
+            ValidCommand() with
+            {
+                ReportHeaderEn = "  Financial Reports  ",
+                ReportHeaderAr = "  التقارير المالية  ",
+                ReportLogoAssetName = "  company-logo.png  "
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CompanySettingsUpdateStatus.Updated, result.Status);
+        Assert.Equal("Financial Reports", store.LastMutation?.ReportHeaderEn);
+        Assert.Equal("التقارير المالية", store.LastMutation?.ReportHeaderAr);
+        Assert.Equal("company-logo.png", store.LastMutation?.ReportLogoAssetName);
+    }
+
+    [Theory]
+    [InlineData("../company.png")]
+    [InlineData("folder/company.png")]
+    [InlineData("https:logo.png")]
+    [InlineData("company.svg")]
+    public async Task UnsafeLogoAssetNamesAreRejectedBeforePersistence(string assetName)
+    {
+        var store = new RecordingCompanySettingsStore();
+        var service = new CompanySettingsService(store);
+
+        var result = await service.UpdateSettingsAsync(
+            Actor(new HashSet<string>(StringComparer.Ordinal) { PermissionKeys.SettingsManage }),
+            ValidCommand() with { ReportLogoAssetName = assetName },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CompanySettingsUpdateStatus.ValidationFailed, result.Status);
+        Assert.Contains(
+            result.ValidationErrors,
+            error => error.Contains("ReportLogoAssetName", StringComparison.Ordinal));
+        Assert.Equal(0, store.UpdateCalls);
+    }
+
+    [Fact]
+    public async Task OverlongPresentationHeadersAreRejectedBeforePersistence()
+    {
+        var store = new RecordingCompanySettingsStore();
+        var service = new CompanySettingsService(store);
+
+        var result = await service.UpdateSettingsAsync(
+            Actor(new HashSet<string>(StringComparer.Ordinal) { PermissionKeys.SettingsManage }),
+            ValidCommand() with { ReportHeaderEn = new string('X', 201) },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CompanySettingsUpdateStatus.ValidationFailed, result.Status);
+        Assert.Contains(
+            result.ValidationErrors,
+            error => error.Contains("ReportHeaderEn", StringComparison.Ordinal));
+        Assert.Equal(0, store.UpdateCalls);
+    }
+
     private static CompanySettingsActor Actor(IReadOnlySet<string> permissions) =>
         new(
             1,
@@ -125,7 +187,10 @@ public sealed class CompanySettingsServiceTests
                     mutation.AllowSoftClose,
                     mutation.RequireReversalReason,
                     mutation.TimeZoneId,
-                    BitConverter.GetBytes(2L))));
+                    BitConverter.GetBytes(2L),
+                    mutation.ReportHeaderEn,
+                    mutation.ReportHeaderAr,
+                    mutation.ReportLogoAssetName)));
         }
     }
 }

@@ -1,6 +1,6 @@
 {
-  "schema_version": 5,
-  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware presentation, three-decimal JOD, Arabic search normalization, keyboard-first accounting UX, focus/accessibility foundations, permission-persona home behavior, localized validation UX and canonical-value-safe option display.",
+  "schema_version": 6,
+  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware presentation, three-decimal JOD, Arabic search normalization, keyboard-first accounting UX, focus/accessibility foundations, permission-persona home behavior, bilingual financial output/company presentation, localized validation UX and canonical-value-safe option display.",
   "view_models": [
     {
       "class": "AuditViewerViewModel",
@@ -189,5 +189,32 @@
         "ShellHomeSupportTitle"
       ]
     }
+  },
+  "financial_output": {
+    "localizer": "src/LedgerFlow.Desktop/Printing/FinancialOutputLocalizer.cs",
+    "report_template": "src/LedgerFlow.Desktop/Printing/ReportPrintTemplates.cs",
+    "document_template": "src/LedgerFlow.Desktop/Printing/AccountingDocumentPrintTemplates.cs",
+    "renderer": "src/LedgerFlow.Desktop/Printing/FixedDocumentRenderer.cs",
+    "preview_service": "src/LedgerFlow.Desktop/Services/FinancialOutputPreviewService.cs",
+    "company_settings_view": "src/LedgerFlow.Desktop/Views/CompanySettingsView.xaml",
+    "company_settings_service": "src/LedgerFlow.Application/Foundation/CompanySettingsService.cs",
+    "validation_test": "tests/LedgerFlow.Api.IntegrationTests/BilingualFinancialOutputTests.cs",
+    "supported_cultures": [
+      "en-US",
+      "ar-JO"
+    ],
+    "required_resource_keys": [
+      "UiTaxRegistrationNo",
+      "UiNationalCompanyNo",
+      "UiFinancialOutputPresentation",
+      "UiReportHeaderEnglish",
+      "UiReportHeaderArabic",
+      "UiReportLogoAssetName",
+      "UiReportLogoAssetHint",
+      "CommonPrintPreviewRequiresPostedDocument",
+      "CommonPrintPreviewOpened",
+      "CommonPrintPreviewFailed"
+    ],
+    "preview_host": "src/LedgerFlow.Desktop/Views/PrintPreviewHost.xaml.cs"
   }
 }

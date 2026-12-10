@@ -113,7 +113,6 @@
     <sys:String x:Key="UiName">Name</sys:String>
     <sys:String x:Key="UiNameArabic">Name (Arabic)</sys:String>
     <sys:String x:Key="UiNameEnglish">Name (English)</sys:String>
-    <sys:String x:Key="UiNationalCompanyNo">National / Company No.</sys:String>
     <sys:String x:Key="UiNew">New</sys:String>
     <sys:String x:Key="UiNewDraft">New Draft</sys:String>
     <sys:String x:Key="UiNewJournalDraft">New Journal Draft</sys:String>
@@ -229,7 +228,6 @@
     <sys:String x:Key="UiSubmitApproval">Submit Approval</sys:String>
     <sys:String x:Key="UiSupplier">Supplier</sys:String>
     <sys:String x:Key="UiSupportingEvidence">Supporting evidence</sys:String>
-    <sys:String x:Key="UiTaxRegistrationNo">Tax Registration No.</sys:String>
     <sys:String x:Key="UiTimeZone">Time zone</sys:String>
     <sys:String x:Key="UiType">Type</sys:String>
     <sys:String x:Key="UiUploaded">Uploaded</sys:String>
@@ -619,4 +617,14 @@ The original Receipt and Journal remain immutable. A separate RX reversal Journa
     <sys:String x:Key="ShellHomeSupportHighlightTraceability">Use correlation and audit references when escalating a controlled support case.</sys:String>
     <sys:String x:Key="UiValidationSummary">Validation summary</sys:String>
     <sys:String x:Key="CommonPrintPreviewShortcutReserved">Print/Preview shortcut recognized. Bilingual financial output is wired in the next controlled P22 output batch.</sys:String>
+    <sys:String x:Key="UiNationalCompanyNo">National / Company No.</sys:String>
+    <sys:String x:Key="UiTaxRegistrationNo">Tax Registration No.</sys:String>
+    <sys:String x:Key="UiFinancialOutputPresentation">Financial output presentation</sys:String>
+    <sys:String x:Key="UiReportHeaderEnglish">Report header — English</sys:String>
+    <sys:String x:Key="UiReportHeaderArabic">Report header — Arabic</sys:String>
+    <sys:String x:Key="UiReportLogoAssetName">Report logo asset</sys:String>
+    <sys:String x:Key="UiReportLogoAssetHint">Use a PNG/JPG/JPEG file name only. The file must exist under the trusted LedgerFlow branding directory; paths and URLs are rejected.</sys:String>
+    <sys:String x:Key="CommonPrintPreviewRequiresPostedDocument">Print preview is available for a posted document with an official number.</sys:String>
+    <sys:String x:Key="CommonPrintPreviewOpened">Bilingual print preview opened.</sys:String>
+    <sys:String x:Key="CommonPrintPreviewFailed">Print preview could not be opened.</sys:String>
 </ResourceDictionary>

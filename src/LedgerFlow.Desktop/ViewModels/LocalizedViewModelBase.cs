@@ -32,6 +32,15 @@ public abstract class LocalizedViewModelBase : ObservableObject
     public void AnnouncePrintPreviewShortcut() =>
         SetStatus("CommonPrintPreviewShortcutReserved");
 
+    public void AnnouncePrintPreviewRequiresPostedDocument() =>
+        SetStatus("CommonPrintPreviewRequiresPostedDocument");
+
+    public void AnnouncePrintPreviewOpened() =>
+        SetStatus("CommonPrintPreviewOpened");
+
+    public void AnnouncePrintPreviewFailed() =>
+        SetStatus("CommonPrintPreviewFailed");
+
     protected void SetStatus(string key, params object?[] arguments)
     {
         _statusResourceKey = key;

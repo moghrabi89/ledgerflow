@@ -10,12 +10,16 @@ namespace LedgerFlow.Desktop.Views;
 public partial class JournalWorkspaceView : UserControl
 {
     private readonly JournalWorkspaceViewModel _viewModel;
+    private readonly FinancialOutputPreviewService? _previewService;
     private bool _initialized;
 
-    public JournalWorkspaceView(JournalWorkspaceViewModel viewModel)
+    public JournalWorkspaceView(
+        JournalWorkspaceViewModel viewModel,
+        FinancialOutputPreviewService? previewService = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _previewService = previewService;
         DataContext = viewModel;
     }
 
@@ -143,8 +147,29 @@ public partial class JournalWorkspaceView : UserControl
                 break;
 
             case AccountingShortcutAction.PrintPreview:
-                _viewModel.AnnouncePrintPreviewShortcut();
-                StatusMessageTextBlock.Focus();
+                if (_previewService is null ||
+                    _viewModel.JournalId is not { } outputId ||
+                    string.Equals(_viewModel.Status, "Draft", StringComparison.Ordinal))
+                {
+                    _viewModel.AnnouncePrintPreviewRequiresPostedDocument();
+                    StatusMessageTextBlock.Focus();
+                    e.Handled = true;
+                    break;
+                }
+
+                try
+                {
+                    await _previewService.ShowJournalAsync(
+                        outputId,
+                        Window.GetWindow(this));
+                    _viewModel.AnnouncePrintPreviewOpened();
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    _viewModel.AnnouncePrintPreviewFailed();
+                    StatusMessageTextBlock.Focus();
+                }
+
                 e.Handled = true;
                 break;
 

@@ -113,7 +113,6 @@
     <sys:String x:Key="UiName">الاسم</sys:String>
     <sys:String x:Key="UiNameArabic">الاسم (بالعربية)</sys:String>
     <sys:String x:Key="UiNameEnglish">الاسم (بالإنجليزية)</sys:String>
-    <sys:String x:Key="UiNationalCompanyNo">الرقم الوطني / رقم الشركة</sys:String>
     <sys:String x:Key="UiNew">جديد</sys:String>
     <sys:String x:Key="UiNewDraft">مسودة جديدة</sys:String>
     <sys:String x:Key="UiNewJournalDraft">مسودة قيد جديدة</sys:String>
@@ -229,7 +228,6 @@
     <sys:String x:Key="UiSubmitApproval">إرسال للموافقة</sys:String>
     <sys:String x:Key="UiSupplier">مورد</sys:String>
     <sys:String x:Key="UiSupportingEvidence">الأدلة الداعمة</sys:String>
-    <sys:String x:Key="UiTaxRegistrationNo">رقم التسجيل الضريبي</sys:String>
     <sys:String x:Key="UiTimeZone">المنطقة الزمنية</sys:String>
     <sys:String x:Key="UiType">النوع</sys:String>
     <sys:String x:Key="UiUploaded">تاريخ الرفع</sys:String>
@@ -619,4 +617,14 @@
     <sys:String x:Key="ShellHomeSupportHighlightTraceability">استخدم مراجع الارتباط والتدقيق عند تصعيد حالة دعم منضبطة.</sys:String>
     <sys:String x:Key="UiValidationSummary">ملخص التحقق</sys:String>
     <sys:String x:Key="CommonPrintPreviewShortcutReserved">تم التعرف على اختصار الطباعة/المعاينة. سيتم ربط الإخراج المالي الثنائي اللغة في دفعة الإخراج التالية المنضبطة ضمن P22.</sys:String>
+    <sys:String x:Key="UiNationalCompanyNo">الرقم الوطني / رقم الشركة</sys:String>
+    <sys:String x:Key="UiTaxRegistrationNo">رقم التسجيل الضريبي</sys:String>
+    <sys:String x:Key="UiFinancialOutputPresentation">تنسيق المخرجات المالية</sys:String>
+    <sys:String x:Key="UiReportHeaderEnglish">رأس التقرير — الإنجليزية</sys:String>
+    <sys:String x:Key="UiReportHeaderArabic">رأس التقرير — العربية</sys:String>
+    <sys:String x:Key="UiReportLogoAssetName">ملف شعار التقارير</sys:String>
+    <sys:String x:Key="UiReportLogoAssetHint">استخدم اسم ملف PNG أو JPG أو JPEG فقط. يجب أن يوجد الملف داخل مجلد العلامة التجارية الموثوق في LedgerFlow، وتُرفض المسارات والروابط.</sys:String>
+    <sys:String x:Key="CommonPrintPreviewRequiresPostedDocument">تتوفر معاينة الطباعة للمستند المرحّل الذي يحمل رقمًا رسميًا.</sys:String>
+    <sys:String x:Key="CommonPrintPreviewOpened">تم فتح معاينة الطباعة الثنائية اللغة.</sys:String>
+    <sys:String x:Key="CommonPrintPreviewFailed">تعذر فتح معاينة الطباعة.</sys:String>
 </ResourceDictionary>

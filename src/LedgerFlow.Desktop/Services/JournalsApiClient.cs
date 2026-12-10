@@ -15,6 +15,10 @@ public interface IJournalsApiClient
         long journalId,
         CancellationToken cancellationToken);
 
+    Task<JournalDocumentPrintModelResponse> GetPrintModelAsync(
+        long journalId,
+        CancellationToken cancellationToken);
+
     Task<JournalResponse> CreateDraftAsync(
         CreateJournalDraftRequest request,
         CancellationToken cancellationToken);
@@ -59,6 +63,18 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
             $"/api/v1/journals/{journalId}",
             cancellationToken);
         return await ReadRequiredAsync<JournalResponse>(response, cancellationToken);
+    }
+
+    public async Task<JournalDocumentPrintModelResponse> GetPrintModelAsync(
+        long journalId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(
+            $"/api/v1/journals/{journalId}/print-model",
+            cancellationToken);
+        return await ReadRequiredAsync<JournalDocumentPrintModelResponse>(
+            response,
+            cancellationToken);
     }
 
     public async Task<JournalResponse> CreateDraftAsync(

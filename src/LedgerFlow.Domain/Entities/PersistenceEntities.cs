@@ -25,6 +25,9 @@ public sealed class CompanySettings
     public bool AllowSoftClose { get; set; }
     public bool RequireReversalReason { get; set; }
     public string TimeZoneId { get; set; } = string.Empty;
+    public string? ReportHeaderEn { get; set; }
+    public string? ReportHeaderAr { get; set; }
+    public string? ReportLogoAssetName { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public byte[] RowVersion { get; set; } = [];

@@ -498,6 +498,7 @@ jobs:
           grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/migrations.txt
           grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/migrations.txt
           grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/migrations.txt
+          grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -523,6 +524,10 @@ jobs:
           grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/ledger-schema.sql
           grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/ledger-schema.sql
           grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/ledger-schema.sql
+          grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/ledger-schema.sql
+          grep -q "ReportHeaderEn" artifacts/ledger-schema.sql
+          grep -q "ReportHeaderAr" artifacts/ledger-schema.sql
+          grep -q "ReportLogoAssetName" artifacts/ledger-schema.sql
           grep -q "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8" artifacts/ledger-schema.sql
           if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-schema.sql; then
             echo "Destructive operation detected in the forward migration script."
@@ -534,6 +539,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261210110000_AddCompanyPresentationSettings \
+            20261209235000_AddDocumentEvidenceAssurance \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/company-presentation-rollback.sql
+
+          test -s artifacts/company-presentation-rollback.sql
+          grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/company-presentation-rollback.sql
+          grep -Fq "DROP COLUMN [ReportHeaderAr]" artifacts/company-presentation-rollback.sql
+          grep -Fq "DROP COLUMN [ReportHeaderEn]" artifacts/company-presentation-rollback.sql
+          grep -Fq "DROP COLUMN [ReportLogoAssetName]" artifacts/company-presentation-rollback.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/company-presentation-rollback.sql; then
+            echo "Unexpected destructive table operation detected in company-presentation rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N\'20261209235000_AddDocumentEvidenceAssurance\'" artifacts/company-presentation-rollback.sql; then
+            echo "Company-presentation rollback attempts to remove the retained document-evidence assurance migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261209235000_AddDocumentEvidenceAssurance \
