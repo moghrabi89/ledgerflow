@@ -100,17 +100,33 @@ Managed evidence operations use the existing append-only `audit.AuditEvent` boun
 These events are attributable through company, user, occurrence time and correlation ID.
 
 
-## Linked business-record policy discovery
+## Linked business-record policy discovery and provisioning
 
-`GET /api/v1/documents/policy?recordType={type}&recordId={id}` requires `Documents.View` and exposes the effective evidence-governance envelope for the linked business record:
+`GET /api/v1/documents/policy?recordType={type}&recordId={id}` requires `Documents.View` and returns the effective evidence-governance envelope for the linked business record:
 
 - canonical record type and id;
-- inherited classification;
+- effective classification;
 - effective retention-until date.
 
-The endpoint is intentionally read-only. If the source business record has not been registered in P21 privacy governance, it returns `DOCUMENT_POLICY_NOT_FOUND`. Document Management does not create or guess a retention policy, classification, legal basis or governed-record registration.
+For the current accounting transaction types (`JournalEntry` and `Voucher`), this request also acts as the controlled provisioning boundary for P21 `privacy.GovernedRecord` state.
 
-Desktop attachment requests send the weakest valid requested strengthening (`Public`, one day). This is not the effective policy. The server always inherits the linked P21 record's classification and retention and rejects attempts to weaken them. The minimal request prevents the Desktop client from making legal/privacy-policy decisions.
+Provisioning rules are fail-closed:
+
+- only Posted or Reversed Journal/Voucher records are eligible; Draft records are rejected so evidence cannot outlive a discarded Draft;
+- the configured `DocumentGovernance:RetentionPolicyKey` must resolve to exactly one active P21 retention policy applicable to the canonical accounting record date;
+- no retention duration or legal basis is invented by Document Management;
+- non-party accounting records receive at least the configured baseline classification;
+- records with Party-linked or free-text counterparty context receive at least the configured party-linked classification;
+- the P21 policy minimum classification can only strengthen this result;
+- an existing governed record is never downgraded or shortened; weaker classification/retention is strengthened and audited;
+- an inactive, inapplicable, missing or overlapping configured policy blocks evidence governance with `DOCUMENT_GOVERNANCE_POLICY_UNAVAILABLE`;
+- provisioning and strengthening are attributable audit events.
+
+The repository default policy key is `ACCOUNTING-EVIDENCE`, with `Confidential` baseline and `SensitivePersonal` party-linked classification. The key identifies a P21 policy; it does not create one. A deployment must define the actual active retention policy through P21 governance before evidence attachment becomes available.
+
+SensitivePersonal/Restricted policy discovery still requires `Documents.Restricted`.
+
+Desktop attachment requests send the weakest valid requested strengthening (`Public`, one day). Those values are not the effective policy. The server inherits and enforces the governed record classification and retention and rejects attempts to weaken them.
 
 ## Desktop transaction-to-evidence navigation
 
@@ -122,22 +138,40 @@ Canonical linkage is:
 - Receipt → `Voucher:{VoucherId}`;
 - Payment → `Voucher:{VoucherId}`.
 
-The existing `acct.SourceDocumentReference` remains a separate external-reference concept and is not treated as a P20 binary attachment.
+The existing `acct.SourceDocumentReference` remains a separate external-reference concept and is not treated as managed P20 binary evidence.
 
 The panel:
 
-- discovers the linked P21 evidence policy before enabling attachment;
-- lists evidence attached to the exact business-record identity;
+- discovers/provisions the linked P21 evidence policy before enabling attachment;
+- lists evidence attached to the exact durable business-record identity;
 - displays immutable version lineage and persisted SHA-256;
 - supports new evidence and immutable version upload;
-- verifies downloaded bytes against the persisted SHA-256 before accepting them;
+- verifies downloaded bytes against persisted SHA-256 before accepting them;
 - provides in-memory preview for verified image/text content;
 - requires an explicit user-selected path for verified copies;
 - does not create unmanaged temporary copies for preview;
 - clears stale evidence immediately when the parent workspace changes record identity.
 
-Evidence refresh failures are isolated from accounting commands. A saved/posted/reversed financial transaction is never reported as failed merely because the evidence service cannot refresh afterward.
+Evidence-governance failures remain isolated from accounting truth. A saved, posted or reversed financial command is not changed into a financial failure because evidence provisioning or refresh is unavailable.
 
-### Governance prerequisite
+## Recovery and binary reconciliation
 
-Current P21 persistence does not automatically register every Journal/Voucher as a `privacy.GovernedRecord`. Therefore attachment remains fail-closed until an authorized P21 process has linked the source record to a real classification/retention policy. The Desktop surfaces that state instead of inventing a policy. Final P20 release readiness must reconcile this provisioning boundary before ERP-014 can be marked implemented.
+`GET /api/v1/documents/recovery/audit` requires `Documents.Manage` and performs a non-mutating reconciliation between controlled SQL metadata and the configured binary storage root.
+
+The audit:
+
+- recomputes SHA-256 and length for active expected binaries;
+- detects missing, corrupt and unreadable active binaries;
+- detects filesystem binaries with no SQL evidence-version reference;
+- detects crash-window temporary files;
+- detects residual binaries for deletion-pending or already-deleted tombstones;
+- returns counts only and does not expose file names or content.
+
+A healthy result requires every active expected binary to verify and every anomaly count to be zero. The audit never deletes or repairs an orphan automatically; incident/recovery operators must preserve evidence, reconcile the recovery point and use controlled remediation.
+
+See `docs/operations/document-evidence-recovery.md`.
+
+## Frozen V1 provenance boundary
+
+The historical frozen V1 release manifest/notes intentionally retain their statement that binary attachment storage was deferred in that V1 candidate. P20 is a later ERP-expansion capability and does not rewrite the immutable meaning of the closed V1 release evidence.
+

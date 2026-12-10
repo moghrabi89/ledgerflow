@@ -1,9 +1,10 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using LedgerFlow.Application.Documents;
 
 namespace LedgerFlow.Infrastructure.Documents;
 
-public sealed class FileSystemDocumentBinaryStore : IDocumentBinaryStore
+public sealed class FileSystemDocumentBinaryStore : IDocumentBinaryStore, IDocumentBinaryInventory
 {
     private const int BufferSize = 81920;
     private readonly string _rootPath;
@@ -157,6 +158,53 @@ public sealed class FileSystemDocumentBinaryStore : IDocumentBinaryStore
         var path = ResolvePath(storageKey);
         File.Delete(path);
         return Task.CompletedTask;
+    }
+
+    public Task<DocumentBinaryInventorySnapshot> InspectAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (companyId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(companyId),
+                "CompanyId must be positive.");
+        }
+
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var temporaryArtifacts = 0;
+        var companyRoot = Path.Combine(
+            _rootPath,
+            companyId.ToString(CultureInfo.InvariantCulture));
+        if (!Directory.Exists(companyRoot))
+        {
+            return Task.FromResult(
+                new DocumentBinaryInventorySnapshot(keys, temporaryArtifacts));
+        }
+
+        foreach (var path in Directory.EnumerateFiles(
+                     companyRoot,
+                     "*",
+                     SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var fileName = Path.GetFileName(path);
+            if (fileName.Contains(".tmp-", StringComparison.Ordinal))
+            {
+                temporaryArtifacts++;
+                continue;
+            }
+
+            var relative = Path.GetRelativePath(_rootPath, path)
+                .Replace(Path.DirectorySeparatorChar, '/')
+                .Replace(Path.AltDirectorySeparatorChar, '/');
+            keys.Add(relative);
+        }
+
+        return Task.FromResult(
+            new DocumentBinaryInventorySnapshot(keys, temporaryArtifacts));
     }
 
     private string ResolvePath(string storageKey)

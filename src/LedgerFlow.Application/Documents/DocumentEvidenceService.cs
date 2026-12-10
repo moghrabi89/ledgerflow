@@ -239,7 +239,8 @@ public enum DocumentEvidenceOperationStatus
     MalwareDetected = 7,
     MalwareScannerUnavailable = 8,
     LegalHoldBlocked = 9,
-    RetentionBlocked = 10
+    RetentionBlocked = 10,
+    GovernanceUnavailable = 11
 }
 
 public sealed record DocumentEvidenceResult<T>(
@@ -251,7 +252,8 @@ public sealed class DocumentEvidenceService(
     IDocumentEvidenceStore store,
     IDocumentBinaryStore binaryStore,
     IDocumentMalwareScanner malwareScanner,
-    DocumentStorageOptions storageOptions)
+    DocumentStorageOptions storageOptions,
+    IDocumentEvidenceGovernanceProvisioner? governanceProvisioner = null)
 {
     private static readonly string PlaceholderHash = new('0', 64);
 
@@ -273,17 +275,21 @@ public sealed class DocumentEvidenceService(
             return Invalid<DocumentEvidenceRecordPolicySnapshot>(validation);
         }
 
-        var linked = await store.ResolveLinkedRecordPolicyAsync(
-            actor.CompanyId,
+        var linkedResult = await ResolveLinkedPolicyAsync(
+            actor,
             recordType.Trim(),
             recordId,
             cancellationToken);
-        if (linked is null)
+        if (linkedResult.Status != DocumentEvidenceOperationStatus.Success ||
+            linkedResult.Value is null)
         {
-            return NotFound<DocumentEvidenceRecordPolicySnapshot>(
-                "The linked business record is not registered in privacy governance.");
+            return new(
+                linkedResult.Status,
+                null,
+                linkedResult.Errors);
         }
 
+        var linked = linkedResult.Value;
         if (IsRestricted(linked.Classification) &&
             !Has(actor, PermissionKeys.DocumentsRestricted))
         {
@@ -451,17 +457,21 @@ public sealed class DocumentEvidenceService(
             return Invalid<DocumentEvidenceSnapshot>(preflight);
         }
 
-        var linked = await store.ResolveLinkedRecordPolicyAsync(
-            actor.CompanyId,
+        var linkedResult = await ResolveLinkedPolicyAsync(
+            actor,
             command.RecordType.Trim(),
             command.RecordId,
             cancellationToken);
-        if (linked is null)
+        if (linkedResult.Status != DocumentEvidenceOperationStatus.Success ||
+            linkedResult.Value is null)
         {
-            return NotFound<DocumentEvidenceSnapshot>(
-                "The linked business record is not registered in privacy governance.");
+            return new(
+                linkedResult.Status,
+                null,
+                linkedResult.Errors);
         }
 
+        var linked = linkedResult.Value;
         var inherited = DocumentEvidenceRules.ResolveInheritedPolicy(
             linked.Classification,
             command.RequestedClassification,
@@ -960,6 +970,55 @@ public sealed class DocumentEvidenceService(
             _ => Conflict<T>("The document evidence operation could not be persisted.")
         };
 
+    private async Task<DocumentEvidenceResult<LinkedRecordEvidencePolicy>> ResolveLinkedPolicyAsync(
+        DocumentEvidenceActor actor,
+        string recordType,
+        long recordId,
+        CancellationToken cancellationToken)
+    {
+        if (governanceProvisioner is not null)
+        {
+            var provisioned = await governanceProvisioner.EnsureAsync(
+                actor,
+                recordType,
+                recordId,
+                cancellationToken);
+
+            switch (provisioned.Status)
+            {
+                case DocumentEvidenceGovernanceProvisionStatus.Success
+                    when provisioned.Policy is not null:
+                    return Success(provisioned.Policy);
+                case DocumentEvidenceGovernanceProvisionStatus.UnsupportedRecordType:
+                    break;
+                case DocumentEvidenceGovernanceProvisionStatus.SourceNotFound:
+                    return NotFound<LinkedRecordEvidencePolicy>(
+                        provisioned.Errors.FirstOrDefault());
+                case DocumentEvidenceGovernanceProvisionStatus.SourceNotEligible:
+                case DocumentEvidenceGovernanceProvisionStatus.PolicyUnavailable:
+                    return GovernanceUnavailable<LinkedRecordEvidencePolicy>(
+                        provisioned.Errors);
+                case DocumentEvidenceGovernanceProvisionStatus.Conflict:
+                    return Conflict<LinkedRecordEvidencePolicy>(
+                        provisioned.Errors.FirstOrDefault() ??
+                        "Document evidence governance conflicts with persisted state.");
+                default:
+                    return GovernanceUnavailable<LinkedRecordEvidencePolicy>(
+                        provisioned.Errors);
+            }
+        }
+
+        var linked = await store.ResolveLinkedRecordPolicyAsync(
+            actor.CompanyId,
+            recordType,
+            recordId,
+            cancellationToken);
+        return linked is null
+            ? NotFound<LinkedRecordEvidencePolicy>(
+                "The linked business record is not registered in privacy governance.")
+            : Success(linked);
+    }
+
     private static bool Has(
         DocumentEvidenceActor actor,
         string permission) =>
@@ -1012,6 +1071,13 @@ public sealed class DocumentEvidenceService(
             DocumentEvidenceOperationStatus.MalwareScannerUnavailable,
             default,
             ["Document content could not be accepted because malware scanning did not produce a clean verdict."]);
+
+    private static DocumentEvidenceResult<T> GovernanceUnavailable<T>(
+        IReadOnlyList<string> errors) =>
+        new(
+            DocumentEvidenceOperationStatus.GovernanceUnavailable,
+            default,
+            errors);
 
     private static DocumentEvidenceResult<T> LegalHoldBlocked<T>() =>
         new(

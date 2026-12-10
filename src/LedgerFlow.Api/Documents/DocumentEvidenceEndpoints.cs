@@ -29,6 +29,10 @@ public static class DocumentEvidenceEndpoints
             .RequireAuthorization(PermissionKeys.DocumentsView)
             .WithName("GetDocumentEvidencePolicy");
 
+        group.MapGet("/recovery/audit", RecoveryAuditAsync)
+            .RequireAuthorization(PermissionKeys.DocumentsManage)
+            .WithName("AuditDocumentEvidenceRecovery");
+
         group.MapGet("/{id:long}", GetAsync)
             .RequireAuthorization(PermissionKeys.DocumentsView)
             .WithName("GetDocumentEvidence");
@@ -99,6 +103,37 @@ public static class DocumentEvidenceEndpoints
         }
 
         return MapFailure(context, result.Status, result.Errors);
+    }
+
+    private static async Task<IResult> RecoveryAuditAsync(
+        ClaimsPrincipal principal,
+        HttpContext context,
+        DocumentEvidenceRecoveryService recoveryService,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, context, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(context);
+        }
+
+        var result = await recoveryService.AuditAsync(
+            actor,
+            cancellationToken);
+        return ReadResult(
+            context,
+            result,
+            value => Results.Ok(new DocumentEvidenceRecoveryAuditResponse(
+                value.IsHealthy,
+                value.ActiveExpectedCount,
+                value.VerifiedActiveCount,
+                value.MissingActiveCount,
+                value.CorruptActiveCount,
+                value.UnreadableActiveCount,
+                value.OrphanBinaryCount,
+                value.DeletionPendingBinaryCount,
+                value.DeletedBinaryStillPresentCount,
+                value.TemporaryArtifactCount)));
     }
 
     private static async Task<IResult> ListAsync(
@@ -405,6 +440,8 @@ public static class DocumentEvidenceEndpoints
                 Problem(context, 409, "Deletion blocked", "DOCUMENT_LEGAL_HOLD_BLOCK", errors),
             DocumentEvidenceOperationStatus.RetentionBlocked =>
                 Problem(context, 409, "Deletion blocked", "DOCUMENT_RETENTION_BLOCK", errors),
+            DocumentEvidenceOperationStatus.GovernanceUnavailable =>
+                Problem(context, 409, "Document governance unavailable", "DOCUMENT_GOVERNANCE_POLICY_UNAVAILABLE", errors),
             _ =>
                 Problem(context, 500, "Document operation failed", "DOCUMENT_OPERATION_FAILED", errors)
         };

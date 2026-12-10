@@ -74,6 +74,34 @@ public sealed class DocumentEvidenceEndpointsTests
     }
 
     [Fact]
+    public async Task RecoveryAuditRequiresManagePermissionAndReturnsIntegritySummary()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var limited = await AuthenticatedClientAsync(
+            "limited1",
+            "Secondary-2026!",
+            cancellationToken);
+        using var forbidden = await limited.GetAsync(
+            "/api/v1/documents/recovery/audit",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        using var admin = await AuthenticatedClientAsync(
+            "privacy-admin",
+            "Privacy-Admin-2026!",
+            cancellationToken);
+        var audit = await admin.GetFromJsonAsync<DocumentEvidenceRecoveryAuditResponse>(
+            "/api/v1/documents/recovery/audit",
+            cancellationToken);
+        Assert.NotNull(audit);
+        Assert.True(audit.IsHealthy);
+        Assert.Equal(0, audit.ActiveExpectedCount);
+        Assert.Equal(0, audit.OrphanBinaryCount);
+        Assert.Equal(0, audit.TemporaryArtifactCount);
+    }
+
+    [Fact]
     public async Task AuthorizedUploadIsScannedAuditedAndDownloadable()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -191,11 +219,40 @@ public sealed class DocumentEvidenceTestWebApplicationFactory
             services.AddSingleton<IDocumentEvidenceStore>(EvidenceStore);
             services.RemoveAll<IDocumentBinaryStore>();
             services.AddSingleton<IDocumentBinaryStore>(BinaryStore);
+            services.RemoveAll<IDocumentEvidenceRecoveryStore>();
+            services.AddSingleton<IDocumentEvidenceRecoveryStore, TestDocumentEvidenceRecoveryStore>();
+            services.RemoveAll<IDocumentBinaryInventory>();
+            services.AddSingleton<IDocumentBinaryInventory, TestDocumentBinaryInventory>();
             services.RemoveAll<IDocumentMalwareScanner>();
             services.AddSingleton<IDocumentMalwareScanner, TestDocumentMalwareScanner>();
             services.RemoveAll<DocumentStorageOptions>();
             services.AddSingleton(new DocumentStorageOptions("unused", 1024 * 1024));
         });
+    }
+}
+
+public sealed class TestDocumentEvidenceRecoveryStore : IDocumentEvidenceRecoveryStore
+{
+    public Task<IReadOnlyList<DocumentEvidenceRecoveryReference>> ListReferencesAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<DocumentEvidenceRecoveryReference>>([]);
+    }
+}
+
+public sealed class TestDocumentBinaryInventory : IDocumentBinaryInventory
+{
+    public Task<DocumentBinaryInventorySnapshot> InspectAsync(
+        long companyId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(
+            new DocumentBinaryInventorySnapshot(
+                new HashSet<string>(StringComparer.Ordinal),
+                0));
     }
 }
 

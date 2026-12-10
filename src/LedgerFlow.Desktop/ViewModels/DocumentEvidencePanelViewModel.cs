@@ -238,10 +238,19 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
         {
             ClearLoadedEvidence();
 
-            if (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+            if (string.Equals(
+                    exception.ProblemCode,
+                    "DOCUMENT_GOVERNANCE_POLICY_UNAVAILABLE",
+                    StringComparison.Ordinal))
             {
                 StatusMessage =
-                    "Evidence governance is not registered for this business record. Attachment is blocked until an authorized P21 policy links the record; no retention or classification value was guessed.";
+                    exception.ProblemDetail ??
+                    "Evidence governance is unavailable. Finalize the accounting record and configure an applicable P21 retention policy before attaching evidence.";
+            }
+            else if (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                StatusMessage =
+                    "The linked accounting record is unavailable for evidence governance.";
             }
             else
             {
@@ -495,11 +504,21 @@ public sealed class DocumentEvidencePanelViewModel : ObservableObject
         }
         catch (DocumentEvidenceApiException exception)
         {
-            if (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+            if (string.Equals(
+                    exception.ProblemCode,
+                    "DOCUMENT_GOVERNANCE_POLICY_UNAVAILABLE",
+                    StringComparison.Ordinal))
             {
                 Policy = null;
                 StatusMessage =
-                    "Attachment is blocked because this business record is not registered in privacy governance. No policy value was invented.";
+                    exception.ProblemDetail ??
+                    "Attachment is blocked until the record is finalized and an applicable P21 evidence-retention policy is configured.";
+            }
+            else if (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                Policy = null;
+                StatusMessage =
+                    "Attachment is blocked because the linked accounting record is unavailable.";
             }
             else
             {

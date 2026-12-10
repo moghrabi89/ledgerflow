@@ -37,6 +37,7 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
+using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
@@ -133,10 +134,35 @@ var malwareScannerOptions = new DocumentMalwareScannerOptions(
     malwareScannerCleanExitCode,
     malwareScannerThreatExitCode,
     TimeSpan.FromSeconds(malwareScannerTimeoutSeconds));
+var documentGovernanceSection =
+    builder.Configuration.GetSection("DocumentGovernance");
+var documentGovernanceRetentionPolicyKey =
+    documentGovernanceSection["RetentionPolicyKey"] ?? "ACCOUNTING-EVIDENCE";
+var documentGovernanceBaselineClassification =
+    Enum.TryParse<DataClassification>(
+        documentGovernanceSection["BaselineClassification"],
+        true,
+        out var configuredBaselineClassification) &&
+    Enum.IsDefined(configuredBaselineClassification)
+        ? configuredBaselineClassification
+        : DataClassification.Confidential;
+var documentGovernancePartyLinkedClassification =
+    Enum.TryParse<DataClassification>(
+        documentGovernanceSection["PartyLinkedClassification"],
+        true,
+        out var configuredPartyLinkedClassification) &&
+    Enum.IsDefined(configuredPartyLinkedClassification)
+        ? configuredPartyLinkedClassification
+        : DataClassification.SensitivePersonal;
+var documentGovernanceOptions = new DocumentEvidenceGovernanceOptions(
+    documentGovernanceRetentionPolicyKey,
+    documentGovernanceBaselineClassification,
+    documentGovernancePartyLinkedClassification);
 
 builder.Services.AddSingleton(securityOptions);
 builder.Services.AddSingleton(documentStorageOptions);
 builder.Services.AddSingleton(malwareScannerOptions);
+builder.Services.AddSingleton(documentGovernanceOptions);
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddRateLimiter(options =>
 {
@@ -195,10 +221,21 @@ builder.Services.AddSingleton<IPrivacyIncidentStore>(_ =>
 builder.Services.AddSingleton<PrivacyIncidentService>();
 builder.Services.AddSingleton<IDocumentEvidenceStore>(_ =>
     new EfDocumentEvidenceStore(ledgerFlowConnectionString));
-builder.Services.AddSingleton<IDocumentBinaryStore>(_ =>
+builder.Services.AddSingleton<IDocumentEvidenceGovernanceProvisioner>(_ =>
+    new EfDocumentEvidenceGovernanceProvisioner(
+        ledgerFlowConnectionString,
+        documentGovernanceOptions));
+builder.Services.AddSingleton<IDocumentEvidenceRecoveryStore>(_ =>
+    new EfDocumentEvidenceRecoveryStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton(_ =>
     new FileSystemDocumentBinaryStore(documentStorageOptions.RootPath));
+builder.Services.AddSingleton<IDocumentBinaryStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<FileSystemDocumentBinaryStore>());
+builder.Services.AddSingleton<IDocumentBinaryInventory>(serviceProvider =>
+    serviceProvider.GetRequiredService<FileSystemDocumentBinaryStore>());
 builder.Services.AddSingleton<IDocumentMalwareScanner, ExternalProcessDocumentMalwareScanner>();
 builder.Services.AddSingleton<DocumentEvidenceService>();
+builder.Services.AddSingleton<DocumentEvidenceRecoveryService>();
 builder.Services.AddSingleton<ICompanySettingsStore>(_ =>
     new EfCompanySettingsStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<CompanySettingsService>();

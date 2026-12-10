@@ -16,13 +16,19 @@ The current Desktop workspaces bind document evidence to stable persisted busine
 
 `acct.SourceDocumentReference` remains external-reference metadata and is not repurposed as binary attachment persistence.
 
-## Fail-closed governance discovery
+## Fail-closed governance provisioning
 
 Before attachment is enabled, the client reads `/api/v1/documents/policy`.
 
-A missing P21 `privacy.GovernedRecord` blocks attachment. The client does not synthesize classification or retention. Upload requests carry only the weakest valid requested values; effective classification and retention are inherited and enforced server-side from P21.
+For `JournalEntry` and `Voucher`, the server verifies the canonical source record and provisions its P21 `privacy.GovernedRecord` only when all of the following are true:
 
-This preserves the P21 authority boundary and makes missing source-record governance visible instead of silently masking it.
+- the source is Posted or Reversed rather than discardable Draft state;
+- exactly one configured active P21 evidence-retention policy applies to the source date;
+- classification can be derived without weakening the configured baseline, party-linked classification or P21 policy minimum.
+
+Missing, inactive, overlapping or inapplicable policy state fails closed. The client does not synthesize retention duration or legal basis. Existing governed records can only be strengthened, never downgraded or shortened.
+
+Upload requests continue to carry only the weakest valid requested values; effective classification and retention remain server/P21 controlled.
 
 ## Integrity path
 
@@ -61,10 +67,17 @@ Automated coverage includes:
 - verified-download write;
 - policy discovery API behavior;
 - Desktop HTTP upload path including minimal requested policy strengthening;
-- Release/WPF compilation and frontend-quality policy validation.
+- Release/WPF compilation and frontend-quality policy validation;
+- SQL-backed Journal/Voucher governed-record provisioning with Draft rejection;
+- conservative classification strengthening and retention preservation;
+- binary recovery audit for clean, orphan, temporary and corrupt storage states.
 
 The final exact-SHA CI record is stored in the P20 execution ledger after this batch passes all required gates.
 
-## Deferred release boundary
+## Recovery and closure boundary
 
-P21 source-record governed-record provisioning is not yet automatic for every Journal/Voucher production path. This is not hidden by the UI. Final P20 closure must resolve or formally gate that deployment/provisioning boundary before ERP-014 is marked implemented.
+Document evidence now includes a non-mutating recovery audit that reconciles active SQL evidence metadata against the binary storage root, re-verifies SHA-256/length and detects missing, corrupt, unreadable, orphan, deletion-pending residual and crash-temporary binaries.
+
+The P21 retention policy itself remains deployment-configurable. Repository code supplies the controlled provisioning mechanism and fail-closed policy-key contract; it does not invent a jurisdiction-specific retention duration.
+
+The frozen V1 release manifest remains historical provenance and is intentionally not rewritten to claim that its original V1 candidate contained P20 binary attachments.

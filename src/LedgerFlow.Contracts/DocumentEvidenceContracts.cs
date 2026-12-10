@@ -30,6 +30,18 @@ public sealed record DocumentEvidencePolicyResponse(
     DateOnly RetentionUntil);
 
 
+public sealed record DocumentEvidenceRecoveryAuditResponse(
+    bool IsHealthy,
+    int ActiveExpectedCount,
+    int VerifiedActiveCount,
+    int MissingActiveCount,
+    int CorruptActiveCount,
+    int UnreadableActiveCount,
+    int OrphanBinaryCount,
+    int DeletionPendingBinaryCount,
+    int DeletedBinaryStillPresentCount,
+    int TemporaryArtifactCount);
+
 public sealed record DeleteDocumentEvidenceRequest(
     string Reason,
     string RowVersion);

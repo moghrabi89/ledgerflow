@@ -50,11 +50,11 @@ public sealed class DocumentEvidencePanelViewModelTests
     }
 
     [Fact]
-    public async Task MissingGovernanceFailsClosedWithoutInventingPolicy()
+    public async Task UnavailableGovernanceFailsClosedWithoutInventingPolicy()
     {
         var client = new RecordingDocumentEvidenceApiClient
         {
-            PolicyMissing = true
+            GovernanceUnavailable = true
         };
         var viewModel = new DocumentEvidencePanelViewModel(client);
         viewModel.BindRecord("Voucher", 77, "Receipt Draft #77");
@@ -65,7 +65,7 @@ public sealed class DocumentEvidencePanelViewModelTests
         Assert.False(viewModel.CanAttach);
         Assert.Empty(viewModel.Evidence);
         Assert.Contains(
-            "not registered",
+            "unavailable",
             viewModel.StatusMessage,
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
@@ -187,7 +187,7 @@ public sealed class DocumentEvidencePanelViewModelTests
         public byte[] CleanContent { get; } =
             Encoding.UTF8.GetBytes("verified-document-content");
 
-        public bool PolicyMissing { get; init; }
+        public bool GovernanceUnavailable { get; init; }
 
         public bool CorruptDownload { get; init; }
 
@@ -209,12 +209,12 @@ public sealed class DocumentEvidencePanelViewModelTests
             cancellationToken.ThrowIfCancellationRequested();
             LastPolicyIdentity = (recordType, recordId);
 
-            if (PolicyMissing)
+            if (GovernanceUnavailable)
             {
                 throw new DocumentEvidenceApiException(
-                    HttpStatusCode.NotFound,
-                    "DOCUMENT_POLICY_NOT_FOUND",
-                    "No policy.",
+                    HttpStatusCode.Conflict,
+                    "DOCUMENT_GOVERNANCE_POLICY_UNAVAILABLE",
+                    "Evidence governance is unavailable; no retention or classification value was guessed.",
                     "{}");
             }
 
