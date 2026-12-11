@@ -9,6 +9,7 @@ using LedgerFlow.Api.Documents;
 using LedgerFlow.Api.FinancialCommands;
 using LedgerFlow.Api.FiscalPeriods;
 using LedgerFlow.Api.Foundation;
+using LedgerFlow.Api.Integrations;
 using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
@@ -27,6 +28,7 @@ using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
+using LedgerFlow.Application.Integrations;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Parties;
@@ -46,6 +48,7 @@ using LedgerFlow.Infrastructure.Documents;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
+using LedgerFlow.Infrastructure.Integrations;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Parties;
@@ -176,13 +179,23 @@ builder.Services.AddRateLimiter(options =>
                     .ToString(CultureInfo.InvariantCulture);
         }
 
+        var webhookRequest = context.HttpContext.Request.Path
+            .StartsWithSegments(
+                "/api/v1/integrations/webhooks",
+                StringComparison.Ordinal);
         await Results.Problem(
                 statusCode: StatusCodes.Status429TooManyRequests,
-                title: "Too many authentication attempts",
-                detail: "Authentication attempts are temporarily limited. Retry later.",
+                title: webhookRequest
+                    ? "Too many webhook requests"
+                    : "Too many authentication attempts",
+                detail: webhookRequest
+                    ? "Integration webhook requests are temporarily limited. Retry later."
+                    : "Authentication attempts are temporarily limited. Retry later.",
                 extensions: new Dictionary<string, object?>
                 {
-                    ["code"] = "AUTH_RATE_LIMITED",
+                    ["code"] = webhookRequest
+                        ? "INTEGRATION_WEBHOOK_RATE_LIMITED"
+                        : "AUTH_RATE_LIMITED",
                     ["traceId"] = context.HttpContext.TraceIdentifier
                 })
             .ExecuteAsync(context.HttpContext);
@@ -196,6 +209,21 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = securityOptions.LoginRateLimitPermitLimit,
                 Window = securityOptions.LoginRateLimitWindow,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.AddPolicy(
+        SecurityRateLimitPolicies.IntegrationWebhook,
+        httpContext => RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: string.Concat(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
+                "|",
+                httpContext.Request.RouteValues["systemKey"]?.ToString() ?? "unknown-system"),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
@@ -289,11 +317,33 @@ builder.Services.AddSingleton<IOutputDeliveryAuditStore>(_ =>
     new EfOutputDeliveryAuditStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<OutputDeliveryAuditService>();
 builder.Services.AddSingleton<AccountingDocumentPrintModelService>();
+builder.Services.AddSingleton<IntegrationRuntimeEnvironmentContext>();
+builder.Services.AddSingleton<IIntegrationEndpointResolver, ConfiguredIntegrationEndpointResolver>();
+builder.Services.AddSingleton<IIntegrationCredentialProvider, ConfiguredIntegrationCredentialProvider>();
+builder.Services.AddSingleton<IIntegrationWebhookDefinitionResolver, ConfiguredIntegrationWebhookDefinitionResolver>();
+builder.Services.AddSingleton<IIntegrationStateStore>(_ =>
+    new EfIntegrationStateStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IIntegrationConnectorResolver>(serviceProvider =>
+    new IntegrationConnectorRegistry(
+        serviceProvider.GetServices<IExternalSystemConnector>()));
+builder.Services.AddSingleton<IIntegrationContractCompatibilityPolicy, ExactIntegrationContractCompatibilityPolicy>();
+builder.Services.AddSingleton(
+    new IntegrationRetryPolicy(
+        5,
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromMinutes(1),
+        2));
+builder.Services.AddSingleton<IntegrationExecutionService>();
+builder.Services.AddSingleton<IntegrationOperationsService>();
+builder.Services.AddSingleton<IntegrationWebhookReceiverService>();
 
 builder.Services
     .AddAuthentication(OpaqueBearerAuthenticationDefaults.Scheme)
     .AddScheme<AuthenticationSchemeOptions, OpaqueBearerAuthenticationHandler>(
         OpaqueBearerAuthenticationDefaults.Scheme,
+        _ => { })
+    .AddScheme<AuthenticationSchemeOptions, IntegrationWebhookAuthenticationHandler>(
+        IntegrationWebhookAuthenticationDefaults.Scheme,
         _ => { });
 
 var fallbackPolicy = new AuthorizationPolicyBuilder()
@@ -302,6 +352,14 @@ var fallbackPolicy = new AuthorizationPolicyBuilder()
 
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(fallbackPolicy)
+    .AddPolicy(
+        IntegrationWebhookAuthenticationDefaults.Policy,
+        policy =>
+        {
+            policy.AuthenticationSchemes.Add(
+                IntegrationWebhookAuthenticationDefaults.Scheme);
+            policy.RequireAuthenticatedUser();
+        })
     .AddPolicy(
         PermissionKeys.SettingsManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SettingsManage)))
@@ -529,6 +587,7 @@ app.MapPartyEndpoints();
 app.MapOrganizationalDimensionEndpoints();
 app.MapFiscalPeriodEndpoints();
 app.MapJournalEndpoints();
+app.MapIntegrationEndpoints();
 app.MapReportEndpoints();
 app.MapFinancialCommandEndpoints();
 app.MapVoucherEndpoints();
