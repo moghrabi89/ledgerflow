@@ -61,7 +61,15 @@ Receipt / Payment / Voucher:
 - `POST /api/v1/vouchers/{id}/post`
 - `POST /api/v1/vouchers/{id}/reverse`
 
-A route-inventory integration test verifies that all eleven current financial mutation routes carry the maintenance metadata. A new financial mutation route is incomplete until the same metadata is attached and the inventory test is updated.
+Currency / FX:
+
+- `POST /api/v1/currencies`
+- `PUT /api/v1/currencies/{code}/state`
+- `POST /api/v1/exchange-rates`
+- `POST /api/v1/fx/revaluations`
+- `POST /api/v1/fx/revaluations/{runId}/reverse`
+
+A route-inventory integration test verifies that all sixteen current financial or financial-master mutation routes carry the maintenance metadata. A new financial mutation route is incomplete until the same metadata is attached and the inventory test is updated.
 
 ## Safe maintenance sequence
 

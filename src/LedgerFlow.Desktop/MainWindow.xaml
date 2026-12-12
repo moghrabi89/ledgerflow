@@ -124,6 +124,9 @@
             <TabItem Header="{DynamicResource ShellNavCompanySettings}">
                 <ContentControl x:Name="CompanySettingsHost" />
             </TabItem>
+            <TabItem Header="{DynamicResource ShellNavFxAdministration}">
+                <ContentControl x:Name="FxAdministrationHost" />
+            </TabItem>
             <TabItem Header="{DynamicResource ShellNavJournals}">
                 <ContentControl x:Name="JournalsHost" />
             </TabItem>

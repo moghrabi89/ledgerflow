@@ -5,7 +5,7 @@
   "notes": [
     "A mutant killed by compilation failure is invalid and fails the gate.",
     "Every declared mutant must compile and then be killed by the selected tests.",
-    "Tax, FX and valuation mutants are activated when those production modules are introduced."
+    "FX mutation targets are active with the multi-currency domain foundation; tax and valuation targets activate when their production modules are introduced."
   ],
   "mutations": [
     {
@@ -61,6 +61,60 @@
       "replace": "var normalizedReason = reason;",
       "test_project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
       "test_filter": "FullyQualifiedName~FinancialCommandPropertyTests"
+    },
+    {
+      "id": "fx-exchange-rate-scale",
+      "path": "src/LedgerFlow.Domain/Currencies/CurrencyTypes.cs",
+      "occurrence": 1,
+      "search": "public const int ExchangeRateScale = 12;",
+      "replace": "public const int ExchangeRateScale = 11;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~CurrencyRulesTests"
+    },
+    {
+      "id": "fx-monetary-rounding-mode",
+      "path": "src/LedgerFlow.Domain/Currencies/CurrencyTypes.cs",
+      "occurrence": 1,
+      "search": "public const MidpointRounding MonetaryRounding = MidpointRounding.ToEven;",
+      "replace": "public const MidpointRounding MonetaryRounding = MidpointRounding.AwayFromZero;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~CurrencyRulesTests"
+    },
+    {
+      "id": "fx-realization-receivable-direction",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRealization.cs",
+      "occurrence": 1,
+      "search": "? settlementBase - carryingBaseReleased",
+      "replace": "? carryingBaseReleased - settlementBase",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRealizationTests"
+    },
+    {
+      "id": "fx-realization-final-carrying-release",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRealization.cs",
+      "occurrence": 1,
+      "search": "? remainingBaseCarrying",
+      "replace": "? CurrencyRules.RoundMonetary(exposure.BaseCarryingAmount.Amount * settlementAmount / exposure.TransactionAmount.Amount, exposure.BaseCurrency.Scale)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRealizationTests"
+    },
+    {
+      "id": "fx-revaluation-receivable-direction",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRevaluation.cs",
+      "occurrence": 1,
+      "search": "? revaluedBase - exposure.BaseCarryingAmount.Amount",
+      "replace": "? exposure.BaseCarryingAmount.Amount - revaluedBase",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRevaluationTests"
+    },
+    {
+      "id": "fx-revaluation-future-rate-boundary",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRevaluation.cs",
+      "occurrence": 1,
+      "search": "if (quote.EffectiveDate > revaluationDate)",
+      "replace": "if (quote.EffectiveDate < revaluationDate)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRevaluationTests"
     }
   ]
 }

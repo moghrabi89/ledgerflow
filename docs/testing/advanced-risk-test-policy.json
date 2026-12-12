@@ -97,6 +97,36 @@
       "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/VoucherDraftStoreTests.cs",
       "test": "ReceiptReversalFaultsRollbackLifecycleAndCommittedLossRecovers",
       "ci_job": "persistence-sql"
+    },
+    {
+      "category": "property-fx-realization",
+      "file": "tests/LedgerFlow.Domain.Tests/FxRealizationTests.cs",
+      "test": "GeneratedMultiPaymentRealizationPreservesCarryingAndSettlementIdentity",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-fx-realization",
+      "file": "tests/LedgerFlow.Domain.Tests/FxRealizationTests.cs",
+      "test": "GeneratedReceivableAndPayableRealizationRemainExactOpposites",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-fx-revaluation",
+      "file": "tests/LedgerFlow.Domain.Tests/FxRevaluationTests.cs",
+      "test": "GeneratedReceivableAndPayableRevaluationsRemainExactOpposites",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "concurrency-fx-revaluation",
+      "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/FxRevaluationStoreTests.cs",
+      "test": "ConcurrentSameRunKeyWithDistinctCommandIdsCommitsOneFinancialEffect",
+      "ci_job": "persistence-sql"
+    },
+    {
+      "category": "api-fx-authorization",
+      "file": "tests/LedgerFlow.Api.IntegrationTests/CurrencyFxEndpointsTests.cs",
+      "test": "LimitedUserCannotCrossFxAdministrationPermissionBoundary",
+      "ci_job": "build-test"
     }
   ],
   "required_ci_projects": [

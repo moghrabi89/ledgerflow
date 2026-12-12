@@ -6,5 +6,6 @@ public enum FinancialDocumentType : byte
     ReceiptVoucher = 2,
     PaymentVoucher = 3,
     OpeningBalance = 4,
-    Reversal = 5
+    Reversal = 5,
+    FxRevaluation = 6
 }

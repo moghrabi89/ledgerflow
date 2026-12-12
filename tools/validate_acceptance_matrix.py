@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX_PATH = ROOT / "docs" / "testing" / "accounting-acceptance-matrix.json"
 CI_PATH = ROOT / ".github" / "workflows" / "ci.yml"
-EXPECTED_IDS = [f"ACCT-{index:03d}" for index in range(1, 21)]
+EXPECTED_IDS = [f"ACCT-{index:03d}" for index in range(1, 25)]
 ALLOWED_JOBS = {"build-test", "persistence-sql"}
 
 def fail(message: str) -> None:

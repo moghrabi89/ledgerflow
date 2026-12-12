@@ -782,6 +782,7 @@ public sealed class EfVoucherDraftStore(
             reason,
             _faultInjector,
             rejectVoucherLinkedSource: false,
+            rejectFxRevaluationLinkedSource: false,
             requiredSourceType: behavior.SourceJournalType,
             requiredSourceJournalNo: voucher.VoucherNo,
             requiredSourceAmount: voucher.Amount,

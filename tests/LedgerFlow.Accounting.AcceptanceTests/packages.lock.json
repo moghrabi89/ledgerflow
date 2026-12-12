@@ -131,6 +131,9 @@
       },
       "ledgerflow.contracts": {
         "type": "Project"
+      },
+      "ledgerflow.domain": {
+        "type": "Project"
       }
     }
   }

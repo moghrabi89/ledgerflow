@@ -54,7 +54,11 @@ Supplier/customer roles use the controlled Party model and compatible same-compa
 
 ## Currency
 
-JOD retains three-decimal business precision. Foreign-currency support records transaction currency, base currency, rate source/provenance and the rate governing each accounting event. Money is decimal; float/double is prohibited for accounting amounts.
+JOD retains three-decimal business precision. Foreign-currency support records transaction currency, base currency, rate source/provenance and the rate governing each accounting event. Money is decimal; float/double is prohibited for accounting amounts. ADR-025 centralizes currency scale, the base-units-per-transaction-unit quote convention, twelve-decimal exchange-rate precision, explicit inversion and `MidpointRounding.ToEven`; feature modules may not define private FX arithmetic.
+
+Realized settlement arithmetic is shared across future AR/AP and Treasury source modules. Each partial settlement releases the governed proportional base carrying amount; the final settlement releases the exact remaining carrying amount so rounding cannot strand a residual. For receivables, signed realized gain/loss equals settlement base amount minus carrying amount released; for payables the sign is reversed. Positive means Gain and negative means Loss. Settlement modules remain responsible for routing these effects through the central idempotent financial-command boundary; the realization engine itself is not a ledger and does not post independently.
+
+Period-end revaluation is a persisted FX source lifecycle over existing Posted AR/AP currency facts. A revaluation with a financial effect posts one balanced `FXR-*` Journal through the central financial persistence boundary; a zero-difference run is stored as `NoEffect` without a zero Journal. A source currency fact may have only one active revaluation effect. The effect must be reversed through the FX lifecycle before that exposure can be revalued again. The reversal creates one exact-opposite `RX-*` Journal and deactivates the source effect; it never edits the prior Journal. Company-scoped RunKey plus canonical RequestHash prevents the same economic run from being duplicated under a new CommandId.
 
 ## Period, numbering, concurrency and retry
 
@@ -83,3 +87,10 @@ Release or module closure is blocked by unbalanced Journal, duplicate financial 
 ## Traceability
 
 The owning implementation stage for each `ERP-xxx` requirement must extend this blueprint with code, migration, API, UI, test and exact-SHA evidence without weakening these invariants.
+
+
+### Currency / FX administration surface
+
+The server exposes company-scoped currency master, exchange-rate registry and FX revaluation lifecycle routes behind dedicated permissions: Currencies.View, Currencies.Manage, Fx.Revaluation.View, Fx.Revaluation.Post and Fx.Revaluation.Reverse. Currency precision is created once and historical meaning is never changed through an edit/delete path. Exchange-rate provenance is append-only.
+
+The Desktop surface supports currency state administration, rate recording, revaluation history and governed reversal. It intentionally does not provide manual revaluation posting based on internal fact identifiers; future AR/AP/Treasury modules will construct exposure inputs from their owned source state and call the same governed application boundary.

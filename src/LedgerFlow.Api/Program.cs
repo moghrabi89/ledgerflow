@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.Audit;
+using LedgerFlow.Api.Currencies;
 using LedgerFlow.Api.Dimensions;
 using LedgerFlow.Api.Documents;
 using LedgerFlow.Api.FinancialCommands;
@@ -23,6 +24,7 @@ using LedgerFlow.Api.Workflow;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
+using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.FinancialCommands;
@@ -43,6 +45,7 @@ using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
+using LedgerFlow.Infrastructure.Currencies;
 using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.Documents;
 using LedgerFlow.Infrastructure.FinancialCommands;
@@ -306,6 +309,12 @@ builder.Services.AddSingleton<ReportPrintModelService>();
 builder.Services.AddSingleton<IFinancialCommandStore>(_ =>
     new EfFinancialCommandStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<FinancialCommandService>();
+builder.Services.AddSingleton<IFxRevaluationStore>(_ =>
+    new EfFxRevaluationStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<FxRevaluationService>();
+builder.Services.AddSingleton<IFxAdministrationStore>(_ =>
+    new EfFxAdministrationStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<FxAdministrationService>();
 builder.Services.AddSingleton<IVoucherDraftStore>(_ =>
     new EfVoucherDraftStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<IVoucherReversalStore>(_ =>
@@ -363,6 +372,21 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.SettingsManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SettingsManage)))
+    .AddPolicy(
+        PermissionKeys.CurrenciesView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.CurrenciesView)))
+    .AddPolicy(
+        PermissionKeys.CurrenciesManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.CurrenciesManage)))
+    .AddPolicy(
+        PermissionKeys.FxRevaluationView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.FxRevaluationView)))
+    .AddPolicy(
+        PermissionKeys.FxRevaluationPost,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.FxRevaluationPost)))
+    .AddPolicy(
+        PermissionKeys.FxRevaluationReverse,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.FxRevaluationReverse)))
     .AddPolicy(
         PermissionKeys.UsersManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.UsersManage)))
@@ -582,6 +606,7 @@ app.MapPrivacyGovernanceAdministrationEndpoints();
 app.MapPrivacyIncidentEndpoints();
 app.MapDocumentEvidenceEndpoints();
 app.MapCompanyEndpoints();
+app.MapCurrencyFxEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();
 app.MapOrganizationalDimensionEndpoints();

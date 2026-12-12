@@ -13,6 +13,7 @@ Current output evidence:
 - [Security administration validation](security-administration-validation.md)
 - [Audit and period administration validation](audit-period-administration-validation.md)
 - [Company settings and system health validation](company-health-operations-validation.md)
+- [Currency and FX administration validation](currency-fx-administration-validation.md)
 - [Administration and operations validation](administration-operations-validation.md)
 - [Recovery assurance validation](recovery-assurance-validation.md)
 - [Approval workflow validation](approval-workflow-validation.md)

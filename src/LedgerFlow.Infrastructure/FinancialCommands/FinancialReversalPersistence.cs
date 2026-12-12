@@ -47,6 +47,7 @@ internal static class FinancialReversalPersistence
         string reason,
         IFinancialTransactionFaultInjector faultInjector,
         bool rejectVoucherLinkedSource,
+        bool rejectFxRevaluationLinkedSource,
         JournalType? requiredSourceType,
         string? requiredSourceJournalNo,
         decimal? requiredSourceAmount,
@@ -102,6 +103,21 @@ internal static class FinancialReversalPersistence
                 FinancialReversalPersistenceStatus.LifecycleConflict,
                 JournalIssueCodes.VoucherLinkedJournalRequiresVoucherReversal,
                 "A Voucher-generated Journal must be reversed through its Voucher workflow.");
+        }
+
+        if (rejectFxRevaluationLinkedSource &&
+            await context.FxRevaluationRuns
+                .AsNoTracking()
+                .AnyAsync(
+                    run =>
+                        run.CompanyId == companyId &&
+                        run.JournalEntryId == journalId,
+                    cancellationToken))
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "An FX revaluation Journal must be reversed through its FX revaluation workflow.");
         }
 
         if (requiredSourceType is { } expectedType &&
