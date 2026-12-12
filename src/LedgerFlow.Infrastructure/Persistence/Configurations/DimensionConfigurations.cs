@@ -80,7 +80,7 @@ public sealed class DimensionPolicyConfiguration : IEntityTypeConfiguration<Dime
             table.HasCheckConstraint("CK_DimensionPolicy_TargetType", "[TargetType] IN (1,2)");
             table.HasCheckConstraint("CK_DimensionPolicy_DimensionType", "[DimensionType] BETWEEN 1 AND 5");
             table.HasCheckConstraint("CK_DimensionPolicy_Requirement", "[Requirement] IN (1,2)");
-            table.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 5");
+            table.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 6");
             table.HasCheckConstraint(
                 "CK_DimensionPolicy_Target",
                 "([TargetType] = 1 AND [AccountId] IS NOT NULL AND [DocumentType] IS NULL) OR ([TargetType] = 2 AND [AccountId] IS NULL AND [DocumentType] IS NOT NULL)");

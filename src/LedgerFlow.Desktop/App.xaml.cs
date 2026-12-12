@@ -53,6 +53,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<AuditViewerViewModel>();
         builder.Services.AddSingleton<ICompanySettingsApiClient, CompanySettingsApiClient>();
         builder.Services.AddSingleton<CompanySettingsViewModel>();
+        builder.Services.AddSingleton<IFxAdministrationApiClient, FxAdministrationApiClient>();
+        builder.Services.AddSingleton<FxAdministrationViewModel>();
         builder.Services.AddSingleton<IJournalsApiClient, JournalsApiClient>();
         builder.Services.AddSingleton<IDocumentEvidenceApiClient, DocumentEvidenceApiClient>();
         builder.Services.AddSingleton<JournalWorkspaceViewModel>();

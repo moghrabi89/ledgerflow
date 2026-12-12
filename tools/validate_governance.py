@@ -39,6 +39,7 @@ required_paths = [
     "docs/architecture/decisions/external-integration-boundary.md",
     "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
     "docs/architecture/decisions/bilingual-localization-boundary.md",
+    "docs/architecture/decisions/currency-precision-and-rate-convention.md",
     "docs/testing/environment-validation.md",
     "docs/operations/deployment-assurance.md",
     "docs/api/application-releases.md",
@@ -77,7 +78,7 @@ required_requirement_ids = [
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
     *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
-required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 25)]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 26)]
 errors = []
 
 for rel in required_paths:
@@ -128,6 +129,7 @@ expansion_adr_files = {
     "ADR-022": "docs/architecture/decisions/external-integration-boundary.md",
     "ADR-023": "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
     "ADR-024": "docs/architecture/decisions/bilingual-localization-boundary.md",
+    "ADR-025": "docs/architecture/decisions/currency-precision-and-rate-convention.md",
 }
 adr_index = (ROOT / "docs/architecture/decisions/README.md").read_text(encoding="utf-8")
 for adr_id, rel_path in expansion_adr_files.items():

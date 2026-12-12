@@ -8,7 +8,8 @@ public enum JournalType : byte
     Receipt = 2,
     Payment = 3,
     OpeningBalance = 4,
-    Reversal = 5
+    Reversal = 5,
+    FxRevaluation = 6
 }
 
 public enum JournalStatus : byte

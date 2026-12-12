@@ -500,6 +500,8 @@ jobs:
           grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/migrations.txt
           grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/migrations.txt
           grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/migrations.txt
+          grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/migrations.txt
+          grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -527,6 +529,13 @@ jobs:
           grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/ledger-schema.sql
           grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/ledger-schema.sql
           grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/ledger-schema.sql
+          grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/ledger-schema.sql
+          grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FxRevaluationRun]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FxRevaluationLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[Currency]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[ExchangeRate]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[JournalLineCurrencyFact]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [integration].[InboxMessage]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [integration].[OutboxMessage]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [integration].[DeliveryAttempt]" artifacts/ledger-schema.sql
@@ -545,6 +554,65 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261211210000_AddFxRevaluationLifecycle \
+            20261211183000_AddCurrencyPersistenceFoundation \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/fx-revaluation-rollback.sql
+
+          test -s artifacts/fx-revaluation-rollback.sql
+          grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "DROP TABLE [acct].[FxRevaluationLine]" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "DROP TABLE [acct].[FxRevaluationRun]" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "[JournalType] IN (1,2,3,4,5)" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "[DocumentType] IN (1,2,3,4,5)" artifacts/fx-revaluation-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/fx-revaluation-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in FX-revaluation rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/fx-revaluation-rollback.sql |
+            grep -Ev '\[acct\]\.\[(FxRevaluationLine|FxRevaluationRun)\]'; then
+            echo "FX-revaluation rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261211183000_AddCurrencyPersistenceFoundation'" artifacts/fx-revaluation-rollback.sql; then
+            echo "FX-revaluation rollback attempts to remove the retained currency-persistence migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261211183000_AddCurrencyPersistenceFoundation \
+            20261210144500_AddIntegrationPersistenceFoundation \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/currency-persistence-rollback.sql
+
+          test -s artifacts/currency-persistence-rollback.sql
+          grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/currency-persistence-rollback.sql
+          grep -Fq "DROP TABLE [acct].[JournalLineCurrencyFact]" artifacts/currency-persistence-rollback.sql
+          grep -Fq "DROP TABLE [acct].[ExchangeRate]" artifacts/currency-persistence-rollback.sql
+          grep -Fq "DROP TABLE [acct].[Currency]" artifacts/currency-persistence-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/currency-persistence-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in currency-persistence rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/currency-persistence-rollback.sql |
+            grep -Ev '\[acct\]\.\[(JournalLineCurrencyFact|ExchangeRate|Currency)\]'; then
+            echo "Currency-persistence rollback attempts to drop a table outside the FX persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261210144500_AddIntegrationPersistenceFoundation'" artifacts/currency-persistence-rollback.sql; then
+            echo "Currency-persistence rollback attempts to remove the retained integration-persistence migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261210144500_AddIntegrationPersistenceFoundation \
@@ -856,10 +924,12 @@ jobs:
             echo "document_evidence_assurance_migration=20261209235000_AddDocumentEvidenceAssurance"
             echo "company_presentation_migration=20261210110000_AddCompanyPresentationSettings"
             echo "integration_persistence_migration=20261210144500_AddIntegrationPersistenceFoundation"
+            echo "currency_persistence_migration=20261211183000_AddCurrencyPersistenceFoundation"
+            echo "fx_revaluation_migration=20261211210000_AddFxRevaluationLifecycle"
             echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
-            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-operational-assurance-document-evidence-document-assurance-company-presentation-and-integration-persistence-upgrade+legacy-readback+full-rollback-chain"
+            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-operational-assurance-document-evidence-document-assurance-company-presentation-integration-persistence-currency-persistence-and-fx-revaluation-upgrade+legacy-readback+full-rollback-chain"
             echo "rollback_sql_generation=${{ steps.rollback.outcome }}"
             echo "performance_regression_policy=${{ steps.performance.outcome }}"
           } > artifacts/database-persistence-evidence.txt

@@ -11,6 +11,7 @@ Implemented contracts:
 - [Chart of Accounts](accounts.md)
 - [Parties](parties.md)
 - [Fiscal years and accounting periods](fiscal-periods.md)
+- [Currency and FX administration](currency-fx.md)
 - [Financial reports](reports.md)
 - [Accounting document output](accounting-output.md)
 - [Workflow approvals](workflow-approvals.md)

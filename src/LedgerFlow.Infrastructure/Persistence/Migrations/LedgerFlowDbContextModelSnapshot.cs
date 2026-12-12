@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210144500_AddIntegrationPersistenceFoundation";
+    public override string LastMigrationId => "20261211210000_AddFxRevaluationLifecycle";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,164 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<string>("Code").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<bool>("IsActive").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(true);
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("Scale").HasColumnType("tinyint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Code");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.ToTable("Currency", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_Currency_Code", "DATALENGTH([Code]) = 3 AND [Code] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^A-Z]%'");
+                        t.HasCheckConstraint("CK_Currency_JodScale", "[Code] <> 'JOD' OR [Scale] = 3");
+                        t.HasCheckConstraint("CK_Currency_Scale", "[Scale] BETWEEN 0 AND 6");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.ExchangeRateRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<string>("BaseCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<DateOnly>("EffectiveDate").HasColumnType("date");
+                b.Property<decimal>("Rate").HasPrecision(28, 12).HasColumnType("decimal(28,12)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<string>("Source").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("SourceReference").HasMaxLength(200).HasColumnType("nvarchar(200)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("TransactionCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "BaseCurrencyCode");
+                b.HasIndex("CompanyId", "TransactionCurrencyCode");
+                b.HasIndex("CompanyId", "TransactionCurrencyCode", "BaseCurrencyCode", "EffectiveDate", "Source", "SourceReference")
+                    .IsUnique()
+                    .HasFilter("[SourceReference] IS NOT NULL");
+                b.ToTable("ExchangeRate", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_ExchangeRate_CurrencyPair", "[TransactionCurrencyCode] <> [BaseCurrencyCode]");
+                        t.HasCheckConstraint("CK_ExchangeRate_Rate", "[Rate] > 0");
+                        t.HasCheckConstraint("CK_ExchangeRate_Source", "LEN(LTRIM(RTRIM([Source]))) > 0");
+                    });
+            });
+
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.FxRevaluationRun", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<string>("BaseCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<long?>("ExchangeRateRecordId").HasColumnType("bigint");
+                b.Property<long?>("JournalEntryId").HasColumnType("bigint");
+                b.Property<DateOnly>("PostingDate").HasColumnType("date");
+                b.Property<decimal>("Rate").HasPrecision(28, 12).HasColumnType("decimal(28,12)");
+                b.Property<DateOnly>("RateEffectiveDate").HasColumnType("date");
+                b.Property<string>("RateSource").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("RateSourceReference").HasMaxLength(200).HasColumnType("nvarchar(200)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<DateOnly>("RevaluationDate").HasColumnType("date");
+                b.Property<long?>("ReversalJournalEntryId").HasColumnType("bigint");
+                b.Property<DateTime?>("ReversedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("ReversedByUserId").HasColumnType("bigint");
+                b.Property<byte[]>("RequestHash").IsRequired().HasMaxLength(32).HasColumnType("binary(32)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<string>("RunKey").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<string>("TransactionCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("UnrealizedGainAccountId").HasColumnType("bigint");
+                b.Property<long>("UnrealizedLossAccountId").HasColumnType("bigint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "BaseCurrencyCode");
+                b.HasIndex("CompanyId", "ExchangeRateRecordId");
+                b.HasIndex("CompanyId", "JournalEntryId").IsUnique().HasFilter("[JournalEntryId] IS NOT NULL");
+                b.HasIndex("CompanyId", "ReversalJournalEntryId").IsUnique().HasFilter("[ReversalJournalEntryId] IS NOT NULL");
+                b.HasIndex("CompanyId", "RevaluationDate", "TransactionCurrencyCode");
+                b.HasIndex("CompanyId", "RunKey").IsUnique();
+                b.HasIndex("CompanyId", "TransactionCurrencyCode");
+                b.HasIndex("CompanyId", "UnrealizedGainAccountId");
+                b.HasIndex("CompanyId", "UnrealizedLossAccountId");
+                b.ToTable("FxRevaluationRun", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_FxRevaluationRun_Accounts", "[UnrealizedGainAccountId] <> [UnrealizedLossAccountId]");
+                        t.HasCheckConstraint("CK_FxRevaluationRun_CurrencyPair", "[TransactionCurrencyCode] <> [BaseCurrencyCode]");
+                        t.HasCheckConstraint("CK_FxRevaluationRun_Dates", "[PostingDate] = [RevaluationDate] AND [RateEffectiveDate] <= [RevaluationDate]");
+                        t.HasCheckConstraint("CK_FxRevaluationRun_Lifecycle", "([Status] = 0 AND [JournalEntryId] IS NULL AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL) OR ([Status] = 1 AND [JournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL) OR ([Status] = 2 AND [JournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] IS NOT NULL AND [ReversedByUserId] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_FxRevaluationRun_Rate", "[Rate] > 0");
+                        t.HasCheckConstraint("CK_FxRevaluationRun_RequestHash", "DATALENGTH([RequestHash]) = 32");
+                        t.HasCheckConstraint("CK_FxRevaluationRun_Status", "[Status] IN (0,1,2)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.FxRevaluationLine", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<byte>("ExposureKind").HasColumnType("tinyint");
+                b.Property<long>("FxRevaluationRunId").HasColumnType("bigint");
+                b.Property<bool>("IsActiveEffect").HasColumnType("bit");
+                b.Property<decimal>("OpenTransactionAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<decimal>("PriorBaseCarryingAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<decimal>("RevaluedBaseAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<decimal>("SignedGainLossAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<long>("SourceJournalLineCurrencyFactId").HasColumnType("bigint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "FxRevaluationRunId", "SourceJournalLineCurrencyFactId").IsUnique();
+                b.HasIndex("CompanyId", "SourceJournalLineCurrencyFactId").IsUnique().HasFilter("[IsActiveEffect] = 1");
+                b.ToTable("FxRevaluationLine", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_FxRevaluationLine_ActiveEffect", "[IsActiveEffect] = 0 OR [SignedGainLossAmount] <> 0");
+                        t.HasCheckConstraint("CK_FxRevaluationLine_CarryingAmount", "[PriorBaseCarryingAmount] > 0");
+                        t.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2)");
+                        t.HasCheckConstraint("CK_FxRevaluationLine_OpenAmount", "[OpenTransactionAmount] > 0");
+                        t.HasCheckConstraint("CK_FxRevaluationLine_RevaluedAmount", "[RevaluedBaseAmount] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.JournalLineCurrencyFact", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<string>("BaseCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long?>("ExchangeRateRecordId").HasColumnType("bigint");
+                b.Property<long>("JournalEntryLineId").HasColumnType("bigint");
+                b.Property<decimal>("Rate").HasPrecision(28, 12).HasColumnType("decimal(28,12)");
+                b.Property<DateOnly>("RateEffectiveDate").HasColumnType("date");
+                b.Property<string>("RateSource").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("RateSourceReference").HasMaxLength(200).HasColumnType("nvarchar(200)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<decimal>("TransactionAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<string>("TransactionCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "BaseCurrencyCode");
+                b.HasIndex("CompanyId", "ExchangeRateRecordId");
+                b.HasIndex("CompanyId", "JournalEntryLineId").IsUnique();
+                b.HasIndex("CompanyId", "TransactionCurrencyCode");
+                b.ToTable("JournalLineCurrencyFact", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_JournalLineCurrencyFact_CurrencyPair", "[TransactionCurrencyCode] <> [BaseCurrencyCode]");
+                        t.HasCheckConstraint("CK_JournalLineCurrencyFact_Rate", "[Rate] > 0");
+                        t.HasCheckConstraint("CK_JournalLineCurrencyFact_Source", "LEN(LTRIM(RTRIM([RateSource]))) > 0");
+                        t.HasCheckConstraint("CK_JournalLineCurrencyFact_TransactionAmount", "[TransactionAmount] > 0");
+                    });
+            });
 
         modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidence", b =>
             {
@@ -1005,7 +1163,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_DimensionPolicy_DimensionType", "[DimensionType] BETWEEN 1 AND 5");
 
-                        t.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 5");
+                        t.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 6");
 
                         t.HasCheckConstraint("CK_DimensionPolicy_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
 
@@ -1063,7 +1221,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
 
-                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5)");
+                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6)");
                     });
             });
 
@@ -1238,7 +1396,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
 
-                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5)");
+                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6)");
                     });
             });
 
@@ -3078,6 +3236,45 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_IntegrationAuditRecord_DetailHash", "[DetailHashSha256] IS NULL OR LEN([DetailHashSha256]) = 64");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.ExchangeRateRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "BaseCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "TransactionCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.FxRevaluationRun", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "BaseCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.ExchangeRateRecord", null).WithMany().HasForeignKey("CompanyId", "ExchangeRateRecordId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null).WithMany().HasForeignKey("CompanyId", "JournalEntryId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null).WithMany().HasForeignKey("CompanyId", "ReversalJournalEntryId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "TransactionCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "UnrealizedGainAccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "UnrealizedLossAccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.FxRevaluationLine", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Currencies.FxRevaluationRun", null).WithMany().HasForeignKey("CompanyId", "FxRevaluationRunId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.JournalLineCurrencyFact", null).WithMany().HasForeignKey("CompanyId", "SourceJournalLineCurrencyFactId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Currencies.JournalLineCurrencyFact", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "BaseCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.ExchangeRateRecord", null).WithMany().HasForeignKey("CompanyId", "ExchangeRateRecordId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntryLine", null).WithMany().HasForeignKey("CompanyId", "JournalEntryLineId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "TransactionCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Documents.DocumentEvidence", b =>

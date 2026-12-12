@@ -557,6 +557,7 @@ public sealed class EfJournalStore(
             reason,
             _faultInjector,
             rejectVoucherLinkedSource: true,
+            rejectFxRevaluationLinkedSource: true,
             requiredSourceType: null,
             requiredSourceJournalNo: null,
             requiredSourceAmount: null,

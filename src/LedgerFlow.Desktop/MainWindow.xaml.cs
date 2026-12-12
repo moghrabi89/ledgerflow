@@ -15,6 +15,7 @@ public partial class MainWindow : Window
         FiscalPeriodsViewModel fiscalPeriodsViewModel,
         AuditViewerViewModel auditViewerViewModel,
         CompanySettingsViewModel companySettingsViewModel,
+        FxAdministrationViewModel fxAdministrationViewModel,
         JournalWorkspaceViewModel journalWorkspaceViewModel,
         WorkflowInboxViewModel workflowInboxViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
@@ -29,6 +30,7 @@ public partial class MainWindow : Window
         FiscalPeriodsHost.Content = new FiscalPeriodsView(fiscalPeriodsViewModel);
         AuditHost.Content = new AuditViewerView(auditViewerViewModel);
         CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);
+        FxAdministrationHost.Content = new FxAdministrationView(fxAdministrationViewModel);
         JournalsHost.Content = new JournalWorkspaceView(
             journalWorkspaceViewModel,
             financialOutputPreviewService);

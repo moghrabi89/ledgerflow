@@ -1,6 +1,6 @@
 {
-  "schema_version": 6,
-  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware presentation, three-decimal JOD, Arabic search normalization, keyboard-first accounting UX, focus/accessibility foundations, permission-persona home behavior, bilingual financial output/company presentation, localized validation UX and canonical-value-safe option display.",
+  "schema_version": 7,
+  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware presentation, three-decimal JOD, Arabic search normalization, keyboard-first accounting UX, focus/accessibility foundations, permission-persona home behavior, bilingual financial output/company presentation, localized validation UX and canonical-value-safe option display. FX currency/rate administration and revaluation-history/reversal UX.",
   "view_models": [
     {
       "class": "AuditViewerViewModel",
@@ -21,6 +21,11 @@
       "class": "FiscalPeriodsViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/FiscalPeriodsViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/FiscalPeriodsViewModelTests.cs"
+    },
+    {
+      "class": "FxAdministrationViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/FxAdministrationViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/FxAdministrationViewModelTests.cs"
     },
     {
       "class": "DimensionsViewModel",
@@ -91,6 +96,7 @@
       "ShellNavFiscalPeriods",
       "ShellNavAudit",
       "ShellNavCompanySettings",
+      "ShellNavFxAdministration",
       "ShellNavJournals",
       "ShellNavApprovals",
       "ShellNavReceipts",
@@ -133,7 +139,8 @@
         "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
         "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
         "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
-        "src/LedgerFlow.Desktop/Views/DocumentEvidencePanelView.xaml"
+        "src/LedgerFlow.Desktop/Views/DocumentEvidencePanelView.xaml",
+        "src/LedgerFlow.Desktop/Views/FxAdministrationView.xaml"
       ],
       "financial_views": [
         "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/LedgerFlow.Contracts/LedgerFlow.Contracts.csproj" />
+    <ProjectReference Include="../../src/LedgerFlow.Domain/LedgerFlow.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

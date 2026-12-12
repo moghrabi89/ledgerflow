@@ -12,12 +12,15 @@ public static class FinancialCommandTypes
     public const string ReverseReceiptVoucher = "ReverseReceiptVoucher";
     public const string ReversePaymentVoucher = "ReversePaymentVoucher";
     public const string ReverseJournal = "ReverseJournal";
+    public const string PostFxRevaluation = "PostFxRevaluation";
+    public const string ReverseFxRevaluation = "ReverseFxRevaluation";
 }
 
 public static class FinancialCommandTargetTypes
 {
     public const string JournalEntry = "JournalEntry";
     public const string Voucher = "Voucher";
+    public const string FxRevaluationRun = "FxRevaluationRun";
 }
 
 public static class FinancialCommandStates

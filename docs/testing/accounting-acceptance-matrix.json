@@ -285,6 +285,76 @@
           "ci_job": "persistence-sql"
         }
       ]
+    },
+    {
+      "id": "ACCT-021",
+      "title": "Partial and multiple FX settlements preserve carrying value and realized gain/loss direction",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Accounting.AcceptanceTests/LedgerFlow.Accounting.AcceptanceTests.csproj",
+          "file": "tests/LedgerFlow.Accounting.AcceptanceTests/FxRealizationAcceptanceTests.cs",
+          "test": "PartialAndMultipleReceivableSettlementsReconcileCarryingAmountToRealizedGain",
+          "ci_job": "build-test"
+        },
+        {
+          "project": "tests/LedgerFlow.Accounting.AcceptanceTests/LedgerFlow.Accounting.AcceptanceTests.csproj",
+          "file": "tests/LedgerFlow.Accounting.AcceptanceTests/FxRealizationAcceptanceTests.cs",
+          "test": "SameSettlementEconomicsProduceOppositePayableGainLoss",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-022",
+      "title": "FX revaluation is idempotent across run retries and reverses through one exact opposite Journal",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/FxRevaluationStoreTests.cs",
+          "test": "RevaluationPostsCanonicalFxJournalAndRunKeyRetryCannotDuplicateFinancialEffect",
+          "ci_job": "persistence-sql"
+        },
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/FxRevaluationStoreTests.cs",
+          "test": "FxWorkflowReversalCreatesExactRxAndReleasesExposureForLaterRevaluation",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-023",
+      "title": "FX administration surfaces enforce dedicated authorization and preserve the governed revaluation lifecycle",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/CurrencyFxEndpointsTests.cs",
+          "test": "RevaluationPostAndReverseUseSeparateGovernedRoutes",
+          "ci_job": "build-test"
+        },
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/CurrencyFxEndpointsTests.cs",
+          "test": "LimitedUserCannotCrossFxAdministrationPermissionBoundary",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-024",
+      "title": "Active FX revaluation carrying value reconciles exactly to posted GL and reversal returns zero net FX effect",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/FxRevaluationStoreTests.cs",
+          "test": "ActiveFxRevaluationReconcilesSourceCarryingValueToPostedGlAndReversalReturnsNetZero",
+          "ci_job": "persistence-sql"
+        }
+      ]
     }
   ]
 }

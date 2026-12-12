@@ -3,6 +3,11 @@ namespace LedgerFlow.Application.Security;
 public static class PermissionKeys
 {
     public const string SettingsManage = "Settings.Manage";
+    public const string CurrenciesView = "Currencies.View";
+    public const string CurrenciesManage = "Currencies.Manage";
+    public const string FxRevaluationView = "Fx.Revaluation.View";
+    public const string FxRevaluationPost = "Fx.Revaluation.Post";
+    public const string FxRevaluationReverse = "Fx.Revaluation.Reverse";
     public const string UsersManage = "Users.Manage";
     public const string RolesManage = "Roles.Manage";
     public const string AuditView = "Audit.View";
@@ -51,6 +56,11 @@ public static class PermissionKeys
     public static IReadOnlyList<string> All { get; } =
     [
         SettingsManage,
+        CurrenciesView,
+        CurrenciesManage,
+        FxRevaluationView,
+        FxRevaluationPost,
+        FxRevaluationReverse,
         UsersManage,
         RolesManage,
         AuditView,

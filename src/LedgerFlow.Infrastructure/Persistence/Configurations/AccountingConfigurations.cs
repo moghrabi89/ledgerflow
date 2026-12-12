@@ -146,7 +146,7 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
 
         builder.ToTable("JournalEntry", "acct", table =>
         {
-            table.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5)");
+            table.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6)");
             table.HasCheckConstraint("CK_JournalEntry_Status", "[Status] IN (0,1,2)");
             table.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
         });
@@ -356,7 +356,7 @@ public sealed class DocumentSequenceConfiguration : IEntityTypeConfiguration<Doc
 
         builder.ToTable("DocumentSequence", "acct", table =>
         {
-            table.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5)");
+            table.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6)");
             table.HasCheckConstraint("CK_DocumentSequence_Next", "[NextValue] > 0");
             table.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
         });

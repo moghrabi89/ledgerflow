@@ -115,7 +115,7 @@ public sealed class MaintenanceModeEndpointsTests
             .OfType<RouteEndpoint>()
             .ToArray();
 
-        var expected = new HashSet<string>(StringComparer.Ordinal)
+        var expectedRoutes = new HashSet<string>(StringComparer.Ordinal)
         {
             "POST /api/v1/journals",
             "PUT /api/v1/journals/{id:long}",
@@ -130,7 +130,7 @@ public sealed class MaintenanceModeEndpointsTests
             "POST /api/v1/vouchers/{id:long}/reverse"
         };
 
-        var actual = endpoints
+        var routeMatches = endpoints
             .SelectMany(endpoint =>
             {
                 var route = endpoint.RoutePattern.RawText;
@@ -144,18 +144,54 @@ public sealed class MaintenanceModeEndpointsTests
                     Key = $"{method} {route}"
                 });
             })
-            .Where(candidate => expected.Contains(candidate.Key))
+            .Where(candidate => expectedRoutes.Contains(candidate.Key))
             .ToArray();
 
-        Assert.Equal(expected.Count, actual.Length);
+        Assert.Equal(expectedRoutes.Count, routeMatches.Length);
         Assert.True(
-            expected.SetEquals(
-                actual.Select(candidate => candidate.Key)));
+            expectedRoutes.SetEquals(
+                routeMatches.Select(candidate => candidate.Key)));
 
         Assert.All(
-            actual,
+            routeMatches,
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
+        var expectedFxEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateCurrency",
+            "SetCurrencyState",
+            "RecordExchangeRate",
+            "PostFxRevaluation",
+            "ReverseFxRevaluation"
+        };
+
+        var fxWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedFxEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedFxEndpointNames.Count, fxWriteEndpoints.Length);
+        Assert.True(
+            expectedFxEndpointNames.SetEquals(
+                fxWriteEndpoints.Select(candidate => candidate.Name!)));
+
+        Assert.All(
+            fxWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
+        Assert.Equal(
+            16,
+            routeMatches.Length + fxWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

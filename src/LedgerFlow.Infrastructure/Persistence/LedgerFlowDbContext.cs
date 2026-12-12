@@ -1,3 +1,4 @@
+using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
@@ -8,6 +9,11 @@ namespace LedgerFlow.Infrastructure.Persistence;
 
 public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> options) : DbContext(options)
 {
+    public DbSet<CurrencyMaster> CurrencyMasters => Set<CurrencyMaster>();
+    public DbSet<ExchangeRateRecord> ExchangeRateRecords => Set<ExchangeRateRecord>();
+    public DbSet<JournalLineCurrencyFact> JournalLineCurrencyFacts => Set<JournalLineCurrencyFact>();
+    public DbSet<FxRevaluationRun> FxRevaluationRuns => Set<FxRevaluationRun>();
+    public DbSet<FxRevaluationLine> FxRevaluationLines => Set<FxRevaluationLine>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<ApplicationRelease> ApplicationReleases => Set<ApplicationRelease>();

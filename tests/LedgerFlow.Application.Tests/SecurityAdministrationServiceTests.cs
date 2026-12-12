@@ -129,6 +129,11 @@ public sealed class SecurityAdministrationServiceTests
         var catalog = SecurityAdministrationService.ListPermissionKeys(Actor(PermissionKeys.RolesManage));
         Assert.Contains(PermissionKeys.UsersManage, catalog);
         Assert.Contains(PermissionKeys.RolesManage, catalog);
+        Assert.Contains(PermissionKeys.CurrenciesView, catalog);
+        Assert.Contains(PermissionKeys.CurrenciesManage, catalog);
+        Assert.Contains(PermissionKeys.FxRevaluationView, catalog);
+        Assert.Contains(PermissionKeys.FxRevaluationPost, catalog);
+        Assert.Contains(PermissionKeys.FxRevaluationReverse, catalog);
     }
 
     private static SecurityAdministrationActor Actor(params string[] permissions) =>
