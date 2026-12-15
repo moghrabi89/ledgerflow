@@ -5,7 +5,10 @@ using System.Text;
 using System.Text.Json;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LedgerFlow.Api.IntegrationTests;
 
@@ -34,8 +37,15 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<SystemOperationsTest
     public async Task ReadyHealthFailsClosedWithoutAConfiguredDatabase()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var unconfiguredFactory = new WebApplicationFactory<Program>();
+        await using var applicationFactory = new WebApplicationFactory<Program>();
+        await using var unconfiguredFactory = applicationFactory.WithWebHostBuilder(
+            builder =>
+                builder.UseSetting("ConnectionStrings:LedgerFlow", string.Empty));
         using var client = unconfiguredFactory.CreateClient();
+        Assert.True(string.IsNullOrWhiteSpace(
+            unconfiguredFactory.Services
+                .GetRequiredService<IConfiguration>()
+                .GetConnectionString("LedgerFlow")));
 
         using var response = await client.GetAsync("/health/ready", cancellationToken);
 
