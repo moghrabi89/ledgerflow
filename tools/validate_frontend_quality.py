@@ -141,6 +141,26 @@ def validate_feature_localization(
     return len(xaml_files), len(dynamic_keys)
 
 
+RUN_TEXT_BINDING = re.compile(r"<Run\b[^>]*?\bText\s*=\s*\"\{Binding(?P<body>[^}]*)\}\"", re.DOTALL)
+EXPLICIT_DISPLAY_MODE = re.compile(r"\bMode\s*=\s*(OneWay|OneTime)\b")
+
+
+def validate_display_only_run_bindings(errors: list[str]) -> int:
+    """Run.Text binds TwoWay by default; a display Run must declare a one-way mode."""
+    checked = 0
+    for path in sorted((ROOT / "src" / "LedgerFlow.Desktop").rglob("*.xaml")):
+        text = path.read_text(encoding="utf-8")
+        for match in RUN_TEXT_BINDING.finditer(text):
+            checked += 1
+            if not EXPLICIT_DISPLAY_MODE.search(match.group("body")):
+                line = text.count("\n", 0, match.start()) + 1
+                errors.append(
+                    f"{path.relative_to(ROOT).as_posix()}:{line} Run.Text binding must declare "
+                    "Mode=OneWay or Mode=OneTime because Run.Text binds TwoWay by default"
+                )
+    return checked
+
+
 def main() -> None:
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     errors: list[str] = []
@@ -654,6 +674,8 @@ def main() -> None:
         errors,
     )
 
+    run_binding_count = validate_display_only_run_bindings(errors)
+
     if errors:
         fail(errors)
 
@@ -668,7 +690,8 @@ def main() -> None:
         "runtime_switch=enabled; feature_localization=guarded; "
         "locale_presentation=guarded; arabic_search=normalized; "
         "keyboard_accessibility=guarded; role_home=permission_persona; "
-        "financial_output=bilingual_rtl)"
+        "financial_output=bilingual_rtl; "
+        f"display_run_bindings={run_binding_count})"
     )
 
 

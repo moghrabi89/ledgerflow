@@ -121,7 +121,7 @@
                    TextWrapping="Wrap">
             <Run Text="{DynamicResource UiLastVerifiedSha256}" />
             <Run Text=": " />
-            <Run Text="{Binding LastVerifiedHashSha256}" />
+            <Run Text="{Binding LastVerifiedHashSha256, Mode=OneWay}" />
         </TextBlock>
     </Grid>
 </UserControl>
