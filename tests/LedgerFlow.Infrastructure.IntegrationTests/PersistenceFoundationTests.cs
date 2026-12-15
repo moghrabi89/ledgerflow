@@ -25,6 +25,9 @@ public sealed class PersistenceFoundationTests
     private const string IntegrationPersistenceMigrationId = "20261210144500_AddIntegrationPersistenceFoundation";
     private const string CurrencyPersistenceMigrationId = "20261211183000_AddCurrencyPersistenceFoundation";
     private const string FxRevaluationMigrationId = "20261211210000_AddFxRevaluationLifecycle";
+    private const string TaxRulesMigrationId = "20261215090000_AddTaxRulesPersistence";
+    private const string TaxDocumentMigrationId = "20261215120000_AddTaxDocumentPosting";
+    private const string TaxComplianceMigrationId = "20261215180000_AddTaxComplianceControls";
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -42,7 +45,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 15);
+            VerifyMigrationHistory(connectionString, expectedCount: 18);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -86,7 +89,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 15);
+            VerifyMigrationHistory(connectionString, expectedCount: 18);
 
             using (var context = CreateContext(connectionString))
             {
@@ -104,7 +107,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 15);
+            VerifyMigrationHistory(connectionString, expectedCount: 18);
         }
         finally
         {
@@ -164,12 +167,21 @@ public sealed class PersistenceFoundationTests
 
         var expectedFxRevaluationCount = expectedCount >= 15 ? 1 : 0;
         Assert.Equal(expectedFxRevaluationCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{FxRevaluationMigrationId}';"));
+
+        var expectedTaxRulesCount = expectedCount >= 16 ? 1 : 0;
+        Assert.Equal(expectedTaxRulesCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{TaxRulesMigrationId}';"));
+
+        var expectedTaxDocumentCount = expectedCount >= 17 ? 1 : 0;
+        Assert.Equal(expectedTaxDocumentCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{TaxDocumentMigrationId}';"));
+
+        var expectedTaxComplianceCount = expectedCount >= 18 ? 1 : 0;
+        Assert.Equal(expectedTaxComplianceCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{TaxComplianceMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)
     {
         Assert.Equal(DatabaseTextSemantics.HumanTextCollation, ExecuteScalarString(connectionString, "SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'));"));
-        Assert.Equal(31, ExecuteScalarInt(
+        Assert.Equal(36, ExecuteScalarInt(
             connectionString,
             "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name IN (N'core', N'acct', N'sec', N'audit');"));
         Assert.Equal(4, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name IN (N'core', N'acct', N'sec', N'audit');"));

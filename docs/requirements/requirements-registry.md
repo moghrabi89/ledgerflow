@@ -84,14 +84,14 @@ These high-level requirements register the 23 approved ERP additions. Detailed o
 |---|---|---|---|
 | ERP-001 | Purchasing & AP | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-002 | Sales & AR | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
-| ERP-003 | Jordan Tax / VAT-GST Engine | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-003 | Jordan Tax / VAT-GST Engine | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P25 |
 | ERP-004 | JoFotara | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-005 | Financial Statements | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-006 | Period / Year-End Closing | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-007 | Cash & Treasury | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-008 | Inventory & Warehousing | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-009 | Fixed Assets | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
-| ERP-010 | Multi-Currency & FX | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-010 | Multi-Currency & FX | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P24 |
 | ERP-011 | Cost Centers / Projects / Branches | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P18 |
 | ERP-012 | Budgeting & Forecasting | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-013 | Maker/Checker Workflow | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P19 |
@@ -99,9 +99,9 @@ These high-level requirements register the 23 approved ERP additions. Detailed o
 | ERP-015 | IFRS Accounting Readiness | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-016 | Payroll & Employee Accounting | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-017 | Advanced Audit & Compliance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
-| ERP-018 | Privacy & Data Governance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-018 | Privacy & Data Governance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P21 |
 | ERP-019 | Reporting & BI | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
-| ERP-020 | Quality Engineering & Global Gates | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-020 | Quality Engineering & Global Gates | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P17 CLOSED |
 | ERP-021 | Enterprise Operations | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
-| ERP-022 | Integration Platform | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
-| ERP-023 | Arabic/English Jordan UX | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-022 | Integration Platform | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P23 |
+| ERP-023 | Arabic/English Jordan UX | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P22 |

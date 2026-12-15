@@ -28,6 +28,11 @@
       "test": "tests/LedgerFlow.Api.IntegrationTests/FxAdministrationViewModelTests.cs"
     },
     {
+      "class": "TaxAdministrationViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/TaxAdministrationViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/TaxAdministrationViewModelTests.cs"
+    },
+    {
       "class": "DimensionsViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/DimensionsViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/DimensionsViewModelTests.cs"
@@ -97,6 +102,7 @@
       "ShellNavAudit",
       "ShellNavCompanySettings",
       "ShellNavFxAdministration",
+      "ShellNavTaxAdministration",
       "ShellNavJournals",
       "ShellNavApprovals",
       "ShellNavReceipts",
@@ -140,12 +146,14 @@
         "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
         "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
         "src/LedgerFlow.Desktop/Views/DocumentEvidencePanelView.xaml",
-        "src/LedgerFlow.Desktop/Views/FxAdministrationView.xaml"
+        "src/LedgerFlow.Desktop/Views/FxAdministrationView.xaml",
+        "src/LedgerFlow.Desktop/Views/TaxAdministrationView.xaml"
       ],
       "financial_views": [
         "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
         "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
-        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml"
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/TaxAdministrationView.xaml"
       ],
       "search_normalizer": "src/LedgerFlow.Application/Localization/ArabicSearchNormalizer.cs",
       "search_normalizer_test": "tests/LedgerFlow.Application.Tests/ArabicSearchNormalizerTests.cs",

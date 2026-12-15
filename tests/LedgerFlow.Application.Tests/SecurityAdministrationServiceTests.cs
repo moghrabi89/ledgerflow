@@ -134,6 +134,11 @@ public sealed class SecurityAdministrationServiceTests
         Assert.Contains(PermissionKeys.FxRevaluationView, catalog);
         Assert.Contains(PermissionKeys.FxRevaluationPost, catalog);
         Assert.Contains(PermissionKeys.FxRevaluationReverse, catalog);
+        Assert.Contains(PermissionKeys.TaxDocumentsPost, catalog);
+        Assert.Contains(PermissionKeys.TaxDocumentsReverse, catalog);
+        Assert.Contains(PermissionKeys.TaxPeriodsManage, catalog);
+        Assert.Contains(PermissionKeys.TaxActivationManage, catalog);
+        Assert.Contains(PermissionKeys.TaxReportsView, catalog);
     }
 
     private static SecurityAdministrationActor Actor(params string[] permissions) =>

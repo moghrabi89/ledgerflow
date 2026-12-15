@@ -16,6 +16,8 @@ Tax is an effective-dated rules engine, not a UI percentage field. A rule versio
 
 No Jordan tax rate/treatment is hard-coded by this governance stage. The owning implementation must load and professionally validate the current applicable rules for the target entity/profile.
 
+The shared calculation and rate-resolution contract is defined by ADR-026 (`tax-calculation-and-rate-resolution.md`). It implements the concepts below as configuration-driven rules; it still embeds no Jordan rate, treatment mapping or legal rounding rule. Those remain governed configuration subject to the production activation gate and PR-TAX. The P25 engine enforces that gate in code: tax posting fails closed without a tax regime activation that records the ISTD authority reference and the PR-TAX review reference within a validity window of at most 366 days. A tax period can be filed only when its tax subledger reconciles to the posted tax-control accounts. JoFotara (`ERP-004`) remains out of scope.
+
 Required concepts include, as supported by approved current authority:
 
 - tax code/rate versions and effective dates;

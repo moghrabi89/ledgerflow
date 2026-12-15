@@ -355,6 +355,71 @@
           "ci_job": "persistence-sql"
         }
       ]
+    },
+    {
+      "id": "ACCT-025",
+      "title": "Tax document posting reconciles line tax evidence exactly to the GL tax account and a CommandId retry cannot duplicate the financial effect",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/TaxDocumentStoreTests.cs",
+          "test": "OutputTaxDocumentPostsBalancedJournalWithTaxEvidenceAndIsIdempotent",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-026",
+      "title": "Tax posting fails closed without a fresh tax authority activation and outside an open tax period, and tax period close, reopen and filing are governed and audited",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/TaxDocumentStoreTests.cs",
+          "test": "ActivationGateAndTaxPeriodLifecycleFailClosedAndAreAudited",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-027",
+      "title": "A tax document reversal mirrors its Journal and tax evidence once, is idempotent, cannot be repeated or chained, and the tax subledger nets the reversed effect to zero",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/TaxDocumentStoreTests.cs",
+          "test": "TaxDocumentReversalIsGovernedAndTheSubledgerNetsTheReversedEffect",
+          "ci_job": "persistence-sql"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-028",
+      "title": "Tax document, tax period, activation and subledger routes are reachable only through their dedicated tax permissions",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Api.IntegrationTests/TaxEndpointsTests.cs",
+          "test": "TaxRoutesRequireTheirDedicatedPermissions",
+          "ci_job": "build-test"
+        }
+      ]
+    },
+    {
+      "id": "ACCT-029",
+      "title": "A tax period can be filed only when its tax subledger reconciles exactly to the posted GL tax-control accounts, including reversals and manual tax-account postings",
+      "release_blocking": true,
+      "evidence": [
+        {
+          "project": "tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj",
+          "file": "tests/LedgerFlow.Infrastructure.IntegrationTests/TaxDocumentStoreTests.cs",
+          "test": "TaxPeriodFilingRequiresTheSubledgerToReconcileToTheLedger",
+          "ci_job": "persistence-sql"
+        }
+      ]
     }
   ]
 }

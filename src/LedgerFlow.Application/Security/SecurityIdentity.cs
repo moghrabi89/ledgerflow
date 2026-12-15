@@ -8,6 +8,11 @@ public static class PermissionKeys
     public const string FxRevaluationView = "Fx.Revaluation.View";
     public const string FxRevaluationPost = "Fx.Revaluation.Post";
     public const string FxRevaluationReverse = "Fx.Revaluation.Reverse";
+    public const string TaxDocumentsPost = "Tax.Documents.Post";
+    public const string TaxDocumentsReverse = "Tax.Documents.Reverse";
+    public const string TaxPeriodsManage = "Tax.Periods.Manage";
+    public const string TaxActivationManage = "Tax.Activation.Manage";
+    public const string TaxReportsView = "Tax.Reports.View";
     public const string UsersManage = "Users.Manage";
     public const string RolesManage = "Roles.Manage";
     public const string AuditView = "Audit.View";
@@ -61,6 +66,11 @@ public static class PermissionKeys
         FxRevaluationView,
         FxRevaluationPost,
         FxRevaluationReverse,
+        TaxDocumentsPost,
+        TaxDocumentsReverse,
+        TaxPeriodsManage,
+        TaxActivationManage,
+        TaxReportsView,
         UsersManage,
         RolesManage,
         AuditView,

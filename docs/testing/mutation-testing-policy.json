@@ -5,7 +5,7 @@
   "notes": [
     "A mutant killed by compilation failure is invalid and fails the gate.",
     "Every declared mutant must compile and then be killed by the selected tests.",
-    "FX mutation targets are active with the multi-currency domain foundation; tax and valuation targets activate when their production modules are introduced."
+    "FX mutation targets are active with the multi-currency domain foundation; tax calculation targets are active with the effective-dated tax rules engine; valuation targets activate when their production modules are introduced."
   ],
   "mutations": [
     {
@@ -115,6 +115,132 @@
       "replace": "if (quote.EffectiveDate < revaluationDate)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~FxRevaluationTests"
+    },
+    {
+      "id": "tax-inclusive-extraction-divisor",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxCalculation.cs",
+      "occurrence": 1,
+      "search": "(TaxRules.PercentBase + rate)",
+      "replace": "TaxRules.PercentBase",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-effective-to-inclusive-boundary",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxTypes.cs",
+      "occurrence": 1,
+      "search": "taxPointDate <= version.EffectiveTo.Value",
+      "replace": "taxPointDate < version.EffectiveTo.Value",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-adjustment-original-rate-date",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxCalculation.cs",
+      "occurrence": 1,
+      "search": ": request.OriginalTaxPointDate ?? request.TaxPointDate;",
+      "replace": ": request.TaxPointDate;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-input-recoverability-direction",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxCalculation.cs",
+      "occurrence": 1,
+      "search": "recoverableTax = code.Direction == TaxFlowDirection.Input",
+      "replace": "recoverableTax = code.Direction == TaxFlowDirection.Output",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-active-version-overlap-boundary",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxTypes.cs",
+      "occurrence": 1,
+      "search": "previous.EffectiveTo.Value >= current.EffectiveFrom",
+      "replace": "previous.EffectiveTo.Value > current.EffectiveFrom",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-document-counterparty-side",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxDocumentComposition.cs",
+      "occurrence": 1,
+      "search": "(definition.Direction == TaxFlowDirection.Output) != isCreditAdjustment",
+      "replace": "(definition.Direction == TaxFlowDirection.Output) == isCreditAdjustment",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxDocumentComposerTests"
+    },
+    {
+      "id": "tax-document-input-nonrecoverable-capitalization",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxDocumentComposition.cs",
+      "occurrence": 1,
+      "search": "? result.NetAmount + result.NonRecoverableTaxAmount",
+      "replace": "? result.NetAmount",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxDocumentComposerTests"
+    },
+    {
+      "id": "tax-subledger-reversal-sign",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxSubledger.cs",
+      "occurrence": 1,
+      "search": "return isReversal ? -sign : sign;",
+      "replace": "return sign;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxSubledgerTests"
+    },
+    {
+      "id": "tax-subledger-net-payable-recoverable-only",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxSubledger.cs",
+      "occurrence": 1,
+      "search": "outputTax - recoverableInputTax);",
+      "replace": "outputTax - recoverableInputTax - nonRecoverableInputTax);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxSubledgerTests"
+    },
+    {
+      "id": "tax-period-posting-requires-open",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxComplianceControls.cs",
+      "occurrence": 1,
+      "search": "_ when matches[0].Status == TaxPeriodStatus.Open =>",
+      "replace": "_ when matches[0].Status != TaxPeriodStatus.Filed =>",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxComplianceControlsTests"
+    },
+    {
+      "id": "tax-period-filing-requires-closed",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxComplianceControls.cs",
+      "occurrence": 1,
+      "search": "(TaxPeriodStatus.Closed, TaxPeriodStatus.Filed) => true,",
+      "replace": "(TaxPeriodStatus.Open, TaxPeriodStatus.Filed) => true,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxComplianceControlsTests"
+    },
+    {
+      "id": "tax-activation-expiry-boundary",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxComplianceControls.cs",
+      "occurrence": 1,
+      "search": "return operationDate > activation.ReviewValidUntil",
+      "replace": "return operationDate > activation.ReviewValidUntil.AddDays(1)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxComplianceControlsTests"
+    },
+    {
+      "id": "tax-reconciliation-output-side",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxReconciliation.cs",
+      "occurrence": 1,
+      "search": "? -signedTaxAmount",
+      "replace": "? signedTaxAmount",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxReconciliationTests"
+    },
+    {
+      "id": "tax-reconciliation-exact-balance",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxReconciliation.cs",
+      "occurrence": 1,
+      "search": "difference == 0m);",
+      "replace": "Math.Abs(difference) <= 0.01m);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxReconciliationTests"
     }
   ]
 }

@@ -19,6 +19,7 @@ using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Privacy;
 using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
+using LedgerFlow.Api.Taxes;
 using LedgerFlow.Api.Vouchers;
 using LedgerFlow.Api.Workflow;
 using LedgerFlow.Application.Accounting;
@@ -38,6 +39,7 @@ using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Privacy;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Taxes;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
@@ -59,6 +61,7 @@ using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Privacy;
 using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Security;
+using LedgerFlow.Infrastructure.Taxes;
 using LedgerFlow.Infrastructure.Vouchers;
 using LedgerFlow.Infrastructure.Workflow;
 using LedgerFlow.Reporting;
@@ -315,6 +318,12 @@ builder.Services.AddSingleton<FxRevaluationService>();
 builder.Services.AddSingleton<IFxAdministrationStore>(_ =>
     new EfFxAdministrationStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<FxAdministrationService>();
+builder.Services.AddSingleton<ITaxDocumentStore>(_ =>
+    new EfTaxDocumentStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<TaxDocumentService>();
+builder.Services.AddSingleton<ITaxComplianceStore>(_ =>
+    new EfTaxComplianceStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<TaxComplianceService>();
 builder.Services.AddSingleton<IVoucherDraftStore>(_ =>
     new EfVoucherDraftStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<IVoucherReversalStore>(_ =>
@@ -387,6 +396,21 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.FxRevaluationReverse,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.FxRevaluationReverse)))
+    .AddPolicy(
+        PermissionKeys.TaxDocumentsPost,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.TaxDocumentsPost)))
+    .AddPolicy(
+        PermissionKeys.TaxDocumentsReverse,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.TaxDocumentsReverse)))
+    .AddPolicy(
+        PermissionKeys.TaxPeriodsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.TaxPeriodsManage)))
+    .AddPolicy(
+        PermissionKeys.TaxActivationManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.TaxActivationManage)))
+    .AddPolicy(
+        PermissionKeys.TaxReportsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.TaxReportsView)))
     .AddPolicy(
         PermissionKeys.UsersManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.UsersManage)))
@@ -607,6 +631,7 @@ app.MapPrivacyIncidentEndpoints();
 app.MapDocumentEvidenceEndpoints();
 app.MapCompanyEndpoints();
 app.MapCurrencyFxEndpoints();
+app.MapTaxEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();
 app.MapOrganizationalDimensionEndpoints();
