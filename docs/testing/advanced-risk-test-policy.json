@@ -127,6 +127,36 @@
       "file": "tests/LedgerFlow.Api.IntegrationTests/CurrencyFxEndpointsTests.cs",
       "test": "LimitedUserCannotCrossFxAdministrationPermissionBoundary",
       "ci_job": "build-test"
+    },
+    {
+      "category": "property-tax-calculation",
+      "file": "tests/LedgerFlow.Domain.Tests/TaxCalculationPropertyTests.cs",
+      "test": "GeneratedTaxLinesPreserveNetPlusTaxEqualsGrossAndRecoverableSplit",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-tax-calculation",
+      "file": "tests/LedgerFlow.Domain.Tests/TaxCalculationPropertyTests.cs",
+      "test": "GeneratedCreditAdjustmentsExactlyOpposeTheirOriginalEffect",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-tax-document",
+      "file": "tests/LedgerFlow.Domain.Tests/TaxDocumentComposerTests.cs",
+      "test": "GeneratedDocumentsAlwaysBalanceAndReconcileTaxToTaxLines",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-tax-subledger",
+      "file": "tests/LedgerFlow.Domain.Tests/TaxSubledgerTests.cs",
+      "test": "GeneratedReversalsAlwaysNeutralizeTheirOriginalEffect",
+      "ci_job": "build-test"
+    },
+    {
+      "category": "property-tax-ledger-reconciliation",
+      "file": "tests/LedgerFlow.Domain.Tests/TaxReconciliationTests.cs",
+      "test": "GeneratedComposedDocumentsAndReversalsAlwaysReconcileToTheLedger",
+      "ci_job": "build-test"
     }
   ],
   "required_ci_projects": [

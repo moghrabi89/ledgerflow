@@ -120,6 +120,15 @@ internal static class FinancialReversalPersistence
                 "An FX revaluation Journal must be reversed through its FX revaluation workflow.");
         }
 
+        if ((JournalType)original.JournalType == JournalType.TaxDocument &&
+            requiredSourceType != JournalType.TaxDocument)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "A tax document Journal must be reversed through its tax document workflow.");
+        }
+
         if (requiredSourceType is { } expectedType &&
             (JournalType)original.JournalType != expectedType)
         {

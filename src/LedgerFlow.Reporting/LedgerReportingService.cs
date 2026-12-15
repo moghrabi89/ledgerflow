@@ -1135,6 +1135,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             JournalType.OpeningBalance => "OpeningBalance",
             JournalType.Reversal => "SystemReversal",
             JournalType.FxRevaluation => "FxRevaluation",
+            JournalType.TaxDocument => "TaxDocument",
             _ => throw new InvalidOperationException("Unknown Journal type in reporting projection.")
         };
 

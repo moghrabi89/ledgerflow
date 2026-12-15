@@ -11,3 +11,6 @@ Multi-currency storage is documented in [Multi-currency persistence foundation](
 
 
 Period-end FX revaluation persistence and its one-active-effect/reversal/idempotency boundaries are documented in [FX revaluation lifecycle](fx-revaluation-lifecycle.md).
+
+
+Tax code, effective-dated rate version and Journal-line tax evidence storage is documented in [Tax rules persistence](tax-rules-persistence.md).

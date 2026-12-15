@@ -14,6 +14,8 @@ public static class FinancialCommandTypes
     public const string ReverseJournal = "ReverseJournal";
     public const string PostFxRevaluation = "PostFxRevaluation";
     public const string ReverseFxRevaluation = "ReverseFxRevaluation";
+    public const string PostTaxDocument = "PostTaxDocument";
+    public const string ReverseTaxDocument = "ReverseTaxDocument";
 }
 
 public static class FinancialCommandTargetTypes

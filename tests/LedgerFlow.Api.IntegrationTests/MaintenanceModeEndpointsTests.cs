@@ -189,9 +189,39 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedTaxEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "PostTaxDocument",
+            "ReverseTaxDocument",
+            "CreateTaxPeriod",
+            "ChangeTaxPeriodStatus",
+            "SetTaxActivation"
+        };
+
+        var taxWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedTaxEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.True(
+            expectedTaxEndpointNames.SetEquals(
+                taxWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            taxWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            16,
-            routeMatches.Length + fxWriteEndpoints.Length);
+            21,
+            routeMatches.Length + fxWriteEndpoints.Length + taxWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

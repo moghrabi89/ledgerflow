@@ -3,6 +3,7 @@ using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Privacy;
+using LedgerFlow.Domain.Taxes;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Infrastructure.Persistence;
@@ -14,6 +15,11 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<JournalLineCurrencyFact> JournalLineCurrencyFacts => Set<JournalLineCurrencyFact>();
     public DbSet<FxRevaluationRun> FxRevaluationRuns => Set<FxRevaluationRun>();
     public DbSet<FxRevaluationLine> FxRevaluationLines => Set<FxRevaluationLine>();
+    public DbSet<TaxCodeRecord> TaxCodes => Set<TaxCodeRecord>();
+    public DbSet<TaxRateVersionRecord> TaxRateVersions => Set<TaxRateVersionRecord>();
+    public DbSet<JournalLineTaxFact> JournalLineTaxFacts => Set<JournalLineTaxFact>();
+    public DbSet<TaxPeriodRecord> TaxPeriods => Set<TaxPeriodRecord>();
+    public DbSet<TaxRegimeActivationRecord> TaxRegimeActivations => Set<TaxRegimeActivationRecord>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<ApplicationRelease> ApplicationReleases => Set<ApplicationRelease>();

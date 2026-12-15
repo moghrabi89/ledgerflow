@@ -502,6 +502,9 @@ jobs:
           grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/migrations.txt
           grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/migrations.txt
           grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/migrations.txt
+          grep -q "20261215090000_AddTaxRulesPersistence" artifacts/migrations.txt
+          grep -q "20261215120000_AddTaxDocumentPosting" artifacts/migrations.txt
+          grep -q "20261215180000_AddTaxComplianceControls" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -531,6 +534,17 @@ jobs:
           grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/ledger-schema.sql
           grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/ledger-schema.sql
           grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/ledger-schema.sql
+          grep -q "20261215090000_AddTaxRulesPersistence" artifacts/ledger-schema.sql
+          grep -q "20261215120000_AddTaxDocumentPosting" artifacts/ledger-schema.sql
+          grep -q "20261215180000_AddTaxComplianceControls" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxPeriod]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxRegimeActivation]" artifacts/ledger-schema.sql
+          grep -Fq "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId" artifacts/ledger-schema.sql
+          grep -Fq "[JournalType] IN (1,2,3,4,5,6,7)" artifacts/ledger-schema.sql
+          grep -Fq "FK_TaxCode_Account_CompanyId_TaxAccountId" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxCode]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxRateVersion]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[JournalLineTaxFact]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[FxRevaluationRun]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[FxRevaluationLine]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[Currency]" artifacts/ledger-schema.sql
@@ -554,6 +568,87 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261215180000_AddTaxComplianceControls \
+            20261215120000_AddTaxDocumentPosting \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/tax-compliance-rollback.sql
+
+          test -s artifacts/tax-compliance-rollback.sql
+          grep -q "20261215180000_AddTaxComplianceControls" artifacts/tax-compliance-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxRegimeActivation]" artifacts/tax-compliance-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxPeriod]" artifacts/tax-compliance-rollback.sql
+          grep -Fq "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId" artifacts/tax-compliance-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/tax-compliance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in tax-compliance rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/tax-compliance-rollback.sql |
+            grep -Ev '\[acct\]\.\[(TaxRegimeActivation|TaxPeriod)\]'; then
+            echo "Tax-compliance rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261215120000_AddTaxDocumentPosting'" artifacts/tax-compliance-rollback.sql; then
+            echo "Tax-compliance rollback attempts to remove the retained tax-document migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261215120000_AddTaxDocumentPosting \
+            20261215090000_AddTaxRulesPersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/tax-document-rollback.sql
+
+          test -s artifacts/tax-document-rollback.sql
+          grep -q "20261215120000_AddTaxDocumentPosting" artifacts/tax-document-rollback.sql
+          grep -Fq "FK_TaxCode_Account_CompanyId_TaxAccountId" artifacts/tax-document-rollback.sql
+          grep -Fq "[JournalType] IN (1,2,3,4,5,6)" artifacts/tax-document-rollback.sql
+          if grep -Eiq 'DROP[[:space:]]+TABLE|\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/tax-document-rollback.sql; then
+            echo "Tax-document rollback must not drop or truncate tables."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261215090000_AddTaxRulesPersistence'" artifacts/tax-document-rollback.sql; then
+            echo "Tax-document rollback attempts to remove the retained tax-rules migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261215090000_AddTaxRulesPersistence \
+            20261211210000_AddFxRevaluationLifecycle \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/tax-rules-rollback.sql
+
+          test -s artifacts/tax-rules-rollback.sql
+          grep -q "20261215090000_AddTaxRulesPersistence" artifacts/tax-rules-rollback.sql
+          grep -Fq "DROP TABLE [acct].[JournalLineTaxFact]" artifacts/tax-rules-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxRateVersion]" artifacts/tax-rules-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxCode]" artifacts/tax-rules-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/tax-rules-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in tax-rules rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/tax-rules-rollback.sql |
+            grep -Ev '\[acct\]\.\[(JournalLineTaxFact|TaxRateVersion|TaxCode)\]'; then
+            echo "Tax-rules rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261211210000_AddFxRevaluationLifecycle'" artifacts/tax-rules-rollback.sql; then
+            echo "Tax-rules rollback attempts to remove the retained FX-revaluation migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261211210000_AddFxRevaluationLifecycle \

@@ -40,6 +40,7 @@ required_paths = [
     "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
     "docs/architecture/decisions/bilingual-localization-boundary.md",
     "docs/architecture/decisions/currency-precision-and-rate-convention.md",
+    "docs/architecture/decisions/tax-calculation-and-rate-resolution.md",
     "docs/testing/environment-validation.md",
     "docs/operations/deployment-assurance.md",
     "docs/api/application-releases.md",
@@ -78,7 +79,7 @@ required_requirement_ids = [
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
     *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
-required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 26)]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 27)]
 errors = []
 
 for rel in required_paths:
@@ -112,6 +113,32 @@ for item in expected_expansion_ids:
     if registry_rows != 1:
         errors.append(f"Requirement registry must contain exactly one row for {item}; found {registry_rows}.")
 
+def requirement_status_rows(text: str) -> dict[str, str]:
+    rows: dict[str, str] = {}
+    for line in text.splitlines():
+        match = re.match(r"^\|\s*(ERP-\d{3})\s*\|", line)
+        if match:
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            rows[match.group(1)] = cells[-1]
+    return rows
+
+
+registry_status = requirement_status_rows(registry)
+traceability_status = requirement_status_rows(expansion_requirements)
+for item in expected_expansion_ids:
+    registry_state = registry_status.get(item, "")
+    traceability_state = traceability_status.get(item, "")
+    registry_implemented = registry_state.startswith("IMPLEMENTED")
+    traceability_implemented = traceability_state.startswith("IMPLEMENTED")
+    if registry_implemented != traceability_implemented:
+        errors.append(
+            f"{item} implementation status differs between the requirement registry "
+            f"({registry_state or 'missing'}) and ERP traceability ({traceability_state or 'missing'})."
+        )
+    if not (registry_implemented or registry_state.startswith("REGISTERED")):
+        errors.append(f"{item} registry status must be REGISTERED or IMPLEMENTED; found {registry_state or 'missing'}.")
+
+
 adr_text = "\n".join(
     p.read_text(encoding="utf-8")
     for p in (ROOT / "docs/architecture/decisions").glob("*.md")
@@ -130,6 +157,7 @@ expansion_adr_files = {
     "ADR-023": "docs/architecture/decisions/document-storage-and-evidence-integrity.md",
     "ADR-024": "docs/architecture/decisions/bilingual-localization-boundary.md",
     "ADR-025": "docs/architecture/decisions/currency-precision-and-rate-convention.md",
+    "ADR-026": "docs/architecture/decisions/tax-calculation-and-rate-resolution.md",
 }
 adr_index = (ROOT / "docs/architecture/decisions/README.md").read_text(encoding="utf-8")
 for adr_id, rel_path in expansion_adr_files.items():

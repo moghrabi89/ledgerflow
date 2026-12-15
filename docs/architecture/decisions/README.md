@@ -27,5 +27,6 @@
 | ADR-023 | [document-storage-and-evidence-integrity.md](document-storage-and-evidence-integrity.md) | Accepted |
 | ADR-024 | [bilingual-localization-boundary.md](bilingual-localization-boundary.md) | Accepted |
 | ADR-025 | [currency-precision-and-rate-convention.md](currency-precision-and-rate-convention.md) | Accepted |
+| ADR-026 | [tax-calculation-and-rate-resolution.md](tax-calculation-and-rate-resolution.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

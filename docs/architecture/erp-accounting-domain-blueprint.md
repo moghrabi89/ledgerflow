@@ -72,6 +72,16 @@ Period-end revaluation is a persisted FX source lifecycle over existing Posted A
 
 Tax, payroll/statutory and other regulated calculation parameters are versioned, effective-dated and source-attributed. New versions do not rewrite posted historical accounting.
 
+### Tax rules engine
+
+Tax determination is the shared `LedgerFlow.Domain.Taxes` capability defined by ADR-026. Tax codes carry explicit direction (Output/Input), treatment (Standard, ZeroRated, Exempt, OutOfScope, Special) and supply location (Domestic, Import, Export). Rate versions are Active/Draft/Withdrawn, effective-dated with inclusive boundaries, non-overlapping per code and source-attributed; resolution fails closed outside every active interval.
+
+Line calculation supports exclusive and inclusive pricing at the currency business scale using the ADR-025 rounding rule. The derived amount is always a difference, so `net + tax = gross` and `recoverable + non-recoverable = tax` without residual. Credit and debit adjustments reuse the rate version effective on the original tax point; a credit carries the exact opposite signed effect. Document and subledger totals are sums of line-rounded amounts.
+
+The engine calculates and classifies only. Purchasing, Sales and other source modules post tax through the central financial posting boundary, and tax-subledger totals must reconcile to GL tax-control accounts. No Jordan rate or treatment is embedded in code; production configuration requires refreshed authority and the PR-TAX checkpoint.
+
+Tax posting fails closed without a fresh tax regime activation (authority and PR-TAX references, at most 366 days of validity) and outside one open, non-overlapping tax period (`Open`, `Closed`, `Filed`). Posted tax documents are reversed only through the governed tax-document reversal, which links every reversal tax fact to its original. The tax subledger is reproduced from posted tax facts by posting date, with signed credit and reversal effects. The server exposes tax document posting and reversal, tax period administration, the activation gate and the subledger behind dedicated permissions: Tax.Documents.Post, Tax.Documents.Reverse, Tax.Periods.Manage, Tax.Activation.Manage and Tax.Reports.View.
+
 ## Source state versus accounting state
 
 Business lifecycle, workflow state, external-integration state and accounting state are distinct. Examples include invoice approval versus posting, JoFotara submission versus local accounting, bank matching versus adjustment posting, and payroll calculation versus payroll posting.

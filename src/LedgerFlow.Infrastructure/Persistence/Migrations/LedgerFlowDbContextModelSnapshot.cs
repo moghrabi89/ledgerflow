@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211210000_AddFxRevaluationLifecycle";
+    public override string LastMigrationId => "20261215180000_AddTaxComplianceControls";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1163,7 +1163,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_DimensionPolicy_DimensionType", "[DimensionType] BETWEEN 1 AND 5");
 
-                        t.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 6");
+                        t.HasCheckConstraint("CK_DimensionPolicy_DocumentType", "[DocumentType] IS NULL OR [DocumentType] BETWEEN 1 AND 7");
 
                         t.HasCheckConstraint("CK_DimensionPolicy_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
 
@@ -1221,7 +1221,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
 
-                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6)");
+                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7)");
                     });
             });
 
@@ -1396,7 +1396,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
 
-                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6)");
+                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7)");
                     });
             });
 
@@ -3238,6 +3238,149 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.JournalLineTaxFact", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<byte>("AdjustmentKind").HasColumnType("tinyint");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<string>("CurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("JournalEntryLineId").HasColumnType("bigint");
+                b.Property<decimal>("NetAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<decimal>("NonRecoverableTaxAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<byte>("PricingBasis").HasColumnType("tinyint");
+                b.Property<DateOnly>("RateDate").HasColumnType("date");
+                b.Property<decimal>("RecoverableTaxAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<long?>("ReversalOfTaxFactId").HasColumnType("bigint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<decimal>("TaxAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<long>("TaxCodeId").HasColumnType("bigint");
+                b.Property<DateOnly>("TaxPointDate").HasColumnType("date");
+                b.Property<long>("TaxRateVersionId").HasColumnType("bigint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "CurrencyCode");
+                b.HasIndex("CompanyId", "JournalEntryLineId").IsUnique();
+                b.HasIndex("CompanyId", "ReversalOfTaxFactId").IsUnique().HasFilter("[ReversalOfTaxFactId] IS NOT NULL");
+                b.HasIndex("CompanyId", "TaxCodeId", "TaxRateVersionId");
+                b.ToTable("JournalLineTaxFact", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_JournalLineTaxFact_AdjustmentKind", "[AdjustmentKind] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_JournalLineTaxFact_Amounts", "[NetAmount] > 0 AND [TaxAmount] >= 0 AND [RecoverableTaxAmount] >= 0 AND [NonRecoverableTaxAmount] >= 0 AND [RecoverableTaxAmount] + [NonRecoverableTaxAmount] = [TaxAmount]");
+                        t.HasCheckConstraint("CK_JournalLineTaxFact_Dates", "[RateDate] <= [TaxPointDate]");
+                        t.HasCheckConstraint("CK_JournalLineTaxFact_PricingBasis", "[PricingBasis] IN (1,2)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxCodeRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<string>("Code").IsRequired().HasMaxLength(20).HasColumnType("nvarchar(20)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<byte>("Direction").HasColumnType("tinyint");
+                b.Property<bool>("IsActive").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(true);
+                b.Property<string>("NameAr").HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<string>("NameEn").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("SupplyLocation").HasColumnType("tinyint");
+                b.Property<long?>("TaxAccountId").HasColumnType("bigint");
+                b.Property<byte>("Treatment").HasColumnType("tinyint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Code");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "TaxAccountId");
+                b.ToTable("TaxCode", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_TaxCode_Code", "LEN([Code]) BETWEEN 1 AND 20 AND REPLACE([Code], '-', '') COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^A-Z0-9_]%'");
+                        t.HasCheckConstraint("CK_TaxCode_Direction", "[Direction] IN (1,2)");
+                        t.HasCheckConstraint("CK_TaxCode_SupplyLocation", "[SupplyLocation] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_TaxCode_Treatment", "[Treatment] IN (1,2,3,4,5)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxPeriodRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<DateOnly>("EndDate").HasColumnType("date");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<DateOnly>("StartDate").HasColumnType("date");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<DateTime?>("StatusChangedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long?>("StatusChangedByUserId").HasColumnType("bigint");
+                b.Property<string>("StatusReason").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "EndDate");
+                b.HasIndex("CompanyId", "StartDate").IsUnique();
+                b.ToTable("TaxPeriod", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_TaxPeriod_Interval", "[EndDate] >= [StartDate]");
+                        t.HasCheckConstraint("CK_TaxPeriod_Status", "[Status] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_TaxPeriod_StatusChange", "([StatusChangedByUserId] IS NULL AND [StatusChangedAtUtc] IS NULL) OR ([StatusChangedByUserId] IS NOT NULL AND [StatusChangedAtUtc] IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxRateVersionRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<DateOnly>("EffectiveFrom").HasColumnType("date");
+                b.Property<DateOnly?>("EffectiveTo").HasColumnType("date");
+                b.Property<decimal>("RatePercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.Property<decimal>("RecoverablePercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<string>("Source").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<string>("SourceReference").HasMaxLength(200).HasColumnType("nvarchar(200)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<long>("TaxCodeId").HasColumnType("bigint");
+                b.Property<int>("Version").HasColumnType("int");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasAlternateKey("CompanyId", "TaxCodeId", "Id");
+                b.HasIndex("CompanyId", "TaxCodeId", "Version").IsUnique();
+                b.ToTable("TaxRateVersion", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_TaxRateVersion_EffectiveInterval", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                        t.HasCheckConstraint("CK_TaxRateVersion_RatePercent", "[RatePercent] BETWEEN 0 AND 100");
+                        t.HasCheckConstraint("CK_TaxRateVersion_RecoverablePercent", "[RecoverablePercent] BETWEEN 0 AND 100");
+                        t.HasCheckConstraint("CK_TaxRateVersion_Source", "LEN(LTRIM(RTRIM([Source]))) > 0");
+                        t.HasCheckConstraint("CK_TaxRateVersion_Status", "[Status] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_TaxRateVersion_Version", "[Version] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxRegimeActivationRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<string>("AuthorityReference").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<DateOnly>("AuthorityVerifiedOn").HasColumnType("date");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<bool>("IsActive").HasColumnType("bit");
+                b.Property<string>("ProfessionalReviewReference").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                b.Property<DateOnly>("ReviewValidUntil").HasColumnType("date");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<DateTime>("UpdatedAtUtc").HasColumnType("datetime2(7)");
+                b.Property<long>("UpdatedByUserId").HasColumnType("bigint");
+                b.HasKey("Id");
+                b.HasIndex("CompanyId").IsUnique();
+                b.ToTable("TaxRegimeActivation", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_TaxRegimeActivation_AuthorityReference", "LEN(LTRIM(RTRIM([AuthorityReference]))) > 0");
+                        t.HasCheckConstraint("CK_TaxRegimeActivation_ReviewReference", "LEN(LTRIM(RTRIM([ProfessionalReviewReference]))) > 0");
+                        t.HasCheckConstraint("CK_TaxRegimeActivation_Validity", "[ReviewValidUntil] >= [AuthorityVerifiedOn] AND DATEDIFF(day, [AuthorityVerifiedOn], [ReviewValidUntil]) <= 366");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
@@ -4066,6 +4209,36 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompanyId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.JournalLineTaxFact", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "CurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntryLine", null).WithMany().HasForeignKey("CompanyId", "JournalEntryLineId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Taxes.JournalLineTaxFact", null).WithMany().HasForeignKey("CompanyId", "ReversalOfTaxFactId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Taxes.TaxCodeRecord", null).WithMany().HasForeignKey("CompanyId", "TaxCodeId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Taxes.TaxRateVersionRecord", null).WithMany().HasForeignKey("CompanyId", "TaxCodeId", "TaxRateVersionId").HasPrincipalKey("CompanyId", "TaxCodeId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxCodeRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "TaxAccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxPeriodRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxRateVersionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Taxes.TaxCodeRecord", null).WithMany().HasForeignKey("CompanyId", "TaxCodeId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Taxes.TaxRegimeActivationRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
             });
 
 #pragma warning restore 612, 618

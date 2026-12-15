@@ -27,3 +27,13 @@ ACCT-023 makes the new currency/FX administrative boundary release-blocking. The
 ## FX-to-GL reconciliation evidence
 
 ACCT-024 closes the multi-currency accounting reconciliation gate with SQL Server evidence. The test proves that the persisted source currency fact, prior base carrying amount, active revaluation line and canonical FX Journal produce one exact reconciled GL carrying value. It then reverses the governed FX run and proves the FX control-account and gain-account effects net to zero while the active revaluation effect is released.
+
+ACCT-025 binds the tax engine to the ledger with SQL Server evidence. A posted tax document creates one canonical `TaxDocument` Journal whose line-level tax facts sum exactly to the net movement on the configured GL tax account, and a retry with the same CommandId returns the committed outcome without a second Journal, sequence number or tax fact.
+
+ACCT-026 makes the tax compliance controls release-blocking. Without an activation, with an expired authority verification, without a tax period or inside a closed tax period, tax posting is rejected and no financial effect is written; the tax period close, reopen, file and rejected reopen-after-filing transitions are rowversion-checked and audited.
+
+ACCT-027 proves governed tax-document reversal end to end: one `RX` Journal mirrors the original, every original tax fact is copied once with its reversal link, a CommandId retry returns the committed outcome, a second or chained reversal is rejected, a closed tax period blocks the reversal, and the tax subledger nets the reversed output tax to zero.
+
+ACCT-028 makes the tax administrative boundary release-blocking: every tax route is reachable only with its dedicated permission, and a principal without tax permissions cannot post, reverse, administer periods or activation, or read the tax subledger.
+
+ACCT-029 makes the tax ledger reconciliation release-blocking. After posting, reversing and reposting tax documents, the subledger reconciles exactly to the tax-control accounts. A manual journal on the output tax account produces a reported difference and blocks filing of the closed tax period with `TAX_RECONCILIATION_UNBALANCED`. Once the difference is corrected, filing succeeds.
