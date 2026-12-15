@@ -71,4 +71,3 @@ The Desktop shell adds a **Tax Administration** workspace (`TaxAdministrationVie
 - **Tax Subledger**: has a **Reconcile with ledger** action that lists every tax account with its expected, ledger and difference amounts and says whether filing is blocked. It also loads a date range (prefilled from the selected tax period) and shows output tax, recoverable and non-recoverable input tax, net tax payable, per-code totals and signed lines, with amounts at three decimals and dates in the active culture. Selecting an original tax-document line reverses the whole document with a reason and a fresh CommandId. Reversal lines cannot be selected for reversal.
 
 The Desktop does not post tax documents: they are posted through the governed API by their owning source module. Server rejections are shown with their HTTP status and problem `code`, and the workspace never exposes internal tax-fact identifiers for typing.
-
