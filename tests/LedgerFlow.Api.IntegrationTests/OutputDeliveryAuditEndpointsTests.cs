@@ -8,21 +8,13 @@ using LedgerFlow.Contracts;
 namespace LedgerFlow.Api.IntegrationTests;
 
 public sealed class OutputDeliveryAuditEndpointsTests
-    : IClassFixture<OutputDeliveryAuditTestWebApplicationFactory>
 {
-    private readonly OutputDeliveryAuditTestWebApplicationFactory _factory;
-
-    public OutputDeliveryAuditEndpointsTests(
-        OutputDeliveryAuditTestWebApplicationFactory factory)
-    {
-        _factory = factory;
-    }
-
     [Fact]
     public async Task SameDeliveryIdIsIdempotentAndNextPrintBecomesReprint()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var client = await AuthenticatedClientAsync(cancellationToken);
+        await using var factory = new OutputDeliveryAuditTestWebApplicationFactory();
+        using var client = await AuthenticatedClientAsync(factory, cancellationToken);
         var request = new OutputDeliveryAuditRequest(
             "Print",
             "Journal:20:JV-2026-000020",
@@ -47,7 +39,7 @@ public sealed class OutputDeliveryAuditEndpointsTests
             cancellationToken);
         Assert.Equal(first.AuditEventId, retry.AuditEventId);
         Assert.Equal(first.EventType, retry.EventType);
-        Assert.Single(_factory.OutputAuditStore.Writes);
+        Assert.Single(factory.OutputAuditStore.Writes);
 
         var second = await RecordAsync(
             client,
@@ -56,7 +48,7 @@ public sealed class OutputDeliveryAuditEndpointsTests
             cancellationToken);
         Assert.Equal(OutputDeliveryAuditEventTypes.ReprintSubmitted, second.EventType);
         Assert.True(second.IsReprint);
-        Assert.Equal(2, _factory.OutputAuditStore.Writes.Count);
+        Assert.Equal(2, factory.OutputAuditStore.Writes.Count);
 
         var model = await client.GetFromJsonAsync<JournalDocumentPrintModelResponse>(
             "/api/v1/journals/20/print-model",
@@ -72,7 +64,8 @@ public sealed class OutputDeliveryAuditEndpointsTests
     public async Task DeliveryIdReuseWithDifferentMaterialIsRejected()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var client = await AuthenticatedClientAsync(cancellationToken);
+        await using var factory = new OutputDeliveryAuditTestWebApplicationFactory();
+        using var client = await AuthenticatedClientAsync(factory, cancellationToken);
         var deliveryId = Guid.Parse("78c21718-5f98-49a6-9c62-d50e7daf7b21");
 
         await RecordAsync(
@@ -107,7 +100,8 @@ public sealed class OutputDeliveryAuditEndpointsTests
     public async Task DeliveryAuditRequiresGuidCorrelationAndOpenApiPublishesRoutes()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var client = await AuthenticatedClientAsync(cancellationToken);
+        await using var factory = new OutputDeliveryAuditTestWebApplicationFactory();
+        using var client = await AuthenticatedClientAsync(factory, cancellationToken);
 
         using (var missingDeliveryId = await client.PostAsJsonAsync(
                    "/api/v1/output-audit/journals/20",
@@ -122,7 +116,7 @@ public sealed class OutputDeliveryAuditEndpointsTests
             Assert.Equal(HttpStatusCode.BadRequest, missingDeliveryId.StatusCode);
         }
 
-        using var anonymous = _factory.CreateClient();
+        using var anonymous = factory.CreateClient();
         using var openApi = await anonymous.GetAsync(
             "/openapi/v1.json",
             cancellationToken);
@@ -143,10 +137,11 @@ public sealed class OutputDeliveryAuditEndpointsTests
         Assert.True(journal.TryGetProperty("post", out _));
     }
 
-    private async Task<HttpClient> AuthenticatedClientAsync(
+    private static async Task<HttpClient> AuthenticatedClientAsync(
+        OutputDeliveryAuditTestWebApplicationFactory factory,
         CancellationToken cancellationToken)
     {
-        var client = _factory.CreateClient();
+        var client = factory.CreateClient();
         using var response = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
             new LoginRequest(

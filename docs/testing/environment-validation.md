@@ -27,6 +27,14 @@ GitHub-hosted validation executes:
 - idempotent forward migration SQL generation and destructive-operation review;
 - Desktop/API/schema compatibility policy tests, including minimum supported Desktop version.
 
+## Test isolation from the developer environment
+
+The environment-independent suites must give the same result on a hosted runner and on a developer workstation, whatever the execution order:
+
+- the shared WPF test application is started once by an assembly-level fixture before any test runs, so desktop view models that load pack-URI resource dictionaries never depend on another test having started WPF first;
+- a test that asserts behaviour without a configured database clears `ConnectionStrings:LedgerFlow` on its own host and asserts the effective value is empty, so a workstation `ConnectionStrings__LedgerFlow` variable cannot leak into it;
+- a test that asserts absolute state of an in-memory test store (write counts, first-print versus reprint) owns its own host instance instead of sharing a class fixture with tests that write to the same store.
+
 ## Supported deployment compatibility baseline
 
 The controlled project sources currently document this V1 production compatibility baseline:
