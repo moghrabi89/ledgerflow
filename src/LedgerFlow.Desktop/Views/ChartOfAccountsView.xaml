@@ -14,7 +14,7 @@
                            Foreground="#FF777777">
                     <Run Text="{DynamicResource UiActive}" />
                     <Run Text=": " />
-                    <Run Text="{Binding Account.IsActive}" />
+                    <Run Text="{Binding Account.IsActive, Mode=OneWay}" />
                 </TextBlock>
             </StackPanel>
         </HierarchicalDataTemplate>

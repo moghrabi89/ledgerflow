@@ -86,7 +86,7 @@
                                TextWrapping="Wrap">
                         <Run Text="{DynamicResource UiCorrelation}" />
                         <Run Text=": " />
-                        <Run Text="{Binding LastCorrelationId}" />
+                        <Run Text="{Binding LastCorrelationId, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
 
@@ -360,14 +360,14 @@
                     <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
                         <Run Text="{DynamicResource UiDebit}" />
                         <Run Text=" " />
-                        <Run Text="{Binding TotalDebit, StringFormat=N3}" />
+                        <Run Text="{Binding TotalDebit, Mode=OneWay, StringFormat=N3}" />
                         <Run Text=" " />
                         <Run Text="{DynamicResource UiJodCode}" />
                     </TextBlock>
                     <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
                         <Run Text="{DynamicResource UiCredit}" />
                         <Run Text=" " />
-                        <Run Text="{Binding TotalCredit, StringFormat=N3}" />
+                        <Run Text="{Binding TotalCredit, Mode=OneWay, StringFormat=N3}" />
                         <Run Text=" " />
                         <Run Text="{DynamicResource UiJodCode}" />
                     </TextBlock>
@@ -510,14 +510,14 @@
                 <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
                     <Run Text="{DynamicResource UiTotalDebit}" />
                     <Run Text=" " />
-                    <Run Text="{Binding TotalDebit, StringFormat=N3}" />
+                    <Run Text="{Binding TotalDebit, Mode=OneWay, StringFormat=N3}" />
                     <Run Text=" " />
                     <Run Text="{DynamicResource UiJodCode}" />
                 </TextBlock>
                 <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
                     <Run Text="{DynamicResource UiTotalCredit}" />
                     <Run Text=" " />
-                    <Run Text="{Binding TotalCredit, StringFormat=N3}" />
+                    <Run Text="{Binding TotalCredit, Mode=OneWay, StringFormat=N3}" />
                     <Run Text=" " />
                     <Run Text="{DynamicResource UiJodCode}" />
                 </TextBlock>

@@ -72,7 +72,7 @@
                                TextWrapping="Wrap">
                         <Run Text="{DynamicResource UiCorrelation}" />
                         <Run Text=": " />
-                        <Run Text="{Binding LastCorrelationId}" />
+                        <Run Text="{Binding LastCorrelationId, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
 
@@ -343,14 +343,14 @@
                     <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
                         <Run Text="{DynamicResource UiPayment}" />
                         <Run Text=" " />
-                        <Run Text="{Binding Amount, StringFormat=N3}" />
+                        <Run Text="{Binding Amount, Mode=OneWay, StringFormat=N3}" />
                         <Run Text=" " />
                         <Run Text="{DynamicResource UiJodCode}" />
                     </TextBlock>
                     <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
                         <Run Text="{DynamicResource UiAllocated}" />
                         <Run Text=" " />
-                        <Run Text="{Binding TotalAllocated, StringFormat=N3}" />
+                        <Run Text="{Binding TotalAllocated, Mode=OneWay, StringFormat=N3}" />
                         <Run Text=" " />
                         <Run Text="{DynamicResource UiJodCode}" />
                     </TextBlock>
