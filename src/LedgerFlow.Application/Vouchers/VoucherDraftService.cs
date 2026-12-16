@@ -31,6 +31,7 @@ public static class VoucherIssueCodes
     public const string VoucherAmountMismatch = "VOUCHER_AMOUNT_MISMATCH";
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
     public const string CommandInProgress = "COMMAND_IN_PROGRESS";
+    public const string SupplierAllocationsOutstanding = "VOUCHER_SUPPLIER_ALLOCATIONS_OUTSTANDING";
 }
 
 public sealed record VoucherActor(

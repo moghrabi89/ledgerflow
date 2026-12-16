@@ -3,6 +3,7 @@ using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Privacy;
+using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Taxes;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,16 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<JournalLineTaxFact> JournalLineTaxFacts => Set<JournalLineTaxFact>();
     public DbSet<TaxPeriodRecord> TaxPeriods => Set<TaxPeriodRecord>();
     public DbSet<TaxRegimeActivationRecord> TaxRegimeActivations => Set<TaxRegimeActivationRecord>();
+    public DbSet<SupplierPurchasingProfileRecord> SupplierPurchasingProfiles => Set<SupplierPurchasingProfileRecord>();
+    public DbSet<PurchaseRequisitionRecord> PurchaseRequisitions => Set<PurchaseRequisitionRecord>();
+    public DbSet<PurchaseRequisitionLineRecord> PurchaseRequisitionLines => Set<PurchaseRequisitionLineRecord>();
+    public DbSet<PurchaseOrderRecord> PurchaseOrders => Set<PurchaseOrderRecord>();
+    public DbSet<PurchaseOrderLineRecord> PurchaseOrderLines => Set<PurchaseOrderLineRecord>();
+    public DbSet<GoodsReceiptRecord> GoodsReceipts => Set<GoodsReceiptRecord>();
+    public DbSet<GoodsReceiptLineRecord> GoodsReceiptLines => Set<GoodsReceiptLineRecord>();
+    public DbSet<SupplierDocumentRecord> SupplierDocuments => Set<SupplierDocumentRecord>();
+    public DbSet<SupplierDocumentLineRecord> SupplierDocumentLines => Set<SupplierDocumentLineRecord>();
+    public DbSet<SupplierSettlementAllocationRecord> SupplierSettlementAllocations => Set<SupplierSettlementAllocationRecord>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<ApplicationRelease> ApplicationReleases => Set<ApplicationRelease>();

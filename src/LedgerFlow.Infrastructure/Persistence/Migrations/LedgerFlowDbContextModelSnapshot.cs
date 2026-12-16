@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215180000_AddTaxComplianceControls";
+    public override string LastMigrationId => "20261216090000_AddPurchasingSourcePersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3381,6 +3381,302 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierPurchasingProfileRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<decimal?>("CreditLimit").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<string>("DefaultCurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<byte>("DefaultMatchingMode").HasColumnType("tinyint");
+                b.Property<bool>("IsActive").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(true);
+                b.Property<byte>("Origin").HasColumnType("tinyint");
+                b.Property<decimal>("OverReceiptPercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.Property<long>("PartyId").HasColumnType("bigint");
+                b.Property<int>("PaymentTermsNetDays").HasColumnType("int");
+                b.Property<decimal>("PriceVariancePercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<decimal>("UnderReceiptPercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "DefaultCurrencyCode");
+                b.HasIndex("CompanyId", "PartyId").IsUnique();
+                b.ToTable("SupplierPurchasingProfile", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_SupplierPurchasingProfile_CreditLimit", "[CreditLimit] IS NULL OR [CreditLimit] >= 0");
+                        t.HasCheckConstraint("CK_SupplierPurchasingProfile_MatchingMode", "[DefaultMatchingMode] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_SupplierPurchasingProfile_Origin", "[Origin] IN (1,2)");
+                        t.HasCheckConstraint("CK_SupplierPurchasingProfile_PaymentTerms", "[PaymentTermsNetDays] BETWEEN 0 AND 365");
+                        t.HasCheckConstraint("CK_SupplierPurchasingProfile_Tolerances", "[OverReceiptPercent] BETWEEN 0 AND 100 AND [UnderReceiptPercent] BETWEEN 0 AND 100 AND [PriceVariancePercent] BETWEEN 0 AND 100");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseRequisitionRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<string>("Description").IsRequired().HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<DateOnly>("RequestDate").HasColumnType("date");
+                b.Property<long>("RequestedByUserId").HasColumnType("bigint");
+                b.Property<string>("RequisitionNo").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasAlternateKey("CompanyId", "RequisitionNo");
+                b.HasIndex("CompanyId", "Status", "RequestDate");
+                b.ToTable("PurchaseRequisition", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PurchaseRequisition_RequisitionNo", "LEN(LTRIM(RTRIM([RequisitionNo]))) > 0");
+                        t.HasCheckConstraint("CK_PurchaseRequisition_Status", "[Status] IN (1,2,3,4,5,6)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseRequisitionLineRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("AccountId").HasColumnType("bigint");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<string>("Description").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<decimal?>("EstimatedUnitPrice").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<int>("LineNo").HasColumnType("int");
+                b.Property<long>("PurchaseRequisitionId").HasColumnType("bigint");
+                b.Property<decimal>("Quantity").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "AccountId");
+                b.HasIndex("CompanyId", "PurchaseRequisitionId", "LineNo").IsUnique();
+                b.ToTable("PurchaseRequisitionLine", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PurchaseRequisitionLine_EstimatedUnitPrice", "[EstimatedUnitPrice] IS NULL OR [EstimatedUnitPrice] >= 0");
+                        t.HasCheckConstraint("CK_PurchaseRequisitionLine_LineNo", "[LineNo] > 0");
+                        t.HasCheckConstraint("CK_PurchaseRequisitionLine_Quantity", "[Quantity] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseOrderRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<string>("CurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<DateOnly?>("ExpectedDate").HasColumnType("date");
+                b.Property<byte>("MatchingMode").HasColumnType("tinyint");
+                b.Property<DateOnly>("OrderDate").HasColumnType("date");
+                b.Property<string>("OrderNo").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<decimal>("OverReceiptPercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.Property<decimal>("PriceVariancePercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.Property<long?>("PurchaseRequisitionId").HasColumnType("bigint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<long>("SupplierPartyId").HasColumnType("bigint");
+                b.Property<decimal>("UnderReceiptPercent").HasPrecision(7, 4).HasColumnType("decimal(7,4)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasAlternateKey("CompanyId", "OrderNo");
+                b.HasIndex("CompanyId", "CurrencyCode");
+                b.HasIndex("CompanyId", "PurchaseRequisitionId");
+                b.HasIndex("CompanyId", "SupplierPartyId", "Status");
+                b.ToTable("PurchaseOrder", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PurchaseOrder_Dates", "[ExpectedDate] IS NULL OR [ExpectedDate] >= [OrderDate]");
+                        t.HasCheckConstraint("CK_PurchaseOrder_MatchingMode", "[MatchingMode] IN (2,3)");
+                        t.HasCheckConstraint("CK_PurchaseOrder_OrderNo", "LEN(LTRIM(RTRIM([OrderNo]))) > 0");
+                        t.HasCheckConstraint("CK_PurchaseOrder_Status", "[Status] IN (1,2,3,4,5,6,7,8)");
+                        t.HasCheckConstraint("CK_PurchaseOrder_Tolerances", "[OverReceiptPercent] BETWEEN 0 AND 100 AND [UnderReceiptPercent] BETWEEN 0 AND 100 AND [PriceVariancePercent] BETWEEN 0 AND 100");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseOrderLineRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("AccountId").HasColumnType("bigint");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<string>("Description").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<decimal>("InvoicedQuantity").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                b.Property<int>("LineNo").HasColumnType("int");
+                b.Property<long>("PurchaseOrderId").HasColumnType("bigint");
+                b.Property<decimal>("Quantity").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                b.Property<decimal>("ReceivedQuantity").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<long?>("TaxCodeId").HasColumnType("bigint");
+                b.Property<decimal>("UnitPrice").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasAlternateKey("CompanyId", "PurchaseOrderId", "Id");
+                b.HasIndex("CompanyId", "AccountId");
+                b.HasIndex("CompanyId", "PurchaseOrderId", "LineNo").IsUnique();
+                b.HasIndex("CompanyId", "TaxCodeId");
+                b.ToTable("PurchaseOrderLine", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PurchaseOrderLine_LineNo", "[LineNo] > 0");
+                        t.HasCheckConstraint("CK_PurchaseOrderLine_Progress", "[ReceivedQuantity] >= 0 AND [InvoicedQuantity] >= 0");
+                        t.HasCheckConstraint("CK_PurchaseOrderLine_Quantity", "[Quantity] > 0");
+                        t.HasCheckConstraint("CK_PurchaseOrderLine_UnitPrice", "[UnitPrice] >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.GoodsReceiptRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<string>("Notes").HasMaxLength(1000).HasColumnType("nvarchar(1000)");
+                b.Property<long>("PurchaseOrderId").HasColumnType("bigint");
+                b.Property<DateOnly>("ReceiptDate").HasColumnType("date");
+                b.Property<string>("ReceiptNo").IsRequired().HasMaxLength(30).HasColumnType("nvarchar(30)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long>("ReceivedByUserId").HasColumnType("bigint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasAlternateKey("CompanyId", "PurchaseOrderId", "Id");
+                b.HasAlternateKey("CompanyId", "ReceiptNo");
+                b.ToTable("GoodsReceipt", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_GoodsReceipt_ReceiptNo", "LEN(LTRIM(RTRIM([ReceiptNo]))) > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.GoodsReceiptLineRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<long>("GoodsReceiptId").HasColumnType("bigint");
+                b.Property<long>("PurchaseOrderId").HasColumnType("bigint");
+                b.Property<long>("PurchaseOrderLineId").HasColumnType("bigint");
+                b.Property<decimal>("Quantity").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "PurchaseOrderId", "GoodsReceiptId", "PurchaseOrderLineId").IsUnique();
+                b.HasIndex("CompanyId", "PurchaseOrderId", "PurchaseOrderLineId");
+                b.ToTable("GoodsReceiptLine", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_GoodsReceiptLine_Quantity", "[Quantity] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<string>("CurrencyCode").IsRequired().HasColumnType("char(3)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<DateOnly>("DueDate").HasColumnType("date");
+                b.Property<string>("Fingerprint").IsRequired().HasColumnType("char(64)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<decimal>("GrossAmount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<DateOnly>("InvoiceDate").HasColumnType("date");
+                b.Property<long?>("JournalEntryId").HasColumnType("bigint");
+                b.Property<byte>("Kind").HasColumnType("tinyint");
+                b.Property<string>("NormalizedNumber").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").UseCollation("Latin1_General_100_BIN2");
+                b.Property<long?>("OriginalSupplierDocumentId").HasColumnType("bigint");
+                b.Property<byte>("PricingBasis").HasColumnType("tinyint");
+                b.Property<long?>("PurchaseOrderId").HasColumnType("bigint");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("Settlement").HasColumnType("tinyint");
+                b.Property<long>("SettlementAccountId").HasColumnType("bigint");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<string>("SupplierInvoiceNumber").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                b.Property<long>("SupplierPartyId").HasColumnType("bigint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "CurrencyCode");
+                b.HasIndex("CompanyId", "Fingerprint").IsUnique();
+                b.HasIndex("CompanyId", "JournalEntryId").IsUnique().HasFilter("[JournalEntryId] IS NOT NULL");
+                b.HasIndex("CompanyId", "OriginalSupplierDocumentId");
+                b.HasIndex("CompanyId", "PurchaseOrderId");
+                b.HasIndex("CompanyId", "SettlementAccountId");
+                b.HasIndex("CompanyId", "SupplierPartyId", "DueDate");
+                b.HasIndex("CompanyId", "SupplierPartyId", "NormalizedNumber").IsUnique();
+                b.ToTable("SupplierDocument", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_SupplierDocument_CreditNoteSettlement", "NOT ([Kind] = 3 AND [Settlement] = 2)");
+                        t.HasCheckConstraint("CK_SupplierDocument_Dates", "[DueDate] >= [InvoiceDate]");
+                        t.HasCheckConstraint("CK_SupplierDocument_Fingerprint", "LEN([Fingerprint]) = 64");
+                        t.HasCheckConstraint("CK_SupplierDocument_GrossAmount", "[GrossAmount] > 0");
+                        t.HasCheckConstraint("CK_SupplierDocument_Kind", "[Kind] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_SupplierDocument_NormalizedNumber", "LEN([NormalizedNumber]) > 0");
+                        t.HasCheckConstraint("CK_SupplierDocument_Original", "([Kind] = 1 AND [OriginalSupplierDocumentId] IS NULL) OR ([Kind] IN (2,3) AND [OriginalSupplierDocumentId] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_SupplierDocument_Posting", "([Status] = 1 AND [JournalEntryId] IS NULL) OR ([Status] IN (2,3) AND [JournalEntryId] IS NOT NULL)");
+                        t.HasCheckConstraint("CK_SupplierDocument_PricingBasis", "[PricingBasis] IN (1,2)");
+                        t.HasCheckConstraint("CK_SupplierDocument_Settlement", "[Settlement] IN (1,2)");
+                        t.HasCheckConstraint("CK_SupplierDocument_Status", "[Status] IN (1,2,3)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierDocumentLineRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<long>("AccountId").HasColumnType("bigint");
+                b.Property<decimal>("Amount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<string>("Description").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                b.Property<int>("LineNo").HasColumnType("int");
+                b.Property<long?>("PurchaseOrderLineId").HasColumnType("bigint");
+                b.Property<decimal?>("Quantity").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                b.Property<long>("SupplierDocumentId").HasColumnType("bigint");
+                b.Property<long>("TaxCodeId").HasColumnType("bigint");
+                b.Property<decimal?>("UnitPrice").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "AccountId");
+                b.HasIndex("CompanyId", "PurchaseOrderLineId");
+                b.HasIndex("CompanyId", "SupplierDocumentId", "LineNo").IsUnique();
+                b.HasIndex("CompanyId", "TaxCodeId");
+                b.ToTable("SupplierDocumentLine", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_SupplierDocumentLine_Amount", "[Amount] > 0");
+                        t.HasCheckConstraint("CK_SupplierDocumentLine_LineNo", "[LineNo] > 0");
+                        t.HasCheckConstraint("CK_SupplierDocumentLine_OrderMatch", "([PurchaseOrderLineId] IS NULL AND [Quantity] IS NULL AND [UnitPrice] IS NULL) OR ([PurchaseOrderLineId] IS NOT NULL AND [Quantity] IS NOT NULL AND [UnitPrice] IS NOT NULL AND [Quantity] > 0 AND [UnitPrice] >= 0)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierSettlementAllocationRecord", b =>
+            {
+                var id = b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("bigint");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Property<DateOnly>("AllocationDate").HasColumnType("date");
+                b.Property<decimal>("Amount").HasPrecision(19, 6).HasColumnType("decimal(19,6)");
+                b.Property<long>("CompanyId").HasColumnType("bigint");
+                b.Property<DateTime>("CreatedAtUtc").ValueGeneratedOnAdd().HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+                b.Property<long>("CreatedByUserId").HasColumnType("bigint");
+                b.Property<long?>("CreditSupplierDocumentId").HasColumnType("bigint");
+                b.Property<long?>("PaymentVoucherId").HasColumnType("bigint");
+                b.Property<long?>("ReleasedByUserId").HasColumnType("bigint");
+                b.Property<DateOnly?>("ReleasedOn").HasColumnType("date");
+                b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion");
+                b.Property<byte>("SourceKind").HasColumnType("tinyint");
+                b.Property<byte>("Status").HasColumnType("tinyint");
+                b.Property<long>("SupplierDocumentId").HasColumnType("bigint");
+                b.Property<long>("SupplierPartyId").HasColumnType("bigint");
+                b.HasKey("Id");
+                b.HasAlternateKey("CompanyId", "Id");
+                b.HasIndex("CompanyId", "CreditSupplierDocumentId");
+                b.HasIndex("CompanyId", "PaymentVoucherId");
+                b.HasIndex("CompanyId", "SupplierDocumentId", "Status");
+                b.HasIndex("CompanyId", "SupplierPartyId", "Status");
+                b.ToTable("SupplierSettlementAllocation", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_SupplierSettlementAllocation_Amount", "[Amount] > 0");
+                        t.HasCheckConstraint("CK_SupplierSettlementAllocation_NotSelf", "[CreditSupplierDocumentId] IS NULL OR [CreditSupplierDocumentId] <> [SupplierDocumentId]");
+                        t.HasCheckConstraint("CK_SupplierSettlementAllocation_Release", "([Status] = 1 AND [ReleasedByUserId] IS NULL AND [ReleasedOn] IS NULL) OR ([Status] = 2 AND [ReleasedByUserId] IS NOT NULL AND [ReleasedOn] IS NOT NULL AND [ReleasedOn] >= [AllocationDate])");
+                        t.HasCheckConstraint("CK_SupplierSettlementAllocation_Source", "([SourceKind] = 1 AND [PaymentVoucherId] IS NOT NULL AND [CreditSupplierDocumentId] IS NULL) OR ([SourceKind] = 2 AND [CreditSupplierDocumentId] IS NOT NULL AND [PaymentVoucherId] IS NULL)");
+                        t.HasCheckConstraint("CK_SupplierSettlementAllocation_SourceKind", "[SourceKind] IN (1,2)");
+                        t.HasCheckConstraint("CK_SupplierSettlementAllocation_Status", "[Status] IN (1,2)");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
@@ -4241,6 +4537,73 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierPurchasingProfileRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "DefaultCurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null).WithMany().HasForeignKey("CompanyId", "PartyId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseRequisitionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null).WithMany().HasForeignKey("CompanyId").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseRequisitionLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "AccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseRequisitionRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseRequisitionId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseOrderRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "CurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null).WithMany().HasForeignKey("CompanyId", "SupplierPartyId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseRequisitionRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseRequisitionId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.PurchaseOrderLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "AccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseOrderRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseOrderId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Taxes.TaxCodeRecord", null).WithMany().HasForeignKey("CompanyId", "TaxCodeId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.GoodsReceiptRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseOrderRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseOrderId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.GoodsReceiptLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Purchasing.GoodsReceiptRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseOrderId", "GoodsReceiptId").HasPrincipalKey("CompanyId", "PurchaseOrderId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseOrderLineRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseOrderId", "PurchaseOrderLineId").HasPrincipalKey("CompanyId", "PurchaseOrderId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Currencies.CurrencyMaster", null).WithMany().HasForeignKey("CompanyId", "CurrencyCode").HasPrincipalKey("CompanyId", "Code").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "SettlementAccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null).WithMany().HasForeignKey("CompanyId", "JournalEntryId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null).WithMany().HasForeignKey("CompanyId", "SupplierPartyId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseOrderRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseOrderId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", null).WithMany().HasForeignKey("CompanyId", "OriginalSupplierDocumentId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierDocumentLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null).WithMany().HasForeignKey("CompanyId", "AccountId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Purchasing.PurchaseOrderLineRecord", null).WithMany().HasForeignKey("CompanyId", "PurchaseOrderLineId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", null).WithMany().HasForeignKey("CompanyId", "SupplierDocumentId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Taxes.TaxCodeRecord", null).WithMany().HasForeignKey("CompanyId", "TaxCodeId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Purchasing.SupplierSettlementAllocationRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null).WithMany().HasForeignKey("CompanyId", "SupplierPartyId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+                b.HasOne("LedgerFlow.Domain.Entities.Voucher", null).WithMany().HasForeignKey("CompanyId", "PaymentVoucherId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", null).WithMany().HasForeignKey("CompanyId", "CreditSupplierDocumentId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction);
+                b.HasOne("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", null).WithMany().HasForeignKey("CompanyId", "SupplierDocumentId").HasPrincipalKey("CompanyId", "Id").OnDelete(DeleteBehavior.NoAction).IsRequired();
+            });
 #pragma warning restore 612, 618
     }
 }

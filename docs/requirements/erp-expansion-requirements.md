@@ -66,7 +66,7 @@ The source plan does not assign individual people. Therefore “Functional owner
 
 | ID | Addition | Classification | Dependency class | Functional owner | Primary stage | Main prerequisites | Acceptance statement | Source authorities | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| ERP-001 | Purchasing & AP | ACCOUNTING | TRANSACTION_MODULE | Purchasing & AP | P26 | P18–P25 applicable foundations | AP aging and supplier subledger reconcile exactly to GL. | LF-18; LF-02; LF-03; LF-04; LF-05; LF-09; LF-15; LF-16 | REGISTERED — NOT IMPLEMENTED |
+| ERP-001 | Purchasing & AP | ACCOUNTING | TRANSACTION_MODULE | Purchasing & AP | P26 | P18–P25 applicable foundations | AP aging and supplier subledger reconcile exactly to GL. | LF-18; LF-02; LF-03; LF-04; LF-05; LF-09; LF-15; LF-16 | IMPLEMENTED — P26 |
 | ERP-002 | Sales & AR | ACCOUNTING | TRANSACTION_MODULE | Sales & AR | P27 | P18–P25 applicable foundations | Customer balances, AR aging and GL control accounts reconcile exactly. | LF-18; LF-02; LF-03; LF-04; LF-05; LF-09; LF-15; LF-16 | REGISTERED — NOT IMPLEMENTED |
 | ERP-003 | Jordan Tax / VAT-GST Engine | TAX | REGULATORY_FOUNDATION | Jordan Tax Rules Engine | P25 | P16–P18/P17 | Tax subledger/report totals reconcile to posted GL tax-control accounts. | LF-18; LF-02; LF-03; LF-05; LF-09; LF-15; LF-16; JOR-ISTD | IMPLEMENTED — P25 |
 | ERP-004 | JoFotara | TAX / INTEGRATION | REGULATED_INTEGRATION | JoFotara Integration Adapter | P28 | P23, P25, P27, P20 | Every locally eligible e-invoice has a provable external state and no retry can produce duplicate local financial effect. | LF-18; LF-04; LF-05; LF-09; LF-10; LF-15; LF-16; JOR-ISTD | REGISTERED — NOT IMPLEMENTED |

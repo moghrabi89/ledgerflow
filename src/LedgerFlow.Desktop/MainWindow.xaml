@@ -130,6 +130,12 @@
             <TabItem Header="{DynamicResource ShellNavTaxAdministration}">
                 <ContentControl x:Name="TaxAdministrationHost" />
             </TabItem>
+            <TabItem Header="{DynamicResource ShellNavSupplierDocuments}">
+                <ContentControl x:Name="SupplierDocumentsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavPayablesAging}">
+                <ContentControl x:Name="PayablesAgingHost" />
+            </TabItem>
             <TabItem Header="{DynamicResource ShellNavJournals}">
                 <ContentControl x:Name="JournalsHost" />
             </TabItem>

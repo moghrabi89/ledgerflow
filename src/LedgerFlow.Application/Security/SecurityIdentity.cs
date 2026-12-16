@@ -13,6 +13,18 @@ public static class PermissionKeys
     public const string TaxPeriodsManage = "Tax.Periods.Manage";
     public const string TaxActivationManage = "Tax.Activation.Manage";
     public const string TaxReportsView = "Tax.Reports.View";
+    public const string PurchasingView = "Purchasing.View";
+    public const string PurchasingProfilesManage = "Purchasing.Profiles.Manage";
+    public const string PurchasingRequisitionsManage = "Purchasing.Requisitions.Manage";
+    public const string PurchasingRequisitionsApprove = "Purchasing.Requisitions.Approve";
+    public const string PurchasingOrdersManage = "Purchasing.Orders.Manage";
+    public const string PurchasingOrdersApprove = "Purchasing.Orders.Approve";
+    public const string PurchasingReceiptsRecord = "Purchasing.Receipts.Record";
+    public const string SupplierDocumentsManage = "Purchasing.SupplierDocuments.Manage";
+    public const string SupplierDocumentsPost = "Purchasing.SupplierDocuments.Post";
+    public const string SupplierDocumentsReverse = "Purchasing.SupplierDocuments.Reverse";
+    public const string SupplierSettlementsManage = "Purchasing.Settlements.Manage";
+    public const string PayablesReportsView = "Purchasing.Payables.View";
     public const string UsersManage = "Users.Manage";
     public const string RolesManage = "Roles.Manage";
     public const string AuditView = "Audit.View";
@@ -71,6 +83,18 @@ public static class PermissionKeys
         TaxPeriodsManage,
         TaxActivationManage,
         TaxReportsView,
+        PurchasingView,
+        PurchasingProfilesManage,
+        PurchasingRequisitionsManage,
+        PurchasingRequisitionsApprove,
+        PurchasingOrdersManage,
+        PurchasingOrdersApprove,
+        PurchasingReceiptsRecord,
+        SupplierDocumentsManage,
+        SupplierDocumentsPost,
+        SupplierDocumentsReverse,
+        SupplierSettlementsManage,
+        PayablesReportsView,
         UsersManage,
         RolesManage,
         AuditView,

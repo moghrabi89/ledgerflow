@@ -17,6 +17,7 @@ using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Parties;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Privacy;
+using LedgerFlow.Api.Purchasing;
 using LedgerFlow.Api.Reporting;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Taxes;
@@ -37,6 +38,7 @@ using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Parties;
 using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Privacy;
+using LedgerFlow.Application.Purchasing;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Taxes;
@@ -59,6 +61,7 @@ using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Parties;
 using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Privacy;
+using LedgerFlow.Infrastructure.Purchasing;
 using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Taxes;
@@ -324,6 +327,17 @@ builder.Services.AddSingleton<TaxDocumentService>();
 builder.Services.AddSingleton<ITaxComplianceStore>(_ =>
     new EfTaxComplianceStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<TaxComplianceService>();
+builder.Services.AddSingleton<IPurchasingOperationsStore>(_ =>
+    new EfPurchasingOperationsStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<IPurchaseOrderApprovalGate, WorkflowPurchaseOrderApprovalGate>();
+builder.Services.AddSingleton<PurchasingOperationsService>();
+builder.Services.AddSingleton<ISupplierDocumentStore>(_ =>
+    new EfSupplierDocumentStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<ISupplierDocumentApprovalGate, WorkflowSupplierDocumentApprovalGate>();
+builder.Services.AddSingleton<SupplierDocumentService>();
+builder.Services.AddSingleton<ISupplierSettlementStore>(_ =>
+    new EfSupplierSettlementStore(ledgerFlowConnectionString));
+builder.Services.AddSingleton<SupplierSettlementService>();
 builder.Services.AddSingleton<IVoucherDraftStore>(_ =>
     new EfVoucherDraftStore(ledgerFlowConnectionString));
 builder.Services.AddSingleton<IVoucherReversalStore>(_ =>
@@ -411,6 +425,42 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(
         PermissionKeys.TaxReportsView,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.TaxReportsView)))
+    .AddPolicy(
+        PermissionKeys.PurchasingView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingView)))
+    .AddPolicy(
+        PermissionKeys.PurchasingProfilesManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingProfilesManage)))
+    .AddPolicy(
+        PermissionKeys.PurchasingRequisitionsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingRequisitionsManage)))
+    .AddPolicy(
+        PermissionKeys.PurchasingRequisitionsApprove,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingRequisitionsApprove)))
+    .AddPolicy(
+        PermissionKeys.PurchasingOrdersManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingOrdersManage)))
+    .AddPolicy(
+        PermissionKeys.PurchasingOrdersApprove,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingOrdersApprove)))
+    .AddPolicy(
+        PermissionKeys.PurchasingReceiptsRecord,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PurchasingReceiptsRecord)))
+    .AddPolicy(
+        PermissionKeys.SupplierDocumentsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SupplierDocumentsManage)))
+    .AddPolicy(
+        PermissionKeys.SupplierDocumentsPost,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SupplierDocumentsPost)))
+    .AddPolicy(
+        PermissionKeys.SupplierDocumentsReverse,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SupplierDocumentsReverse)))
+    .AddPolicy(
+        PermissionKeys.SupplierSettlementsManage,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.SupplierSettlementsManage)))
+    .AddPolicy(
+        PermissionKeys.PayablesReportsView,
+        policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.PayablesReportsView)))
     .AddPolicy(
         PermissionKeys.UsersManage,
         policy => policy.AddRequirements(new PermissionRequirement(PermissionKeys.UsersManage)))
@@ -632,6 +682,7 @@ app.MapDocumentEvidenceEndpoints();
 app.MapCompanyEndpoints();
 app.MapCurrencyFxEndpoints();
 app.MapTaxEndpoints();
+app.MapPurchasingEndpoints();
 app.MapAccountEndpoints();
 app.MapPartyEndpoints();
 app.MapOrganizationalDimensionEndpoints();

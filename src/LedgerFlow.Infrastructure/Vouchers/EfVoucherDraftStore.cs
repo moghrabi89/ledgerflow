@@ -8,6 +8,7 @@ using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
+using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Vouchers;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.Persistence;
@@ -744,6 +745,18 @@ public sealed class EfVoucherDraftStore(
                 VoucherReverseStoreStatus.ConcurrencyConflict,
                 VoucherIssueCodes.ConcurrencyConflict,
                 "Voucher rowversion is stale.");
+        }
+
+        if (await context.SupplierSettlementAllocations.AnyAsync(
+                item => item.CompanyId == companyId &&
+                    item.PaymentVoucherId == voucher.Id &&
+                    item.Status == (byte)SupplierAllocationStatus.Active,
+                cancellationToken))
+        {
+            return ReverseFailure(
+                VoucherReverseStoreStatus.LifecycleConflict,
+                VoucherIssueCodes.SupplierAllocationsOutstanding,
+                $"Release the supplier settlement allocations of this {behavior.DisplayName} Voucher before reversing it.");
         }
 
         if (voucher.JournalEntryId is not { } originalJournalEntryId ||

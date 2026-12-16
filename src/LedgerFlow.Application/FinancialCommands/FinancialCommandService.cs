@@ -16,6 +16,8 @@ public static class FinancialCommandTypes
     public const string ReverseFxRevaluation = "ReverseFxRevaluation";
     public const string PostTaxDocument = "PostTaxDocument";
     public const string ReverseTaxDocument = "ReverseTaxDocument";
+    public const string PostSupplierDocument = "PostSupplierDocument";
+    public const string ReverseSupplierDocument = "ReverseSupplierDocument";
 }
 
 public static class FinancialCommandTargetTypes

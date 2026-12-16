@@ -1,0 +1,66 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.PayablesAgingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="760"
+             MinHeight="520">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal">
+            <TextBlock VerticalAlignment="Center"
+                       FontSize="18"
+                       FontWeight="SemiBold"
+                       Text="{DynamicResource PayablesAgingTitle}" />
+            <DatePicker Width="150"
+                        Margin="16,0,8,0"
+                        ToolTip="{DynamicResource PayablesAsOfDateLabel}"
+                        AutomationProperties.Name="{DynamicResource PayablesAsOfDateLabel}"
+                        SelectedDate="{Binding AsOfDate}" />
+            <TextBox Width="170"
+                     Margin="0,0,8,0"
+                     ToolTip="{DynamicResource PayablesSupplierIdLabel}"
+                     AutomationProperties.Name="{DynamicResource PayablesSupplierIdLabel}"
+                     Text="{Binding SupplierPartyIdText, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Width="140"
+                    Content="{DynamicResource PayablesLoadButton}"
+                    Click="Load_Click" />
+        </StackPanel>
+
+        <DataGrid Grid.Row="2"
+                  ItemsSource="{Binding Rows}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  CanUserAddRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnCode}" Binding="{Binding PartyCode}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnName}" Binding="{Binding PartyName}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnNotDue}" Binding="{Binding OpenDocuments.NotDue, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumn1To30}" Binding="{Binding OpenDocuments.Overdue1To30, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumn31To60}" Binding="{Binding OpenDocuments.Overdue31To60, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumn61To90}" Binding="{Binding OpenDocuments.Overdue61To90, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnOver90}" Binding="{Binding OpenDocuments.OverdueOver90, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnTotal}" Binding="{Binding OpenDocuments.Total, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnUnappliedPayments}" Binding="{Binding UnappliedPayments, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnUnappliedCredits}" Binding="{Binding UnappliedCreditNotes, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnNetOpen}" Binding="{Binding NetOpenItems, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnLedger}" Binding="{Binding LedgerBalance, StringFormat={}{0:N3}}" Width="*" />
+                <DataGridTextColumn Header="{DynamicResource PayablesColumnDifference}" Binding="{Binding Difference, StringFormat={}{0:N3}}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="4">
+            <TextBlock FontWeight="SemiBold"
+                       Text="{DynamicResource UiStatus}" />
+            <TextBlock Margin="8,0,0,0"
+                       TextWrapping="Wrap"
+                       Text="{Binding StatusMessage}" />
+        </DockPanel>
+    </Grid>
+</UserControl>
