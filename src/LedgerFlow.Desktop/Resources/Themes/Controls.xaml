@@ -488,7 +488,7 @@
                                     MinWidth="28"
                                     MinHeight="28"
                                     Padding="5">
-                                <Path Data="{StaticResource IconCalendar}"
+                                <Path Data="{DynamicResource IconCalendar}"
                                       Width="13"
                                       Height="13"
                                       Stretch="Uniform"
