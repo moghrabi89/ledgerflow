@@ -241,6 +241,24 @@
       "replace": "Math.Abs(difference) <= 0.01m);",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~TaxReconciliationTests"
+    },
+    {
+      "id": "purchase-receipt-over-tolerance-boundary",
+      "path": "src/LedgerFlow.Domain/Purchasing/PurchaseMatching.cs",
+      "occurrence": 1,
+      "search": "if (receivedAfter > maximumAcceptable)",
+      "replace": "if (receivedAfter >= maximumAcceptable)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PurchaseMatchingTests"
+    },
+    {
+      "id": "payables-aging-current-boundary",
+      "path": "src/LedgerFlow.Domain/Purchasing/PayablesAging.cs",
+      "occurrence": 1,
+      "search": "if (daysPastDue <= 0)",
+      "replace": "if (daysPastDue < 0)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PayablesAgingTests"
     }
   ]
 }
