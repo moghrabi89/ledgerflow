@@ -15,6 +15,52 @@ VISIBLE_XAML_ATTRIBUTE = re.compile(
 )
 QUOTED_STRING_FORMAT = re.compile(r"StringFormat='([^']+)'")
 FORMAT_PLACEHOLDER = re.compile(r"\{(\d+)(?:[^}]*)\}")
+HARDCODED_HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6,8}\b")
+
+
+def validate_theme_discipline(errors: list[str]) -> int:
+    desktop_root = ROOT / "src" / "LedgerFlow.Desktop"
+    theme_path = desktop_root / "Resources" / "Themes" / "Theme.xaml"
+    app_xaml = desktop_root / "App.xaml"
+
+    if not theme_path.is_file():
+        errors.append("missing centralized desktop theme dictionary: Resources/Themes/Theme.xaml")
+    if app_xaml.is_file():
+        app_text = app_xaml.read_text(encoding="utf-8")
+        if "/Resources/Themes/Theme.xaml" not in app_text:
+            errors.append("App.xaml must merge /Resources/Themes/Theme.xaml")
+
+    checked_files: list[Path] = []
+    main_window = desktop_root / "MainWindow.xaml"
+    if main_window.is_file():
+        checked_files.append(main_window)
+    views_dir = desktop_root / "Views"
+    if views_dir.is_dir():
+        checked_files.extend(sorted(views_dir.glob("*.xaml")))
+
+    for path in checked_files:
+        text = path.read_text(encoding="utf-8")
+        hex_matches = sorted(set(HARDCODED_HEX_COLOR.findall(text)))
+        if hex_matches:
+            errors.append(
+                f"hard-coded hex color(s) in {path.relative_to(ROOT)} "
+                f"(use Theme* brushes from Resources/Themes/Tokens.xaml): "
+                + ", ".join(hex_matches)
+            )
+
+        if path.parent == views_dir:
+            root = ET.parse(path).getroot()
+            for element in root.iter():
+                tag = element.tag.split("}")[-1]
+                if tag != "Button":
+                    continue
+                if "Width" in element.attrib and "GhostIconButtonStyle" not in element.attrib.get("Style", ""):
+                    errors.append(
+                        f"fixed Button Width={element.attrib['Width']!r} in "
+                        f"{path.relative_to(ROOT)} (use MinWidth and Padding instead)"
+                    )
+
+    return len(checked_files)
 
 
 def fail(errors: list[str]) -> None:
@@ -678,6 +724,7 @@ def main() -> None:
     )
 
     run_binding_count = validate_display_only_run_bindings(errors)
+    themed_xaml_count = validate_theme_discipline(errors)
 
     if errors:
         fail(errors)
@@ -694,7 +741,8 @@ def main() -> None:
         "locale_presentation=guarded; arabic_search=normalized; "
         "keyboard_accessibility=guarded; role_home=permission_persona; "
         "financial_output=bilingual_rtl; "
-        f"display_run_bindings={run_binding_count})"
+        f"display_run_bindings={run_binding_count}; "
+        f"theme_discipline_views={themed_xaml_count})"
     )
 
 
