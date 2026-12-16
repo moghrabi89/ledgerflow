@@ -365,12 +365,16 @@ public sealed class FiscalPeriodService(IFiscalPeriodStore store)
         }
 
         if (requirePostingEligibility &&
-            candidate.Period.Status == AccountingPeriodStatus.Locked)
+            candidate.Period.Status != AccountingPeriodStatus.Open)
         {
             return new FiscalPeriodReadResult<AccountingPeriodSnapshot>(
                 FiscalPeriodOperationStatus.PeriodLocked,
                 null,
-                ["Posting period is locked."]);
+                [
+                    candidate.Period.Status == AccountingPeriodStatus.SoftClosed
+                        ? "Posting period is soft-closed."
+                        : "Posting period is locked."
+                ]);
         }
 
         return SuccessRead(candidate.Period);

@@ -18,7 +18,11 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
 
         var builder = Host.CreateApplicationBuilder();
-        var baseUrl = builder.Configuration["Server:BaseUrl"] ?? "https://localhost:7181";
+        var rawBaseUrl = builder.Configuration["Server:BaseUrl"] ?? ServerBaseUrlPolicy.DefaultBaseUrl;
+        var allowInsecureHttp = ServerBaseUrlPolicy.IsInsecureHttpAllowed(
+            builder.Configuration,
+            builder.Environment.EnvironmentName);
+        var baseUri = ServerBaseUrlPolicy.Validate(rawBaseUrl, allowInsecureHttp);
         var defaultCulture =
             builder.Configuration["Localization:DefaultCulture"] ??
             LocalizationService.DefaultCultureName;
@@ -31,7 +35,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton(localizationService);
         builder.Services.AddSingleton(new HttpClient
         {
-            BaseAddress = new Uri(baseUrl, UriKind.Absolute)
+            BaseAddress = baseUri
         });
         builder.Services.AddSingleton<ServerHealthClient>();
         builder.Services.AddSingleton<NavigationService>();

@@ -45,7 +45,49 @@ public sealed class PurchasingApiClient(HttpClient httpClient) : IPurchasingApiC
         return await ReadRequiredAsync<SupplierDocumentResponse>(response, cancellationToken);
     }
 
-    public async Task<TaxDocumentPostResponse> PostSupplierDocumentAsync(
+    public Task<TaxDocumentPostResponse> PostSupplierDocumentAsync(
+        long supplierDocumentId,
+        PostSupplierDocumentRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<TaxDocumentPostResponse>(
+                request.CommandId,
+                "PostSupplierDocument",
+                "SupplierDocument",
+                supplierDocumentId,
+                "supplier document posting",
+                token => SendPostSupplierDocumentAsync(supplierDocumentId, request, token),
+                CreateExceptionAsync,
+                (commandId, message, inner) => new PurchasingOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
+    }
+
+    public Task<TaxDocumentReversalResponse> ReverseSupplierDocumentAsync(
+        long supplierDocumentId,
+        ReverseSupplierDocumentRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<TaxDocumentReversalResponse>(
+                request.CommandId,
+                "ReverseSupplierDocument",
+                "SupplierDocument",
+                supplierDocumentId,
+                "supplier document reversal",
+                token => SendReverseSupplierDocumentAsync(supplierDocumentId, request, token),
+                CreateExceptionAsync,
+                (commandId, message, inner) => new PurchasingOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
+    }
+
+    private async Task<TaxDocumentPostResponse> SendPostSupplierDocumentAsync(
         long supplierDocumentId,
         PostSupplierDocumentRequest request,
         CancellationToken cancellationToken)
@@ -57,7 +99,7 @@ public sealed class PurchasingApiClient(HttpClient httpClient) : IPurchasingApiC
         return await ReadRequiredAsync<TaxDocumentPostResponse>(response, cancellationToken);
     }
 
-    public async Task<TaxDocumentReversalResponse> ReverseSupplierDocumentAsync(
+    private async Task<TaxDocumentReversalResponse> SendReverseSupplierDocumentAsync(
         long supplierDocumentId,
         ReverseSupplierDocumentRequest request,
         CancellationToken cancellationToken)
@@ -97,13 +139,29 @@ public sealed class PurchasingApiClient(HttpClient httpClient) : IPurchasingApiC
     {
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new PurchasingApiException(response.StatusCode, body);
+            throw await CreateExceptionAsync(response, cancellationToken);
         }
 
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
                ?? throw new InvalidOperationException("The purchasing API returned an empty response.");
     }
+
+    private static async Task<Exception> CreateExceptionAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        return new PurchasingApiException(response.StatusCode, body);
+    }
+}
+
+public sealed class PurchasingOutcomeUnknownException(
+    Guid commandId,
+    string message,
+    Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public Guid CommandId { get; } = commandId;
 }
 
 public sealed class PurchasingApiException(HttpStatusCode statusCode, string responseBody)

@@ -110,7 +110,7 @@ public sealed class DocumentEvidenceEndpointsTests
             "Privacy-Admin-2026!",
             cancellationToken);
 
-        var bytes = Encoding.UTF8.GetBytes("api-document-evidence");
+        var bytes = Encoding.UTF8.GetBytes("%PDF-1.4\napi-document-evidence");
         using var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
 
@@ -152,7 +152,7 @@ public sealed class DocumentEvidenceEndpointsTests
             "Privacy-Admin-2026!",
             cancellationToken);
 
-        var bytes = Encoding.UTF8.GetBytes("retained-document-evidence");
+        var bytes = Encoding.UTF8.GetBytes("%PDF-1.4\nretained-document-evidence");
         using var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
 

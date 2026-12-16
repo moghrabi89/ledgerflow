@@ -29,5 +29,11 @@
 | ADR-025 | [currency-precision-and-rate-convention.md](currency-precision-and-rate-convention.md) | Accepted |
 | ADR-026 | [tax-calculation-and-rate-resolution.md](tax-calculation-and-rate-resolution.md) | Accepted |
 | ADR-027 | [purchasing-source-lifecycle-and-matching.md](purchasing-source-lifecycle-and-matching.md) | Accepted |
+| ADR-028 | [pdf-export-renderer.md](pdf-export-renderer.md) | Accepted |
+| ADR-029 | [organizational-dimensions-model.md](organizational-dimensions-model.md) | Accepted |
+| ADR-030 | [approval-workflow-engine-decision.md](approval-workflow-engine-decision.md) | Accepted |
+| ADR-031 | [privacy-data-governance-controls.md](privacy-data-governance-controls.md) | Accepted |
+| ADR-032 | [database-financial-immutability-guards.md](database-financial-immutability-guards.md) | Accepted |
+| ADR-033 | [transport-security-sessions-and-maintenance-mode.md](transport-security-sessions-and-maintenance-mode.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

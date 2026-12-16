@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 
@@ -36,9 +37,10 @@ public static class AuthenticationEndpoints
 
     private static async Task<IResult> LoginAsync(
         LoginRequest request,
+        HttpContext context,
         IUserIdentityStore identityStore,
         IPasswordHashService passwordHashService,
-        OpaqueSessionStore sessions,
+        IOpaqueSessionStore sessions,
         SecurityRuntimeOptions options,
         TimeProvider timeProvider,
         ILoggerFactory loggerFactory,
@@ -54,6 +56,7 @@ public static class AuthenticationEndpoints
         if (username.Length is < 1 or > 100 || providedSecret.Length is < 1 or > 1024)
         {
             return SecurityProblem(
+                context,
                 StatusCodes.Status400BadRequest,
                 "AUTH_REQUEST_INVALID",
                 "Invalid authentication request",
@@ -63,6 +66,7 @@ public static class AuthenticationEndpoints
         if (request.ClientMachine is { Length: > 128 })
         {
             return SecurityProblem(
+                context,
                 StatusCodes.Status400BadRequest,
                 "AUTH_REQUEST_INVALID",
                 "Invalid authentication request",
@@ -76,50 +80,7 @@ public static class AuthenticationEndpoints
         {
             passwordHashService.VerifyHashedPassword(passwordHashService.DummyHash, providedSecret);
             AuthenticationLog.UnknownOrAmbiguousIdentity(logger);
-            return InvalidCredentials();
-        }
-
-        var verification = passwordHashService.VerifyHashedPassword(user.PasswordHash, providedSecret);
-        if (verification == PasswordVerificationOutcome.Failed)
-        {
-            if (user.LockoutEndUtc is null || user.LockoutEndUtc <= nowUtc)
-            {
-                var failureState = await identityStore.RecordFailedLoginAsync(
-                    user.Id,
-                    options.MaxFailedAccessAttempts,
-                    options.LockoutDuration,
-                    nowUtc,
-                    cancellationToken);
-
-                if (failureState.BecameLocked)
-                {
-                    await identityStore.WriteSecurityAuditAsync(
-                        NewAudit(
-                            user,
-                            "LOGIN_LOCKOUT",
-                            nowUtc,
-                            clientMachine,
-                            "Failed-access threshold reached."),
-                        cancellationToken);
-                }
-            }
-
-            AuthenticationLog.Failed(logger, user.Id);
-            return InvalidCredentials();
-        }
-
-        if (!user.IsActive)
-        {
-            await identityStore.WriteSecurityAuditAsync(
-                NewAudit(user, "LOGIN_BLOCKED_DISABLED", nowUtc, clientMachine, "Account disabled."),
-                cancellationToken);
-            AuthenticationLog.Disabled(logger, user.Id);
-
-            return SecurityProblem(
-                StatusCodes.Status403Forbidden,
-                "AUTH_ACCOUNT_DISABLED",
-                "Authentication blocked",
-                "The account is not available for sign-in.");
+            return InvalidCredentials(context);
         }
 
         if (user.LockoutEndUtc is { } lockoutEndUtc && lockoutEndUtc > nowUtc)
@@ -130,11 +91,53 @@ public static class AuthenticationEndpoints
 
             var retrySeconds = Math.Max(1, (int)Math.Ceiling((lockoutEndUtc - nowUtc).TotalSeconds));
             return SecurityProblem(
+                context,
                 StatusCodes.Status429TooManyRequests,
                 "AUTH_ACCOUNT_LOCKED",
                 "Authentication temporarily blocked",
                 "The account is temporarily locked.",
                 retrySeconds);
+        }
+
+        var verification = passwordHashService.VerifyHashedPassword(user.PasswordHash, providedSecret);
+        if (verification == PasswordVerificationOutcome.Failed)
+        {
+            var failureState = await identityStore.RecordFailedLoginAsync(
+                user.Id,
+                options.MaxFailedAccessAttempts,
+                options.LockoutDuration,
+                nowUtc,
+                cancellationToken);
+
+            if (failureState.BecameLocked)
+            {
+                await identityStore.WriteSecurityAuditAsync(
+                    NewAudit(
+                        user,
+                        "LOGIN_LOCKOUT",
+                        nowUtc,
+                        clientMachine,
+                        "Failed-access threshold reached."),
+                    cancellationToken);
+            }
+
+            AuthenticationLog.Failed(logger, user.Id);
+            return InvalidCredentials(context);
+        }
+
+        if (!user.IsActive)
+        {
+            await identityStore.WriteSecurityAuditAsync(
+                NewAudit(user, "LOGIN_BLOCKED_DISABLED", nowUtc, clientMachine, "Account disabled."),
+                cancellationToken);
+            AuthenticationLog.Disabled(logger, user.Id);
+
+            return SecurityProblem(
+                context,
+                StatusCodes.Status403Forbidden,
+                "AUTH_ACCOUNT_DISABLED",
+                "Authentication blocked",
+                "The account is not available for sign-in.");
         }
 
         if (verification == PasswordVerificationOutcome.SuccessRehashNeeded)
@@ -159,15 +162,11 @@ public static class AuthenticationEndpoints
             ToResponse(user)));
     }
 
-    private static IResult Me(ClaimsPrincipal principal)
+    private static IResult Me(ClaimsPrincipal principal, HttpContext context)
     {
         if (!TryGetUserId(principal, out var userId))
         {
-            return SecurityProblem(
-                StatusCodes.Status401Unauthorized,
-                "AUTHENTICATION_REQUIRED",
-                "Authentication required",
-                "A valid bearer credential is required.");
+            return ApiProblemResults.AuthenticationRequired(context);
         }
 
         var username = principal.Identity?.Name ?? string.Empty;
@@ -182,22 +181,18 @@ public static class AuthenticationEndpoints
     }
 
     private static async Task<IResult> LogoutAsync(
-        HttpRequest request,
+        HttpContext context,
         ClaimsPrincipal principal,
         IUserIdentityStore identityStore,
-        OpaqueSessionStore sessions,
+        IOpaqueSessionStore sessions,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
-        if (!OpaqueBearerAuthenticationHandler.TryReadBearerToken(request, out var accessToken) ||
+        if (!OpaqueBearerAuthenticationHandler.TryReadBearerToken(context.Request, out var accessToken) ||
             !TryGetUserId(principal, out var userId) ||
             !TryGetCompanyId(principal, out var companyId))
         {
-            return SecurityProblem(
-                StatusCodes.Status401Unauthorized,
-                "AUTHENTICATION_REQUIRED",
-                "Authentication required",
-                "A valid bearer credential is required.");
+            return ApiProblemResults.AuthenticationRequired(context);
         }
 
         sessions.Revoke(accessToken);
@@ -246,36 +241,30 @@ public static class AuthenticationEndpoints
                 .OrderBy(permission => permission, StringComparer.Ordinal)
                 .ToArray());
 
-    private static IResult InvalidCredentials() =>
+    private static IResult InvalidCredentials(HttpContext context) =>
         SecurityProblem(
+            context,
             StatusCodes.Status401Unauthorized,
             "AUTH_INVALID_CREDENTIALS",
             "Authentication failed",
             "The username or password is invalid.");
 
     private static IResult SecurityProblem(
+        HttpContext context,
         int statusCode,
         string code,
         string title,
         string detail,
-        int? retryAfterSeconds = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code
-        };
-
-        if (retryAfterSeconds is not null)
-        {
-            extensions["retryAfterSeconds"] = retryAfterSeconds.Value;
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        int? retryAfterSeconds = null) =>
+        ApiProblemResults.Create(
+            context,
+            statusCode,
+            code,
+            title,
+            detail,
+            additionalExtensions: retryAfterSeconds is null
+                ? null
+                : new Dictionary<string, object?> { ["retryAfterSeconds"] = retryAfterSeconds.Value });
 
     private static bool TryGetUserId(ClaimsPrincipal principal, out long userId) =>
         long.TryParse(

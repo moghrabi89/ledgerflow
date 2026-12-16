@@ -46,8 +46,6 @@ public interface IJournalsApiClient
 
 public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClient
 {
-    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
-
     public void SetAccessToken(string accessToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
@@ -136,25 +134,25 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
         return await ReadRequiredAsync<WorkflowResponse>(response, cancellationToken);
     }
 
-    public async Task<JournalPostResponse> PostAsync(
+    public Task<JournalPostResponse> PostAsync(
         long journalId,
         PostJournalRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        try
-        {
-            return await SendPostAsync(journalId, request, cancellationToken);
-        }
-        catch (Exception initialFailure) when (FinancialCommandTransportFailure.IsAmbiguous(initialFailure, cancellationToken))
-        {
-            return await RecoverPostOutcomeAsync(
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<JournalPostResponse>(
+                request.CommandId,
+                "PostManualJournal",
+                null,
                 journalId,
-                request,
-                initialFailure,
-                cancellationToken);
-        }
+                "Journal posting",
+                token => SendPostAsync(journalId, request, token),
+                async (response, token) => await CreateExceptionAsync(response, token),
+                (commandId, message, inner) => new JournalOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
     }
 
     private async Task<JournalPostResponse> SendPostAsync(
@@ -167,74 +165,6 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
             request,
             cancellationToken);
         return await ReadRequiredAsync<JournalPostResponse>(response, cancellationToken);
-    }
-
-    private async Task<JournalPostResponse> RecoverPostOutcomeAsync(
-        long journalId,
-        PostJournalRequest request,
-        Exception initialFailure,
-        CancellationToken cancellationToken)
-    {
-        HttpResponseMessage outcomeResponse;
-        try
-        {
-            outcomeResponse = await httpClient.GetAsync(
-                $"/api/v1/commands/{request.CommandId}",
-                cancellationToken);
-        }
-        catch (Exception recoveryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(recoveryFailure, cancellationToken))
-        {
-            throw new JournalOutcomeUnknownException(
-                request.CommandId,
-                "The posting response and durable command outcome could not be reached.",
-                new AggregateException(initialFailure, recoveryFailure));
-        }
-
-        using (outcomeResponse)
-        {
-            if (outcomeResponse.StatusCode == HttpStatusCode.NotFound)
-            {
-                try
-                {
-                    return await SendPostAsync(journalId, request, cancellationToken);
-                }
-                catch (Exception retryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(retryFailure, cancellationToken))
-                {
-                    throw new JournalOutcomeUnknownException(
-                        request.CommandId,
-                        "The posting outcome remains unknown after a safe same-command retry.",
-                        new AggregateException(initialFailure, retryFailure));
-                }
-            }
-
-            if (!outcomeResponse.IsSuccessStatusCode)
-            {
-                throw new JournalOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable financial-command outcome could not be confirmed.",
-                    await CreateExceptionAsync(outcomeResponse, cancellationToken));
-            }
-
-            var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
-                cancellationToken: cancellationToken)
-                ?? throw new JournalOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable financial-command outcome response was empty.");
-
-            if (!string.Equals(outcome.CommandType, "PostManualJournal", StringComparison.Ordinal) ||
-                !string.Equals(outcome.Status, "Succeeded", StringComparison.Ordinal) ||
-                outcome.TargetEntityId != journalId)
-            {
-                throw new JournalOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable command outcome does not match this Journal posting request.");
-            }
-
-            return outcome.Result.Deserialize<JournalPostResponse>(WebJsonOptions)
-                   ?? throw new JournalOutcomeUnknownException(
-                       request.CommandId,
-                       "The durable Journal posting result could not be decoded.");
-        }
     }
 
     private static async Task<T> ReadRequiredAsync<T>(

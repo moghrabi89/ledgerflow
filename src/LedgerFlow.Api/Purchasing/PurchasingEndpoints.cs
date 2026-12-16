@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Purchasing;
@@ -7,7 +8,6 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Taxes;
-
 namespace LedgerFlow.Api.Purchasing;
 
 public static class PurchasingEndpoints
@@ -676,14 +676,27 @@ public static class PurchasingEndpoints
             return ValidationProblem(httpContext, "SourceKind must be Payment or CreditNote.");
         }
 
+        byte[]? expectedRowVersion = null;
+        if (!string.IsNullOrWhiteSpace(request.RowVersion))
+        {
+            if (!TryDecodeRowVersion(request.RowVersion, out var decoded))
+            {
+                return InvalidRowVersion(httpContext);
+            }
+
+            expectedRowVersion = decoded;
+        }
+
         var result = await service.AllocateAsync(
             actor,
             new AllocateSupplierSettlementCommand(
+                request.CommandId,
                 request.SupplierDocumentId,
                 sourceKind,
                 request.SourceId,
                 request.Amount,
-                request.AllocationDate),
+                request.AllocationDate,
+                expectedRowVersion),
             cancellationToken);
         return result.Status == SupplierSettlementOperationStatus.Success && result.Value is { } allocation
             ? Results.Json(ToResponse(allocation), statusCode: StatusCodes.Status201Created)
@@ -814,6 +827,8 @@ public static class PurchasingEndpoints
                 context, StatusCodes.Status409Conflict, code, "Lifecycle conflict", detail, errors),
             SupplierSettlementOperationStatus.ConcurrencyConflict => Problem(
                 context, StatusCodes.Status409Conflict, code, "Concurrency conflict", detail, errors),
+            SupplierSettlementOperationStatus.CommandConflict => Problem(
+                context, StatusCodes.Status409Conflict, code, "Command conflict", detail, errors),
             _ => throw new InvalidOperationException("Unknown supplier settlement failure.")
         };
     }
@@ -1051,22 +1066,6 @@ public static class PurchasingEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<string>? errors = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["traceId"] = context.TraceIdentifier
-        };
-        if (errors is not null)
-        {
-            extensions["errors"] = errors;
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<string>? errors = null) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail, errors);
 }

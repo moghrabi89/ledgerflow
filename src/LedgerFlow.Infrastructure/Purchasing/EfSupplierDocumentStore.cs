@@ -341,66 +341,98 @@ public sealed class EfSupplierDocumentStore(
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(command);
 
-        var loaded = await LoadAsync(actor.CompanyId, documentId, cancellationToken);
-        if (loaded is null)
-        {
-            return Failure<TaxDocumentPostOutcomeSnapshot>(
-                SupplierDocumentOperationStatus.NotFound,
-                SupplierDocumentIssueCodes.ResourceNotFound,
-                "The supplier document was not found.");
-        }
-
-        var (document, lines, originalInvoiceDate) = loaded.Value;
-        var kind = (SupplierDocumentKind)document.Kind;
-        var counterpartyPartyId = document.Settlement == (byte)PurchaseSettlementTerms.Credit
-            ? document.SupplierPartyId
-            : (long?)null;
-        var taxCommand = new PostTaxDocumentCommand(
-            command.CommandId,
-            TaxFlowDirection.Input,
-            SupplierInvoiceComposer.AdjustmentKind(kind),
-            (TaxPricingBasis)document.PricingBasis,
-            document.InvoiceDate,
-            command.PostingDate,
-            document.InvoiceDate,
-            originalInvoiceDate,
-            document.SettlementAccountId,
-            counterpartyPartyId,
-            document.SupplierInvoiceNumber,
-            "Supplier document " + document.SupplierInvoiceNumber,
-            lines
-                .Select(line => new TaxDocumentLineCommand(
-                    line.LineNo,
-                    line.AccountId,
-                    line.TaxCodeId,
-                    line.Amount,
-                    line.Description))
-                .ToArray());
-
-        var taxIssues = TaxDocumentService.Validate(taxCommand);
-        if (taxIssues.Count > 0)
-        {
-            return new SupplierDocumentResult<TaxDocumentPostOutcomeSnapshot>(
-                SupplierDocumentOperationStatus.ValidationFailed,
-                null,
-                taxIssues.Select(issue => new SupplierDocumentIssue(issue.Code, issue.Message, issue.LineNo)).ToArray());
-        }
-
         var expectedRowVersion = command.ExpectedRowVersion;
+        var requestHash = FinancialCommandRequestHash.ForSupplierDocumentPost(
+            documentId,
+            command.PostingDate,
+            expectedRowVersion);
+
+        SupplierDocumentRecord? lockedDocument = null;
+        SupplierDocumentLineRecord[]? lockedLines = null;
+
         var extension = new TaxDocumentPostingExtension(
+            command.CommandId,
             FinancialCommandTypes.PostSupplierDocument,
             PostedEventType,
+            FinancialCommandTargetTypes.SupplierDocument,
+            documentId,
+            requestHash,
+            async (context, token) =>
+            {
+                var loaded = await LockAndLoadAsync(context, actor.CompanyId, documentId, token);
+                if (loaded is null)
+                {
+                    return new TaxDocumentResult<PostTaxDocumentCommand>(
+                        TaxDocumentOperationStatus.NotFound,
+                        null,
+                        [new TaxDocumentIssue(SupplierDocumentIssueCodes.ResourceNotFound, "The supplier document was not found.")]);
+                }
+
+                var (document, lines, originalInvoiceDate) = loaded.Value;
+                if (document.Status != (byte)SupplierDocumentStatus.Draft ||
+                    !document.RowVersion.SequenceEqual(expectedRowVersion))
+                {
+                    return new TaxDocumentResult<PostTaxDocumentCommand>(
+                        TaxDocumentOperationStatus.LifecycleConflict,
+                        null,
+                        [new TaxDocumentIssue(
+                            SupplierDocumentIssueCodes.LifecycleConflict,
+                            "The supplier document is no longer the unchanged draft that was requested for posting.")]);
+                }
+
+                var kind = (SupplierDocumentKind)document.Kind;
+                var counterpartyPartyId = document.Settlement == (byte)PurchaseSettlementTerms.Credit
+                    ? document.SupplierPartyId
+                    : (long?)null;
+                var taxCommand = new PostTaxDocumentCommand(
+                    command.CommandId,
+                    TaxFlowDirection.Input,
+                    SupplierInvoiceComposer.AdjustmentKind(kind),
+                    (TaxPricingBasis)document.PricingBasis,
+                    document.InvoiceDate,
+                    command.PostingDate,
+                    document.InvoiceDate,
+                    originalInvoiceDate,
+                    document.SettlementAccountId,
+                    counterpartyPartyId,
+                    document.SupplierInvoiceNumber,
+                    "Supplier document " + document.SupplierInvoiceNumber,
+                    lines
+                        .Select(line => new TaxDocumentLineCommand(
+                            line.LineNo,
+                            line.AccountId,
+                            line.TaxCodeId,
+                            line.Amount,
+                            line.Description))
+                        .ToArray());
+
+                var taxIssues = TaxDocumentService.Validate(taxCommand);
+                if (taxIssues.Count > 0)
+                {
+                    return new TaxDocumentResult<PostTaxDocumentCommand>(
+                        TaxDocumentOperationStatus.ValidationFailed,
+                        null,
+                        taxIssues);
+                }
+
+                lockedDocument = document;
+                lockedLines = lines;
+                return new TaxDocumentResult<PostTaxDocumentCommand>(
+                    TaxDocumentOperationStatus.Success,
+                    taxCommand,
+                    []);
+            },
             (context, journalEntryId, composition, token) => CompletePostingAsync(
                 context,
                 actor.CompanyId,
-                document,
-                lines,
+                lockedDocument ?? throw new InvalidOperationException("Supplier document was not locked before completing posting."),
+                lockedLines ?? throw new InvalidOperationException("Supplier document lines were not loaded before completing posting."),
                 expectedRowVersion,
                 journalEntryId,
                 composition.GrossAmount,
                 token));
 
-        var result = await _taxPosting.PostCoreAsync(ToTaxActor(actor), taxCommand, extension, cancellationToken);
+        var result = await _taxPosting.PostExtendedAsync(ToTaxActor(actor), extension, cancellationToken);
         return Map(result);
     }
 
@@ -413,49 +445,80 @@ public sealed class EfSupplierDocumentStore(
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(command);
 
-        var loaded = await LoadAsync(actor.CompanyId, documentId, cancellationToken);
-        if (loaded is null)
-        {
-            return Failure<TaxDocumentReversalOutcomeSnapshot>(
-                SupplierDocumentOperationStatus.NotFound,
-                SupplierDocumentIssueCodes.ResourceNotFound,
-                "The supplier document was not found.");
-        }
-
-        var (document, lines, _) = loaded.Value;
-        if (document.JournalEntryId is not { } journalEntryId)
-        {
-            return Failure<TaxDocumentReversalOutcomeSnapshot>(
-                SupplierDocumentOperationStatus.LifecycleConflict,
-                SupplierDocumentIssueCodes.LifecycleConflict,
-                "Only a posted supplier document can be reversed.");
-        }
-
         var expectedRowVersion = command.ExpectedRowVersion;
+        var requestHash = FinancialCommandRequestHash.ForSupplierDocumentReversal(
+            documentId,
+            expectedRowVersion,
+            command.PostingDate,
+            command.Reason);
+        var reversalCommand = new ReverseTaxDocumentCommand(command.CommandId, command.PostingDate, command.Reason);
+
+        SupplierDocumentRecord? lockedDocument = null;
+        SupplierDocumentLineRecord[]? lockedLines = null;
+
         var extension = new TaxDocumentReversalExtension(
             FinancialCommandTypes.ReverseSupplierDocument,
             ReversedEventType,
+            FinancialCommandTargetTypes.SupplierDocument,
+            documentId,
+            requestHash,
+            async (context, token) =>
+            {
+                var loaded = await LockAndLoadAsync(context, actor.CompanyId, documentId, token);
+                if (loaded is null)
+                {
+                    return new TaxDocumentResult<long?>(
+                        TaxDocumentOperationStatus.NotFound,
+                        null,
+                        [new TaxDocumentIssue(SupplierDocumentIssueCodes.ResourceNotFound, "The supplier document was not found.")]);
+                }
+
+                var (document, lines, _) = loaded.Value;
+                if (document.JournalEntryId is not { } journalEntryId ||
+                    document.Status != (byte)SupplierDocumentStatus.Posted)
+                {
+                    return new TaxDocumentResult<long?>(
+                        TaxDocumentOperationStatus.LifecycleConflict,
+                        null,
+                        [new TaxDocumentIssue(SupplierDocumentIssueCodes.LifecycleConflict, "Only a posted supplier document can be reversed.")]);
+                }
+
+                if (!document.RowVersion.SequenceEqual(expectedRowVersion))
+                {
+                    return new TaxDocumentResult<long?>(
+                        TaxDocumentOperationStatus.LifecycleConflict,
+                        null,
+                        [new TaxDocumentIssue(
+                            SupplierDocumentIssueCodes.LifecycleConflict,
+                            "The supplier document is no longer the unchanged posted document that was requested for reversal.")]);
+                }
+
+                var reversalIssues = TaxDocumentService.ValidateReversal(journalEntryId, reversalCommand);
+                if (reversalIssues.Count > 0)
+                {
+                    return new TaxDocumentResult<long?>(
+                        TaxDocumentOperationStatus.ValidationFailed,
+                        null,
+                        reversalIssues);
+                }
+
+                lockedDocument = document;
+                lockedLines = lines;
+                return new TaxDocumentResult<long?>(
+                    TaxDocumentOperationStatus.Success,
+                    journalEntryId,
+                    []);
+            },
             (context, _, token) => CompleteReversalAsync(
                 context,
                 actor.CompanyId,
-                document,
-                lines,
+                lockedDocument ?? throw new InvalidOperationException("Supplier document was not locked before completing reversal."),
+                lockedLines ?? throw new InvalidOperationException("Supplier document lines were not loaded before completing reversal."),
                 expectedRowVersion,
                 token));
 
-        var reversalCommand = new ReverseTaxDocumentCommand(command.CommandId, command.PostingDate, command.Reason);
-        var reversalIssues = TaxDocumentService.ValidateReversal(journalEntryId, reversalCommand);
-        if (reversalIssues.Count > 0)
-        {
-            return new SupplierDocumentResult<TaxDocumentReversalOutcomeSnapshot>(
-                SupplierDocumentOperationStatus.ValidationFailed,
-                null,
-                reversalIssues.Select(issue => new SupplierDocumentIssue(issue.Code, issue.Message, issue.LineNo)).ToArray());
-        }
-
-        var result = await _taxPosting.ReverseCoreAsync(
+        var result = await _taxPosting.ReverseExtendedAsync(
             ToTaxActor(actor),
-            journalEntryId,
             reversalCommand,
             extension,
             cancellationToken);
@@ -698,15 +761,22 @@ public sealed class EfSupplierDocumentStore(
         return issues;
     }
 
-    private async Task<(SupplierDocumentRecord Document, SupplierDocumentLineRecord[] Lines, DateOnly? OriginalInvoiceDate)?> LoadAsync(
+    private static async Task<(SupplierDocumentRecord Document, SupplierDocumentLineRecord[] Lines, DateOnly? OriginalInvoiceDate)?> LockAndLoadAsync(
+        LedgerFlowDbContext context,
         long companyId,
         long documentId,
         CancellationToken cancellationToken)
     {
-        await using var context = CreateContext();
         var document = await context.SupplierDocuments
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[SupplierDocument] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {documentId}
+                 """)
             .AsNoTracking()
-            .SingleOrDefaultAsync(item => item.CompanyId == companyId && item.Id == documentId, cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
         if (document is null)
         {
             return null;

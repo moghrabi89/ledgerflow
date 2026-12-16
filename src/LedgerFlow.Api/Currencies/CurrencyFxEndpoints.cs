@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Currencies;
-
 namespace LedgerFlow.Api.Currencies;
 
 public static class CurrencyFxEndpoints
@@ -609,22 +609,6 @@ public static class CurrencyFxEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<string>? errors = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["traceId"] = context.TraceIdentifier
-        };
-        if (errors is not null)
-        {
-            extensions["errors"] = errors;
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<string>? errors = null) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail, errors);
 }

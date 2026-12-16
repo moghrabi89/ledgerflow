@@ -15,7 +15,14 @@ public sealed class SupplierSettlementServiceTests
         var store = new RecordingStore();
         var result = await new SupplierSettlementService(store).AllocateAsync(
             Actor,
-            new AllocateSupplierSettlementCommand(5, SupplierSettlementSourceKind.Payment, 7, 10m, new DateOnly(2026, 12, 12)),
+            new AllocateSupplierSettlementCommand(
+                Guid.Parse("2f8e6a1c-5b3d-4e7f-9a0b-1c2d3e4f0010"),
+                5,
+                SupplierSettlementSourceKind.Payment,
+                7,
+                10m,
+                new DateOnly(2026, 12, 12),
+                RowVersion),
             CancellationToken.None);
 
         Assert.Equal(SupplierSettlementOperationStatus.Success, result.Status);
@@ -28,11 +35,19 @@ public sealed class SupplierSettlementServiceTests
         var store = new RecordingStore();
         var result = await new SupplierSettlementService(store).AllocateAsync(
             Actor,
-            new AllocateSupplierSettlementCommand(0, (SupplierSettlementSourceKind)9, 0, 0m, default),
+            new AllocateSupplierSettlementCommand(
+                Guid.Empty,
+                0,
+                (SupplierSettlementSourceKind)9,
+                0,
+                0m,
+                default,
+                TruncatedRowVersion),
             CancellationToken.None);
 
         Assert.Equal(SupplierSettlementOperationStatus.ValidationFailed, result.Status);
-        Assert.Equal(5, result.Issues.Count);
+        Assert.Equal(7, result.Issues.Count);
+        Assert.Contains(result.Issues, issue => issue.Code == SupplierSettlementIssueCodes.ConcurrencyConflict);
         Assert.Equal(0, store.AllocateCalls);
     }
 
@@ -41,7 +56,13 @@ public sealed class SupplierSettlementServiceTests
     {
         var result = await new SupplierSettlementService(new RecordingStore()).AllocateAsync(
             Actor,
-            new AllocateSupplierSettlementCommand(5, SupplierSettlementSourceKind.CreditNote, 5, 1m, new DateOnly(2026, 12, 12)),
+            new AllocateSupplierSettlementCommand(
+                Guid.Parse("2f8e6a1c-5b3d-4e7f-9a0b-1c2d3e4f0011"),
+                5,
+                SupplierSettlementSourceKind.CreditNote,
+                5,
+                1m,
+                new DateOnly(2026, 12, 12)),
             CancellationToken.None);
 
         Assert.Contains(result.Issues, issue => issue.Message.Contains("cannot settle itself", StringComparison.Ordinal));

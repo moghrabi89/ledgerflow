@@ -42,8 +42,6 @@ public interface IReceiptsApiClient
 
 public sealed class ReceiptsApiClient(HttpClient httpClient) : IReceiptsApiClient
 {
-    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
-
     public void SetAccessToken(string accessToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
@@ -108,25 +106,25 @@ public sealed class ReceiptsApiClient(HttpClient httpClient) : IReceiptsApiClien
         }
     }
 
-    public async Task<VoucherPostResponse> PostAsync(
+    public Task<VoucherPostResponse> PostAsync(
         long voucherId,
         PostVoucherRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        try
-        {
-            return await SendPostAsync(voucherId, request, cancellationToken);
-        }
-        catch (Exception initialFailure) when (FinancialCommandTransportFailure.IsAmbiguous(initialFailure, cancellationToken))
-        {
-            return await RecoverPostOutcomeAsync(
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<VoucherPostResponse>(
+                request.CommandId,
+                "PostReceiptVoucher",
+                "Voucher",
                 voucherId,
-                request,
-                initialFailure,
-                cancellationToken);
-        }
+                "Receipt posting",
+                token => SendPostAsync(voucherId, request, token),
+                async (response, token) => await CreateExceptionAsync(response, token),
+                (commandId, message, inner) => new ReceiptOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
     }
 
     private async Task<VoucherPostResponse> SendPostAsync(
@@ -141,94 +139,25 @@ public sealed class ReceiptsApiClient(HttpClient httpClient) : IReceiptsApiClien
         return await ReadRequiredAsync<VoucherPostResponse>(response, cancellationToken);
     }
 
-    private async Task<VoucherPostResponse> RecoverPostOutcomeAsync(
-        long voucherId,
-        PostVoucherRequest request,
-        Exception initialFailure,
-        CancellationToken cancellationToken)
-    {
-        HttpResponseMessage outcomeResponse;
-        try
-        {
-            outcomeResponse = await httpClient.GetAsync(
-                $"/api/v1/commands/{request.CommandId}",
-                cancellationToken);
-        }
-        catch (Exception recoveryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(recoveryFailure, cancellationToken))
-        {
-            throw new ReceiptOutcomeUnknownException(
-                request.CommandId,
-                "The Receipt posting response and durable command outcome could not be reached.",
-                new AggregateException(initialFailure, recoveryFailure));
-        }
-
-        using (outcomeResponse)
-        {
-            if (outcomeResponse.StatusCode == HttpStatusCode.NotFound)
-            {
-                try
-                {
-                    return await SendPostAsync(voucherId, request, cancellationToken);
-                }
-                catch (Exception retryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(retryFailure, cancellationToken))
-                {
-                    throw new ReceiptOutcomeUnknownException(
-                        request.CommandId,
-                        "The Receipt posting outcome remains unknown after a safe same-command retry.",
-                        new AggregateException(initialFailure, retryFailure));
-                }
-            }
-
-            if (!outcomeResponse.IsSuccessStatusCode)
-            {
-                throw new ReceiptOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable Receipt command outcome could not be confirmed.",
-                    await CreateExceptionAsync(outcomeResponse, cancellationToken));
-            }
-
-            var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
-                cancellationToken: cancellationToken)
-                ?? throw new ReceiptOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable Receipt command outcome response was empty.");
-
-            if (!string.Equals(outcome.CommandType, "PostReceiptVoucher", StringComparison.Ordinal) ||
-                !string.Equals(outcome.Status, "Succeeded", StringComparison.Ordinal) ||
-                !string.Equals(outcome.TargetEntityType, "Voucher", StringComparison.Ordinal) ||
-                outcome.TargetEntityId != voucherId)
-            {
-                throw new ReceiptOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable command outcome does not match this Receipt posting request.");
-            }
-
-            return outcome.Result.Deserialize<VoucherPostResponse>(WebJsonOptions)
-                   ?? throw new ReceiptOutcomeUnknownException(
-                       request.CommandId,
-                       "The durable Receipt posting result could not be decoded.");
-        }
-    }
-
-    public async Task<VoucherReversalResponse> ReverseAsync(
+    public Task<VoucherReversalResponse> ReverseAsync(
         long voucherId,
         ReverseVoucherRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        try
-        {
-            return await SendReverseAsync(voucherId, request, cancellationToken);
-        }
-        catch (Exception initialFailure) when (FinancialCommandTransportFailure.IsAmbiguous(initialFailure, cancellationToken))
-        {
-            return await RecoverReverseOutcomeAsync(
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<VoucherReversalResponse>(
+                request.CommandId,
+                "ReverseReceiptVoucher",
+                "Voucher",
                 voucherId,
-                request,
-                initialFailure,
-                cancellationToken);
-        }
+                "Receipt reversal",
+                token => SendReverseAsync(voucherId, request, token),
+                async (response, token) => await CreateExceptionAsync(response, token),
+                (commandId, message, inner) => new ReceiptOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
     }
 
     private async Task<VoucherReversalResponse> SendReverseAsync(
@@ -241,75 +170,6 @@ public sealed class ReceiptsApiClient(HttpClient httpClient) : IReceiptsApiClien
             request,
             cancellationToken);
         return await ReadRequiredAsync<VoucherReversalResponse>(response, cancellationToken);
-    }
-
-    private async Task<VoucherReversalResponse> RecoverReverseOutcomeAsync(
-        long voucherId,
-        ReverseVoucherRequest request,
-        Exception initialFailure,
-        CancellationToken cancellationToken)
-    {
-        HttpResponseMessage outcomeResponse;
-        try
-        {
-            outcomeResponse = await httpClient.GetAsync(
-                $"/api/v1/commands/{request.CommandId}",
-                cancellationToken);
-        }
-        catch (Exception recoveryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(recoveryFailure, cancellationToken))
-        {
-            throw new ReceiptOutcomeUnknownException(
-                request.CommandId,
-                "The Receipt reversal response and durable command outcome could not be reached.",
-                new AggregateException(initialFailure, recoveryFailure));
-        }
-
-        using (outcomeResponse)
-        {
-            if (outcomeResponse.StatusCode == HttpStatusCode.NotFound)
-            {
-                try
-                {
-                    return await SendReverseAsync(voucherId, request, cancellationToken);
-                }
-                catch (Exception retryFailure) when (FinancialCommandTransportFailure.IsAmbiguous(retryFailure, cancellationToken))
-                {
-                    throw new ReceiptOutcomeUnknownException(
-                        request.CommandId,
-                        "The Receipt reversal outcome remains unknown after a safe same-command retry.",
-                        new AggregateException(initialFailure, retryFailure));
-                }
-            }
-
-            if (!outcomeResponse.IsSuccessStatusCode)
-            {
-                throw new ReceiptOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable Receipt reversal command outcome could not be confirmed.",
-                    await CreateExceptionAsync(outcomeResponse, cancellationToken));
-            }
-
-            var outcome = await outcomeResponse.Content.ReadFromJsonAsync<FinancialCommandOutcomeResponse>(
-                cancellationToken: cancellationToken)
-                ?? throw new ReceiptOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable Receipt reversal command outcome response was empty.");
-
-            if (!string.Equals(outcome.CommandType, "ReverseReceiptVoucher", StringComparison.Ordinal) ||
-                !string.Equals(outcome.Status, "Succeeded", StringComparison.Ordinal) ||
-                !string.Equals(outcome.TargetEntityType, "Voucher", StringComparison.Ordinal) ||
-                outcome.TargetEntityId != voucherId)
-            {
-                throw new ReceiptOutcomeUnknownException(
-                    request.CommandId,
-                    "The durable command outcome does not match this Receipt reversal request.");
-            }
-
-            return outcome.Result.Deserialize<VoucherReversalResponse>(WebJsonOptions)
-                   ?? throw new ReceiptOutcomeUnknownException(
-                       request.CommandId,
-                       "The durable Receipt reversal result could not be decoded.");
-        }
     }
 
     private static async Task<T> ReadRequiredAsync<T>(

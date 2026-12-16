@@ -68,6 +68,7 @@ public sealed class JournalLineCurrencyFactConfiguration : IEntityTypeConfigurat
             table.HasCheckConstraint("CK_JournalLineCurrencyFact_TransactionAmount", "[TransactionAmount] > 0");
             table.HasCheckConstraint("CK_JournalLineCurrencyFact_Rate", "[Rate] > 0");
             table.HasCheckConstraint("CK_JournalLineCurrencyFact_Source", "LEN(LTRIM(RTRIM([RateSource]))) > 0");
+            table.HasTrigger("TR_JournalLineCurrencyFact_AppendOnly");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });

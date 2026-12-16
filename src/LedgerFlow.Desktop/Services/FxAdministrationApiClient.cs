@@ -106,7 +106,28 @@ public sealed class FxAdministrationApiClient(HttpClient httpClient) : IFxAdmini
         return await ReadRequiredAsync<FxRevaluationPageResponse>(response, cancellationToken);
     }
 
-    public async Task<FxRevaluationMutationResponse> ReverseRevaluationAsync(
+    public Task<FxRevaluationMutationResponse> ReverseRevaluationAsync(
+        long runId,
+        ReverseFxRevaluationRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<FxRevaluationMutationResponse>(
+                request.CommandId,
+                "ReverseFxRevaluation",
+                "FxRevaluationRun",
+                runId,
+                "FX revaluation reversal",
+                token => SendReverseRevaluationAsync(runId, request, token),
+                CreateExceptionAsync,
+                (commandId, message, inner) => new FxAdministrationOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
+    }
+
+    private async Task<FxRevaluationMutationResponse> SendReverseRevaluationAsync(
         long runId,
         ReverseFxRevaluationRequest request,
         CancellationToken cancellationToken)
@@ -124,13 +145,29 @@ public sealed class FxAdministrationApiClient(HttpClient httpClient) : IFxAdmini
     {
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new FxAdministrationApiException(response.StatusCode, body);
+            throw await CreateExceptionAsync(response, cancellationToken);
         }
 
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
                ?? throw new InvalidOperationException("The FX administration API returned an empty response.");
     }
+
+    private static async Task<Exception> CreateExceptionAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        return new FxAdministrationApiException(response.StatusCode, body);
+    }
+}
+
+public sealed class FxAdministrationOutcomeUnknownException(
+    Guid commandId,
+    string message,
+    Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public Guid CommandId { get; } = commandId;
 }
 
 public sealed class FxAdministrationApiException(HttpStatusCode statusCode, string responseBody)

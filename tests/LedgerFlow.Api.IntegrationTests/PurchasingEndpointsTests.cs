@@ -577,7 +577,7 @@ public sealed class PurchasingEndpointsTests
             [new SupplierDocumentLineRequest(1, null, 5100, 1, null, null, 100m, "Printer paper")]);
 
     private static AllocateSupplierSettlementRequest Allocation(string sourceKind, long sourceId, decimal amount) =>
-        new(500, sourceKind, sourceId, amount, ReferenceDate);
+        new(Guid.NewGuid(), 500, sourceKind, sourceId, amount, ReferenceDate);
 
     private static async Task AssertProblemAsync(
         HttpResponseMessage response,

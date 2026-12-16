@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Reporting;
-
 namespace LedgerFlow.Api.Reporting;
 
 public static class ReportEndpoints
@@ -1228,19 +1228,6 @@ public static class ReportEndpoints
         int statusCode,
         string code,
         string title,
-        string detail)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["correlationId"] = context.TraceIdentifier,
-            ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        string detail) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail);
 }

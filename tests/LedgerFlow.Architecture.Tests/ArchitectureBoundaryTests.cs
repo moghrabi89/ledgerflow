@@ -67,12 +67,73 @@ public sealed class ArchitectureBoundaryTests
     public void ApiSourceDoesNotReachForLedgerFlowDbContext()
     {
         var apiDirectory = PathAt("src/LedgerFlow.Api");
-        var sourceFiles = Directory.EnumerateFiles(apiDirectory, "*.cs", SearchOption.AllDirectories);
-
-        foreach (var file in sourceFiles)
+        foreach (var file in EnumerateSourceFiles(apiDirectory))
         {
             var source = File.ReadAllText(file);
             Assert.DoesNotContain("LedgerFlowDbContext", source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ApiSourceOutsideCompositionRootDoesNotReferenceInfrastructure()
+    {
+        var apiDirectory = PathAt("src/LedgerFlow.Api");
+        foreach (var file in EnumerateSourceFiles(apiDirectory))
+        {
+            var relativePath = Path.GetRelativePath(apiDirectory, file)
+                .Replace(Path.DirectorySeparatorChar, '/');
+
+            if (string.Equals(relativePath, "Program.cs", StringComparison.OrdinalIgnoreCase) ||
+                relativePath.StartsWith("Configuration/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var source = File.ReadAllText(file);
+            Assert.DoesNotContain("LedgerFlow.Infrastructure", source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void DomainSourceDoesNotReferencePersistenceWebOrWpfFrameworks()
+    {
+        var domainDirectory = PathAt("src/LedgerFlow.Domain");
+        var forbiddenTokens = new[]
+        {
+            "EntityFrameworkCore",
+            "SqlClient",
+            "AspNetCore",
+            "System.Windows"
+        };
+
+        foreach (var file in EnumerateSourceFiles(domainDirectory))
+        {
+            var source = File.ReadAllText(file);
+            foreach (var token in forbiddenTokens)
+            {
+                Assert.DoesNotContain(token, source, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void DesktopSourceDoesNotReferenceInfrastructureOrDatabaseFrameworks()
+    {
+        var desktopDirectory = PathAt("src/LedgerFlow.Desktop");
+        var forbiddenTokens = new[]
+        {
+            "LedgerFlow.Infrastructure",
+            "EntityFrameworkCore",
+            "SqlClient"
+        };
+
+        foreach (var file in EnumerateSourceFiles(desktopDirectory))
+        {
+            var source = File.ReadAllText(file);
+            foreach (var token in forbiddenTokens)
+            {
+                Assert.DoesNotContain(token, source, StringComparison.Ordinal);
+            }
         }
     }
 
@@ -169,6 +230,18 @@ public sealed class ArchitectureBoundaryTests
         Assert.Contains("\"rollForward\": \"disable\"", globalJson, StringComparison.Ordinal);
         Assert.Contains("\"allowPrerelease\": false", globalJson, StringComparison.Ordinal);
     }
+
+    private static IEnumerable<string> EnumerateSourceFiles(string rootDirectory) =>
+        Directory.EnumerateFiles(rootDirectory, "*.cs", SearchOption.AllDirectories)
+            .Where(file =>
+            {
+                var relative = Path.GetRelativePath(rootDirectory, file)
+                    .Replace(Path.DirectorySeparatorChar, '/');
+                return !relative.StartsWith("obj/", StringComparison.OrdinalIgnoreCase) &&
+                       !relative.StartsWith("bin/", StringComparison.OrdinalIgnoreCase) &&
+                       !relative.Contains("/obj/", StringComparison.OrdinalIgnoreCase) &&
+                       !relative.Contains("/bin/", StringComparison.OrdinalIgnoreCase);
+            });
 
     private static string[] ProjectReferences(string relativeProject)
     {

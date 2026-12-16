@@ -20,6 +20,8 @@ public static class ReportIssueCodes
     public const string PartyRoleInvalid = "REPORT_PARTY_ROLE_INVALID";
     public const string ArReconciliationMismatch = "AR_RECONCILIATION_MISMATCH";
     public const string ApReconciliationMismatch = "AP_RECONCILIATION_MISMATCH";
+    public const string InvalidPagination = "REPORT_PAGINATION_INVALID";
+    public const string MaxRowsExceeded = "REPORT_MAX_ROWS_EXCEEDED";
 }
 
 public sealed record ReportIssue(
@@ -46,12 +48,18 @@ public sealed record ReportActor(
 
 public sealed record GeneralJournalQuery(
     DateOnly FromDate,
-    DateOnly ToDate);
+    DateOnly ToDate,
+    int? Skip = null,
+    int? Take = null,
+    int? MaxRows = null);
 
 public sealed record GeneralLedgerQuery(
     long AccountId,
     DateOnly FromDate,
-    DateOnly ToDate);
+    DateOnly ToDate,
+    int? Skip = null,
+    int? Take = null,
+    int? MaxRows = null);
 
 public sealed record TrialBalanceQuery(
     DateOnly FromDate,
@@ -65,12 +73,18 @@ public sealed record OrganizationalDimensionSummaryQuery(
 public sealed record AccountStatementQuery(
     long AccountId,
     DateOnly FromDate,
-    DateOnly ToDate);
+    DateOnly ToDate,
+    int? Skip = null,
+    int? Take = null,
+    int? MaxRows = null);
 
 public sealed record PartyStatementQuery(
     long PartyId,
     DateOnly FromDate,
-    DateOnly ToDate);
+    DateOnly ToDate,
+    int? Skip = null,
+    int? Take = null,
+    int? MaxRows = null);
 
 public enum PartyStatementType
 {
@@ -276,7 +290,8 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             return Forbidden<GeneralJournalReport>();
         }
 
-        var validation = ValidateDateRange(query.FromDate, query.ToDate);
+        var validation = ValidateDateRange(query.FromDate, query.ToDate)
+            ?? ValidateRowWindow(query.Skip, query.Take, query.MaxRows);
         if (validation is not null)
         {
             return Invalid<GeneralJournalReport>(validation);
@@ -311,13 +326,21 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                     "Posted Journal projection is not balanced for the requested reporting range."));
         }
 
+        var rowCapIssue = ValidateMaxRows(ordered.Length, query.MaxRows);
+        if (rowCapIssue is not null)
+        {
+            return Invalid<GeneralJournalReport>(rowCapIssue);
+        }
+
+        var windowed = ApplyRowWindow(ordered, query.Skip, query.Take);
+
         return Success(
             new GeneralJournalReport(
                 query.FromDate,
                 query.ToDate,
                 totalDebit,
                 totalCredit,
-                ordered.Select(ToGeneralJournalLine).ToArray()));
+                windowed.Select(ToGeneralJournalLine).ToArray()));
     }
 
     public async Task<ReportResult<GeneralLedgerReport>> GeneralLedgerAsync(
@@ -341,7 +364,8 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                     "AccountId must be greater than zero."));
         }
 
-        var validation = ValidateDateRange(query.FromDate, query.ToDate);
+        var validation = ValidateDateRange(query.FromDate, query.ToDate)
+            ?? ValidateRowWindow(query.Skip, query.Take, query.MaxRows);
         if (validation is not null)
         {
             return Invalid<GeneralLedgerReport>(validation);
@@ -411,6 +435,12 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             .ThenBy(line => line.LineNo)
             .ToArray();
 
+        var rowCapIssue = ValidateMaxRows(ordered.Length, query.MaxRows);
+        if (rowCapIssue is not null)
+        {
+            return Invalid<GeneralLedgerReport>(rowCapIssue);
+        }
+
         var runningNetDebit = opening.Debit - opening.Credit;
         var ledgerLines = new List<GeneralLedgerLine>(ordered.Length);
         foreach (var line in ordered)
@@ -435,7 +465,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                 periodDebit,
                 periodCredit,
                 ToBalance(runningNetDebit),
-                ledgerLines));
+                ApplyRowWindow(ledgerLines, query.Skip, query.Take)));
     }
 
 
@@ -651,7 +681,10 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             new GeneralLedgerQuery(
                 query.AccountId,
                 query.FromDate,
-                query.ToDate),
+                query.ToDate,
+                query.Skip,
+                query.Take,
+                query.MaxRows),
             cancellationToken);
 
         if (ledger.Status != ReportOperationStatus.Success ||
@@ -744,7 +777,8 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                     "PartyId must be greater than zero."));
         }
 
-        var validation = ValidateDateRange(query.FromDate, query.ToDate);
+        var validation = ValidateDateRange(query.FromDate, query.ToDate)
+            ?? ValidateRowWindow(query.Skip, query.Take, query.MaxRows);
         if (validation is not null)
         {
             return Invalid<PartyStatementReport>(validation);
@@ -825,6 +859,12 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             .ThenBy(line => line.LineNo)
             .ToArray();
 
+        var rowCapIssue = ValidateMaxRows(ordered.Length, query.MaxRows);
+        if (rowCapIssue is not null)
+        {
+            return Invalid<PartyStatementReport>(rowCapIssue);
+        }
+
         var runningNetDebit = opening.Debit - opening.Credit;
         var statementLines = new List<PartyStatementLine>(ordered.Length);
         foreach (var line in ordered)
@@ -850,7 +890,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                 periodDebit,
                 periodCredit,
                 ToBalance(runningNetDebit),
-                statementLines));
+                ApplyRowWindow(statementLines, query.Skip, query.Take)));
     }
 
     private async Task<ReportResult<ControlAccountReconciliationReport>> ControlAccountReconciliationAsync(
@@ -953,6 +993,63 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
                 ReportIssueCodes.InvalidDateRange,
                 "FromDate must be on or before ToDate.")
             : null;
+
+    private static ReportIssue? ValidateRowWindow(int? skip, int? take, int? maxRows)
+    {
+        if (skip is < 0)
+        {
+            return new ReportIssue(
+                ReportIssueCodes.InvalidPagination,
+                "Skip must be zero or greater.");
+        }
+
+        if (take is <= 0)
+        {
+            return new ReportIssue(
+                ReportIssueCodes.InvalidPagination,
+                "Take must be greater than zero.");
+        }
+
+        if (maxRows is <= 0)
+        {
+            return new ReportIssue(
+                ReportIssueCodes.InvalidPagination,
+                "MaxRows must be greater than zero.");
+        }
+
+        return null;
+    }
+
+    private static ReportIssue? ValidateMaxRows(int rowCount, int? maxRows) =>
+        maxRows is { } limit && rowCount > limit
+            ? new ReportIssue(
+                ReportIssueCodes.MaxRowsExceeded,
+                $"The requested report returned {rowCount} rows, exceeding the configured safety cap of {limit} rows.")
+            : null;
+
+    private static IReadOnlyList<T> ApplyRowWindow<T>(
+        IReadOnlyList<T> items,
+        int? skip,
+        int? take)
+    {
+        if (skip is null && take is null)
+        {
+            return items;
+        }
+
+        IEnumerable<T> slice = items;
+        if (skip is > 0)
+        {
+            slice = slice.Skip(skip.Value);
+        }
+
+        if (take is > 0)
+        {
+            slice = slice.Take(take.Value);
+        }
+
+        return slice.ToArray();
+    }
 
     private static ReportIssue? ValidateProjection(
         IReadOnlyList<PostedJournalLineSnapshot> lines)

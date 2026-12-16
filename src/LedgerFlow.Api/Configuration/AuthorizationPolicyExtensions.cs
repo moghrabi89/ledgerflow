@@ -1,0 +1,144 @@
+using LedgerFlow.Api.Integrations;
+using LedgerFlow.Api.Security;
+using LedgerFlow.Application.Security;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+
+namespace LedgerFlow.Api.Configuration;
+
+public static class AuthorizationPolicyExtensions
+{
+    private static readonly string[] SinglePermissionPolicies =
+    [
+        PermissionKeys.SettingsManage,
+        PermissionKeys.CurrenciesView,
+        PermissionKeys.CurrenciesManage,
+        PermissionKeys.FxRevaluationView,
+        PermissionKeys.FxRevaluationPost,
+        PermissionKeys.FxRevaluationReverse,
+        PermissionKeys.TaxDocumentsPost,
+        PermissionKeys.TaxDocumentsReverse,
+        PermissionKeys.TaxPeriodsManage,
+        PermissionKeys.TaxActivationManage,
+        PermissionKeys.TaxReportsView,
+        PermissionKeys.PurchasingView,
+        PermissionKeys.PurchasingProfilesManage,
+        PermissionKeys.PurchasingRequisitionsManage,
+        PermissionKeys.PurchasingRequisitionsApprove,
+        PermissionKeys.PurchasingOrdersManage,
+        PermissionKeys.PurchasingOrdersApprove,
+        PermissionKeys.PurchasingReceiptsRecord,
+        PermissionKeys.SupplierDocumentsManage,
+        PermissionKeys.SupplierDocumentsPost,
+        PermissionKeys.SupplierDocumentsReverse,
+        PermissionKeys.SupplierSettlementsManage,
+        PermissionKeys.PayablesReportsView,
+        PermissionKeys.UsersManage,
+        PermissionKeys.RolesManage,
+        PermissionKeys.AuditView,
+        PermissionKeys.PrivacyRequestsView,
+        PermissionKeys.PrivacyRequestsManage,
+        PermissionKeys.PrivacyGovernanceView,
+        PermissionKeys.PrivacyGovernanceManage,
+        PermissionKeys.DocumentsView,
+        PermissionKeys.DocumentsDownload,
+        PermissionKeys.DocumentsManage,
+        PermissionKeys.DocumentsDelete,
+        PermissionKeys.DocumentsRestricted,
+        PermissionKeys.AccountsView,
+        PermissionKeys.AccountsCreate,
+        PermissionKeys.AccountsEdit,
+        PermissionKeys.PartiesView,
+        PermissionKeys.PartiesCreate,
+        PermissionKeys.PartiesEdit,
+        PermissionKeys.PartiesDeactivate,
+        PermissionKeys.DimensionsView,
+        PermissionKeys.DimensionsManage,
+        PermissionKeys.PeriodsLock,
+        PermissionKeys.PeriodsReopen,
+        PermissionKeys.JournalView,
+        PermissionKeys.JournalCreate,
+        PermissionKeys.JournalEditDraft,
+        PermissionKeys.JournalPost,
+        PermissionKeys.ReportsView,
+        PermissionKeys.ReportsPrint,
+        PermissionKeys.ReportsExport,
+        PermissionKeys.ReceiptCreate,
+        PermissionKeys.ReceiptPost,
+        PermissionKeys.ReceiptPrint,
+        PermissionKeys.PaymentCreate,
+        PermissionKeys.PaymentPost,
+        PermissionKeys.PaymentPrint,
+        PermissionKeys.WorkflowView,
+        PermissionKeys.WorkflowSubmit,
+        PermissionKeys.WorkflowDecide,
+        PermissionKeys.WorkflowOverride,
+        PermissionKeys.WorkflowDelegate,
+        PermissionKeys.WorkflowManagePolicies
+    ];
+
+    public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(
+        this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services
+            .AddAuthentication(OpaqueBearerAuthenticationDefaults.Scheme)
+            .AddScheme<AuthenticationSchemeOptions, OpaqueBearerAuthenticationHandler>(
+                OpaqueBearerAuthenticationDefaults.Scheme,
+                _ => { })
+            .AddScheme<AuthenticationSchemeOptions, IntegrationWebhookAuthenticationHandler>(
+                IntegrationWebhookAuthenticationDefaults.Scheme,
+                _ => { });
+
+        var fallbackPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .Build();
+
+        var authorization = services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(fallbackPolicy)
+            .AddPolicy(
+                IntegrationWebhookAuthenticationDefaults.Policy,
+                policy =>
+                {
+                    policy.AuthenticationSchemes.Add(
+                        IntegrationWebhookAuthenticationDefaults.Scheme);
+                    policy.RequireAuthenticatedUser();
+                })
+            .AddPolicy(
+                PermissionPolicyNames.UserRoleAdministration,
+                policy =>
+                {
+                    policy.AddRequirements(new PermissionRequirement(PermissionKeys.UsersManage));
+                    policy.AddRequirements(new PermissionRequirement(PermissionKeys.RolesManage));
+                })
+            .AddPolicy(
+                PermissionPolicyNames.VoucherDraftMutation,
+                policy => policy.AddRequirements(new AnyPermissionRequirement(
+                    PermissionKeys.ReceiptCreate,
+                    PermissionKeys.PaymentCreate)))
+            .AddPolicy(
+                PermissionPolicyNames.VoucherPost,
+                policy => policy.AddRequirements(new AnyPermissionRequirement(
+                    PermissionKeys.ReceiptPost,
+                    PermissionKeys.PaymentPost)))
+            .AddPolicy(
+                PermissionPolicyNames.VoucherOutput,
+                policy => policy.AddRequirements(new AnyPermissionRequirement(
+                    PermissionKeys.ReceiptPrint,
+                    PermissionKeys.PaymentPrint)));
+
+        foreach (var permissionKey in SinglePermissionPolicies)
+        {
+            var captured = permissionKey;
+            authorization.AddPolicy(
+                captured,
+                policy => policy.AddRequirements(new PermissionRequirement(captured)));
+        }
+
+        services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationHandler, AnyPermissionAuthorizationHandler>();
+
+        return services;
+    }
+}

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Application.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
@@ -15,7 +16,7 @@ public sealed class OpaqueBearerAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    OpaqueSessionStore sessions,
+    IOpaqueSessionStore sessions,
     IUserIdentityStore identityStore,
     TimeProvider timeProvider)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -98,14 +99,11 @@ public sealed class OpaqueBearerAuthenticationHandler(
     }
 
     private Task WriteProblemAsync(int statusCode, string title, string detail, string code) =>
-        Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = code,
-                ["traceId"] = Context.TraceIdentifier
-            })
-        .ExecuteAsync(Context);
+        ApiProblemResults.Create(
+                Context,
+                statusCode,
+                code,
+                title,
+                detail)
+            .ExecuteAsync(Context);
 }

@@ -405,15 +405,5 @@ public static class IntegrationEndpoints
         string code,
         string title,
         string detail) =>
-        Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions:
-                new Dictionary<string, object?>
-                {
-                    ["code"] = code,
-                    ["traceId"] =
-                        context.TraceIdentifier
-                });
+        ApiProblemResults.Create(context, statusCode, code, title, detail);
 }

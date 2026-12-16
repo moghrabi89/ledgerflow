@@ -262,19 +262,6 @@ public static class OutputDeliveryAuditEndpoints
         int statusCode,
         string code,
         string title,
-        string detail)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["correlationId"] = context.TraceIdentifier,
-            ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        string detail) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail);
 }

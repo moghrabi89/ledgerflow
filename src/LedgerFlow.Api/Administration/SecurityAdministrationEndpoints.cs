@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Security;
@@ -150,6 +151,7 @@ public static class SecurityAdministrationEndpoints
         ClaimsPrincipal principal,
         HttpContext context,
         SecurityAdministrationService service,
+        IOpaqueSessionStore sessions,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
@@ -174,6 +176,11 @@ public static class SecurityAdministrationEndpoints
                 rowVersion),
             cancellationToken);
 
+        if (result.Status == SecurityAdministrationOperationStatus.Succeeded && !request.IsActive)
+        {
+            sessions.RevokeAllForUser(userId);
+        }
+
         return UserMutationResult(context, result);
     }
 
@@ -183,6 +190,7 @@ public static class SecurityAdministrationEndpoints
         ClaimsPrincipal principal,
         HttpContext context,
         SecurityAdministrationService service,
+        IOpaqueSessionStore sessions,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
@@ -206,6 +214,11 @@ public static class SecurityAdministrationEndpoints
                 request.Reason ?? string.Empty,
                 rowVersion),
             cancellationToken);
+
+        if (result.Status == SecurityAdministrationOperationStatus.Succeeded)
+        {
+            sessions.RevokeAllForUser(userId);
+        }
 
         return UserMutationResult(context, result);
     }
@@ -498,23 +511,6 @@ public static class SecurityAdministrationEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<string>? errors = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["traceId"] = context.TraceIdentifier
-        };
-
-        if (errors is not null)
-        {
-            extensions["errors"] = errors;
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<string>? errors = null) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail, errors);
 }

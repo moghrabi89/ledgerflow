@@ -4,11 +4,11 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Application.Integrations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
-
 namespace LedgerFlow.Api.Integrations;
 
 public static class IntegrationWebhookAuthenticationDefaults
@@ -409,16 +409,13 @@ public sealed class IntegrationWebhookAuthenticationHandler(
         string title,
         string detail,
         string code) =>
-        Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = code,
-                ["traceId"] = Context.TraceIdentifier
-            })
-        .ExecuteAsync(Context);
+        ApiProblemResults.Create(
+                Context,
+                statusCode,
+                code,
+                title,
+                detail)
+            .ExecuteAsync(Context);
 
     private enum WebhookAuthenticationFailure
     {

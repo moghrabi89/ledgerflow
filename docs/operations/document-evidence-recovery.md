@@ -10,10 +10,12 @@ Before a production backup or restore that must preserve document evidence:
 
 1. enter controlled maintenance and stop document uploads, version additions and controlled deletion;
 2. identify the SQL recovery point;
-3. capture the document-storage root from the same controlled window using deployment-approved storage tooling;
+3. capture the SQL backup and document-storage root from the same controlled window — either using `tools/backup-ledgerflow.ps1 -DocumentStoragePath "<absolute-root-path>"` (which copies the binary tree alongside the `.bak` and writes a verified `document-storage.sha256.json` SHA-256 manifest) or equivalent deployment-approved storage tooling;
 4. preserve storage metadata required by the target platform;
 5. do not place backup bytes, customer documents or credentials in GitHub artifacts;
 6. retain the SQL backup identity and binary-storage recovery identity together in the incident/change record.
+
+In production, `DocumentStorage:RootPath` must be configured as an absolute path outside `C:\Program Files\` (for example `D:\LedgerFlowData\document-storage`) with explicit service-account ACLs, never a relative path under the application binaries directory.
 
 The repository does not prescribe a vendor-specific filesystem/snapshot product. Target storage durability, encryption, access control, scheduler/service-account rights and secondary-copy configuration remain deployment controls.
 

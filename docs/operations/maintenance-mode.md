@@ -40,36 +40,16 @@ The following remain available:
 
 `GET /api/v1/system/version` reports `maintenanceMode=true` to authenticated clients.
 
-Every endpoint carrying `FinancialWriteMetadata` is rejected before its endpoint handler executes with HTTP 503 and stable code `MAINTENANCE_MODE`.
+Every non-authentication mutating HTTP request (`POST`, `PUT`, `PATCH`, `DELETE`) is rejected before its endpoint handler executes with HTTP 503 and stable RFC 9457 ProblemDetails code `MAINTENANCE_MODE_ACTIVE`.
 
-## Current financial-write inventory
+## Protected mutation surface
 
-Manual Journal:
+`MaintenanceModeMiddleware` enforces a method-level write gate rather than an opt-in route allowlist:
 
-- `POST /api/v1/journals`
-- `PUT /api/v1/journals/{id}`
-- `POST /api/v1/journals/{id}/discard`
-- `POST /api/v1/journals/{id}/post`
-- `POST /api/v1/journals/{id}/reverse`
+- **Blocked while enabled:** all `POST`, `PUT`, `PATCH`, and `DELETE` requests across every module — including manual journals, vouchers, currencies/FX revaluations, fiscal periods, chart of accounts, parties, organizational dimensions, workflow approvals, document evidence uploads/versions/deletions, tax rules/documents, purchasing/AP documents, privacy requests/governance records, integrations, and security/company administration.
+- **Permitted while enabled:** `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and all read-only (`GET`, `HEAD`, `OPTIONS`) endpoints including `/health/live`, `/api/v1/system/version`, reporting, and post-restore reconciliation audits (`/api/v1/documents/recovery/audit`).
 
-Receipt / Payment / Voucher:
-
-- `POST /api/v1/receipts`
-- `POST /api/v1/payments`
-- `PUT /api/v1/vouchers/{id}`
-- `POST /api/v1/vouchers/{id}/discard`
-- `POST /api/v1/vouchers/{id}/post`
-- `POST /api/v1/vouchers/{id}/reverse`
-
-Currency / FX:
-
-- `POST /api/v1/currencies`
-- `PUT /api/v1/currencies/{code}/state`
-- `POST /api/v1/exchange-rates`
-- `POST /api/v1/fx/revaluations`
-- `POST /api/v1/fx/revaluations/{runId}/reverse`
-
-A route-inventory integration test verifies that all sixteen current financial or financial-master mutation routes carry the maintenance metadata. A new financial mutation route is incomplete until the same metadata is attached and the inventory test is updated.
+Because the middleware short-circuits all non-auth mutating methods by default, newly added endpoints across any module are automatically protected during maintenance mode without requiring per-route opt-in metadata.
 
 ## Safe maintenance sequence
 

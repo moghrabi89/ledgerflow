@@ -55,7 +55,8 @@ public partial class PrintPreviewHost : UserControl
 
     public PdfExportResult ExportPdf(
         IFixedDocumentPdfExporter exporter,
-        string outputPath)
+        string outputPath,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(exporter);
         var document = Document
@@ -63,7 +64,42 @@ public partial class PrintPreviewHost : UserControl
         var layout = _layout
             ?? throw new InvalidOperationException("Load a print layout before PDF export.");
 
-        return exporter.Export(document, layout, outputPath);
+        return exporter.Export(
+            document,
+            layout,
+            outputPath,
+            cancellationToken: cancellationToken);
+    }
+
+    public Task<PdfExportResult> ExportPdfAsync(
+        IFixedDocumentPdfExporter exporter,
+        string outputPath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(exporter);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        var document = Document
+            ?? throw new InvalidOperationException("Load a print layout before PDF export.");
+        var layout = _layout
+            ?? throw new InvalidOperationException("Load a print layout before PDF export.");
+        if (document.Pages.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "PDF export requires at least one FixedDocument page.");
+        }
+
+        return StaThreadRunner.RunAsync(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var exportDocument = FixedDocumentRenderer.Render(layout);
+                return exporter.Export(
+                    exportDocument,
+                    layout,
+                    outputPath,
+                    cancellationToken: cancellationToken);
+            },
+            cancellationToken);
     }
 
     public Task<AuditedPrinterSubmissionResult> PrintAndAuditAsync(

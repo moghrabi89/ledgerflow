@@ -2,10 +2,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Contracts;
-
 namespace LedgerFlow.Api.FinancialCommands;
 
 public static class FinancialCommandEndpoints
@@ -98,14 +98,5 @@ public static class FinancialCommandEndpoints
         string code,
         string title,
         string detail) =>
-        Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = code,
-                ["correlationId"] = context.TraceIdentifier,
-                ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-            });
+        ApiProblemResults.Create(context, statusCode, code, title, detail);
 }

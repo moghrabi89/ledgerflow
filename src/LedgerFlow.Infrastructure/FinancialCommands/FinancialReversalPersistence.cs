@@ -2,6 +2,7 @@ using System.Globalization;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -209,12 +210,14 @@ internal static class FinancialReversalPersistence
                 "Reversal posting date does not resolve to the selected fiscal period.");
         }
 
-        if (period.Status == 2)
+        if (period.Status != (byte)AccountingPeriodStatus.Open)
         {
             return Failure(
                 FinancialReversalPersistenceStatus.PeriodLocked,
                 JournalIssueCodes.PeriodLocked,
-                "Reversal posting period is locked.");
+                period.Status == (byte)AccountingPeriodStatus.SoftClosed
+                    ? "Reversal posting period is soft-closed."
+                    : "Reversal posting period is locked.");
         }
 
         var originalLines = await context.JournalEntryLines

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using LedgerFlow.Application.Reporting;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
@@ -41,71 +42,37 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
                 account.NormalBalance);
     }
 
+    public Task<IReadOnlyList<PostedJournalLineSnapshot>> ListLinesAsync(
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        long? accountId,
+        CancellationToken cancellationToken) =>
+        ListLinesAsync(
+            companyId,
+            fromDate,
+            toDate,
+            accountId,
+            skip: null,
+            take: null,
+            cancellationToken);
+
     public async Task<IReadOnlyList<PostedJournalLineSnapshot>> ListLinesAsync(
         long companyId,
         DateOnly fromDate,
         DateOnly toDate,
         long? accountId,
+        int? skip,
+        int? take,
         CancellationToken cancellationToken)
     {
+        ValidateWindow(skip, take);
         await using var context = CreateContext();
 
-        var query =
-            from line in context.JournalEntryLines.AsNoTracking()
-                .TagWith("LedgerFlow.Reporting.ListLines")
-            join journal in context.JournalEntries.AsNoTracking()
-                on new { line.CompanyId, JournalEntryId = line.JournalEntryId }
-                equals new { journal.CompanyId, JournalEntryId = journal.Id }
-            join account in context.Accounts.AsNoTracking()
-                on new { line.CompanyId, AccountId = line.AccountId }
-                equals new { account.CompanyId, AccountId = account.Id }
-            join party in context.Parties.AsNoTracking()
-                on new { line.CompanyId, PartyId = line.PartyId }
-                equals new { party.CompanyId, PartyId = (long?)party.Id }
-                into matchingParties
-            from party in matchingParties.DefaultIfEmpty()
-            where
-                line.CompanyId == companyId &&
-                journal.PostingDate >= fromDate &&
-                journal.PostingDate <= toDate &&
-                (journal.Status == (byte)JournalStatus.Posted ||
-                 journal.Status == (byte)JournalStatus.Reversed)
-            select new
-            {
-                JournalEntryId = journal.Id,
-                journal.JournalNo,
-                journal.JournalType,
-                JournalStatus = journal.Status,
-                journal.PostingDate,
-                JournalReferenceNo = journal.ReferenceNo,
-                JournalDescription = journal.Description,
-                journal.ReversalOfJournalEntryId,
-                line.LineNo,
-                line.AccountId,
-                AccountCode = account.Code,
-                AccountNameEn = account.NameEn,
-                AccountNameAr = account.NameAr,
-                AccountNormalBalanceCode = account.NormalBalance,
-                line.PartyId,
-                PartyCode = party == null ? null : party.PartyCode,
-                PartyNameEn = party == null ? null : party.NameEn,
-                PartyNameAr = party == null ? null : party.NameAr,
-                line.Debit,
-                line.Credit,
-                LineDescription = line.Description,
-                LineReferenceNo = line.ReferenceNo
-            };
+        var ordered = BuildOrderedLinesQuery(context, companyId, fromDate, toDate, accountId);
+        ordered = ApplyWindow(ordered, skip, take);
 
-        if (accountId is { } requestedAccountId)
-        {
-            query = query.Where(row => row.AccountId == requestedAccountId);
-        }
-
-        var rows = await query
-            .OrderBy(row => row.PostingDate)
-            .ThenBy(row => row.JournalEntryId)
-            .ThenBy(row => row.LineNo)
-            .ToArrayAsync(cancellationToken);
+        var rows = await ordered.ToArrayAsync(cancellationToken);
 
         return rows
             .Select(row => new PostedJournalLineSnapshot(
@@ -132,6 +99,113 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
                 row.LineDescription,
                 row.LineReferenceNo))
             .ToArray();
+    }
+
+    public async IAsyncEnumerable<PostedJournalLineSnapshot> StreamLinesAsync(
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        long? accountId,
+        int? skip = null,
+        int? take = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ValidateWindow(skip, take);
+        await using var context = CreateContext();
+
+        var ordered = ApplyWindow(
+            BuildOrderedLinesQuery(context, companyId, fromDate, toDate, accountId),
+            skip,
+            take);
+
+        await foreach (var row in ordered.AsAsyncEnumerable().WithCancellation(cancellationToken))
+        {
+            yield return new PostedJournalLineSnapshot(
+                row.JournalEntryId,
+                row.JournalNo,
+                row.JournalType,
+                row.JournalStatus,
+                row.PostingDate,
+                row.JournalReferenceNo,
+                row.JournalDescription,
+                row.ReversalOfJournalEntryId,
+                row.LineNo,
+                row.AccountId,
+                row.AccountCode,
+                row.AccountNameEn,
+                row.AccountNameAr,
+                row.AccountNormalBalanceCode,
+                row.PartyId,
+                row.PartyCode,
+                row.PartyNameEn,
+                row.PartyNameAr,
+                row.Debit,
+                row.Credit,
+                row.LineDescription,
+                row.LineReferenceNo);
+        }
+    }
+
+    private static IQueryable<PostedJournalLineProjection> BuildOrderedLinesQuery(
+        LedgerFlowDbContext context,
+        long companyId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        long? accountId)
+    {
+        var query =
+            from line in context.JournalEntryLines.AsNoTracking()
+                .TagWith("LedgerFlow.Reporting.ListLines")
+            join journal in context.JournalEntries.AsNoTracking()
+                on new { line.CompanyId, JournalEntryId = line.JournalEntryId }
+                equals new { journal.CompanyId, JournalEntryId = journal.Id }
+            join account in context.Accounts.AsNoTracking()
+                on new { line.CompanyId, AccountId = line.AccountId }
+                equals new { account.CompanyId, AccountId = account.Id }
+            join party in context.Parties.AsNoTracking()
+                on new { line.CompanyId, PartyId = line.PartyId }
+                equals new { party.CompanyId, PartyId = (long?)party.Id }
+                into matchingParties
+            from party in matchingParties.DefaultIfEmpty()
+            where
+                line.CompanyId == companyId &&
+                journal.PostingDate >= fromDate &&
+                journal.PostingDate <= toDate &&
+                (journal.Status == (byte)JournalStatus.Posted ||
+                 journal.Status == (byte)JournalStatus.Reversed)
+            select new PostedJournalLineProjection(
+                journal.Id,
+                journal.JournalNo,
+                journal.JournalType,
+                journal.Status,
+                journal.PostingDate,
+                journal.ReferenceNo,
+                journal.Description,
+                journal.ReversalOfJournalEntryId,
+                line.LineNo,
+                line.AccountId,
+                account.Code,
+                account.NameEn,
+                account.NameAr,
+                account.NormalBalance,
+                line.PartyId,
+                party == null ? null : party.PartyCode,
+                party == null ? null : party.NameEn,
+                party == null ? null : party.NameAr,
+                line.Debit,
+                line.Credit,
+                line.Description,
+                line.ReferenceNo);
+
+        if (accountId is { } requestedAccountId)
+        {
+            query = query.Where(row => row.AccountId == requestedAccountId);
+        }
+
+        return query
+            .OrderBy(row => row.PostingDate)
+            .ThenBy(row => row.JournalEntryId)
+            .ThenBy(row => row.LineNo);
     }
 
     public async Task<ReportMovementTotals> GetAccountMovementBeforeAsync(
@@ -313,65 +387,86 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
                 party.NameAr);
     }
 
+    public Task<IReadOnlyList<PostedJournalLineSnapshot>> ListPartyControlLinesAsync(
+        long companyId,
+        long partyId,
+        ControlAccountType controlAccountType,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken) =>
+        ListPartyControlLinesAsync(
+            companyId,
+            partyId,
+            controlAccountType,
+            fromDate,
+            toDate,
+            skip: null,
+            take: null,
+            cancellationToken);
+
     public async Task<IReadOnlyList<PostedJournalLineSnapshot>> ListPartyControlLinesAsync(
         long companyId,
         long partyId,
         ControlAccountType controlAccountType,
         DateOnly fromDate,
         DateOnly toDate,
+        int? skip,
+        int? take,
         CancellationToken cancellationToken)
     {
         ValidateControlAccountType(controlAccountType);
+        ValidateWindow(skip, take);
         await using var context = CreateContext();
 
-        var rows = await (
-                from line in context.JournalEntryLines.AsNoTracking()
-                    .TagWith("LedgerFlow.Reporting.PartyControlLines")
-                join journal in context.JournalEntries.AsNoTracking()
-                    on new { line.CompanyId, JournalEntryId = line.JournalEntryId }
-                    equals new { journal.CompanyId, JournalEntryId = journal.Id }
-                join account in context.Accounts.AsNoTracking()
-                    on new { line.CompanyId, AccountId = line.AccountId }
-                    equals new { account.CompanyId, AccountId = account.Id }
-                join party in context.Parties.AsNoTracking()
-                    on new { line.CompanyId, PartyId = line.PartyId }
-                    equals new { party.CompanyId, PartyId = (long?)party.Id }
-                where
-                    line.CompanyId == companyId &&
-                    line.PartyId == partyId &&
-                    account.IsControlAccount &&
-                    account.ControlAccountType == (byte)controlAccountType &&
-                    journal.PostingDate >= fromDate &&
-                    journal.PostingDate <= toDate &&
-                    (journal.Status == (byte)JournalStatus.Posted ||
-                     journal.Status == (byte)JournalStatus.Reversed)
-                orderby journal.PostingDate, journal.Id, line.LineNo
-                select new PostedJournalLineSnapshot(
-                    journal.Id,
-                    journal.JournalNo,
-                    journal.JournalType,
-                    journal.Status,
-                    journal.PostingDate,
-                    journal.ReferenceNo,
-                    journal.Description,
-                    journal.ReversalOfJournalEntryId,
-                    line.LineNo,
-                    line.AccountId,
-                    account.Code,
-                    account.NameEn,
-                    account.NameAr,
-                    account.NormalBalance,
-                    line.PartyId,
-                    party.PartyCode,
-                    party.NameEn,
-                    party.NameAr,
-                    line.Debit,
-                    line.Credit,
-                    line.Description,
-                    line.ReferenceNo))
-            .ToArrayAsync(cancellationToken);
+        IQueryable<PostedJournalLineSnapshot> query =
+            from line in context.JournalEntryLines.AsNoTracking()
+                .TagWith("LedgerFlow.Reporting.PartyControlLines")
+            join journal in context.JournalEntries.AsNoTracking()
+                on new { line.CompanyId, JournalEntryId = line.JournalEntryId }
+                equals new { journal.CompanyId, JournalEntryId = journal.Id }
+            join account in context.Accounts.AsNoTracking()
+                on new { line.CompanyId, AccountId = line.AccountId }
+                equals new { account.CompanyId, AccountId = account.Id }
+            join party in context.Parties.AsNoTracking()
+                on new { line.CompanyId, PartyId = line.PartyId }
+                equals new { party.CompanyId, PartyId = (long?)party.Id }
+            where
+                line.CompanyId == companyId &&
+                line.PartyId == partyId &&
+                account.IsControlAccount &&
+                account.ControlAccountType == (byte)controlAccountType &&
+                journal.PostingDate >= fromDate &&
+                journal.PostingDate <= toDate &&
+                (journal.Status == (byte)JournalStatus.Posted ||
+                 journal.Status == (byte)JournalStatus.Reversed)
+            orderby journal.PostingDate, journal.Id, line.LineNo
+            select new PostedJournalLineSnapshot(
+                journal.Id,
+                journal.JournalNo,
+                journal.JournalType,
+                journal.Status,
+                journal.PostingDate,
+                journal.ReferenceNo,
+                journal.Description,
+                journal.ReversalOfJournalEntryId,
+                line.LineNo,
+                line.AccountId,
+                account.Code,
+                account.NameEn,
+                account.NameAr,
+                account.NormalBalance,
+                line.PartyId,
+                party.PartyCode,
+                party.NameEn,
+                party.NameAr,
+                line.Debit,
+                line.Credit,
+                line.Description,
+                line.ReferenceNo);
 
-        return rows;
+        query = ApplyWindow(query, skip, take);
+
+        return await query.ToArrayAsync(cancellationToken);
     }
 
     public async Task<ReportMovementTotals> GetPartyControlMovementBeforeAsync(
@@ -718,10 +813,71 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
                 item.NameAr));
     }
 
+    private sealed record PostedJournalLineProjection(
+        long JournalEntryId,
+        string? JournalNo,
+        byte JournalType,
+        byte JournalStatus,
+        DateOnly PostingDate,
+        string? JournalReferenceNo,
+        string JournalDescription,
+        long? ReversalOfJournalEntryId,
+        int LineNo,
+        long AccountId,
+        string AccountCode,
+        string AccountNameEn,
+        string? AccountNameAr,
+        string AccountNormalBalanceCode,
+        long? PartyId,
+        string? PartyCode,
+        string? PartyNameEn,
+        string? PartyNameAr,
+        decimal Debit,
+        decimal Credit,
+        string? LineDescription,
+        string? LineReferenceNo);
+
     private sealed record DimensionMetadata(
         string Code,
         string NameEn,
         string? NameAr);
+
+    private static void ValidateWindow(int? skip, int? take)
+    {
+        if (skip is < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(skip),
+                skip,
+                "Reporting pagination skip must be zero or greater.");
+        }
+
+        if (take is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(take),
+                take,
+                "Reporting pagination take must be greater than zero.");
+        }
+    }
+
+    private static IQueryable<T> ApplyWindow<T>(
+        IQueryable<T> query,
+        int? skip,
+        int? take)
+    {
+        if (skip is > 0)
+        {
+            query = query.Skip(skip.Value);
+        }
+
+        if (take is > 0)
+        {
+            query = query.Take(take.Value);
+        }
+
+        return query;
+    }
 
     private static void ValidateControlAccountType(ControlAccountType controlAccountType)
     {

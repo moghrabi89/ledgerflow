@@ -7,6 +7,8 @@ namespace LedgerFlow.Infrastructure.Operations;
 
 public sealed class EfSystemReadinessProbe(string? connectionString) : ISystemReadinessProbe
 {
+    private static readonly Lazy<string> CachedExpectedSchemaVersion =
+        new(ResolveExpectedSchemaVersion);
     private const string UnknownSchemaVersion = "unknown";
     private readonly string? _connectionString = connectionString;
 
@@ -69,7 +71,10 @@ public sealed class EfSystemReadinessProbe(string? connectionString) : ISystemRe
         return new LedgerFlowDbContext(options);
     }
 
-    private static string ExpectedSchemaVersion()
+    private static string ExpectedSchemaVersion() =>
+        CachedExpectedSchemaVersion.Value;
+
+    private static string ResolveExpectedSchemaVersion()
     {
         var options = new DbContextOptionsBuilder<LedgerFlowDbContext>()
             .UseSqlServer(

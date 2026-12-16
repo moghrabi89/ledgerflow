@@ -7,6 +7,7 @@ using LedgerFlow.Application.Journals;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.Persistence;
@@ -971,14 +972,16 @@ public sealed class EfFxRevaluationStore(
                     "FX revaluation posting date belongs to a closed or invalid fiscal year."));
         }
 
-        if (period.Status == 2)
+        if (period.Status != (byte)AccountingPeriodStatus.Open)
         {
             return new PostingPeriodResult(
                 FxRevaluationOperationStatus.PeriodLocked,
                 null,
                 new FxRevaluationIssue(
                     FxRevaluationIssueCodes.PeriodLocked,
-                    "FX revaluation posting period is locked."));
+                    period.Status == (byte)AccountingPeriodStatus.SoftClosed
+                        ? "FX revaluation posting period is soft-closed."
+                        : "FX revaluation posting period is locked."));
         }
 
         return new PostingPeriodResult(FxRevaluationOperationStatus.Success, period, null);

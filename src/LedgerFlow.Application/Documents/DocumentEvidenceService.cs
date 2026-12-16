@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.Privacy;
@@ -689,13 +690,13 @@ public sealed class DocumentEvidenceService(
                 descriptor.StorageKey,
                 cancellationToken);
         }
-        catch (IOException exception)
+        catch (IOException)
         {
-            return StorageFailure<DocumentEvidenceDownloadSnapshot>(exception.Message);
+            return StorageFailure<DocumentEvidenceDownloadSnapshot>();
         }
-        catch (UnauthorizedAccessException exception)
+        catch (UnauthorizedAccessException)
         {
-            return StorageFailure<DocumentEvidenceDownloadSnapshot>(exception.Message);
+            return StorageFailure<DocumentEvidenceDownloadSnapshot>();
         }
 
         if (binary is null)
@@ -821,13 +822,13 @@ public sealed class DocumentEvidenceService(
             {
                 await binaryStore.DeleteAsync(storageKey, cancellationToken);
             }
-            catch (IOException exception)
+            catch (IOException)
             {
-                return StorageFailure<bool>(exception.Message);
+                return StorageFailure<bool>();
             }
-            catch (UnauthorizedAccessException exception)
+            catch (UnauthorizedAccessException)
             {
-                return StorageFailure<bool>(exception.Message);
+                return StorageFailure<bool>();
             }
         }
 
@@ -852,89 +853,184 @@ public sealed class DocumentEvidenceService(
         string? expectedHash,
         CancellationToken cancellationToken)
     {
-        DocumentBinaryWriteResult binary;
+        const int bufferSize = 81920;
+        const int headerSampleLength = 32;
+
+        var quarantineDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "ledgerflow-document-quarantine");
+        var quarantinePath = Path.Combine(
+            quarantineDirectory,
+            Guid.NewGuid().ToString("N") + ".quarantine");
+
         try
         {
-            binary = await binaryStore.WriteImmutableAsync(
-                new DocumentBinaryWriteRequest(
-                    storageKey,
-                    content,
-                    contentLengthBytes,
-                    expectedHash),
-                cancellationToken);
+            Directory.CreateDirectory(quarantineDirectory);
+
+            var headerBuffer = new byte[headerSampleLength];
+            var headerCaptured = 0;
+            long totalBytes = 0;
+            string computedHash;
+
+            using (var incremental = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+            {
+                await using var quarantineOutput = new FileStream(
+                    quarantinePath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    bufferSize,
+                    FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+                var buffer = new byte[bufferSize];
+                int read;
+                while ((read = await content.ReadAsync(
+                           buffer.AsMemory(0, buffer.Length),
+                           cancellationToken)) > 0)
+                {
+                    totalBytes += read;
+                    if (totalBytes > contentLengthBytes ||
+                        totalBytes > storageOptions.MaximumFileBytes)
+                    {
+                        return Invalid<StoredScannedBinary>(
+                            ["Document payload exceeds the declared content length."]);
+                    }
+
+                    if (headerCaptured < headerSampleLength)
+                    {
+                        var toCopy = Math.Min(read, headerSampleLength - headerCaptured);
+                        Buffer.BlockCopy(buffer, 0, headerBuffer, headerCaptured, toCopy);
+                        headerCaptured += toCopy;
+                    }
+
+                    incremental.AppendData(buffer, 0, read);
+                    await quarantineOutput.WriteAsync(
+                        buffer.AsMemory(0, read),
+                        cancellationToken);
+                }
+
+                await quarantineOutput.FlushAsync(cancellationToken);
+                computedHash = Convert.ToHexString(incremental.GetHashAndReset());
+            }
+
+            if (totalBytes != contentLengthBytes)
+            {
+                return Invalid<StoredScannedBinary>(
+                    ["Document payload length does not match the declared content length."]);
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedHash) &&
+                !string.Equals(
+                    computedHash,
+                    expectedHash,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return Invalid<StoredScannedBinary>(
+                    ["Document payload SHA-256 does not match the expected hash."]);
+            }
+
+            var signatureErrors = DocumentEvidenceRules.ValidateContentSignature(
+                fileName,
+                contentType,
+                headerBuffer.AsSpan(0, headerCaptured));
+            if (signatureErrors.Count > 0)
+            {
+                return Invalid<StoredScannedBinary>(signatureErrors);
+            }
+
+            DocumentMalwareScanResult scan;
+            await using (var quarantineScanStream = new FileStream(
+                quarantinePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                bufferSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                scan = await malwareScanner.ScanAsync(
+                    new DocumentMalwareScanRequest(
+                        quarantineScanStream,
+                        fileName,
+                        contentType,
+                        totalBytes,
+                        computedHash),
+                    cancellationToken);
+            }
+
+            if (scan.Verdict != DocumentMalwareScanVerdict.Clean ||
+                string.IsNullOrWhiteSpace(scan.Engine))
+            {
+                return scan.Verdict == DocumentMalwareScanVerdict.ThreatDetected
+                    ? MalwareDetected<StoredScannedBinary>()
+                    : MalwareScannerUnavailable<StoredScannedBinary>();
+            }
+
+            DocumentBinaryWriteResult binary;
+            await using (var quarantinePersistStream = new FileStream(
+                quarantinePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                bufferSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                binary = await binaryStore.WriteImmutableAsync(
+                    new DocumentBinaryWriteRequest(
+                        storageKey,
+                        quarantinePersistStream,
+                        totalBytes,
+                        computedHash),
+                    cancellationToken);
+            }
+
+            if (binary.StoredLengthBytes != totalBytes ||
+                !string.Equals(
+                    binary.ContentHashSha256,
+                    computedHash,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                await SafeDeleteAsync(storageKey, cancellationToken);
+                return IntegrityFault<StoredScannedBinary>(
+                    ["Stored document failed post-quarantine persistence integrity verification."]);
+            }
+
+            return Success(new StoredScannedBinary(binary, scan));
         }
         catch (InvalidDataException exception)
         {
             return Invalid<StoredScannedBinary>([exception.Message]);
         }
-        catch (IOException exception)
+        catch (IOException)
         {
-            return StorageFailure<StoredScannedBinary>(exception.Message);
+            await SafeDeleteAsync(storageKey, cancellationToken);
+            return StorageFailure<StoredScannedBinary>();
         }
-        catch (UnauthorizedAccessException exception)
+        catch (UnauthorizedAccessException)
         {
-            return StorageFailure<StoredScannedBinary>(exception.Message);
+            await SafeDeleteAsync(storageKey, cancellationToken);
+            return StorageFailure<StoredScannedBinary>();
         }
+        finally
+        {
+            TryDeleteQuarantineFile(quarantinePath);
+        }
+    }
 
-        DocumentBinaryReadResult? readback;
+    private static void TryDeleteQuarantineFile(string path)
+    {
         try
         {
-            readback = await binaryStore.OpenReadAsync(
-                storageKey,
-                cancellationToken);
-        }
-        catch (IOException exception)
-        {
-            await SafeDeleteAsync(storageKey, cancellationToken);
-            return StorageFailure<StoredScannedBinary>(exception.Message);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            await SafeDeleteAsync(storageKey, cancellationToken);
-            return StorageFailure<StoredScannedBinary>(exception.Message);
-        }
-
-        if (readback is null ||
-            readback.ContentLengthBytes != binary.StoredLengthBytes ||
-            !string.Equals(
-                readback.ContentHashSha256,
-                binary.ContentHashSha256,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            if (readback is not null)
+            if (File.Exists(path))
             {
-                await readback.Content.DisposeAsync();
+                File.Delete(path);
             }
-
-            await SafeDeleteAsync(storageKey, cancellationToken);
-            return IntegrityFault<StoredScannedBinary>(
-                ["Stored document failed pre-persistence readback integrity verification."]);
         }
-
-        DocumentMalwareScanResult scan;
-        await using (readback.Content)
+        catch (IOException)
         {
-            scan = await malwareScanner.ScanAsync(
-                new DocumentMalwareScanRequest(
-                    readback.Content,
-                    fileName,
-                    contentType,
-                    readback.ContentLengthBytes,
-                    readback.ContentHashSha256),
-                cancellationToken);
         }
-
-        if (scan.Verdict == DocumentMalwareScanVerdict.Clean &&
-            !string.IsNullOrWhiteSpace(scan.Engine))
+        catch (UnauthorizedAccessException)
         {
-            return Success(new StoredScannedBinary(binary, scan));
         }
-
-        await SafeDeleteAsync(storageKey, cancellationToken);
-
-        return scan.Verdict == DocumentMalwareScanVerdict.ThreatDetected
-            ? MalwareDetected<StoredScannedBinary>()
-            : MalwareScannerUnavailable<StoredScannedBinary>();
     }
 
     private async Task SafeDeleteAsync(
@@ -1058,8 +1154,11 @@ public sealed class DocumentEvidenceService(
     private static DocumentEvidenceResult<T> Conflict<T>(string error) =>
         new(DocumentEvidenceOperationStatus.Conflict, default, [error]);
 
-    private static DocumentEvidenceResult<T> StorageFailure<T>(string error) =>
-        new(DocumentEvidenceOperationStatus.StorageFailure, default, [error]);
+    private static DocumentEvidenceResult<T> StorageFailure<T>() =>
+        new(
+            DocumentEvidenceOperationStatus.StorageFailure,
+            default,
+            ["Document storage operation failed."]);
 
     private static DocumentEvidenceResult<T> IntegrityFault<T>(IReadOnlyList<string> errors) =>
         new(DocumentEvidenceOperationStatus.IntegrityFault, default, errors);
