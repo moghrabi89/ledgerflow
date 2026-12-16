@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Taxes;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Taxes;
-
 namespace LedgerFlow.Api.Taxes;
 
 public static class TaxEndpoints
@@ -592,22 +592,6 @@ public static class TaxEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<string>? errors = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["traceId"] = context.TraceIdentifier
-        };
-        if (errors is not null)
-        {
-            extensions["errors"] = errors;
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<string>? errors = null) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail, errors);
 }

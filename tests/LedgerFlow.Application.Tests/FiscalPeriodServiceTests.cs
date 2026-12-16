@@ -39,6 +39,22 @@ public sealed class FiscalPeriodServiceTests
     }
 
     [Fact]
+    public async Task SoftClosedPeriodRejectsPostingDateResolution()
+    {
+        var period = Period(10, AccountingPeriodStatus.SoftClosed);
+        var service = new FiscalPeriodService(new ResolverStore(
+            [new PostingPeriodCandidate(period, FiscalYearStatus.Open)]));
+
+        var result = await service.ResolvePostingPeriodAsync(
+            1,
+            new DateOnly(2026, 6, 15),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(FiscalPeriodOperationStatus.PeriodLocked, result.Status);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
     public async Task MultipleMatchingPeriodsAreIntegrityConflict()
     {
         var service = new FiscalPeriodService(new ResolverStore(

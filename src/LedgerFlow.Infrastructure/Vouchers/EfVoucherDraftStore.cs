@@ -6,6 +6,7 @@ using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Domain.Purchasing;
@@ -1123,11 +1124,13 @@ public sealed class EfVoucherDraftStore(
                     $"{voucherName} posting date does not resolve to an open fiscal year."));
             }
 
-            if (candidate.Period.Status == 2)
+            if (candidate.Period.Status != (byte)AccountingPeriodStatus.Open)
             {
                 issues.Add(new VoucherIssue(
                     VoucherIssueCodes.PeriodLocked,
-                    $"{voucherName} posting period is locked."));
+                    candidate.Period.Status == (byte)AccountingPeriodStatus.SoftClosed
+                        ? $"{voucherName} posting period is soft-closed."
+                        : $"{voucherName} posting period is locked."));
             }
         }
 

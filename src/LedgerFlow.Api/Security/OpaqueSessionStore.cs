@@ -8,13 +8,30 @@ public sealed record IssuedSession(string AccessToken, DateTime ExpiresAtUtc);
 
 public sealed record AuthenticatedSession(long UserId, long CompanyId, DateTime ExpiresAtUtc);
 
-public sealed class OpaqueSessionStore(SecurityRuntimeOptions options)
+public interface IOpaqueSessionStore
 {
+    IssuedSession Create(long userId, long companyId, DateTime nowUtc);
+
+    bool TryGet(string accessToken, DateTime nowUtc, out AuthenticatedSession? session);
+
+    bool Revoke(string accessToken);
+
+    int RevokeAllForUser(long userId);
+}
+
+public sealed class OpaqueSessionStore(SecurityRuntimeOptions options) : IOpaqueSessionStore
+{
+    private const int EvictionCountThreshold = 256;
+    private static readonly long EvictionIntervalTicks = TimeSpan.FromMinutes(5).Ticks;
+
     private readonly ConcurrentDictionary<string, AuthenticatedSession> _sessions = new(StringComparer.Ordinal);
     private readonly TimeSpan _sessionLifetime = options.SessionLifetime;
+    private long _lastEvictionUtcTicks;
 
     public IssuedSession Create(long userId, long companyId, DateTime nowUtc)
     {
+        MaybeEvictExpired(nowUtc);
+
         var token = Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         var expiresAtUtc = nowUtc.Add(_sessionLifetime);
         var key = HashToken(token);
@@ -51,6 +68,60 @@ public sealed class OpaqueSessionStore(SecurityRuntimeOptions options)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
         return _sessions.TryRemove(HashToken(accessToken), out _);
+    }
+
+    public int RevokeAllForUser(long userId)
+    {
+        var revokedCount = 0;
+        foreach (var entry in _sessions)
+        {
+            if (entry.Value.UserId == userId &&
+                _sessions.TryRemove(entry.Key, out _))
+            {
+                revokedCount++;
+            }
+        }
+
+        return revokedCount;
+    }
+
+    public int EvictExpired(DateTime nowUtc)
+    {
+        var evictedCount = 0;
+        foreach (var entry in _sessions)
+        {
+            if (entry.Value.ExpiresAtUtc <= nowUtc &&
+                _sessions.TryRemove(entry.Key, out _))
+            {
+                evictedCount++;
+            }
+        }
+
+        Interlocked.Exchange(ref _lastEvictionUtcTicks, nowUtc.Ticks);
+        return evictedCount;
+    }
+
+    private void MaybeEvictExpired(DateTime nowUtc)
+    {
+        if (_sessions.IsEmpty)
+        {
+            return;
+        }
+
+        var lastTicks = Interlocked.Read(ref _lastEvictionUtcTicks);
+        var intervalElapsed = nowUtc.Ticks - lastTicks >= EvictionIntervalTicks;
+        if (_sessions.Count < EvictionCountThreshold && !intervalElapsed)
+        {
+            return;
+        }
+
+        if (Interlocked.CompareExchange(
+                ref _lastEvictionUtcTicks,
+                nowUtc.Ticks,
+                lastTicks) == lastTicks)
+        {
+            EvictExpired(nowUtc);
+        }
     }
 
     private static string HashToken(string accessToken) =>

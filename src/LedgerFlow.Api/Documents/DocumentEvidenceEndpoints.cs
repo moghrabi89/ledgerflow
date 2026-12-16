@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts.Documents;
 using LedgerFlow.Domain.Privacy;
 using Microsoft.AspNetCore.Mvc;
-
 namespace LedgerFlow.Api.Documents;
 
 public static class DocumentEvidenceEndpoints
@@ -537,16 +537,7 @@ public static class DocumentEvidenceEndpoints
     private static IResult ValidationFailed(
         HttpContext context,
         IReadOnlyList<string> errors) =>
-        Results.Problem(
-            statusCode: StatusCodes.Status400BadRequest,
-            title: "Validation failed",
-            detail: string.Join(" ", errors),
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = "VALIDATION_FAILED",
-                ["traceId"] = context.TraceIdentifier,
-                ["errors"] = errors
-            });
+        ApiProblemResults.Validation(context, errors);
 
     private static IResult Problem(
         HttpContext context,
@@ -554,13 +545,10 @@ public static class DocumentEvidenceEndpoints
         string title,
         string code,
         IReadOnlyList<string> errors) =>
-        Results.Problem(
-            statusCode: status,
-            title: title,
-            detail: errors.Count == 0 ? null : string.Join(" ", errors),
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = code,
-                ["traceId"] = context.TraceIdentifier
-            });
+        ApiProblemResults.Create(
+            context,
+            status,
+            code,
+            title,
+            errors.Count == 0 ? null : string.Join(" ", errors));
 }

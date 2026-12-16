@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
@@ -12,7 +13,6 @@ using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Journals;
-
 namespace LedgerFlow.Api.Journals;
 
 public static class JournalEndpoints
@@ -624,31 +624,17 @@ public static class JournalEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<JournalIssue>? issues = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["correlationId"] = context.TraceIdentifier,
-            ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-        };
-
-        if (issues is not null)
-        {
-            extensions["errors"] = issues
-                .Select(issue => new
-                {
-                    issue.Code,
-                    issue.Message,
-                    issue.LineNo
-                })
-                .ToArray();
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<JournalIssue>? issues = null) =>
+        ApiProblemResults.Create(
+            context,
+            statusCode,
+            code,
+            title,
+            detail,
+            issues?.Select(issue => new
+            {
+                issue.Code,
+                issue.Message,
+                issue.LineNo
+            }).ToArray());
 }

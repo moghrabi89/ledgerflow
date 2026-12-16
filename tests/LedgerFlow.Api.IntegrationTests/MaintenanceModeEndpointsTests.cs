@@ -43,10 +43,51 @@ public sealed class MaintenanceModeEndpointsTests
             response.Content.Headers.ContentType?.MediaType);
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        Assert.Contains("MAINTENANCE_MODE", body, StringComparison.Ordinal);
+        Assert.Contains("MAINTENANCE_MODE_ACTIVE", body, StringComparison.Ordinal);
+        Assert.Contains("correlationId", body, StringComparison.Ordinal);
         Assert.DoesNotContain("connection", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("database", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sql", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task MaintenanceModeBlocksDocumentEvidenceAndFiscalPeriodMutationsWhileAllowingLogout()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+        var login = await LoginAsync(
+            client,
+            "privacy-admin",
+            "Privacy-Admin-2026!",
+            cancellationToken);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", login.AccessToken);
+
+        using var documentContent = new ByteArrayContent("%PDF-1.4\nblocked"u8.ToArray());
+        documentContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        using var documentResponse = await client.PostAsync(
+            "/api/v1/documents?recordType=JournalEntry&recordId=42&documentType=SupportingEvidence&fileName=invoice.pdf&contentType=application%2Fpdf&requestedClassification=1&requestedRetentionDays=365",
+            documentContent,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, documentResponse.StatusCode);
+        var documentBody = await documentResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("MAINTENANCE_MODE_ACTIVE", documentBody, StringComparison.Ordinal);
+        Assert.Contains("correlationId", documentBody, StringComparison.Ordinal);
+
+        using var fiscalPeriodResponse = await client.PostAsJsonAsync(
+            "/api/v1/fiscal-periods/1/lock",
+            new { reason = "blocked during maintenance" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, fiscalPeriodResponse.StatusCode);
+        var fiscalPeriodBody = await fiscalPeriodResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("MAINTENANCE_MODE_ACTIVE", fiscalPeriodBody, StringComparison.Ordinal);
+        Assert.Contains("correlationId", fiscalPeriodBody, StringComparison.Ordinal);
+
+        using var logoutResponse = await client.PostAsync(
+            "/api/v1/auth/logout",
+            content: null,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, logoutResponse.StatusCode);
     }
 
     [Fact]

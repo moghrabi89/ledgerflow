@@ -202,6 +202,7 @@ public sealed class SupplierDocumentRecordConfiguration : IEntityTypeConfigurati
             table.HasCheckConstraint("CK_SupplierDocument_Posting", "([Status] = 1 AND [JournalEntryId] IS NULL) OR ([Status] IN (2,3) AND [JournalEntryId] IS NOT NULL)");
             table.HasCheckConstraint("CK_SupplierDocument_Fingerprint", "LEN([Fingerprint]) = 64");
             table.HasCheckConstraint("CK_SupplierDocument_NormalizedNumber", "LEN([NormalizedNumber]) > 0");
+            table.HasTrigger("TR_SupplierDocument_ImmutablePosted");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -239,6 +240,7 @@ public sealed class SupplierDocumentLineRecordConfiguration : IEntityTypeConfigu
             table.HasCheckConstraint("CK_SupplierDocumentLine_LineNo", "[LineNo] > 0");
             table.HasCheckConstraint("CK_SupplierDocumentLine_Amount", "[Amount] > 0");
             table.HasCheckConstraint("CK_SupplierDocumentLine_OrderMatch", "([PurchaseOrderLineId] IS NULL AND [Quantity] IS NULL AND [UnitPrice] IS NULL) OR ([PurchaseOrderLineId] IS NOT NULL AND [Quantity] IS NOT NULL AND [UnitPrice] IS NOT NULL AND [Quantity] > 0 AND [UnitPrice] >= 0)");
+            table.HasTrigger("TR_SupplierDocumentLine_ImmutablePosted");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });

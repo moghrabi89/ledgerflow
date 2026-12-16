@@ -1,5 +1,6 @@
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Purchasing;
+using LedgerFlow.Application.Taxes;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Currencies;
@@ -10,6 +11,7 @@ using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Taxes;
 using LedgerFlow.Infrastructure.Persistence;
 using LedgerFlow.Infrastructure.Purchasing;
+using LedgerFlow.Infrastructure.Taxes;
 using LedgerFlow.Infrastructure.Workflow;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -216,6 +218,75 @@ public sealed class SupplierDocumentStoreTests
             var cashLine = await context.JournalEntryLines.AsNoTracking().SingleAsync(item => item.JournalEntryId == posted.Value!.JournalEntryId && item.AccountId == seed.CashAccountId, cancellationToken);
             Assert.Equal(116.000m, cashLine.Credit);
             Assert.Null(cashLine.PartyId);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task DirectTaxDocumentReversalOfSupplierDocumentIsRejectedAndLeavesDocumentIntact()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowSupplierTaxBypass_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = Service(connectionString);
+            var actor = Actor(seed);
+
+            var draft = await service.CreateDraftAsync(
+                actor,
+                DirectInvoice(seed, "INV-BYPASS-001", PurchaseSettlementTerms.Credit, seed.PayableAccountId),
+                cancellationToken);
+            Assert.Equal(SupplierDocumentOperationStatus.Success, draft.Status);
+            var invoice = draft.Value!;
+
+            var posted = await service.PostAsync(
+                actor,
+                invoice.Id,
+                new PostSupplierDocumentCommand(
+                    Guid.Parse("7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b0201"),
+                    PostingDate,
+                    invoice.RowVersion),
+                cancellationToken);
+            Assert.Equal(SupplierDocumentOperationStatus.Success, posted.Status);
+            var journalEntryId = posted.Value!.JournalEntryId;
+
+            var taxStore = new EfTaxDocumentStore(connectionString);
+            var directReversal = await taxStore.ReverseAsync(
+                new TaxDocumentActor(actor.CompanyId, actor.UserId, actor.CorrelationId, actor.OccurredAtUtc.AddMinutes(1)),
+                journalEntryId,
+                new ReverseTaxDocumentCommand(
+                    Guid.Parse("7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b0202"),
+                    new DateOnly(2026, 12, 15),
+                    "Attempted direct tax reversal bypass"),
+                cancellationToken);
+
+            Assert.Equal(TaxDocumentOperationStatus.LifecycleConflict, directReversal.Status);
+            Assert.Contains(directReversal.Issues, issue => issue.Code == TaxDocumentIssueCodes.OwnedBySupplierDocument);
+
+            await using var context = CreateContext(connectionString);
+            var storedDocument = await context.SupplierDocuments
+                .AsNoTracking()
+                .SingleAsync(item => item.Id == invoice.Id, cancellationToken);
+            Assert.Equal((byte)SupplierDocumentStatus.Posted, storedDocument.Status);
+            Assert.Equal(journalEntryId, storedDocument.JournalEntryId);
+
+            var storedJournal = await context.JournalEntries
+                .AsNoTracking()
+                .SingleAsync(item => item.Id == journalEntryId, cancellationToken);
+            Assert.Equal((byte)JournalStatus.Posted, storedJournal.Status);
+            Assert.Equal(0, await context.JournalEntries.CountAsync(
+                item => item.CompanyId == seed.CompanyId && item.ReversalOfJournalEntryId == journalEntryId,
+                cancellationToken));
+            Assert.Equal(0, await context.CommandExecutions.CountAsync(
+                item => item.CompanyId == seed.CompanyId && item.CommandType == FinancialCommandTypes.ReverseTaxDocument,
+                cancellationToken));
         }
         finally
         {

@@ -9,6 +9,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs" / "release" / "release-manifest.json"
 CONTROL = ROOT / "docs" / "release" / "deployment-control.json"
+MIGRATIONS_DIR = ROOT / "src" / "LedgerFlow.Infrastructure" / "Persistence" / "Migrations"
+
+
+def discover_migrations() -> tuple[str, int]:
+    if not MIGRATIONS_DIR.is_dir():
+        fail(f"migrations directory not found: {MIGRATIONS_DIR}")
+    migration_ids = sorted(
+        path.stem
+        for path in MIGRATIONS_DIR.glob("*.cs")
+        if not path.name.endswith(".Designer.cs")
+        and not path.name.endswith("ModelSnapshot.cs")
+    )
+    if not migration_ids:
+        fail("no EF Core migrations discovered")
+    return migration_ids[-1], len(migration_ids)
 
 
 def fail(message: str) -> None:
@@ -52,6 +67,7 @@ def write(path: str, value: dict) -> None:
 
 def application(args: argparse.Namespace) -> None:
     manifest, control, git_sha, run_id = identity()
+    actual_migration_head, actual_migration_count = discover_migrations()
     provenance = load(ROOT / args.artifact_provenance)
     if provenance.get("git_sha") != git_sha:
         fail("artifact provenance Git SHA does not match the workflow SHA")
@@ -85,6 +101,8 @@ def application(args: argparse.Namespace) -> None:
         "application_version": manifest["application_version"],
         "api_version": manifest["api_version"],
         "schema_version_id": manifest["database"]["expected_schema_version"],
+        "actual_migration_head": actual_migration_head,
+        "actual_migration_count": actual_migration_count,
         "artifact_bundle_sha256": provenance["bundle_sha256"],
         "checks": {
             "release_identity": "passed",
@@ -108,6 +126,7 @@ def application(args: argparse.Namespace) -> None:
 
 def database(args: argparse.Namespace) -> None:
     manifest, control, git_sha, run_id = identity()
+    actual_migration_head, actual_migration_count = discover_migrations()
 
     test_log = (ROOT / args.test_log).read_text(encoding="utf-8", errors="replace")
     if not re.search(r"failed:\s*0", test_log, re.IGNORECASE):
@@ -125,8 +144,12 @@ def database(args: argparse.Namespace) -> None:
     for migration in manifest["database"]["migrations"]:
         if migration not in migrations:
             fail(f"migration evidence is missing {migration}")
+    if actual_migration_head not in migrations:
+        fail(f"migration evidence is missing actual migration head {actual_migration_head}")
 
     migration_sql = (ROOT / args.migration_sql).read_text(encoding="utf-8", errors="replace")
+    if actual_migration_head not in migration_sql:
+        fail(f"forward migration script is missing actual migration head {actual_migration_head}")
     if re.search(r"\b(DROP\s+TABLE|TRUNCATE\s+TABLE)\b", migration_sql, re.IGNORECASE):
         fail("forward migration script contains destructive table operation")
 
@@ -166,6 +189,8 @@ def database(args: argparse.Namespace) -> None:
         "application_version": manifest["application_version"],
         "api_version": manifest["api_version"],
         "schema_version_id": manifest["database"]["expected_schema_version"],
+        "actual_migration_head": actual_migration_head,
+        "actual_migration_count": actual_migration_count,
         "checks": {
             "sql_server_2025_express_baseline": "passed",
             "persistence_suite": "passed",
@@ -220,6 +245,11 @@ def assemble(args: argparse.Namespace) -> None:
     if len(versions) != 1:
         fail("application/database/artifact release versions do not match")
 
+    if app.get("actual_migration_head") != database_evidence.get("actual_migration_head") or (
+        app.get("actual_migration_count") != database_evidence.get("actual_migration_count")
+    ):
+        fail("application/database actual migration head metadata do not match")
+
     environment_limitations = app.get("environment_limitations", [])
     if environment_limitations != database_evidence.get("environment_limitations", []):
         fail("environment limitation sets do not match")
@@ -234,6 +264,8 @@ def assemble(args: argparse.Namespace) -> None:
         "application_version": app["application_version"],
         "api_version": app["api_version"],
         "schema_version_id": app["schema_version_id"],
+        "actual_migration_head": app["actual_migration_head"],
+        "actual_migration_count": app["actual_migration_count"],
         "artifact_sha256": provenance["bundle_sha256"],
         "backup_verification": "passed_in_ci_sql_server_recovery_rehearsal",
         "migration_result": "current_schema_confirmed_no_new_migration_and_forward_script_review_passed",

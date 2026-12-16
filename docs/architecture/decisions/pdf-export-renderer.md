@@ -1,8 +1,11 @@
 # PDF Export Renderer Decision
 
-## Status
+- **ID:** ADR-028
+- **Status:** Accepted
 
-Accepted for the P10 output implementation on 2026-12-07.
+## Acceptance note
+
+Accepted for the accounting output implementation on 2026-12-07.
 
 ## Context
 
@@ -29,7 +32,7 @@ LedgerFlow does not have a stable requirement that the future owning/operating e
 
 ## Decision
 
-Do not add QuestPDF or another PDF package in P10.
+Do not add QuestPDF or another third-party PDF package for the V1 output pipeline.
 
 Use the already-approved WPF FixedDocument as the single presentation source and export each rendered page into a PDF image XObject using a small project-owned writer:
 
@@ -69,4 +72,4 @@ Tradeoffs:
 - PDF/A and PDF/UA conformance are not claimed;
 - accessibility/tagged-PDF requirements would require a future reviewed renderer or a richer writer.
 
-This tradeoff is accepted for LedgerFlow V1 because P10 requires reliable accounting output, not archival/accessibility conformance.
+This tradeoff is accepted for LedgerFlow V1 because the V1 output baseline requires reliable accounting output, not archival/accessibility conformance.

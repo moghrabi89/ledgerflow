@@ -68,8 +68,8 @@ public sealed class DocumentEvidenceServiceTests
 
         Assert.Equal(DocumentEvidenceOperationStatus.MalwareDetected, result.Status);
         Assert.Equal(0, store.CreateCalls);
-        Assert.Single(binary.WrittenKeys);
-        Assert.Equal(binary.WrittenKeys, binary.DeletedKeys);
+        Assert.Empty(binary.WrittenKeys);
+        Assert.Empty(binary.DeletedKeys);
     }
 
     [Fact]
@@ -94,7 +94,8 @@ public sealed class DocumentEvidenceServiceTests
             DocumentEvidenceOperationStatus.MalwareScannerUnavailable,
             result.Status);
         Assert.Equal(0, store.CreateCalls);
-        Assert.Equal(binary.WrittenKeys, binary.DeletedKeys);
+        Assert.Empty(binary.WrittenKeys);
+        Assert.Empty(binary.DeletedKeys);
     }
 
     [Fact]
@@ -304,8 +305,71 @@ public sealed class DocumentEvidenceServiceTests
             365,
             null);
 
+    [Fact]
+    public async Task MismatchedMagicBytesAreRejectedBeforeStorage()
+    {
+        var store = new RecordingStore();
+        var binary = new RecordingBinaryStore();
+        var service = Service(store, binary, CleanScanner());
+
+        await using var content = new MemoryStream("<html>not a pdf</html>"u8.ToArray());
+        var result = await service.CreateAsync(
+            Actor(
+                PermissionKeys.DocumentsManage,
+                PermissionKeys.DocumentsRestricted),
+            CreateCommand(content),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(DocumentEvidenceOperationStatus.ValidationFailed, result.Status);
+        Assert.Empty(binary.WrittenKeys);
+        Assert.Equal(0, store.CreateCalls);
+    }
+
+    [Fact]
+    public async Task StorageIoExceptionDoesNotLeakInternalExceptionMessage()
+    {
+        var store = new RecordingStore();
+        var binary = new FailingBinaryStore();
+        var service = new DocumentEvidenceService(
+            store,
+            binary,
+            CleanScanner(),
+            new DocumentStorageOptions("unused", 1024 * 1024));
+
+        await using var content = Stream("evidence");
+        var result = await service.CreateAsync(
+            Actor(
+                PermissionKeys.DocumentsManage,
+                PermissionKeys.DocumentsRestricted),
+            CreateCommand(content),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(DocumentEvidenceOperationStatus.StorageFailure, result.Status);
+        Assert.Single(result.Errors);
+        Assert.Equal("Document storage operation failed.", result.Errors[0]);
+        Assert.DoesNotContain("C:\\secret-path", result.Errors[0], StringComparison.OrdinalIgnoreCase);
+    }
+
     private static MemoryStream Stream(string value) =>
-        new(System.Text.Encoding.UTF8.GetBytes(value));
+        new(System.Text.Encoding.UTF8.GetBytes("%PDF-1.4\n" + value));
+
+    private sealed class FailingBinaryStore : IDocumentBinaryStore
+    {
+        public Task<DocumentBinaryWriteResult> WriteImmutableAsync(
+            DocumentBinaryWriteRequest request,
+            CancellationToken cancellationToken) =>
+            throw new IOException("Access to C:\\secret-path\\vault denied.");
+
+        public Task<DocumentBinaryReadResult?> OpenReadAsync(
+            string storageKey,
+            CancellationToken cancellationToken) =>
+            throw new IOException("Access to C:\\secret-path\\vault denied.");
+
+        public Task DeleteAsync(
+            string storageKey,
+            CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+    }
 
     private sealed class RecordingScanner(DocumentMalwareScanVerdict verdict)
         : IDocumentMalwareScanner

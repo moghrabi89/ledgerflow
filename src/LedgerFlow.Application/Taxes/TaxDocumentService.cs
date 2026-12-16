@@ -19,6 +19,7 @@ public static class TaxDocumentIssueCodes
     public const string TaxPeriodNotOpen = "TAX_PERIOD_NOT_OPEN";
     public const string ReversalReasonRequired = "REVERSAL_REASON_REQUIRED";
     public const string ReversalSourceInvalid = "TAX_DOCUMENT_REVERSAL_SOURCE_INVALID";
+    public const string OwnedBySupplierDocument = "TAX_DOCUMENT_OWNED_BY_SUPPLIER_DOCUMENT";
 }
 
 public enum TaxDocumentOperationStatus

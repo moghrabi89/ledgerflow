@@ -72,6 +72,7 @@ public sealed class JournalLineTaxFactConfiguration : IEntityTypeConfiguration<J
             table.HasCheckConstraint("CK_JournalLineTaxFact_Amounts", "[NetAmount] > 0 AND [TaxAmount] >= 0 AND [RecoverableTaxAmount] >= 0 AND [NonRecoverableTaxAmount] >= 0 AND [RecoverableTaxAmount] + [NonRecoverableTaxAmount] = [TaxAmount]");
             table.HasCheckConstraint("CK_JournalLineTaxFact_Dates", "[RateDate] <= [TaxPointDate]");
             table.HasCheckConstraint("CK_JournalLineTaxFact_PricingBasis", "[PricingBasis] IN (1,2)");
+            table.HasTrigger("TR_JournalLineTaxFact_AppendOnly");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });

@@ -136,6 +136,74 @@ public sealed class SecurityAdministrationEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task ResettingPasswordImmediatelyInvalidatesUsersActiveBearerToken()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var targetClient = _factory.CreateClient();
+        await AuthenticateAsync(
+            targetClient,
+            "limited1",
+            "Secondary-2026!",
+            cancellationToken);
+
+        using var beforeReset = await targetClient.GetAsync("/api/v1/auth/me", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, beforeReset.StatusCode);
+
+        using var adminClient = _factory.CreateClient();
+        await AuthenticateAsync(
+            adminClient,
+            "security-admin",
+            "Admin-Security-2026!",
+            cancellationToken);
+
+        using var resetResponse = await adminClient.PutAsJsonAsync(
+            "/api/v1/administration/users/5/password",
+            new ResetAdministrationUserPasswordRequest(
+                "Rotated-Strong-Password-2026!",
+                "Security incident password rotation",
+                Convert.ToBase64String(BitConverter.GetBytes(1L))),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, resetResponse.StatusCode);
+
+        using var afterReset = await targetClient.GetAsync("/api/v1/auth/me", cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, afterReset.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeactivatingUserImmediatelyInvalidatesUsersActiveBearerToken()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var targetClient = _factory.CreateClient();
+        await AuthenticateAsync(
+            targetClient,
+            "receipt-drafter",
+            "Secondary-2026!",
+            cancellationToken);
+
+        using var beforeDeactivate = await targetClient.GetAsync("/api/v1/auth/me", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, beforeDeactivate.StatusCode);
+
+        using var adminClient = _factory.CreateClient();
+        await AuthenticateAsync(
+            adminClient,
+            "security-admin",
+            "Admin-Security-2026!",
+            cancellationToken);
+
+        using var deactivateResponse = await adminClient.PutAsJsonAsync(
+            "/api/v1/administration/users/8/state",
+            new SetAdministrationUserStateRequest(
+                false,
+                "Offboarding user deactivation",
+                Convert.ToBase64String(BitConverter.GetBytes(1L))),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, deactivateResponse.StatusCode);
+
+        using var afterDeactivate = await targetClient.GetAsync("/api/v1/auth/me", cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, afterDeactivate.StatusCode);
+    }
+
     private static async Task AuthenticateAsync(
         HttpClient client,
         string username,

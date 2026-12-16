@@ -270,7 +270,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
+          $previousOpenApiEnabled = $env:OpenApi__Enabled
           $env:ASPNETCORE_URLS = "http://127.0.0.1:5080"
+          $env:OpenApi__Enabled = "true"
           $process = Start-Process dotnet -ArgumentList "artifacts/release/api/LedgerFlow.Api.dll" -PassThru -RedirectStandardOutput artifacts/api-stdout.log -RedirectStandardError artifacts/api-stderr.log
 
           try {
@@ -318,6 +320,7 @@ jobs:
             python tools/validate_openapi.py artifacts/openapi-v1.json
           }
           finally {
+            $env:OpenApi__Enabled = $previousOpenApiEnabled
             if (-not $process.HasExited) {
               Stop-Process -Id $process.Id -Force
             }
@@ -506,6 +509,7 @@ jobs:
           grep -q "20261215120000_AddTaxDocumentPosting" artifacts/migrations.txt
           grep -q "20261215180000_AddTaxComplianceControls" artifacts/migrations.txt
           grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/migrations.txt
+          grep -q "20261216125454_AddFinancialImmutabilityGuards" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -539,6 +543,9 @@ jobs:
           grep -q "20261215120000_AddTaxDocumentPosting" artifacts/ledger-schema.sql
           grep -q "20261215180000_AddTaxComplianceControls" artifacts/ledger-schema.sql
           grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/ledger-schema.sql
+          grep -q "20261216125454_AddFinancialImmutabilityGuards" artifacts/ledger-schema.sql
+          grep -Fq "CK_JournalEntry_PostedBalance" artifacts/ledger-schema.sql
+          grep -Fq "TR_JournalEntry_ImmutablePosted" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[SupplierPurchasingProfile]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[PurchaseRequisition]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[PurchaseRequisitionLine]" artifacts/ledger-schema.sql
@@ -584,6 +591,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261216125454_AddFinancialImmutabilityGuards \
+            20261216090000_AddPurchasingSourcePersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/financial-immutability-rollback.sql
+
+          test -s artifacts/financial-immutability-rollback.sql
+          grep -q "20261216125454_AddFinancialImmutabilityGuards" artifacts/financial-immutability-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/financial-immutability-rollback.sql
+          grep -Fq "CK_JournalEntry_PostedBalance" artifacts/financial-immutability-rollback.sql
+          for trigger in \
+            TR_SupplierDocumentLine_ImmutablePosted \
+            TR_SupplierDocument_ImmutablePosted \
+            TR_VoucherLine_ImmutablePosted \
+            TR_Voucher_ImmutablePosted \
+            TR_JournalLineTaxFact_AppendOnly \
+            TR_JournalLineCurrencyFact_AppendOnly \
+            TR_JournalEntryLine_ImmutablePosted \
+            TR_JournalEntry_ImmutablePosted; do
+            grep -Fq "DROP TRIGGER IF EXISTS [acct].[$trigger]" artifacts/financial-immutability-rollback.sql
+          done
+          if grep -Eiq 'DROP[[:space:]]+TABLE|\bTRUNCATE[[:space:]]+TABLE\b' artifacts/financial-immutability-rollback.sql; then
+            echo "Financial-immutability rollback must not drop or truncate tables."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261216090000_AddPurchasingSourcePersistence'" artifacts/financial-immutability-rollback.sql; then
+            echo "Financial-immutability rollback attempts to remove the retained purchasing-source migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261216090000_AddPurchasingSourcePersistence \
@@ -1023,6 +1064,40 @@ jobs:
             exit 1
           fi
 
+          dotnet ef migrations script \
+            20261208133015_AddOrganizationalDimensions \
+            20261206110000_AddPersistenceIntegrityGuards \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/organizational-dimensions-rollback.sql
+
+          test -s artifacts/organizational-dimensions-rollback.sql
+          grep -q "20261208133015_AddOrganizationalDimensions" artifacts/organizational-dimensions-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/organizational-dimensions-rollback.sql
+          if grep -Fq "WHERE [MigrationId] = N'20261206110000_AddPersistenceIntegrityGuards'" artifacts/organizational-dimensions-rollback.sql; then
+            echo "Organizational-dimensions rollback attempts to remove the retained persistence-integrity migration."
+            exit 1
+          fi
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/organizational-dimensions-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in organizational-dimensions rollback."
+            exit 1
+          fi
+          for table in Branch CostCenter Department DimensionPolicy ProfitCenter Project; do
+            grep -Fq "DROP TABLE [acct].[$table]" artifacts/organizational-dimensions-rollback.sql
+          done
+          unexpected_dimension_drop_tables="$(
+            grep -Ei 'DROP[[:space:]]+TABLE' artifacts/organizational-dimensions-rollback.sql |
+              grep -Eiv '\[acct\]\.\[(Branch|CostCenter|Department|DimensionPolicy|ProfitCenter|Project)\]' || true
+          )"
+          if [ -n "$unexpected_dimension_drop_tables" ]; then
+            echo "Organizational-dimensions rollback attempts to drop a pre-existing table:"
+            echo "$unexpected_dimension_drop_tables"
+            exit 1
+          fi
+
       - name: Enforce performance regression policy
         id: performance
         shell: bash
@@ -1073,10 +1148,15 @@ jobs:
             echo "integration_persistence_migration=20261210144500_AddIntegrationPersistenceFoundation"
             echo "currency_persistence_migration=20261211183000_AddCurrencyPersistenceFoundation"
             echo "fx_revaluation_migration=20261211210000_AddFxRevaluationLifecycle"
+            echo "tax_rules_migration=20261215090000_AddTaxRulesPersistence"
+            echo "tax_document_migration=20261215120000_AddTaxDocumentPosting"
+            echo "tax_compliance_migration=20261215180000_AddTaxComplianceControls"
+            echo "purchasing_source_migration=20261216090000_AddPurchasingSourcePersistence"
+            echo "financial_immutability_migration=20261216125454_AddFinancialImmutabilityGuards"
             echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
-            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-operational-assurance-document-evidence-document-assurance-company-presentation-integration-persistence-currency-persistence-and-fx-revaluation-upgrade+legacy-readback+full-rollback-chain"
+            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-operational-assurance-document-evidence-document-assurance-company-presentation-integration-persistence-currency-persistence-fx-revaluation-tax-rules-tax-document-tax-compliance-purchasing-source-and-financial-immutability-guards-upgrade+legacy-readback+full-rollback-chain"
             echo "rollback_sql_generation=${{ steps.rollback.outcome }}"
             echo "performance_regression_policy=${{ steps.performance.outcome }}"
           } > artifacts/database-persistence-evidence.txt

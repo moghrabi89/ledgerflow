@@ -149,6 +149,10 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
             table.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7)");
             table.HasCheckConstraint("CK_JournalEntry_Status", "[Status] IN (0,1,2)");
             table.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
+            table.HasCheckConstraint(
+                "CK_JournalEntry_PostedBalance",
+                "[Status] = 0 OR ([TotalDebit] = [TotalCredit] AND [TotalDebit] > 0 AND [JournalNo] IS NOT NULL AND [PostedAtUtc] IS NOT NULL)");
+            table.HasTrigger("TR_JournalEntry_ImmutablePosted");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -202,6 +206,7 @@ public sealed class VoucherConfiguration : IEntityTypeConfiguration<Voucher>
             table.HasCheckConstraint("CK_Voucher_Status", "[Status] IN (0,1,2)");
             table.HasCheckConstraint("CK_Voucher_Amount", "[Amount] >= 0");
             table.HasCheckConstraint("CK_Voucher_PaymentMethod", "[PaymentMethod] IN (1,2,3,4)");
+            table.HasTrigger("TR_Voucher_ImmutablePosted");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -249,7 +254,10 @@ public sealed class VoucherLineConfiguration : IEntityTypeConfiguration<VoucherL
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.ToTable("VoucherLine", "acct", table =>
-            table.HasCheckConstraint("CK_VoucherLine_Amount", "[Amount] > 0"));
+        {
+            table.HasCheckConstraint("CK_VoucherLine_Amount", "[Amount] > 0");
+            table.HasTrigger("TR_VoucherLine_ImmutablePosted");
+        });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.HasIndex(x => new { x.VoucherId, x.LineNo }).IsUnique();
@@ -284,9 +292,12 @@ public sealed class JournalEntryLineConfiguration : IEntityTypeConfiguration<Jou
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.ToTable("JournalEntryLine", "acct", table =>
+        {
             table.HasCheckConstraint(
                 "CK_JournalEntryLine_Side",
-                "([Debit] > 0 AND [Credit] = 0) OR ([Credit] > 0 AND [Debit] = 0)"));
+                "([Debit] > 0 AND [Credit] = 0) OR ([Credit] > 0 AND [Debit] = 0)");
+            table.HasTrigger("TR_JournalEntryLine_ImmutablePosted");
+        });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.HasIndex(x => new { x.JournalEntryId, x.LineNo }).IsUnique();

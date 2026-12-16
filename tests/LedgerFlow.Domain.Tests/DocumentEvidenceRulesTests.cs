@@ -126,6 +126,73 @@ public sealed class DocumentEvidenceRulesTests
         Assert.Contains("RecordId must be positive.", errors);
     }
 
+    [Theory]
+    [InlineData("payload.exe", "application/octet-stream")]
+    [InlineData("page.html", "text/html")]
+    [InlineData("script.js", "application/javascript")]
+    public void DisallowedFileExtensionsAreRejected(string fileName, string contentType)
+    {
+        var definition = ValidVersion() with
+        {
+            FileName = fileName,
+            ContentType = contentType
+        };
+
+        var errors = DocumentEvidenceRules.ValidateVersion(
+            definition,
+            MaximumContentLengthBytes);
+
+        Assert.NotEmpty(errors);
+        Assert.Contains(errors, error => error.Contains("not permitted", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ExtensionAndMimeMismatchIsRejected()
+    {
+        var definition = ValidVersion() with
+        {
+            FileName = "invoice.pdf",
+            ContentType = "text/plain"
+        };
+
+        var errors = DocumentEvidenceRules.ValidateVersion(
+            definition,
+            MaximumContentLengthBytes);
+
+        Assert.NotEmpty(errors);
+        Assert.Contains(errors, error => error.Contains("ContentType", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MismatchedMagicBytesAreRejectedWhileValidSignaturesPass()
+    {
+        var htmlBytes = "<html><body>evil</body></html>"u8.ToArray();
+        var pdfMismatch = DocumentEvidenceRules.ValidateContentSignature(
+            "invoice.pdf",
+            "application/pdf",
+            htmlBytes);
+        Assert.NotEmpty(pdfMismatch);
+        Assert.Contains(pdfMismatch, error => error.Contains("signature", StringComparison.OrdinalIgnoreCase));
+
+        var validPdfBytes = "%PDF-1.7\nbody"u8.ToArray();
+        Assert.Empty(DocumentEvidenceRules.ValidateContentSignature(
+            "invoice.pdf",
+            "application/pdf",
+            validPdfBytes));
+
+        var validPngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00 };
+        Assert.Empty(DocumentEvidenceRules.ValidateContentSignature(
+            "scan.png",
+            "image/png",
+            validPngBytes));
+
+        var validCsvBytes = "Account,Amount\r\n1000,50.00\r\n"u8.ToArray();
+        Assert.Empty(DocumentEvidenceRules.ValidateContentSignature(
+            "ledger.csv",
+            "text/csv",
+            validCsvBytes));
+    }
+
     private static DocumentEvidenceVersionDefinition ValidVersion() =>
         new(
             1,

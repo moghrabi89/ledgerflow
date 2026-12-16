@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
@@ -9,7 +10,6 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Vouchers;
-
 namespace LedgerFlow.Api.Vouchers;
 
 public static class VoucherEndpoints
@@ -687,31 +687,17 @@ public static class VoucherEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<VoucherIssue>? issues = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["correlationId"] = context.TraceIdentifier,
-            ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-        };
-
-        if (issues is not null)
-        {
-            extensions["errors"] = issues
-                .Select(issue => new
-                {
-                    issue.Code,
-                    issue.Message,
-                    issue.LineNo
-                })
-                .ToArray();
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<VoucherIssue>? issues = null) =>
+        ApiProblemResults.Create(
+            context,
+            statusCode,
+            code,
+            title,
+            detail,
+            issues?.Select(issue => new
+            {
+                issue.Code,
+                issue.Message,
+                issue.LineNo
+            }).ToArray());
 }

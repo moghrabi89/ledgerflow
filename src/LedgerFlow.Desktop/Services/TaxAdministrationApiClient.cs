@@ -112,7 +112,28 @@ public sealed class TaxAdministrationApiClient(HttpClient httpClient) : ITaxAdmi
         return await ReadRequiredAsync<TaxSubledgerResponse>(response, cancellationToken);
     }
 
-    public async Task<TaxDocumentReversalResponse> ReverseDocumentAsync(
+    public Task<TaxDocumentReversalResponse> ReverseDocumentAsync(
+        long journalEntryId,
+        ReverseTaxDocumentRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<TaxDocumentReversalResponse>(
+                request.CommandId,
+                "ReverseTaxDocument",
+                "JournalEntry",
+                journalEntryId,
+                "tax document reversal",
+                token => SendReverseDocumentAsync(journalEntryId, request, token),
+                CreateExceptionAsync,
+                (commandId, message, inner) => new TaxAdministrationOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
+    }
+
+    private async Task<TaxDocumentReversalResponse> SendReverseDocumentAsync(
         long journalEntryId,
         ReverseTaxDocumentRequest request,
         CancellationToken cancellationToken)
@@ -144,13 +165,29 @@ public sealed class TaxAdministrationApiClient(HttpClient httpClient) : ITaxAdmi
     {
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new TaxAdministrationApiException(response.StatusCode, body);
+            throw await CreateExceptionAsync(response, cancellationToken);
         }
 
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
                ?? throw new InvalidOperationException("The tax administration API returned an empty response.");
     }
+
+    private static async Task<Exception> CreateExceptionAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        return new TaxAdministrationApiException(response.StatusCode, body);
+    }
+}
+
+public sealed class TaxAdministrationOutcomeUnknownException(
+    Guid commandId,
+    string message,
+    Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public Guid CommandId { get; } = commandId;
 }
 
 public sealed class TaxAdministrationApiException(HttpStatusCode statusCode, string responseBody)

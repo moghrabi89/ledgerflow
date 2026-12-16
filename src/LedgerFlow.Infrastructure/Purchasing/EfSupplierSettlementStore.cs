@@ -1,11 +1,14 @@
 using System.Data;
 using System.Globalization;
+using System.Text.Json;
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Purchasing;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Vouchers;
+using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +21,7 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
     public const string EntityType = "SupplierSettlementAllocation";
     private const string PaymentVoucherTypeCode = "P";
 
+    private static readonly JsonSerializerOptions CommandJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string? _connectionString = connectionString;
 
     public async Task<SupplierSettlementResult<SupplierAllocationSnapshot>> AllocateAsync(
@@ -28,22 +32,54 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(command);
 
+        var requestHash = FinancialCommandRequestHash.ForSupplierSettlementAllocation(
+            command.SupplierDocumentId,
+            (byte)command.SourceKind,
+            command.SourceId,
+            command.Amount,
+            command.AllocationDate,
+            command.ExpectedRowVersion);
+
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
 
+        var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+            context,
+            actor.CompanyId,
+            command.CommandId,
+            cancellationToken);
+        if (existingCommand is not null)
+        {
+            return ResolveExistingAllocateCommand(existingCommand, command.SupplierDocumentId, requestHash);
+        }
+
         var company = await context.Companies
             .AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == actor.CompanyId, cancellationToken);
         var target = await context.SupplierDocuments
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[SupplierDocument] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {actor.CompanyId}
+                   AND [Id] = {command.SupplierDocumentId}
+                 """)
             .AsNoTracking()
-            .SingleOrDefaultAsync(
-                item => item.CompanyId == actor.CompanyId && item.Id == command.SupplierDocumentId,
-                cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
         if (company is null || target is null)
         {
             return Failure(SupplierSettlementOperationStatus.NotFound, SupplierSettlementIssueCodes.ResourceNotFound, "The supplier document was not found.");
+        }
+
+        if (command.ExpectedRowVersion is { Length: 8 } expectedRowVersion &&
+            !target.RowVersion.SequenceEqual(expectedRowVersion))
+        {
+            return Failure(
+                SupplierSettlementOperationStatus.ConcurrencyConflict,
+                SupplierSettlementIssueCodes.ConcurrencyConflict,
+                "Supplier document rowversion is stale.");
         }
 
         if (target.Status != (byte)SupplierDocumentStatus.Posted ||
@@ -67,10 +103,15 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
         if (command.SourceKind == SupplierSettlementSourceKind.Payment)
         {
             var voucher = await context.Vouchers
+                .FromSql(
+                    $"""
+                     SELECT *
+                     FROM [acct].[Voucher] WITH (UPDLOCK, HOLDLOCK)
+                     WHERE [CompanyId] = {actor.CompanyId}
+                       AND [Id] = {command.SourceId}
+                     """)
                 .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    item => item.CompanyId == actor.CompanyId && item.Id == command.SourceId,
-                    cancellationToken);
+                .SingleOrDefaultAsync(cancellationToken);
             if (voucher is null ||
                 !string.Equals(voucher.VoucherType, PaymentVoucherTypeCode, StringComparison.Ordinal) ||
                 voucher.Status != (byte)VoucherStatus.Posted)
@@ -93,6 +134,7 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
             var used = await context.SupplierSettlementAllocations
                 .Where(item => item.CompanyId == actor.CompanyId &&
                     item.PaymentVoucherId == voucher.Id &&
+                    item.SupplierPartyId == target.SupplierPartyId &&
                     item.Status == (byte)SupplierAllocationStatus.Active)
                 .SumAsync(item => (decimal?)item.Amount, cancellationToken) ?? 0m;
             sourceAvailable = paid - used;
@@ -102,10 +144,15 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
         else
         {
             var credit = await context.SupplierDocuments
+                .FromSql(
+                    $"""
+                     SELECT *
+                     FROM [acct].[SupplierDocument] WITH (UPDLOCK, HOLDLOCK)
+                     WHERE [CompanyId] = {actor.CompanyId}
+                       AND [Id] = {command.SourceId}
+                     """)
                 .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    item => item.CompanyId == actor.CompanyId && item.Id == command.SourceId,
-                    cancellationToken);
+                .SingleOrDefaultAsync(cancellationToken);
             if (credit is null ||
                 credit.Id == target.Id ||
                 credit.Kind != (byte)SupplierDocumentKind.CreditNote ||
@@ -160,13 +207,30 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
         context.SupplierSettlementAllocations.Add(record);
         await context.SaveChangesAsync(cancellationToken);
 
-        context.AuditEvents.Add(Audit(actor, AllocatedEventType, record.Id, null, Describe(record)));
+        var snapshot = ToSnapshot(record);
+        var audit = Audit(actor, AllocatedEventType, record.Id, null, Describe(record));
+        audit.PayloadHash = requestHash;
+        context.AuditEvents.Add(audit);
+        context.CommandExecutions.Add(new CommandExecution
+        {
+            CompanyId = actor.CompanyId,
+            CommandId = command.CommandId,
+            CommandType = FinancialCommandTypes.AllocateSupplierSettlement,
+            TargetEntityType = FinancialCommandTargetTypes.SupplierDocument,
+            TargetEntityId = target.Id,
+            RequestHash = requestHash,
+            Status = FinancialCommandStates.Succeeded,
+            ResultPayloadJson = JsonSerializer.Serialize(snapshot, CommandJsonOptions),
+            CreatedByUserId = actor.UserId,
+            CreatedAtUtc = actor.OccurredAtUtc,
+            CompletedAtUtc = actor.OccurredAtUtc
+        });
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new SupplierSettlementResult<SupplierAllocationSnapshot>(
             SupplierSettlementOperationStatus.Success,
-            ToSnapshot(record),
+            snapshot,
             []);
     }
 
@@ -499,6 +563,41 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
             (SupplierAllocationStatus)record.Status,
             record.ReleasedOn,
             record.RowVersion);
+
+    private static SupplierSettlementResult<SupplierAllocationSnapshot> ResolveExistingAllocateCommand(
+        CommandExecution command,
+        long supplierDocumentId,
+        byte[] requestHash)
+    {
+        if (!string.Equals(command.CommandType, FinancialCommandTypes.AllocateSupplierSettlement, StringComparison.Ordinal) ||
+            !string.Equals(command.TargetEntityType, FinancialCommandTargetTypes.SupplierDocument, StringComparison.Ordinal) ||
+            command.TargetEntityId != supplierDocumentId ||
+            !command.RequestHash.SequenceEqual(requestHash))
+        {
+            return Failure(
+                SupplierSettlementOperationStatus.CommandConflict,
+                SupplierSettlementIssueCodes.CommandIdReuseMismatch,
+                "CommandId was already used for different supplier settlement allocation material.");
+        }
+
+        if (command.Status != FinancialCommandStates.Succeeded ||
+            string.IsNullOrWhiteSpace(command.ResultPayloadJson))
+        {
+            return Failure(
+                SupplierSettlementOperationStatus.CommandConflict,
+                SupplierSettlementIssueCodes.LifecycleConflict,
+                "The existing supplier settlement command does not contain a completed outcome.");
+        }
+
+        var snapshot = JsonSerializer.Deserialize<SupplierAllocationSnapshot>(
+            command.ResultPayloadJson,
+            CommandJsonOptions)
+            ?? throw new InvalidOperationException("Persisted supplier settlement outcome is invalid.");
+        return new SupplierSettlementResult<SupplierAllocationSnapshot>(
+            SupplierSettlementOperationStatus.Success,
+            snapshot,
+            []);
+    }
 
     private static SupplierSettlementResult<SupplierAllocationSnapshot> Failure(
         SupplierSettlementOperationStatus status,

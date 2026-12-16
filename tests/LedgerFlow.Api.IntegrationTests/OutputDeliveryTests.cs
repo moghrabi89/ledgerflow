@@ -274,7 +274,8 @@ public sealed class OutputDeliveryTests
                         () => exporter.Export(
                             document,
                             CreateLayout("Voucher:10:RV-2026-000001"),
-                            path));
+                            path,
+                            cancellationToken: TestContext.Current.CancellationToken));
 
                     Assert.Equal(
                         "ORIGINAL",
@@ -304,7 +305,8 @@ public sealed class OutputDeliveryTests
                     () => new FixedDocumentPdfExporter().Export(
                         document,
                         layout,
-                        Path.Combine(Path.GetTempPath(), "output.txt")));
+                        Path.Combine(Path.GetTempPath(), "output.txt"),
+                        cancellationToken: TestContext.Current.CancellationToken));
             });
     }
 

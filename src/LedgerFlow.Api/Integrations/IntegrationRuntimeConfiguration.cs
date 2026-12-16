@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using LedgerFlow.Application.Integrations;
 
 namespace LedgerFlow.Api.Integrations;
@@ -180,10 +182,68 @@ public sealed class ConfiguredIntegrationCredentialProvider(
                 "Integration credential configuration is invalid.");
         }
 
+        var resolvedSecret = ResolveSecret(secret);
+
         return ValueTask.FromResult<IntegrationCredential?>(
             new IntegrationCredential(
                 scheme,
-                secret.AsSpan()));
+                resolvedSecret.AsSpan()));
+    }
+
+    private static string ResolveSecret(string configuredSecret)
+    {
+        const string dpapiPrefix = "dpapi:";
+        if (!configuredSecret.StartsWith(dpapiPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return configuredSecret;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new InvalidOperationException(
+                "DPAPI-protected integration credentials are only supported on Windows.");
+        }
+
+        var payload = configuredSecret[dpapiPrefix.Length..];
+        var scope = DataProtectionScope.CurrentUser;
+
+        const string localMachinePrefix = "localmachine:";
+        const string currentUserPrefix = "currentuser:";
+        if (payload.StartsWith(localMachinePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            scope = DataProtectionScope.LocalMachine;
+            payload = payload[localMachinePrefix.Length..];
+        }
+        else if (payload.StartsWith(currentUserPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            scope = DataProtectionScope.CurrentUser;
+            payload = payload[currentUserPrefix.Length..];
+        }
+
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            throw new InvalidOperationException(
+                "Integration credential configuration is invalid.");
+        }
+
+        try
+        {
+            var protectedBytes = Convert.FromBase64String(payload.Trim());
+            var unprotectedBytes = ProtectedData.Unprotect(protectedBytes, null, scope);
+            var plaintext = Encoding.UTF8.GetString(unprotectedBytes);
+            CryptographicOperations.ZeroMemory(unprotectedBytes);
+            return plaintext;
+        }
+        catch (FormatException)
+        {
+            throw new InvalidOperationException(
+                "Integration credential configuration is invalid.");
+        }
+        catch (CryptographicException)
+        {
+            throw new InvalidOperationException(
+                "Integration credential configuration is invalid.");
+        }
     }
 }
 

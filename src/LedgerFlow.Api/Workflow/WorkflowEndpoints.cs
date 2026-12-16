@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Workflow;
-
 namespace LedgerFlow.Api.Workflow;
 
 public static class WorkflowEndpoints
@@ -658,25 +658,8 @@ public static class WorkflowEndpoints
         string code,
         string title,
         string detail,
-        IReadOnlyList<string>? errors = null)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["traceId"] = context.TraceIdentifier
-        };
-
-        if (errors is not null)
-        {
-            extensions["errors"] = errors;
-        }
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        IReadOnlyList<string>? errors = null) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail, errors);
 
     private static Guid CorrelationId(HttpContext context) =>
         Guid.TryParse(context.TraceIdentifier, out var correlationId)

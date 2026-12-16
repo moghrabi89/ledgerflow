@@ -172,11 +172,13 @@ public sealed record ReverseSupplierDocumentRequest(
     string RowVersion);
 
 public sealed record AllocateSupplierSettlementRequest(
+    Guid CommandId,
     long SupplierDocumentId,
     string SourceKind,
     long SourceId,
     decimal Amount,
-    DateOnly AllocationDate);
+    DateOnly AllocationDate,
+    string? RowVersion = null);
 
 public sealed record ReleaseSupplierAllocationRequest(
     DateOnly ReleasedOn,

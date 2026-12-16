@@ -41,7 +41,7 @@ public sealed class DocumentEvidencePersistenceTests
             var service = Service(connectionString, storageRoot);
             var actor = Actor(fixture.CompanyId, fixture.UserId);
 
-            var firstBytes = Encoding.UTF8.GetBytes("document-evidence-v1");
+            var firstBytes = Encoding.UTF8.GetBytes("%PDF-1.7\ndocument-evidence-v1");
             await using var firstStream = new MemoryStream(firstBytes, writable: false);
             var created = await service.CreateAsync(
                 actor,
@@ -66,7 +66,7 @@ public sealed class DocumentEvidencePersistenceTests
             Assert.NotNull(created.Value.LatestVersion.MalwareScannedAtUtc);
             Assert.Equal(1, created.Value.CurrentVersionNumber);
 
-            var secondBytes = Encoding.UTF8.GetBytes("document-evidence-v2");
+            var secondBytes = Encoding.UTF8.GetBytes("%PDF-1.7\ndocument-evidence-v2");
             await using var secondStream = new MemoryStream(secondBytes, writable: false);
             var versioned = await service.AddVersionAsync(
                 actor,
@@ -166,7 +166,7 @@ public sealed class DocumentEvidencePersistenceTests
             var service = Service(connectionString, storageRoot);
             var actor = Actor(fixture.CompanyId, fixture.UserId);
 
-            var bytes = Encoding.UTF8.GetBytes("expired-document-evidence");
+            var bytes = Encoding.UTF8.GetBytes("%PDF-1.7\nexpired-document-evidence");
             await using var uploadStream = new MemoryStream(bytes, writable: false);
             var created = await service.CreateAsync(
                 actor,
@@ -387,8 +387,8 @@ public sealed class DocumentEvidencePersistenceTests
                 AccountingPeriodId = period.Id,
                 Description = "Posted evidence parent",
                 Status = (byte)JournalStatus.Posted,
-                TotalDebit = 0m,
-                TotalCredit = 0m,
+                TotalDebit = 100.000m,
+                TotalCredit = 100.000m,
                 CreatedByUserId = user.Id,
                 CreatedAtUtc = DateTime.UtcNow,
                 PostedByUserId = user.Id,
@@ -586,7 +586,7 @@ public sealed class DocumentEvidencePersistenceTests
 
             var service = Service(connectionString, storageRoot);
             var actor = Actor(fixture.CompanyId, fixture.UserId);
-            var bytes = Encoding.UTF8.GetBytes("recovery-audit-evidence");
+            var bytes = Encoding.UTF8.GetBytes("%PDF-1.7\nrecovery-audit-evidence");
             await using var stream = new MemoryStream(bytes, writable: false);
             var created = await service.CreateAsync(
                 actor,

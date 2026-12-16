@@ -80,8 +80,26 @@ public sealed class OutputDeliveryWorkflow(
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         ValidateAuditableLayout(layout);
+        if (document.Pages.Count == 0)
+        {
+            throw new ArgumentException(
+                "PDF export requires at least one FixedDocument page.",
+                nameof(document));
+        }
+
         var deliveryId = Guid.NewGuid();
-        var pdf = pdfExporter.Export(document, layout, outputPath);
+        var pdf = await StaThreadRunner.RunAsync(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var exportDocument = FixedDocumentRenderer.Render(layout);
+                return pdfExporter.Export(
+                    exportDocument,
+                    layout,
+                    outputPath,
+                    cancellationToken: cancellationToken);
+            },
+            cancellationToken);
         if (layout.AuditIdentity is null)
         {
             return new AuditedPdfExportResult(

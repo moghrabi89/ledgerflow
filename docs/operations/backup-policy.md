@@ -34,8 +34,11 @@ powershell.exe -NoProfile -File "C:\Program Files\LedgerFlow\tools\backup-ledger
   -ServerInstance "localhost\SQLEXPRESS" `
   -DatabaseName "LedgerFlow" `
   -DestinationDirectory "D:\LedgerFlowBackups\Staging" `
+  -DocumentStoragePath "D:\LedgerFlowData\document-storage" `
   -BackupClass Daily
 ```
+
+When `-DocumentStoragePath` is provided, `tools/backup-ledgerflow.ps1` copies the managed document-storage directory into a timestamped sibling directory alongside the `.bak` file and writes a `document-storage.sha256.json` manifest verifying every copied file's SHA-256 hash. The script invokes `sqlcmd -x` to disable SQLCMD variable substitution (`$(...)`) in database names and filesystem paths.
 
 Create separate scheduled tasks for Daily, Weekly and Monthly classes. A PreMigration backup is executed explicitly inside the approved change window before schema change.
 
@@ -45,7 +48,7 @@ If SQL authentication is unavoidable, the script accepts `-SqlUsername` but read
 
 The destination path is interpreted by SQL Server. The SQL Server service account must have the required filesystem access to that path. Successful directory creation by the scheduler identity does not prove that the SQL Server service account can write there.
 
-Prefer a dedicated backup directory outside the source tree. Restrict read/write permissions, monitor free space and protect the secondary copy independently.
+Prefer a dedicated backup directory outside the source tree and outside `C:\Program Files\`. Both the backup staging directory and the application's configured `DocumentStorage:RootPath` must be absolute paths outside `C:\Program Files\` (for example `D:\LedgerFlowData\document-storage` and `D:\LedgerFlowBackups\Staging`), because `C:\Program Files\` is write-protected for non-elevated Windows service accounts and subject to installer/upgrade replacement. Restrict read/write permissions, monitor free space and protect the secondary copy independently.
 
 ## Verification semantics
 

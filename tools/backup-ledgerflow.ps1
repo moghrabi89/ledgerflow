@@ -21,6 +21,8 @@ param(
 
     [switch]$TrustServerCertificate,
 
+    [string]$DocumentStoragePath = "",
+
     [switch]$PlanOnly
 )
 
@@ -90,9 +92,21 @@ $plan = [pscustomobject]@{
     Sql = $sql
 }
 
+$hasDocumentStorage = -not [string]::IsNullOrWhiteSpace($DocumentStoragePath)
+$documentStorageBackupPath = $null
+if ($hasDocumentStorage) {
+    $documentStorageBackupPath = Join-Path -Path $DestinationDirectory -ChildPath ("{0}_{1}_{2}_document-storage" -f $safeDatabaseName, $BackupClass, $timestamp)
+    $plan | Add-Member -NotePropertyName DocumentStoragePath -NotePropertyValue $DocumentStoragePath
+    $plan | Add-Member -NotePropertyName DocumentStorageBackupPath -NotePropertyValue $documentStorageBackupPath
+}
+
 if ($PlanOnly) {
     $plan | ConvertTo-Json -Depth 3
     return
+}
+
+if ($hasDocumentStorage -and -not (Test-Path -LiteralPath $DocumentStoragePath -PathType Container)) {
+    throw "DocumentStoragePath does not exist or is not a directory: $DocumentStoragePath"
 }
 
 if (-not (Test-Path -LiteralPath $DestinationDirectory)) {
@@ -101,6 +115,7 @@ if (-not (Test-Path -LiteralPath $DestinationDirectory)) {
 
 $sqlcmd = Get-Command sqlcmd -ErrorAction Stop
 $sqlcmdArguments = @(
+    "-x",
     "-S", $ServerInstance,
     "-d", "master",
     "-b",
@@ -141,6 +156,50 @@ try {
 finally {
     $env:SQLCMDUSER = $previousSqlCmdUser
     $env:SQLCMDPASSWORD = $previousSqlCmdPassword
+}
+
+if ($hasDocumentStorage) {
+    New-Item -ItemType Directory -Path $documentStorageBackupPath -Force | Out-Null
+    $resolvedSourceRoot = (Resolve-Path -LiteralPath $DocumentStoragePath).Path.TrimEnd('\', '/')
+    $sourceFiles = Get-ChildItem -LiteralPath $resolvedSourceRoot -File -Recurse | Sort-Object FullName
+    $manifestFiles = [System.Collections.Generic.List[object]]::new()
+
+    foreach ($sourceFile in $sourceFiles) {
+        $relativePath = $sourceFile.FullName.Substring($resolvedSourceRoot.Length).TrimStart('\', '/')
+        $targetFilePath = Join-Path -Path $documentStorageBackupPath -ChildPath $relativePath
+        $targetParent = Split-Path -Path $targetFilePath -Parent
+        if (-not (Test-Path -LiteralPath $targetParent)) {
+            New-Item -ItemType Directory -Path $targetParent -Force | Out-Null
+        }
+
+        $sourceHash = (Get-FileHash -LiteralPath $sourceFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        Copy-Item -LiteralPath $sourceFile.FullName -Destination $targetFilePath -Force
+        $targetHash = (Get-FileHash -LiteralPath $targetFilePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+        if ($sourceHash -ne $targetHash) {
+            throw "SHA-256 verification failed for copied document evidence file '$relativePath'."
+        }
+
+        $manifestFiles.Add([pscustomobject]@{
+            RelativePath = $relativePath.Replace('\', '/')
+            Length = $sourceFile.Length
+            Sha256 = $targetHash
+        })
+    }
+
+    $manifestPath = Join-Path -Path $documentStorageBackupPath -ChildPath "document-storage.sha256.json"
+    $manifest = [pscustomobject]@{
+        TimestampUtc = $timestamp
+        BackupClass = $BackupClass
+        DatabaseBackupPath = $backupPath
+        SourcePath = $resolvedSourceRoot
+        BackupPath = $documentStorageBackupPath
+        FileCount = $manifestFiles.Count
+        Files = $manifestFiles
+    }
+    $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    Write-Output ("Verified {0} backup created at {1} with document-storage snapshot at {2} ({3} files)" -f $BackupClass, $backupPath, $documentStorageBackupPath, $manifestFiles.Count)
+    return
 }
 
 Write-Output ("Verified {0} backup created at {1}" -f $BackupClass, $backupPath)

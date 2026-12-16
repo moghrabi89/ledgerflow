@@ -22,7 +22,8 @@ public interface IFixedDocumentPdfExporter
         FixedDocument document,
         PrintLayoutDocument layout,
         string outputPath,
-        double dpi = 144d);
+        double dpi = 144d,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
@@ -35,11 +36,13 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
         FixedDocument document,
         PrintLayoutDocument layout,
         string outputPath,
-        double dpi = DefaultDpi)
+        double dpi = DefaultDpi,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!string.Equals(
                 Path.GetExtension(outputPath),
@@ -92,10 +95,13 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
                     document,
                     layout,
                     traceIdentity,
-                    dpi);
+                    dpi,
+                    cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 stream.Flush(flushToDisk: true);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             string artifactSha256;
             using (var hashStream = File.OpenRead(temporaryPath))
             {
@@ -157,12 +163,14 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
             FixedDocument document,
             PrintLayoutDocument layout,
             string traceIdentity,
-            double dpi)
+            double dpi,
+            CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(stream);
             ArgumentNullException.ThrowIfNull(document);
             ArgumentNullException.ThrowIfNull(layout);
             ArgumentException.ThrowIfNullOrWhiteSpace(traceIdentity);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var pageCount = document.Pages.Count;
             var infoObject = 3 + (pageCount * 3);
@@ -191,6 +199,8 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
 
             for (var index = 0; index < pageCount; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 var pageObject = 3 + (index * 3);
                 var imageObject = pageObject + 1;
                 var contentObject = pageObject + 2;
@@ -198,7 +208,8 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
                 var fixedPage = document.Pages[index].Child
                     ?? throw new InvalidOperationException(
                         $"FixedDocument page {index + 1} has no FixedPage visual.");
-                var raster = RenderPage(fixedPage, dpi);
+                var raster = RenderPage(fixedPage, dpi, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 var imageName = $"Im{index + 1}";
 
                 var mediaBox = string.Create(
@@ -262,8 +273,11 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
 
         private static RasterPage RenderPage(
             FixedPage page,
-            double dpi)
+            double dpi,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var width = page.Width;
             var height = page.Height;
             if (!double.IsFinite(width) ||
@@ -278,6 +292,7 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
             page.Measure(new Size(width, height));
             page.Arrange(new Rect(0d, 0d, width, height));
             page.UpdateLayout();
+            cancellationToken.ThrowIfCancellationRequested();
 
             var pixelWidth = checked((int)Math.Ceiling(width * dpi / DipsPerInch));
             var pixelHeight = checked((int)Math.Ceiling(height * dpi / DipsPerInch));
@@ -292,6 +307,7 @@ public sealed class FixedDocumentPdfExporter : IFixedDocumentPdfExporter
             var stride = checked(pixelWidth * 4);
             var pixels = new byte[checked(stride * pixelHeight)];
             bitmap.CopyPixels(pixels, stride, 0);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var rgb = new byte[checked(pixelWidth * pixelHeight * 3)];
             var target = 0;

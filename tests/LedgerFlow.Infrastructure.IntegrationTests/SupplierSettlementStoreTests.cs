@@ -1,5 +1,8 @@
+using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Purchasing;
 using LedgerFlow.Application.Vouchers;
+using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.Parties;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Vouchers;
 using LedgerFlow.Infrastructure.Purchasing;
@@ -184,8 +187,194 @@ public sealed class SupplierSettlementStoreTests
         }
     }
 
+    [Fact]
+    public async Task AllocationSupportsIdempotentReplayRejectsCommandIdReuseMismatchAndSupportsMultiSupplierPaymentVoucher()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = Seeds.RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowSupplierSettlementMulti_{Guid.NewGuid():N}";
+        var connectionString = Seeds.WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await Seeds.SeedAsync(connectionString, cancellationToken);
+            long supplierTwoId;
+            await using (var context = Seeds.CreateContext(connectionString))
+            {
+                var supplierTwo = new Party
+                {
+                    CompanyId = seed.CompanyId,
+                    PartyCode = "S-002",
+                    PartyType = (byte)PartyType.Supplier,
+                    NameEn = "Supplier Two",
+                    DefaultPayableAccountId = seed.PayableAccountId,
+                    IsActive = true,
+                    CreatedByUserId = seed.UserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Parties.Add(supplierTwo);
+                await context.SaveChangesAsync(cancellationToken);
+                supplierTwoId = supplierTwo.Id;
+
+                context.SupplierPurchasingProfiles.Add(new SupplierPurchasingProfileRecord
+                {
+                    CompanyId = seed.CompanyId,
+                    PartyId = supplierTwoId,
+                    Origin = (byte)SupplierOrigin.Local,
+                    DefaultCurrencyCode = "JOD",
+                    PaymentTermsNetDays = 30,
+                    DefaultMatchingMode = (byte)PurchaseMatchingMode.ThreeWay,
+                    OverReceiptPercent = 5.0000m,
+                    UnderReceiptPercent = 10.0000m,
+                    PriceVariancePercent = 2.0000m,
+                    IsActive = true
+                });
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            var documents = Seeds.Service(connectionString);
+            var settlement = new SupplierSettlementService(new EfSupplierSettlementStore(connectionString));
+            var actor = Seeds.Actor(seed);
+
+            var invoiceOne = await PostDocumentAsync(
+                connectionString,
+                documents,
+                actor,
+                Seeds.DirectInvoice(seed, "INV-S1", PurchaseSettlementTerms.Credit, seed.PayableAccountId),
+                10,
+                cancellationToken);
+            var invoiceTwo = await PostDocumentAsync(
+                connectionString,
+                documents,
+                actor,
+                Seeds.DirectInvoice(seed, "INV-S2", PurchaseSettlementTerms.Credit, seed.PayableAccountId) with
+                {
+                    SupplierPartyId = supplierTwoId
+                },
+                11,
+                cancellationToken);
+
+            var vouchers = new EfVoucherDraftStore(connectionString);
+            var multiSupplierPayment = new VoucherDraftMutation(
+                VoucherType.Payment,
+                PaymentDate,
+                PaymentDate,
+                seed.CashAccountId,
+                seed.SupplierPartyId,
+                "Multi-supplier batch payment",
+                "PAY-MULTI-001",
+                PaymentMethod.BankTransfer,
+                "Payment to Supplier One and Supplier Two",
+                150.000m,
+                [
+                    new VoucherLineMutation(1, seed.PayableAccountId, seed.SupplierPartyId, 100.000m, "Pay Supplier One", null),
+                    new VoucherLineMutation(2, seed.PayableAccountId, supplierTwoId, 50.000m, "Pay Supplier Two", null)
+                ]);
+            var voucherDraft = await vouchers.CreateDraftAsync(
+                seed.CompanyId,
+                seed.UserId,
+                Guid.NewGuid(),
+                actor.OccurredAtUtc,
+                multiSupplierPayment,
+                cancellationToken);
+            Assert.Equal(VoucherStoreWriteStatus.Success, voucherDraft.Status);
+            var paymentPost = await vouchers.PostPaymentAsync(
+                seed.CompanyId,
+                voucherDraft.Voucher!.Id,
+                seed.UserId,
+                Guid.Parse("5b0c7a2e-1d3f-4e5a-9b6c-7d8e9f000101"),
+                Guid.NewGuid(),
+                actor.OccurredAtUtc.AddMinutes(1),
+                voucherDraft.Voucher.RowVersion,
+                cancellationToken);
+            Assert.Equal(VoucherPostStoreStatus.Success, paymentPost.Status);
+            var paymentVoucherId = paymentPost.Outcome!.VoucherId;
+
+            var commandIdOne = Guid.Parse("5b0c7a2e-1d3f-4e5a-9b6c-7d8e9f000201");
+            var allocCommandOne = new AllocateSupplierSettlementCommand(
+                commandIdOne,
+                invoiceOne.Id,
+                SupplierSettlementSourceKind.Payment,
+                paymentVoucherId,
+                100.000m,
+                PaymentDate,
+                invoiceOne.RowVersion);
+
+            var first = await settlement.AllocateAsync(actor, allocCommandOne, cancellationToken);
+            Assert.Equal(SupplierSettlementOperationStatus.Success, first.Status);
+
+            var replay = await settlement.AllocateAsync(
+                actor with { OccurredAtUtc = actor.OccurredAtUtc.AddMinutes(2) },
+                allocCommandOne,
+                cancellationToken);
+            Assert.Equal(SupplierSettlementOperationStatus.Success, replay.Status);
+            Assert.Equal(first.Value!.Id, replay.Value!.Id);
+
+            var mismatch = await settlement.AllocateAsync(
+                actor,
+                allocCommandOne with { Amount = 90.000m },
+                cancellationToken);
+            Assert.Equal(SupplierSettlementOperationStatus.CommandConflict, mismatch.Status);
+            Assert.Contains(mismatch.Issues, issue => issue.Code == SupplierSettlementIssueCodes.CommandIdReuseMismatch);
+
+            var staleVersion = await settlement.AllocateAsync(
+                actor,
+                new AllocateSupplierSettlementCommand(
+                    Guid.Parse("5b0c7a2e-1d3f-4e5a-9b6c-7d8e9f000202"),
+                    invoiceTwo.Id,
+                    SupplierSettlementSourceKind.Payment,
+                    paymentVoucherId,
+                    50.000m,
+                    PaymentDate,
+                    StaleRowVersion),
+                cancellationToken);
+            Assert.Equal(SupplierSettlementOperationStatus.ConcurrencyConflict, staleVersion.Status);
+
+            var allocTwo = await settlement.AllocateAsync(
+                actor,
+                new AllocateSupplierSettlementCommand(
+                    Guid.Parse("5b0c7a2e-1d3f-4e5a-9b6c-7d8e9f000203"),
+                    invoiceTwo.Id,
+                    SupplierSettlementSourceKind.Payment,
+                    paymentVoucherId,
+                    50.000m,
+                    PaymentDate,
+                    invoiceTwo.RowVersion),
+                cancellationToken);
+            Assert.Equal(SupplierSettlementOperationStatus.Success, allocTwo.Status);
+
+            var overSupplierTwo = await settlement.AllocateAsync(
+                actor,
+                new AllocateSupplierSettlementCommand(
+                    Guid.Parse("5b0c7a2e-1d3f-4e5a-9b6c-7d8e9f000204"),
+                    invoiceTwo.Id,
+                    SupplierSettlementSourceKind.Payment,
+                    paymentVoucherId,
+                    1.000m,
+                    PaymentDate),
+                cancellationToken);
+            Assert.Equal(SupplierSettlementOperationStatus.ValidationFailed, overSupplierTwo.Status);
+            Assert.Contains(overSupplierTwo.Issues, issue => issue.Code == SupplierSettlementIssueCodes.AllocationRejected);
+
+            var aging = await settlement.AgingAsync(seed.CompanyId, new PayablesAgingQuery(AgingDate, null), cancellationToken);
+            Assert.True(aging.IsReconciled);
+            Assert.Equal(0m, aging.UnappliedPayments);
+            Assert.Equal(82.000m, aging.LedgerBalance);
+
+            await using var verifyContext = Seeds.CreateContext(connectionString);
+            Assert.Equal(2, await verifyContext.SupplierSettlementAllocations.CountAsync(item => item.CompanyId == seed.CompanyId, cancellationToken));
+            Assert.Equal(2, await verifyContext.CommandExecutions.CountAsync(
+                item => item.CompanyId == seed.CompanyId && item.CommandType == FinancialCommandTypes.AllocateSupplierSettlement,
+                cancellationToken));
+        }
+        finally
+        {
+            Seeds.DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static AllocateSupplierSettlementCommand Allocation(long documentId, SupplierSettlementSourceKind kind, long sourceId, decimal amount) =>
-        new(documentId, kind, sourceId, amount, PaymentDate);
+        new(Guid.NewGuid(), documentId, kind, sourceId, amount, PaymentDate);
 
     private static async Task<SupplierDocumentSnapshot> PostDocumentAsync(
         string connectionString,

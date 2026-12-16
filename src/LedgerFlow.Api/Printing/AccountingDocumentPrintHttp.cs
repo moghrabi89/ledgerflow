@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Printing;
 using LedgerFlow.Contracts;
-
 namespace LedgerFlow.Api.Printing;
 
 internal static class AccountingDocumentPrintHttp
@@ -208,19 +208,6 @@ internal static class AccountingDocumentPrintHttp
         int statusCode,
         string code,
         string title,
-        string detail)
-    {
-        var extensions = new Dictionary<string, object?>
-        {
-            ["code"] = code,
-            ["correlationId"] = context.TraceIdentifier,
-            ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-        };
-
-        return Results.Problem(
-            statusCode: statusCode,
-            title: title,
-            detail: detail,
-            extensions: extensions);
-    }
+        string detail) =>
+        ApiProblemResults.Create(context, statusCode, code, title, detail);
 }

@@ -11,6 +11,7 @@ public static class SupplierSettlementIssueCodes
     public const string AllocationRejected = "SUPPLIER_SETTLEMENT_ALLOCATION_REJECTED";
     public const string LifecycleConflict = "LIFECYCLE_CONFLICT";
     public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
+    public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
 }
 
 public enum SupplierSettlementOperationStatus
@@ -19,7 +20,8 @@ public enum SupplierSettlementOperationStatus
     NotFound = 1,
     ValidationFailed = 2,
     LifecycleConflict = 3,
-    ConcurrencyConflict = 4
+    ConcurrencyConflict = 4,
+    CommandConflict = 5
 }
 
 public sealed record SupplierSettlementIssue(string Code, string Message);
@@ -30,11 +32,13 @@ public sealed record SupplierSettlementResult<T>(
     IReadOnlyList<SupplierSettlementIssue> Issues);
 
 public sealed record AllocateSupplierSettlementCommand(
+    Guid CommandId,
     long SupplierDocumentId,
     SupplierSettlementSourceKind SourceKind,
     long SourceId,
     decimal Amount,
-    DateOnly AllocationDate);
+    DateOnly AllocationDate,
+    byte[]? ExpectedRowVersion = null);
 
 public sealed record ReleaseSupplierAllocationCommand(
     DateOnly ReleasedOn,
@@ -119,6 +123,11 @@ public sealed class SupplierSettlementService(ISupplierSettlementStore store)
         ArgumentNullException.ThrowIfNull(command);
 
         var issues = new List<SupplierSettlementIssue>();
+        if (command.CommandId == Guid.Empty)
+        {
+            issues.Add(Validation("CommandId is required."));
+        }
+
         if (command.SupplierDocumentId <= 0)
         {
             issues.Add(Validation("A supplier document is required."));
@@ -146,6 +155,13 @@ public sealed class SupplierSettlementService(ISupplierSettlementStore store)
         if (command.AllocationDate == default)
         {
             issues.Add(Validation("Allocation date is required."));
+        }
+
+        if (command.ExpectedRowVersion is not null && command.ExpectedRowVersion.Length != 8)
+        {
+            issues.Add(new SupplierSettlementIssue(
+                SupplierSettlementIssueCodes.ConcurrencyConflict,
+                "The expected 8-byte rowversion is required when supplied."));
         }
 
         return issues.Count > 0

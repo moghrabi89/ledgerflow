@@ -6,6 +6,7 @@ using LedgerFlow.Application.Journals;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Infrastructure.FinancialCommands;
@@ -734,11 +735,13 @@ public sealed class EfJournalStore(
                     "Journal posting date does not resolve to its stored open fiscal period."));
             }
 
-            if (period.Status == 2)
+            if (period.Status != (byte)AccountingPeriodStatus.Open)
             {
                 issues.Add(new JournalIssue(
                     JournalIssueCodes.PeriodLocked,
-                    "Posting period is locked."));
+                    period.Status == (byte)AccountingPeriodStatus.SoftClosed
+                        ? "Posting period is soft-closed."
+                        : "Posting period is locked."));
             }
         }
 

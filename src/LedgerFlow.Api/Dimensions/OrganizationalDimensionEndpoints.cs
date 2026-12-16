@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Dimensions;
-
 namespace LedgerFlow.Api.Dimensions;
 
 public static class OrganizationalDimensionEndpoints
@@ -327,14 +327,5 @@ public static class OrganizationalDimensionEndpoints
         Problem(context, 400, "VALIDATION_FAILED", detail);
 
     private static IResult Problem(HttpContext context, int status, string code, string detail) =>
-        Results.Problem(
-            statusCode: status,
-            title: code,
-            detail: detail,
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = code,
-                ["correlationId"] = context.TraceIdentifier,
-                ["traceId"] = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier
-            });
+        ApiProblemResults.Create(context, status, code, code, detail);
 }
