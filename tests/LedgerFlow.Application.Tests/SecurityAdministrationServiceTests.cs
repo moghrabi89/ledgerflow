@@ -139,6 +139,18 @@ public sealed class SecurityAdministrationServiceTests
         Assert.Contains(PermissionKeys.TaxPeriodsManage, catalog);
         Assert.Contains(PermissionKeys.TaxActivationManage, catalog);
         Assert.Contains(PermissionKeys.TaxReportsView, catalog);
+        Assert.Contains(PermissionKeys.PurchasingView, catalog);
+        Assert.Contains(PermissionKeys.PurchasingProfilesManage, catalog);
+        Assert.Contains(PermissionKeys.PurchasingRequisitionsManage, catalog);
+        Assert.Contains(PermissionKeys.PurchasingRequisitionsApprove, catalog);
+        Assert.Contains(PermissionKeys.PurchasingOrdersManage, catalog);
+        Assert.Contains(PermissionKeys.PurchasingOrdersApprove, catalog);
+        Assert.Contains(PermissionKeys.PurchasingReceiptsRecord, catalog);
+        Assert.Contains(PermissionKeys.SupplierDocumentsManage, catalog);
+        Assert.Contains(PermissionKeys.SupplierDocumentsPost, catalog);
+        Assert.Contains(PermissionKeys.SupplierDocumentsReverse, catalog);
+        Assert.Contains(PermissionKeys.SupplierSettlementsManage, catalog);
+        Assert.Contains(PermissionKeys.PayablesReportsView, catalog);
     }
 
     private static SecurityAdministrationActor Actor(params string[] permissions) =>

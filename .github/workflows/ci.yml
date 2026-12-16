@@ -505,6 +505,7 @@ jobs:
           grep -q "20261215090000_AddTaxRulesPersistence" artifacts/migrations.txt
           grep -q "20261215120000_AddTaxDocumentPosting" artifacts/migrations.txt
           grep -q "20261215180000_AddTaxComplianceControls" artifacts/migrations.txt
+          grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -537,6 +538,21 @@ jobs:
           grep -q "20261215090000_AddTaxRulesPersistence" artifacts/ledger-schema.sql
           grep -q "20261215120000_AddTaxDocumentPosting" artifacts/ledger-schema.sql
           grep -q "20261215180000_AddTaxComplianceControls" artifacts/ledger-schema.sql
+          grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierPurchasingProfile]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseRequisition]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseRequisitionLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseOrder]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseOrderLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[GoodsReceipt]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[GoodsReceiptLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierDocument]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierDocumentLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierSettlementAllocation]" artifacts/ledger-schema.sql
+          grep -Fq "FK_SupplierSettlementAllocation_Voucher_CompanyId_PaymentVoucherId" artifacts/ledger-schema.sql
+          grep -Fq "IX_SupplierDocument_CompanyId_SupplierPartyId_NormalizedNumber" artifacts/ledger-schema.sql
+          grep -Fq "IX_SupplierDocument_CompanyId_Fingerprint" artifacts/ledger-schema.sql
+          grep -Fq "FK_GoodsReceiptLine_PurchaseOrderLine_CompanyId_PurchaseOrderId_PurchaseOrderLineId" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[TaxPeriod]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[TaxRegimeActivation]" artifacts/ledger-schema.sql
           grep -Fq "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId" artifacts/ledger-schema.sql
@@ -568,6 +584,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261216090000_AddPurchasingSourcePersistence \
+            20261215180000_AddTaxComplianceControls \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/purchasing-source-rollback.sql
+
+          test -s artifacts/purchasing-source-rollback.sql
+          grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierPurchasingProfile]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseRequisition]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseRequisitionLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseOrder]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseOrderLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[GoodsReceipt]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[GoodsReceiptLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierDocument]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierDocumentLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierSettlementAllocation]" artifacts/purchasing-source-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/purchasing-source-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in purchasing-source rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/purchasing-source-rollback.sql |
+            grep -Ev '\[acct\]\.\[(SupplierPurchasingProfile|PurchaseRequisition|PurchaseRequisitionLine|PurchaseOrder|PurchaseOrderLine|GoodsReceipt|GoodsReceiptLine|SupplierDocument|SupplierDocumentLine|SupplierSettlementAllocation)\]'; then
+            echo "Purchasing-source rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261215180000_AddTaxComplianceControls'" artifacts/purchasing-source-rollback.sql; then
+            echo "Purchasing-source rollback attempts to remove the retained tax-compliance migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261215180000_AddTaxComplianceControls \

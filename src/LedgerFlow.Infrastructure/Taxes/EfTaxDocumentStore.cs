@@ -27,9 +27,16 @@ public sealed class EfTaxDocumentStore(
     private readonly IFinancialTransactionFaultInjector _faultInjector =
         faultInjector ?? NoOpFinancialTransactionFaultInjector.Instance;
 
-    public async Task<TaxDocumentResult<TaxDocumentPostOutcomeSnapshot>> PostAsync(
+    public Task<TaxDocumentResult<TaxDocumentPostOutcomeSnapshot>> PostAsync(
         TaxDocumentActor actor,
         PostTaxDocumentCommand command,
+        CancellationToken cancellationToken) =>
+        PostCoreAsync(actor, command, null, cancellationToken);
+
+    internal async Task<TaxDocumentResult<TaxDocumentPostOutcomeSnapshot>> PostCoreAsync(
+        TaxDocumentActor actor,
+        PostTaxDocumentCommand command,
+        TaxDocumentPostingExtension? extension,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -37,6 +44,7 @@ public sealed class EfTaxDocumentStore(
         ArgumentNullException.ThrowIfNull(command.Lines);
 
         var requestHash = TaxDocumentCommandHash.ForPost(command);
+        var commandType = extension?.CommandType ?? FinancialCommandTypes.PostTaxDocument;
 
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(
@@ -50,7 +58,7 @@ public sealed class EfTaxDocumentStore(
             cancellationToken);
         if (existingCommand is not null)
         {
-            return ResolveExistingCommand(existingCommand, requestHash);
+            return ResolveExistingCommand(existingCommand, requestHash, commandType);
         }
 
         var company = await context.Companies
@@ -322,7 +330,7 @@ public sealed class EfTaxDocumentStore(
             {
                 CompanyId = actor.CompanyId,
                 UserId = actor.UserId,
-                EventType = "TAX_DOCUMENT_POSTED",
+                EventType = extension?.SourceEventType ?? "TAX_DOCUMENT_POSTED",
                 EntityType = FinancialCommandTargetTypes.JournalEntry,
                 EntityId = journal.Id,
                 DocumentNo = journal.JournalNo,
@@ -345,11 +353,23 @@ public sealed class EfTaxDocumentStore(
                 PayloadHash = requestHash
             });
 
+        if (extension is not null)
+        {
+            var sourceIssue = await extension.CompleteSourceAsync(context, journal.Id, composition, cancellationToken);
+            if (sourceIssue is not null)
+            {
+                return new TaxDocumentResult<TaxDocumentPostOutcomeSnapshot>(
+                    TaxDocumentOperationStatus.LifecycleConflict,
+                    null,
+                    [sourceIssue]);
+            }
+        }
+
         context.CommandExecutions.Add(new CommandExecution
         {
             CompanyId = actor.CompanyId,
             CommandId = command.CommandId,
-            CommandType = FinancialCommandTypes.PostTaxDocument,
+            CommandType = commandType,
             TargetEntityType = FinancialCommandTargetTypes.JournalEntry,
             TargetEntityId = journal.Id,
             RequestHash = requestHash,
@@ -375,16 +395,25 @@ public sealed class EfTaxDocumentStore(
             []);
     }
 
-    public async Task<TaxDocumentResult<TaxDocumentReversalOutcomeSnapshot>> ReverseAsync(
+    public Task<TaxDocumentResult<TaxDocumentReversalOutcomeSnapshot>> ReverseAsync(
         TaxDocumentActor actor,
         long journalEntryId,
         ReverseTaxDocumentCommand command,
+        CancellationToken cancellationToken) =>
+        ReverseCoreAsync(actor, journalEntryId, command, null, cancellationToken);
+
+    internal async Task<TaxDocumentResult<TaxDocumentReversalOutcomeSnapshot>> ReverseCoreAsync(
+        TaxDocumentActor actor,
+        long journalEntryId,
+        ReverseTaxDocumentCommand command,
+        TaxDocumentReversalExtension? extension,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(command);
 
         var requestHash = TaxDocumentCommandHash.ForReversal(journalEntryId, command);
+        var commandType = extension?.CommandType ?? FinancialCommandTypes.ReverseTaxDocument;
         var reason = command.Reason.Trim();
 
         await using var context = CreateContext();
@@ -399,7 +428,7 @@ public sealed class EfTaxDocumentStore(
             cancellationToken);
         if (existingCommand is not null)
         {
-            return ResolveExistingReversalCommand(existingCommand, journalEntryId, requestHash);
+            return ResolveExistingReversalCommand(existingCommand, journalEntryId, requestHash, commandType);
         }
 
         var period = await ResolvePostingPeriodAsync(context, actor.CompanyId, command.PostingDate, cancellationToken);
@@ -424,7 +453,7 @@ public sealed class EfTaxDocumentStore(
         {
             CompanyId = actor.CompanyId,
             CommandId = command.CommandId,
-            CommandType = FinancialCommandTypes.ReverseTaxDocument,
+            CommandType = commandType,
             TargetEntityType = FinancialCommandTargetTypes.JournalEntry,
             TargetEntityId = journalEntryId,
             RequestHash = requestHash,
@@ -561,7 +590,7 @@ public sealed class EfTaxDocumentStore(
             {
                 CompanyId = actor.CompanyId,
                 UserId = actor.UserId,
-                EventType = "TAX_DOCUMENT_REVERSED",
+                EventType = extension?.SourceEventType ?? "TAX_DOCUMENT_REVERSED",
                 EntityType = FinancialCommandTargetTypes.JournalEntry,
                 EntityId = original.Id,
                 DocumentNo = reversal.JournalNo,
@@ -585,6 +614,18 @@ public sealed class EfTaxDocumentStore(
                 AfterJson = afterJson,
                 PayloadHash = requestHash
             });
+
+        if (extension is not null)
+        {
+            var sourceIssue = await extension.CompleteSourceAsync(context, original.Id, cancellationToken);
+            if (sourceIssue is not null)
+            {
+                return new TaxDocumentResult<TaxDocumentReversalOutcomeSnapshot>(
+                    TaxDocumentOperationStatus.LifecycleConflict,
+                    null,
+                    [sourceIssue]);
+            }
+        }
 
         commandExecution.Status = FinancialCommandStates.Succeeded;
         commandExecution.ResultPayloadJson = JsonSerializer.Serialize(outcome, CommandJsonOptions);
@@ -788,9 +829,10 @@ public sealed class EfTaxDocumentStore(
 
     private static TaxDocumentResult<TaxDocumentPostOutcomeSnapshot> ResolveExistingCommand(
         CommandExecution command,
-        byte[] requestHash)
+        byte[] requestHash,
+        string commandType)
     {
-        if (!string.Equals(command.CommandType, FinancialCommandTypes.PostTaxDocument, StringComparison.Ordinal) ||
+        if (!string.Equals(command.CommandType, commandType, StringComparison.Ordinal) ||
             !string.Equals(command.TargetEntityType, FinancialCommandTargetTypes.JournalEntry, StringComparison.Ordinal) ||
             !command.RequestHash.SequenceEqual(requestHash))
         {
@@ -822,9 +864,10 @@ public sealed class EfTaxDocumentStore(
     private static TaxDocumentResult<TaxDocumentReversalOutcomeSnapshot> ResolveExistingReversalCommand(
         CommandExecution command,
         long journalEntryId,
-        byte[] requestHash)
+        byte[] requestHash,
+        string commandType)
     {
-        if (!string.Equals(command.CommandType, FinancialCommandTypes.ReverseTaxDocument, StringComparison.Ordinal) ||
+        if (!string.Equals(command.CommandType, commandType, StringComparison.Ordinal) ||
             !string.Equals(command.TargetEntityType, FinancialCommandTargetTypes.JournalEntry, StringComparison.Ordinal) ||
             command.TargetEntityId != journalEntryId ||
             !command.RequestHash.SequenceEqual(requestHash))
@@ -944,3 +987,13 @@ public sealed class EfTaxDocumentStore(
         AccountingPeriod? Period,
         TaxDocumentIssue? Issue);
 }
+
+internal sealed record TaxDocumentPostingExtension(
+    string CommandType,
+    string SourceEventType,
+    Func<LedgerFlowDbContext, long, TaxDocumentComposition, CancellationToken, Task<TaxDocumentIssue?>> CompleteSourceAsync);
+
+internal sealed record TaxDocumentReversalExtension(
+    string CommandType,
+    string SourceEventType,
+    Func<LedgerFlowDbContext, long, CancellationToken, Task<TaxDocumentIssue?>> CompleteSourceAsync);

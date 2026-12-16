@@ -13,6 +13,7 @@ Implemented contracts:
 - [Fiscal years and accounting periods](fiscal-periods.md)
 - [Currency and FX administration](currency-fx.md)
 - [Tax engine](tax.md)
+- [Purchasing and payables](purchasing.md)
 - [Financial reports](reports.md)
 - [Accounting document output](accounting-output.md)
 - [Workflow approvals](workflow-approvals.md)

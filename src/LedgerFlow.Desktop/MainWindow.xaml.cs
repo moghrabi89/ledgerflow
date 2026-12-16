@@ -17,7 +17,9 @@ public partial class MainWindow : Window
         CompanySettingsViewModel companySettingsViewModel,
         FxAdministrationViewModel fxAdministrationViewModel,
         TaxAdministrationViewModel taxAdministrationViewModel,
+        PayablesAgingViewModel payablesAgingViewModel,
         JournalWorkspaceViewModel journalWorkspaceViewModel,
+        SupplierDocumentWorkspaceViewModel supplierDocumentWorkspaceViewModel,
         WorkflowInboxViewModel workflowInboxViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
         PaymentWorkspaceViewModel paymentWorkspaceViewModel,
@@ -33,6 +35,9 @@ public partial class MainWindow : Window
         CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);
         FxAdministrationHost.Content = new FxAdministrationView(fxAdministrationViewModel);
         TaxAdministrationHost.Content = new TaxAdministrationView(taxAdministrationViewModel);
+        PayablesAgingHost.Content = new PayablesAgingView(payablesAgingViewModel);
+        SupplierDocumentsHost.Content = new SupplierDocumentWorkspaceView(
+            supplierDocumentWorkspaceViewModel);
         JournalsHost.Content = new JournalWorkspaceView(
             journalWorkspaceViewModel,
             financialOutputPreviewService);

@@ -82,6 +82,10 @@ The engine calculates and classifies only. Purchasing, Sales and other source mo
 
 Tax posting fails closed without a fresh tax regime activation (authority and PR-TAX references, at most 366 days of validity) and outside one open, non-overlapping tax period (`Open`, `Closed`, `Filed`). Posted tax documents are reversed only through the governed tax-document reversal, which links every reversal tax fact to its original. The tax subledger is reproduced from posted tax facts by posting date, with signed credit and reversal effects. The server exposes tax document posting and reversal, tax period administration, the activation gate and the subledger behind dedicated permissions: Tax.Documents.Post, Tax.Documents.Reverse, Tax.Periods.Manage, Tax.Activation.Manage and Tax.Reports.View.
 
+## Purchasing source rules
+
+Purchasing source rules (ADR-027) attach supplier purchasing terms to the existing `Supplier`/`Both` Party, govern requisition and purchase-order lifecycles, bound receipts and supplier invoices by over/under-receipt and price-variance tolerances (two-way or three-way), and identify duplicate supplier invoices by normalized number and fingerprint. Supplier invoices, supplementary invoices and credit notes are composed through the shared tax document composer with input direction; credit purchases credit the payable control with the supplier Party, cash purchases credit cash or bank. Supplier statements and the payable control reconciliation remain the existing Reporting capabilities; aging, open-item settlement and FX settlement extend them. The capability map and coverage are kept in `docs/architecture/purchasing-and-payables.md`.
+
 ## Source state versus accounting state
 
 Business lifecycle, workflow state, external-integration state and accounting state are distinct. Examples include invoice approval versus posting, JoFotara submission versus local accounting, bank matching versus adjustment posting, and payroll calculation versus payroll posting.

@@ -33,6 +33,16 @@
       "test": "tests/LedgerFlow.Api.IntegrationTests/TaxAdministrationViewModelTests.cs"
     },
     {
+      "class": "SupplierDocumentWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/SupplierDocumentWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/SupplierDocumentWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "PayablesAgingViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PayablesAgingViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PayablesAgingViewModelTests.cs"
+    },
+    {
       "class": "DimensionsViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/DimensionsViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/DimensionsViewModelTests.cs"
@@ -103,6 +113,8 @@
       "ShellNavCompanySettings",
       "ShellNavFxAdministration",
       "ShellNavTaxAdministration",
+      "ShellNavSupplierDocuments",
+      "ShellNavPayablesAging",
       "ShellNavJournals",
       "ShellNavApprovals",
       "ShellNavReceipts",

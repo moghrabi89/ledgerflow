@@ -241,6 +241,51 @@
       "replace": "Math.Abs(difference) <= 0.01m);",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~TaxReconciliationTests"
+    },
+    {
+      "id": "purchase-receipt-over-tolerance-boundary",
+      "path": "src/LedgerFlow.Domain/Purchasing/PurchaseMatching.cs",
+      "occurrence": 1,
+      "search": "if (receivedAfter > maximumAcceptable)",
+      "replace": "if (receivedAfter >= maximumAcceptable)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PurchaseMatchingTests"
+    },
+    {
+      "id": "supplier-due-date-net-terms",
+      "path": "src/LedgerFlow.Domain/Purchasing/SupplierPurchasingProfile.cs",
+      "occurrence": 1,
+      "search": "return invoiceDate.AddDays(paymentTermsNetDays);",
+      "replace": "return invoiceDate.AddDays(paymentTermsNetDays + 1);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~SupplierPurchasingRulesTests|FullyQualifiedName~SupplierInvoiceComposerTests"
+    },
+    {
+      "id": "supplier-credit-note-reduces-invoiced-quantity",
+      "path": "src/LedgerFlow.Domain/Purchasing/SupplierDocumentLifecycle.cs",
+      "occurrence": 1,
+      "search": "SupplierDocumentKind.CreditNote => -quantity,",
+      "replace": "SupplierDocumentKind.CreditNote => quantity,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~SupplierDocumentLifecycleTests"
+    },
+    {
+      "id": "payables-aging-thirty-day-boundary",
+      "path": "src/LedgerFlow.Domain/Purchasing/SupplierSettlement.cs",
+      "occurrence": 1,
+      "search": "if (daysOverdue <= 30)",
+      "replace": "if (daysOverdue < 30)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~SupplierSettlementRulesTests"
+    },
+    {
+      "id": "purchase-order-cancel-requires-no-progress",
+      "path": "src/LedgerFlow.Domain/Purchasing/PurchaseDocumentLifecycle.cs",
+      "occurrence": 1,
+      "search": "totalReceivedQuantity == 0m && totalInvoicedQuantity == 0m",
+      "replace": "totalReceivedQuantity == 0m || totalInvoicedQuantity == 0m",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PurchaseDocumentActionsTests"
     }
   ]
 }

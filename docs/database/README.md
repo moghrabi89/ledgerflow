@@ -14,3 +14,6 @@ Period-end FX revaluation persistence and its one-active-effect/reversal/idempot
 
 
 Tax code, effective-dated rate version and Journal-line tax evidence storage is documented in [Tax rules persistence](tax-rules-persistence.md).
+
+
+Purchasing source state (supplier purchasing terms, requisitions, purchase orders, goods receipts and supplier documents with duplicate-invoice control) is documented in [Purchasing source persistence](purchasing-source-persistence.md).
