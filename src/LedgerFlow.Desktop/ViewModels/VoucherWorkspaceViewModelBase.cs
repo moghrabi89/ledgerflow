@@ -345,6 +345,8 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
 
     public decimal AllocationDifference => Amount - TotalAllocated;
 
+    public bool IsAllocated => AllocationDifference == 0m;
+
     public string AllocationStatus =>
         AllocationDifference == 0m
             ? T("VoucherAllocated", Localization.FormatNumber(TotalAllocated))
@@ -1320,6 +1322,7 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
     {
         OnPropertyChanged(nameof(TotalAllocated));
         OnPropertyChanged(nameof(AllocationDifference));
+        OnPropertyChanged(nameof(IsAllocated));
         OnPropertyChanged(nameof(AllocationStatus));
         OnPropertyChanged(nameof(CanPost));
     }

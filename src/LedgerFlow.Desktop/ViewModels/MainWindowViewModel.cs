@@ -8,6 +8,14 @@ using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
 
+public enum ServerConnectionState
+{
+    NotChecked = 0,
+    Compatible = 1,
+    Incompatible = 2,
+    Unreachable = 3
+}
+
 public sealed class MainWindowViewModel : ObservableObject
 {
     private readonly LocalizationService _localizationService;
@@ -15,6 +23,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly HomeRoleProfileResolver _homeRoleProfileResolver;
     private HomeRoleProfile _homeRoleProfile = HomeRoleProfile.General;
     private AuthenticatedUserResponse? _authenticatedUser;
+    private ServerConnectionState _connectionState = ServerConnectionState.NotChecked;
     private string _connectionStatusKey = "ShellConnectionNotChecked";
     private object?[] _connectionStatusArguments = [];
 
@@ -29,6 +38,7 @@ public sealed class MainWindowViewModel : ObservableObject
         SetCultureCommand = new RelayCommand<string>(
             SetCulture,
             LocalizationService.IsSupportedCulture);
+        NavigateCommand = new RelayCommand<string>(Navigate);
 
         _localizationService.CultureChanged += (_, _) =>
         {
@@ -39,6 +49,10 @@ public sealed class MainWindowViewModel : ObservableObject
             RaiseHomeProfileChanged();
         };
     }
+
+    public event EventHandler<string>? DestinationChanged;
+
+    public ServerConnectionState ConnectionState => _connectionState;
 
     public string ConnectionStatus =>
         _localizationService.Format(
@@ -53,6 +67,10 @@ public sealed class MainWindowViewModel : ObservableObject
         XmlLanguage.GetLanguage(_localizationService.CurrentCultureName);
 
     public ICommand SetCultureCommand { get; }
+
+    public string SelectedDestination { get; private set; } = "Home";
+
+    public ICommand NavigateCommand { get; }
 
     public string HomeRoleName =>
         _localizationService.GetString(_homeRoleProfile.RoleResourceKey);
@@ -71,6 +89,15 @@ public sealed class MainWindowViewModel : ObservableObject
     public string AuthenticatedDisplayName =>
         _authenticatedUser?.DisplayName ?? _localizationService.GetString("ShellHomeUnauthenticatedDisplay");
 
+    public bool ShowAccountingQuickActions =>
+        _homeRoleProfile.Persona is HomePersona.Accountant or HomePersona.Administrator or HomePersona.General;
+
+    public bool ShowApprovalQuickActions =>
+        _homeRoleProfile.Persona is HomePersona.ReviewerAuditor or HomePersona.Administrator;
+
+    public bool ShowAdminQuickActions =>
+        _homeRoleProfile.Persona is HomePersona.Administrator or HomePersona.Support;
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -84,23 +111,57 @@ public sealed class MainWindowViewModel : ObservableObject
         var result = await _serverHealthClient.ProbeAsync(cancellationToken);
         if (result.IsReachable && result.Compatibility.IsCompatible)
         {
-            SetConnectionStatus("ShellConnectionCompatible");
+            SetConnectionStatus(
+                ServerConnectionState.Compatible,
+                "ShellConnectionCompatible");
         }
         else if (result.IsReachable)
         {
             SetConnectionStatus(
+                ServerConnectionState.Incompatible,
                 "ShellConnectionIncompatible",
                 result.Compatibility.Message);
         }
         else
         {
-            SetConnectionStatus("ShellConnectionUnavailable");
+            SetConnectionStatus(
+                ServerConnectionState.Unreachable,
+                "ShellConnectionUnavailable");
         }
     }
-    private void SetConnectionStatus(string key, params object?[] arguments)
+
+    private void Navigate(string? destination)
     {
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            return;
+        }
+
+        var normalized = destination.Trim();
+        if (string.Equals(SelectedDestination, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        SelectedDestination = normalized;
+        OnPropertyChanged(nameof(SelectedDestination));
+        DestinationChanged?.Invoke(this, normalized);
+    }
+
+    private void SetConnectionStatus(
+        ServerConnectionState state,
+        string key,
+        params object?[] arguments)
+    {
+        var stateChanged = _connectionState != state;
+        _connectionState = state;
         _connectionStatusKey = key;
         _connectionStatusArguments = arguments;
+        if (stateChanged)
+        {
+            OnPropertyChanged(nameof(ConnectionState));
+        }
+
         OnPropertyChanged(nameof(ConnectionStatus));
     }
 
@@ -111,6 +172,9 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(HomeDescription));
         OnPropertyChanged(nameof(HomeHighlights));
         OnPropertyChanged(nameof(AuthenticatedDisplayName));
+        OnPropertyChanged(nameof(ShowAccountingQuickActions));
+        OnPropertyChanged(nameof(ShowApprovalQuickActions));
+        OnPropertyChanged(nameof(ShowAdminQuickActions));
     }
 
     private void SetCulture(string? cultureName)

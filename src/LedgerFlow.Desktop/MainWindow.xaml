@@ -4,161 +4,680 @@
         Title="{DynamicResource ShellAppName}"
         Height="768"
         Width="1366"
-        MinHeight="720"
-        MinWidth="1280"
-        Background="#FFF7F7F7"
+        MinHeight="680"
+        MinWidth="1024"
+        Background="{DynamicResource ThemeAppCanvasBrush}"
         FlowDirection="{Binding LayoutDirection}"
-        Language="{Binding UiLanguage}">
-    <Grid Margin="24">
+        Language="{Binding UiLanguage}"
+        SizeChanged="MainWindow_SizeChanged"
+        PreviewKeyDown="MainWindow_PreviewKeyDown">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
+
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="18" />
+            <RowDefinition Height="44" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="28" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
+        <!-- Top App Bar -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource ThemeTopBarBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button x:Name="ToggleSidebarButton"
+                            Style="{StaticResource GhostIconButtonStyle}"
+                            ToolTip="{DynamicResource ShellToggleSidebar}"
+                            AutomationProperties.Name="{DynamicResource ShellToggleSidebar}"
+                            Click="ToggleSidebar_Click">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconMenu}" />
+                    </Button>
+                    <TextBlock Margin="8,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ThemeBrandPrimaryBrush}"
+                               Text="{DynamicResource ShellAppName}" />
+                    <Border Width="1"
+                            Height="16"
+                            Margin="10,0"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource ThemeBorderBrush}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource MutedCaptionTextStyle}"
+                               TextTrimming="CharacterEllipsis"
+                               Text="{DynamicResource ShellAppSubtitle}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Margin="12,0,0,0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <TextBlock Margin="0,0,8,0"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource MutedCaptionTextStyle}"
+                               FontWeight="SemiBold"
+                               Text="{DynamicResource ShellLanguageLabel}" />
+                    <Border Background="{DynamicResource ThemeSurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource ThemeBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="2"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button MinWidth="56"
+                                    Content="{DynamicResource ShellLanguageEnglish}"
+                                    Command="{Binding SetCultureCommand}"
+                                    CommandParameter="en-US">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SegmentedToggleButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CurrentCultureName}" Value="en-US">
+                                                <Setter Property="Tag" Value="Active" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button MinWidth="56"
+                                    Margin="2,0,0,0"
+                                    Content="{DynamicResource ShellLanguageArabic}"
+                                    Command="{Binding SetCultureCommand}"
+                                    CommandParameter="ar-JO">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SegmentedToggleButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CurrentCultureName}" Value="ar-JO">
+                                                <Setter Property="Tag" Value="Active" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Margin="12,0,0,0"
+                            Background="{DynamicResource ThemeSurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource ThemeBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="9,3"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="13"
+                                  Height="13"
+                                  Stretch="Uniform"
+                                  FlowDirection="LeftToRight"
+                                  VerticalAlignment="Center"
+                                  Fill="{DynamicResource ThemeTextSecondaryBrush}"
+                                  Data="{StaticResource IconUser}" />
+                            <TextBlock Margin="6,0,0,0"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                       Text="{Binding AuthenticatedDisplayName}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Body: Collapsible Sidebar + Workspace Host -->
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="{DynamicResource ShellAppName}"
-                           FontSize="30"
-                           FontWeight="SemiBold"
-                           Foreground="#FF202020" />
-                <TextBlock Margin="0,6,0,0"
-                           Text="{DynamicResource ShellAppSubtitle}"
-                           FontSize="15"
-                           Foreground="#FF666666" />
-            </StackPanel>
+            <Border x:Name="SidebarBorder"
+                    Grid.Column="0"
+                    Width="200"
+                    Background="{DynamicResource ThemeSidebarBrush}"
+                    BorderBrush="{DynamicResource ThemeSidebarBorderBrush}"
+                    BorderThickness="0,0,1,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="SidebarNavPanel"
+                                Margin="0,6,0,12"
+                                KeyboardNavigation.TabNavigation="Once">
+                        <!-- Group 1: Overview -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupOverview}" />
+                        <RadioButton x:Name="NavHomeButton"
+                                     GroupName="ShellNav"
+                                     IsChecked="True"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Home"
+                                     ToolTip="{DynamicResource ShellNavHome}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavHome}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconHome}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavHome}" />
+                            </StackPanel>
+                        </RadioButton>
 
-            <StackPanel Grid.Column="1"
-                        Margin="24,0,0,0"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Top">
-                <TextBlock Margin="0,0,8,0"
-                           VerticalAlignment="Center"
-                           Text="{DynamicResource ShellLanguageLabel}"
-                           FontWeight="SemiBold"
-                           Foreground="#FF444444" />
-                <Button MinWidth="72"
-                        Padding="10,5"
-                        Content="{DynamicResource ShellLanguageEnglish}"
-                        Command="{Binding SetCultureCommand}"
-                        CommandParameter="en-US" />
-                <Button MinWidth="72"
-                        Margin="8,0,0,0"
-                        Padding="10,5"
-                        Content="{DynamicResource ShellLanguageArabic}"
-                        Command="{Binding SetCultureCommand}"
-                        CommandParameter="ar-JO" />
-            </StackPanel>
-        </Grid>
+                        <!-- Group 2: Daily Operations -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupDailyOperations}" />
+                        <RadioButton x:Name="NavJournalsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Journals"
+                                     ToolTip="{DynamicResource ShellNavJournals}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavJournals}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconJournal}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavJournals}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavReceiptsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Receipts"
+                                     ToolTip="{DynamicResource ShellNavReceipts}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavReceipts}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconReceipt}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavReceipts}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavPaymentsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Payments"
+                                     ToolTip="{DynamicResource ShellNavPayments}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavPayments}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconPayment}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavPayments}" />
+                            </StackPanel>
+                        </RadioButton>
 
-        <TabControl Grid.Row="2">
-            <TabItem Header="{DynamicResource ShellNavHome}">
-                <Border Padding="24"
-                        BorderBrush="#FFD8D8D8"
-                        BorderThickness="1"
-                        Background="White">
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding HomeTitle}"
-                                   FontSize="18"
-                                   FontWeight="SemiBold"
-                                   Foreground="#FF303030"
-                                   AutomationProperties.Name="{DynamicResource ShellHomeAccessibleName}" />
-                        <TextBlock Margin="0,8,0,0"
-                                   Text="{Binding HomeDescription}"
-                                   TextWrapping="Wrap"
-                                   Foreground="#FF555555" />
+                        <!-- Group 3: Payables & Purchasing -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupPayables}" />
+                        <RadioButton x:Name="NavSupplierDocumentsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="SupplierDocuments"
+                                     ToolTip="{DynamicResource ShellNavSupplierDocuments}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavSupplierDocuments}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconSupplierDoc}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavSupplierDocuments}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavPayablesAgingButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="PayablesAging"
+                                     ToolTip="{DynamicResource ShellNavPayablesAging}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavPayablesAging}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconAging}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavPayablesAging}" />
+                            </StackPanel>
+                        </RadioButton>
 
-                        <Border Margin="0,18,0,0"
-                                Padding="14"
-                                BorderBrush="#FFD0D5DD"
-                                BorderThickness="1"
-                                Background="#FFF8FAFC">
+                        <!-- Group 4: Master Data -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupMasterData}" />
+                        <RadioButton x:Name="NavChartOfAccountsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="ChartOfAccounts"
+                                     ToolTip="{DynamicResource ShellNavChartOfAccounts}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavChartOfAccounts}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconAccounts}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavChartOfAccounts}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavPartiesButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Parties"
+                                     ToolTip="{DynamicResource ShellNavParties}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavParties}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconParties}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavParties}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavDimensionsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Dimensions"
+                                     ToolTip="{DynamicResource ShellNavDimensions}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavDimensions}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconDimensions}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavDimensions}" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <!-- Group 5: Tax & FX -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupTaxAndFx}" />
+                        <RadioButton x:Name="NavTaxAdministrationButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="TaxAdministration"
+                                     ToolTip="{DynamicResource ShellNavTaxAdministration}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavTaxAdministration}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconTax}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavTaxAdministration}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavFxAdministrationButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="FxAdministration"
+                                     ToolTip="{DynamicResource ShellNavFxAdministration}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavFxAdministration}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconFx}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavFxAdministration}" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <!-- Group 6: Governance & Admin -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupGovernance}" />
+                        <RadioButton x:Name="NavApprovalsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Approvals"
+                                     ToolTip="{DynamicResource ShellNavApprovals}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavApprovals}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconApprovals}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavApprovals}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavFiscalPeriodsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="FiscalPeriods"
+                                     ToolTip="{DynamicResource ShellNavFiscalPeriods}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavFiscalPeriods}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconCalendar}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavFiscalPeriods}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavAuditButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Audit"
+                                     ToolTip="{DynamicResource ShellNavAudit}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavAudit}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconAudit}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavAudit}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavCompanySettingsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="CompanySettings"
+                                     ToolTip="{DynamicResource ShellNavCompanySettings}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavCompanySettings}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconSettings}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavCompanySettings}" />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Workspace Host -->
+            <Grid x:Name="WorkspaceHostGrid" Grid.Column="1">
+                <ScrollViewer x:Name="HomePanel"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="20" MaxWidth="1020" HorizontalAlignment="Stretch">
+                        <Border Style="{StaticResource CardBorderStyle}" Padding="20">
                             <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontWeight="SemiBold" Text="{DynamicResource ShellHomeUserLabel}" />
-                                    <TextBlock FontWeight="SemiBold" Text=": " />
-                                    <TextBlock FontWeight="SemiBold" Text="{Binding AuthenticatedDisplayName}" />
-                                </StackPanel>
-                                <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
-                                    <TextBlock Text="{DynamicResource ShellHomeRoleLabel}" />
-                                    <TextBlock Text=": " />
-                                    <TextBlock Text="{Binding HomeRoleName}" />
-                                </StackPanel>
-                                <ItemsControl Margin="0,10,0,0"
-                                              ItemsSource="{Binding HomeHighlights}"
-                                              AutomationProperties.Name="{DynamicResource ShellHomeHighlightsAccessibleName}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Margin="0,3,0,0"
-                                                       Text="{Binding}"
-                                                       TextWrapping="Wrap" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                                           Text="{Binding HomeTitle}"
+                                           AutomationProperties.Name="{DynamicResource ShellHomeAccessibleName}" />
+                                <TextBlock Margin="0,6,0,0"
+                                           Style="{StaticResource PageSubtitleTextStyle}"
+                                           Text="{Binding HomeDescription}" />
+
+                                <Border Margin="0,16,0,0"
+                                        Style="{StaticResource BannerBorderStyle}"
+                                        Padding="14">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                                       Text="{DynamicResource ShellHomeUserLabel}" />
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                                       Text=": " />
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                                       Text="{Binding AuthenticatedDisplayName}" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+                                            <TextBlock Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                                       Text="{DynamicResource ShellHomeRoleLabel}" />
+                                            <TextBlock Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                                       Text=": " />
+                                            <TextBlock FontWeight="Medium"
+                                                       Foreground="{DynamicResource ThemeBrandPrimaryBrush}"
+                                                       Text="{Binding HomeRoleName}" />
+                                        </StackPanel>
+                                        <ItemsControl Margin="0,10,0,0"
+                                                      ItemsSource="{Binding HomeHighlights}"
+                                                      AutomationProperties.Name="{DynamicResource ShellHomeHighlightsAccessibleName}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,3,0,0" Orientation="Horizontal">
+                                                        <Ellipse Width="5"
+                                                                 Height="5"
+                                                                 Margin="0,6,8,0"
+                                                                 VerticalAlignment="Top"
+                                                                 Fill="{DynamicResource ThemeBrandPrimaryBrush}" />
+                                                        <TextBlock Text="{Binding}"
+                                                                   Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
-                    </StackPanel>
-                </Border>
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavChartOfAccounts}">
-                <ContentControl x:Name="AccountsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavParties}">
-                <ContentControl x:Name="PartiesHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavDimensions}">
-                <ContentControl x:Name="DimensionsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavFiscalPeriods}">
-                <ContentControl x:Name="FiscalPeriodsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavAudit}">
-                <ContentControl x:Name="AuditHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavCompanySettings}">
-                <ContentControl x:Name="CompanySettingsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavFxAdministration}">
-                <ContentControl x:Name="FxAdministrationHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavTaxAdministration}">
-                <ContentControl x:Name="TaxAdministrationHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavSupplierDocuments}">
-                <ContentControl x:Name="SupplierDocumentsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavPayablesAging}">
-                <ContentControl x:Name="PayablesAgingHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavJournals}">
-                <ContentControl x:Name="JournalsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavApprovals}">
-                <ContentControl x:Name="ApprovalsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavReceipts}">
-                <ContentControl x:Name="ReceiptsHost" />
-            </TabItem>
-            <TabItem Header="{DynamicResource ShellNavPayments}">
-                <ContentControl x:Name="PaymentsHost" />
-            </TabItem>
-        </TabControl>
 
-        <StackPanel Grid.Row="3"
-                    Margin="0,16,0,0"
-                    Orientation="Horizontal">
-            <TextBlock Text="{DynamicResource ShellServerLabel}"
-                       FontWeight="SemiBold"
-                       Foreground="#FF444444" />
-            <TextBlock Margin="8,0,0,0"
-                       Text="{Binding ConnectionStatus}"
-                       Foreground="#FF444444" />
-        </StackPanel>
+                        <!-- Quick Launch Cards -->
+                        <StackPanel Margin="0,16,0,0">
+                            <TextBlock Margin="0,0,0,10"
+                                       Style="{StaticResource SectionHeaderTextStyle}"
+                                       Text="{DynamicResource ShellHomeQuickActionsTitle}" />
+                            <WrapPanel Orientation="Horizontal">
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowAccountingQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="Journals">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeBrandPrimaryBrush}"
+                                              Data="{StaticResource IconJournal}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavJournals}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowAccountingQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="Receipts">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeBrandPrimaryBrush}"
+                                              Data="{StaticResource IconReceipt}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavReceipts}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowAccountingQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="Payments">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeBrandPrimaryBrush}"
+                                              Data="{StaticResource IconPayment}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavPayments}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowApprovalQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="Approvals">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeFinancialCommitBrush}"
+                                              Data="{StaticResource IconApprovals}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavApprovals}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowAdminQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="ChartOfAccounts">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeBrandPrimaryBrush}"
+                                              Data="{StaticResource IconAccounts}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavChartOfAccounts}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowAdminQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="FiscalPeriods">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeBrandPrimaryBrush}"
+                                              Data="{StaticResource IconCalendar}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavFiscalPeriods}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Width="220"
+                                        Margin="0,0,12,12"
+                                        Style="{StaticResource QuickLaunchCardButtonStyle}"
+                                        Visibility="{Binding ShowAdminQuickActions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Command="{Binding NavigateCommand}"
+                                        CommandParameter="CompanySettings">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Style="{StaticResource NavIconPathStyle}"
+                                              Fill="{DynamicResource ThemeBrandPrimaryBrush}"
+                                              Data="{StaticResource IconSettings}" />
+                                        <StackPanel Margin="10,0,0,0">
+                                            <TextBlock FontWeight="SemiBold"
+                                                       Text="{DynamicResource ShellNavCompanySettings}" />
+                                            <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                                                       Text="{DynamicResource ShellHomeQuickActionOpen}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ContentControl x:Name="AccountsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="PartiesHost" Visibility="Collapsed" />
+                <ContentControl x:Name="DimensionsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="FiscalPeriodsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="AuditHost" Visibility="Collapsed" />
+                <ContentControl x:Name="CompanySettingsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="FxAdministrationHost" Visibility="Collapsed" />
+                <ContentControl x:Name="TaxAdministrationHost" Visibility="Collapsed" />
+                <ContentControl x:Name="SupplierDocumentsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="PayablesAgingHost" Visibility="Collapsed" />
+                <ContentControl x:Name="JournalsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="ApprovalsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="ReceiptsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="PaymentsHost" Visibility="Collapsed" />
+            </Grid>
+        </Grid>
+
+        <!-- Status Bar -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource ThemeStatusBarBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,0">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Ellipse Width="8"
+                             Height="8"
+                             Margin="0,0,8,0"
+                             VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource ThemeNeutralPillBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ConnectionState}" Value="Compatible">
+                                        <Setter Property="Fill" Value="{DynamicResource ThemeSuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding ConnectionState}" Value="Incompatible">
+                                        <Setter Property="Fill" Value="{DynamicResource ThemeWarningBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding ConnectionState}" Value="Unreachable">
+                                        <Setter Property="Fill" Value="{DynamicResource ThemeDangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                               Text="{DynamicResource ShellServerLabel}" />
+                    <TextBlock Margin="6,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                               Text="{Binding ConnectionStatus}" />
+                </StackPanel>
+
+                <TextBlock DockPanel.Dock="Right"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource MutedCaptionTextStyle}"
+                           Text="{DynamicResource ShellShortcutHint}" />
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

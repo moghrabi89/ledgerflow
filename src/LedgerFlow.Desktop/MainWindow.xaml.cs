@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 using LedgerFlow.Desktop.Views;
@@ -7,6 +9,16 @@ namespace LedgerFlow.Desktop;
 
 public partial class MainWindow : Window
 {
+    private const double ExpandedSidebarWidth = 200;
+    private const double CollapsedSidebarWidth = 56;
+    private const double AutoCollapseWindowWidthThreshold = 1440;
+
+    private readonly MainWindowViewModel _viewModel;
+    private readonly Dictionary<string, (UIElement Host, RadioButton NavButton)> _destinations;
+    private UIElement _activeHost;
+    private bool _isSidebarCollapsed;
+    private bool _sidebarManualOverride;
+
     public MainWindow(
         MainWindowViewModel viewModel,
         ChartOfAccountsViewModel chartOfAccountsViewModel,
@@ -26,7 +38,9 @@ public partial class MainWindow : Window
         FinancialOutputPreviewService financialOutputPreviewService)
     {
         InitializeComponent();
+        _viewModel = viewModel;
         DataContext = viewModel;
+
         AccountsHost.Content = new ChartOfAccountsView(chartOfAccountsViewModel);
         PartiesHost.Content = new PartiesView(partiesViewModel);
         DimensionsHost.Content = new DimensionsView(dimensionsViewModel);
@@ -48,5 +62,108 @@ public partial class MainWindow : Window
         PaymentsHost.Content = new PaymentWorkspaceView(
             paymentWorkspaceViewModel,
             financialOutputPreviewService);
+
+        _destinations = new Dictionary<string, (UIElement Host, RadioButton NavButton)>(StringComparer.Ordinal)
+        {
+            ["Home"] = (HomePanel, NavHomeButton),
+            ["Journals"] = (JournalsHost, NavJournalsButton),
+            ["Receipts"] = (ReceiptsHost, NavReceiptsButton),
+            ["Payments"] = (PaymentsHost, NavPaymentsButton),
+            ["SupplierDocuments"] = (SupplierDocumentsHost, NavSupplierDocumentsButton),
+            ["PayablesAging"] = (PayablesAgingHost, NavPayablesAgingButton),
+            ["ChartOfAccounts"] = (AccountsHost, NavChartOfAccountsButton),
+            ["Parties"] = (PartiesHost, NavPartiesButton),
+            ["Dimensions"] = (DimensionsHost, NavDimensionsButton),
+            ["TaxAdministration"] = (TaxAdministrationHost, NavTaxAdministrationButton),
+            ["FxAdministration"] = (FxAdministrationHost, NavFxAdministrationButton),
+            ["Approvals"] = (ApprovalsHost, NavApprovalsButton),
+            ["FiscalPeriods"] = (FiscalPeriodsHost, NavFiscalPeriodsButton),
+            ["Audit"] = (AuditHost, NavAuditButton),
+            ["CompanySettings"] = (CompanySettingsHost, NavCompanySettingsButton)
+        };
+
+        _activeHost = HomePanel;
+        ApplyDestination(_viewModel.SelectedDestination);
+        _viewModel.DestinationChanged += OnDestinationChanged;
+        Closed += (_, _) => _viewModel.DestinationChanged -= OnDestinationChanged;
+    }
+
+    private void OnDestinationChanged(object? sender, string destination) =>
+        ApplyDestination(destination);
+
+    private void ApplyDestination(string destination)
+    {
+        if (!_destinations.TryGetValue(destination, out var target))
+        {
+            target = _destinations["Home"];
+        }
+
+        foreach (var entry in _destinations.Values)
+        {
+            entry.Host.Visibility = ReferenceEquals(entry.Host, target.Host)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        target.NavButton.IsChecked = true;
+        _activeHost = target.Host;
+    }
+
+    private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        _sidebarManualOverride = true;
+        SetSidebarCollapsed(!_isSidebarCollapsed);
+    }
+
+    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!_sidebarManualOverride)
+        {
+            SetSidebarCollapsed(ActualWidth < AutoCollapseWindowWidthThreshold);
+        }
+    }
+
+    private void SetSidebarCollapsed(bool collapsed)
+    {
+        _isSidebarCollapsed = collapsed;
+        SidebarBorder.Width = collapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;
+
+        foreach (UIElement child in SidebarNavPanel.Children)
+        {
+            if (child is TextBlock groupHeader)
+            {
+                groupHeader.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+            }
+            else if (child is RadioButton navButton)
+            {
+                navButton.HorizontalContentAlignment = collapsed
+                    ? HorizontalAlignment.Center
+                    : HorizontalAlignment.Stretch;
+                navButton.Padding = collapsed
+                    ? new Thickness(0)
+                    : new Thickness(10, 0, 10, 0);
+
+                if (navButton.Content is StackPanel panel && panel.Children.Count > 1)
+                {
+                    panel.Children[1].Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+                }
+            }
+        }
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var isF6 = e.Key == Key.F6 && Keyboard.Modifiers == ModifierKeys.None;
+        var isAltM = Keyboard.Modifiers == ModifierKeys.Alt &&
+                     (e.Key == Key.M || e.SystemKey == Key.M);
+        if (!isF6 && !isAltM)
+        {
+            return;
+        }
+
+        if (_activeHost.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))
+        {
+            e.Handled = true;
+        }
     }
 }

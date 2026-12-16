@@ -1,51 +1,71 @@
 <UserControl x:Class="LedgerFlow.Desktop.Views.AuditViewerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Margin="18">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="2*" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="150" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="150" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="100" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
 
-            <TextBlock Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiEventType}" />
-            <TextBox Grid.Column="1" Text="{Binding EventTypeFilter, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Grid.Row="1"
+                   Style="{StaticResource PageTitleTextStyle}"
+                   Text="{DynamicResource ShellNavAudit}" />
 
-            <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiEntityType}" />
-            <TextBox Grid.Column="4" Text="{Binding EntityTypeFilter, UpdateSourceTrigger=PropertyChanged}" />
+        <Border Grid.Row="3" Style="{StaticResource CardBorderStyle}">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <StackPanel Width="170" Margin="0,0,10,0">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource UiEventType}" />
+                    <TextBox Text="{Binding EventTypeFilter, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Width="170" Margin="0,0,10,0">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource UiEntityType}" />
+                    <TextBox Text="{Binding EntityTypeFilter, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Width="120" Margin="0,0,12,0">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource UiUserID}" />
+                    <TextBox Text="{Binding UserIdFilter, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <Button Style="{StaticResource PrimaryButtonStyle}"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,8,0"
+                        Click="Load_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconSearch}"
+                              Margin="0,0,6,0" />
+                        <TextBlock Text="{DynamicResource UiLoad}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        VerticalAlignment="Bottom"
+                        Content="{DynamicResource UiNext}"
+                        IsEnabled="{Binding HasNextPage}"
+                        Click="Next_Click" />
+            </WrapPanel>
+        </Border>
 
-            <TextBlock Grid.Column="6" Margin="0,0,8,0" VerticalAlignment="Center" Text="{DynamicResource UiUserID}" />
-            <TextBox Grid.Column="7" Text="{Binding UserIdFilter, UpdateSourceTrigger=PropertyChanged}" />
-
-            <Button Grid.Column="9" Width="90" Content="{DynamicResource UiLoad}" Click="Load_Click" />
-            <Button Grid.Column="11"
-                    Width="90"
-                    Content="{DynamicResource UiNext}"
-                    IsEnabled="{Binding HasNextPage}"
-                    Click="Next_Click" />
-        </Grid>
-
-        <DataGrid Grid.Row="2"
+        <DataGrid Grid.Row="5"
                   ItemsSource="{Binding Events}"
                   SelectedItem="{Binding SelectedEvent, Mode=TwoWay}"
                   AutoGenerateColumns="False"
@@ -54,44 +74,69 @@
                   SelectionUnit="FullRow">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="{DynamicResource UiUtc}" Binding="{Binding OccurredAtUtc}" Width="165" />
-                <DataGridTextColumn Header="{DynamicResource UiUser}" Binding="{Binding UserId}" Width="70" />
+                <DataGridTextColumn Header="{DynamicResource UiUser}"
+                                    Binding="{Binding UserId}"
+                                    ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                    Width="75" />
                 <DataGridTextColumn Header="{DynamicResource UiEvent}" Binding="{Binding EventType}" Width="170" />
                 <DataGridTextColumn Header="{DynamicResource UiEntity}" Binding="{Binding EntityType}" Width="130" />
-                <DataGridTextColumn Header="{DynamicResource UiEntityID}" Binding="{Binding EntityId}" Width="90" />
+                <DataGridTextColumn Header="{DynamicResource UiEntityID}"
+                                    Binding="{Binding EntityId}"
+                                    ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                    Width="90" />
                 <DataGridTextColumn Header="{DynamicResource UiDocument}" Binding="{Binding DocumentNo}" Width="110" />
                 <DataGridTextColumn Header="{DynamicResource UiReason}" Binding="{Binding Reason}" Width="*" />
             </DataGrid.Columns>
         </DataGrid>
 
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="7">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="10" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <GroupBox Grid.Column="0" Header="{DynamicResource UiBefore}">
-                <TextBox Text="{Binding SelectedEvent.BeforeJson}"
-                         IsReadOnly="True"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto" />
-            </GroupBox>
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top"
+                               Style="{StaticResource SectionHeaderTextStyle}"
+                               Margin="0,0,0,6"
+                               Text="{DynamicResource UiBefore}" />
+                    <TextBox Text="{Binding SelectedEvent.BeforeJson}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             FlowDirection="LeftToRight"
+                             VerticalScrollBarVisibility="Auto" />
+                </DockPanel>
+            </Border>
 
-            <GroupBox Grid.Column="2" Header="{DynamicResource UiAfter}">
-                <TextBox Text="{Binding SelectedEvent.AfterJson}"
-                         IsReadOnly="True"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto" />
-            </GroupBox>
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top"
+                               Style="{StaticResource SectionHeaderTextStyle}"
+                               Margin="0,0,0,6"
+                               Text="{DynamicResource UiAfter}" />
+                    <TextBox Text="{Binding SelectedEvent.AfterJson}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             FlowDirection="LeftToRight"
+                             VerticalScrollBarVisibility="Auto" />
+                </DockPanel>
+            </Border>
         </Grid>
 
-        <DockPanel Grid.Row="6">
-            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
-            <TextBlock Margin="8,0,0,0"
-                       Text="{Binding StatusMessage}"
-                       TextWrapping="Wrap" />
-        </DockPanel>
+        <Border Grid.Row="9" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           Text="{Binding StatusMessage}"
+                           TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
     </Grid>
 </UserControl>

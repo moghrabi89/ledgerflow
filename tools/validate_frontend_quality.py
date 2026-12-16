@@ -73,7 +73,10 @@ def validate_feature_localization(
                     f"{path.relative_to(ROOT)}: {value!r}"
                 )
 
-    missing_dynamic = sorted(dynamic_keys - reference_keys)
+    missing_dynamic = sorted(
+        key for key in (dynamic_keys - reference_keys)
+        if not key.startswith("Theme")
+    )
     if missing_dynamic:
         errors.append(
             "DynamicResource keys missing from localization catalogs: "

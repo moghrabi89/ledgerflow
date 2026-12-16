@@ -95,6 +95,93 @@ public sealed class MainWindowViewModelTests
         Assert.All(viewModel.HomeHighlights, value => Assert.NotEmpty(value));
     }
 
+    [Fact]
+    public async Task ConnectionStateTracksCompatibleIncompatibleAndUnreachableOutcomes()
+    {
+        var compatible = CreateViewModel(ServerMode.Compatible);
+        Assert.Equal(ServerConnectionState.NotChecked, compatible.ConnectionState);
+        await compatible.InitializeAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ServerConnectionState.Compatible, compatible.ConnectionState);
+
+        var incompatible = CreateViewModel(ServerMode.Incompatible);
+        await incompatible.InitializeAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ServerConnectionState.Incompatible, incompatible.ConnectionState);
+
+        var unreachable = CreateViewModel(ServerMode.Unreachable);
+        await unreachable.InitializeAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ServerConnectionState.Unreachable, unreachable.ConnectionState);
+    }
+
+    [Fact]
+    public void NavigateCommandUpdatesSelectedDestinationAndIgnoresBlankValues()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        var changedDestinations = new List<string>();
+        viewModel.DestinationChanged += (_, destination) => changedDestinations.Add(destination);
+
+        Assert.Equal("Home", viewModel.SelectedDestination);
+
+        viewModel.NavigateCommand.Execute("Journals");
+        Assert.Equal("Journals", viewModel.SelectedDestination);
+        Assert.Single(changedDestinations, "Journals");
+
+        viewModel.NavigateCommand.Execute(null);
+        viewModel.NavigateCommand.Execute(string.Empty);
+        viewModel.NavigateCommand.Execute("   ");
+        Assert.Equal("Journals", viewModel.SelectedDestination);
+        Assert.Single(changedDestinations);
+    }
+
+    [Fact]
+    public void QuickActionVisibilityFollowsAuthenticatedHomePersona()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+
+        Assert.True(viewModel.ShowAccountingQuickActions);
+        Assert.False(viewModel.ShowApprovalQuickActions);
+        Assert.False(viewModel.ShowAdminQuickActions);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                10,
+                "accountant",
+                "Accountant User",
+                [PermissionKeys.JournalCreate]));
+        Assert.True(viewModel.ShowAccountingQuickActions);
+        Assert.False(viewModel.ShowApprovalQuickActions);
+        Assert.False(viewModel.ShowAdminQuickActions);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                11,
+                "reviewer",
+                "Reviewer User",
+                [PermissionKeys.WorkflowDecide]));
+        Assert.False(viewModel.ShowAccountingQuickActions);
+        Assert.True(viewModel.ShowApprovalQuickActions);
+        Assert.False(viewModel.ShowAdminQuickActions);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                12,
+                "admin",
+                "Admin User",
+                [PermissionKeys.SettingsManage]));
+        Assert.True(viewModel.ShowAccountingQuickActions);
+        Assert.True(viewModel.ShowApprovalQuickActions);
+        Assert.True(viewModel.ShowAdminQuickActions);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                13,
+                "support",
+                "Support User",
+                []));
+        Assert.False(viewModel.ShowAccountingQuickActions);
+        Assert.False(viewModel.ShowApprovalQuickActions);
+        Assert.True(viewModel.ShowAdminQuickActions);
+    }
+
     private static MainWindowViewModel CreateViewModel(ServerMode mode)
     {
         var client = new HttpClient(new ServerHandler(mode))

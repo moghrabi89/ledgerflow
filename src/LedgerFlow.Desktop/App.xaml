@@ -6,6 +6,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Strings.en-US.xaml" />
+                <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

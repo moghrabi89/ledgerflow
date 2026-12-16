@@ -3,31 +3,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              MinWidth="760"
              MinHeight="520">
-    <Grid Margin="16">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal">
-            <TextBlock FontSize="18"
-                       FontWeight="SemiBold"
-                       Text="{DynamicResource TaxAdministrationTitle}" />
-            <Button Margin="16,0,0,0"
-                    Width="110"
-                    Content="{DynamicResource UiReload}"
-                    Click="Reload_Click" />
-        </StackPanel>
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
 
-        <TabControl Grid.Row="2">
+        <DockPanel Grid.Row="1">
+            <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                       VerticalAlignment="Center"
+                       Text="{DynamicResource TaxAdministrationTitle}" />
+            <Button DockPanel.Dock="Right"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Click="Reload_Click">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                          Data="{StaticResource IconRefresh}"
+                          Margin="0,0,6,0" />
+                    <TextBlock Text="{DynamicResource UiReload}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DockPanel>
+
+        <TabControl Grid.Row="3" Style="{StaticResource UnderlineSubTabStyle}">
             <TabItem Header="{DynamicResource TaxPeriodsTab}">
-                <Grid Margin="10">
+                <Grid Margin="0,4,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="12" />
+                        <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
@@ -43,263 +64,458 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{DynamicResource TaxPeriodStart}" Binding="{Binding StartDate, StringFormat={}{0:d}}" Width="*" />
                             <DataGridTextColumn Header="{DynamicResource TaxPeriodEnd}" Binding="{Binding EndDate, StringFormat={}{0:d}}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource UiStatus}" Binding="{Binding Status}" Width="*" />
+                            <DataGridTemplateColumn Header="{DynamicResource UiStatus}" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border>
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource StatusPillNeutralStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Open">
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Closed">
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeWarningSurfaceBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeWarningBorderBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Locked">
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Status}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Open">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Closed">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeWarningBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Locked">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="{DynamicResource TaxPeriodStatusReason}" Binding="{Binding StatusReason}" Width="2*" />
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="130" />
-                        </Grid.ColumnDefinitions>
-                        <DatePicker Grid.Column="0"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource TaxPeriodStart}"
-                                    SelectedDate="{Binding NewPeriodStartDate}" />
-                        <DatePicker Grid.Column="1"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource TaxPeriodEnd}"
-                                    SelectedDate="{Binding NewPeriodEndDate}" />
-                        <Button Grid.Column="2"
-                                Content="{DynamicResource TaxPeriodCreate}"
-                                Click="CreatePeriod_Click" />
-                    </Grid>
+                    <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="150" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource TaxPeriodStart}" />
+                                <DatePicker ToolTip="{DynamicResource TaxPeriodStart}"
+                                            SelectedDate="{Binding NewPeriodStartDate}" />
+                            </StackPanel>
+                            <StackPanel Width="150" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource TaxPeriodEnd}" />
+                                <DatePicker ToolTip="{DynamicResource TaxPeriodEnd}"
+                                            SelectedDate="{Binding NewPeriodEndDate}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Click="CreatePeriod_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconPlus}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource TaxPeriodCreate}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
 
-                    <Grid Grid.Row="4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="320" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="110" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0"
-                                 Margin="0,0,8,0"
-                                 MaxLength="500"
-                                 ToolTip="{DynamicResource TaxPeriodChangeReason}"
-                                 Text="{Binding PeriodChangeReason, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="1"
-                                Content="{DynamicResource TaxPeriodClose}"
-                                Click="ClosePeriod_Click" />
-                        <Button Grid.Column="3"
-                                Content="{DynamicResource TaxPeriodReopen}"
-                                Click="ReopenPeriod_Click" />
-                        <Button Grid.Column="5"
-                                Content="{DynamicResource TaxPeriodFile}"
-                                Click="FilePeriod_Click" />
-                    </Grid>
+                    <Border Grid.Row="4" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="320" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource TaxPeriodChangeReason}" />
+                                <TextBox MaxLength="500"
+                                         ToolTip="{DynamicResource TaxPeriodChangeReason}"
+                                         Text="{Binding PeriodChangeReason, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource DangerButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,8,0"
+                                    Content="{DynamicResource TaxPeriodClose}"
+                                    Click="ClosePeriod_Click" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,8,0"
+                                    Content="{DynamicResource TaxPeriodReopen}"
+                                    Click="ReopenPeriod_Click" />
+                            <Button Style="{StaticResource FinancialCommitButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Click="FilePeriod_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconShieldCheck}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource TaxPeriodFile}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
                 </Grid>
             </TabItem>
 
             <TabItem Header="{DynamicResource TaxActivationTab}">
-                <Grid Margin="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="230" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,4,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="230" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0"
-                               Grid.ColumnSpan="2"
-                               Margin="0,0,0,10"
-                               Foreground="#FF555555"
-                               TextWrapping="Wrap"
-                               Text="{DynamicResource TaxActivationBoundary}" />
+                            <Border Grid.Row="0"
+                                    Grid.ColumnSpan="2"
+                                    Margin="0,0,0,12"
+                                    Style="{StaticResource WarningBannerBorderStyle}">
+                                <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
+                                           Text="{DynamicResource TaxActivationBoundary}" />
+                            </Border>
 
-                    <CheckBox Grid.Row="1"
-                              Grid.Column="1"
-                              Margin="0,4"
-                              Content="{DynamicResource TaxActivationActive}"
-                              IsChecked="{Binding ActivationIsActive}" />
+                            <CheckBox Grid.Row="1"
+                                      Grid.Column="1"
+                                      Margin="0,4,0,8"
+                                      Content="{DynamicResource TaxActivationActive}"
+                                      IsChecked="{Binding ActivationIsActive}" />
 
-                    <TextBlock Grid.Row="2" Margin="0,6" Text="{DynamicResource TaxAuthorityReference}" />
-                    <TextBox Grid.Row="2"
-                             Grid.Column="1"
-                             Margin="0,4"
-                             MaxLength="200"
-                             Text="{Binding AuthorityReference, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="2"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,6,12,6"
+                                       Text="{DynamicResource TaxAuthorityReference}" />
+                            <TextBox Grid.Row="2"
+                                     Grid.Column="1"
+                                     Margin="0,4"
+                                     MaxLength="200"
+                                     Text="{Binding AuthorityReference, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <TextBlock Grid.Row="3" Margin="0,6" Text="{DynamicResource TaxAuthorityVerifiedOn}" />
-                    <DatePicker Grid.Row="3"
-                                Grid.Column="1"
-                                Margin="0,4"
-                                Width="180"
-                                HorizontalAlignment="Left"
-                                SelectedDate="{Binding AuthorityVerifiedOn}" />
+                            <TextBlock Grid.Row="3"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,6,12,6"
+                                       Text="{DynamicResource TaxAuthorityVerifiedOn}" />
+                            <DatePicker Grid.Row="3"
+                                        Grid.Column="1"
+                                        Margin="0,4"
+                                        Width="180"
+                                        HorizontalAlignment="Left"
+                                        SelectedDate="{Binding AuthorityVerifiedOn}" />
 
-                    <TextBlock Grid.Row="4" Margin="0,6" Text="{DynamicResource TaxProfessionalReviewReference}" />
-                    <TextBox Grid.Row="4"
-                             Grid.Column="1"
-                             Margin="0,4"
-                             MaxLength="200"
-                             Text="{Binding ProfessionalReviewReference, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="4"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,6,12,6"
+                                       Text="{DynamicResource TaxProfessionalReviewReference}" />
+                            <TextBox Grid.Row="4"
+                                     Grid.Column="1"
+                                     Margin="0,4"
+                                     MaxLength="200"
+                                     Text="{Binding ProfessionalReviewReference, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <TextBlock Grid.Row="5" Margin="0,6" Text="{DynamicResource TaxReviewValidUntil}" />
-                    <DatePicker Grid.Row="5"
-                                Grid.Column="1"
-                                Margin="0,4"
-                                Width="180"
-                                HorizontalAlignment="Left"
-                                SelectedDate="{Binding ReviewValidUntil}" />
+                            <TextBlock Grid.Row="5"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,6,12,6"
+                                       Text="{DynamicResource TaxReviewValidUntil}" />
+                            <DatePicker Grid.Row="5"
+                                        Grid.Column="1"
+                                        Margin="0,4"
+                                        Width="180"
+                                        HorizontalAlignment="Left"
+                                        SelectedDate="{Binding ReviewValidUntil}" />
 
-                    <TextBlock Grid.Row="6" Margin="0,6" Text="{DynamicResource TaxActivationReason}" />
-                    <TextBox Grid.Row="6"
-                             Grid.Column="1"
-                             Margin="0,4"
-                             MaxLength="500"
-                             Text="{Binding ActivationReason, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="6"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,6,12,6"
+                                       Text="{DynamicResource TaxActivationReason}" />
+                            <TextBox Grid.Row="6"
+                                     Grid.Column="1"
+                                     Margin="0,4"
+                                     MaxLength="500"
+                                     Text="{Binding ActivationReason, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <Button Grid.Row="7"
-                            Grid.Column="1"
-                            Margin="0,10,0,0"
-                            Width="150"
-                            HorizontalAlignment="Left"
-                            Content="{DynamicResource TaxActivationSave}"
-                            Click="SaveActivation_Click" />
-                </Grid>
+                            <Button Grid.Row="7"
+                                    Grid.Column="1"
+                                    Margin="0,12,0,0"
+                                    HorizontalAlignment="Left"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="SaveActivation_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconSave}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource TaxActivationSave}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </ScrollViewer>
             </TabItem>
 
             <TabItem Header="{DynamicResource TaxSubledgerTab}">
-                <Grid Margin="10">
+                <Grid Margin="0,4,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="8" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="8" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="8" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="8" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="8" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal">
-                        <DatePicker Width="150"
+                    <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="150" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource TaxSubledgerFrom}" />
+                                <DatePicker ToolTip="{DynamicResource TaxSubledgerFrom}"
+                                            SelectedDate="{Binding SubledgerFromDate}" />
+                            </StackPanel>
+                            <StackPanel Width="150" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource TaxSubledgerTo}" />
+                                <DatePicker ToolTip="{DynamicResource TaxSubledgerTo}"
+                                            SelectedDate="{Binding SubledgerToDate}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
                                     Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource TaxSubledgerFrom}"
-                                    SelectedDate="{Binding SubledgerFromDate}" />
-                        <DatePicker Width="150"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource TaxSubledgerTo}"
-                                    SelectedDate="{Binding SubledgerToDate}" />
-                        <Button Width="130"
-                                Content="{DynamicResource TaxSubledgerLoad}"
-                                Click="LoadSubledger_Click" />
-                        <Button Width="170"
-                                Margin="8,0,0,0"
-                                Content="{DynamicResource TaxReconcile}"
-                                Click="Reconcile_Click" />
-                    </StackPanel>
+                                    Content="{DynamicResource TaxSubledgerLoad}"
+                                    Click="LoadSubledger_Click" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Content="{DynamicResource TaxReconcile}"
+                                    Click="Reconcile_Click" />
+                        </WrapPanel>
+                    </Border>
 
-                    <WrapPanel Grid.Row="2">
-                        <TextBlock Margin="0,0,6,0" FontWeight="SemiBold" Text="{DynamicResource TaxOutputTax}" />
-                        <TextBlock Margin="0,0,18,0" Text="{Binding OutputTax, StringFormat=N3}" />
-                        <TextBlock Margin="0,0,6,0" FontWeight="SemiBold" Text="{DynamicResource TaxRecoverableInputTax}" />
-                        <TextBlock Margin="0,0,18,0" Text="{Binding RecoverableInputTax, StringFormat=N3}" />
-                        <TextBlock Margin="0,0,6,0" FontWeight="SemiBold" Text="{DynamicResource TaxNonRecoverableInputTax}" />
-                        <TextBlock Margin="0,0,18,0" Text="{Binding NonRecoverableInputTax, StringFormat=N3}" />
-                        <TextBlock Margin="0,0,6,0" FontWeight="SemiBold" Text="{DynamicResource TaxNetTaxPayable}" />
-                        <TextBlock Text="{Binding NetTaxPayable, StringFormat=N3}" />
-                    </WrapPanel>
+                    <Border Grid.Row="2" Style="{StaticResource BannerBorderStyle}">
+                        <WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
+                                <TextBlock Margin="0,0,6,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                           Text="{DynamicResource TaxOutputTax}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}"
+                                           FontWeight="SemiBold"
+                                           Text="{Binding OutputTax, StringFormat=N3}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
+                                <TextBlock Margin="0,0,6,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                           Text="{DynamicResource TaxRecoverableInputTax}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}"
+                                           FontWeight="SemiBold"
+                                           Text="{Binding RecoverableInputTax, StringFormat=N3}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,18,0">
+                                <TextBlock Margin="0,0,6,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                           Text="{DynamicResource TaxNonRecoverableInputTax}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}"
+                                           FontWeight="SemiBold"
+                                           Text="{Binding NonRecoverableInputTax, StringFormat=N3}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Margin="0,0,6,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                           Text="{DynamicResource TaxNetTaxPayable}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource ThemeBrandPrimaryBrush}"
+                                           Text="{Binding NetTaxPayable, StringFormat=N3}" />
+                            </StackPanel>
+                        </WrapPanel>
+                    </Border>
 
-                    <StackPanel Grid.Row="4">
-                    <DataGrid MaxHeight="150"
-                              ItemsSource="{Binding SubledgerTotals}"
-                              AutoGenerateColumns="False"
-                              IsReadOnly="True"
-                              CanUserAddRows="False">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{DynamicResource TaxCode}" Binding="{Binding TaxCode}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxDirection}" Binding="{Binding Direction}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxEntryCount}" Binding="{Binding EntryCount}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxNetAmount}" Binding="{Binding NetAmount, StringFormat=N3}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxTaxAmount}" Binding="{Binding TaxAmount, StringFormat=N3}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxRecoverableAmount}" Binding="{Binding RecoverableTaxAmount, StringFormat=N3}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <DataGrid Margin="0,8,0,0"
-                              MaxHeight="120"
-                              ItemsSource="{Binding ReconciliationAccounts}"
-                              AutoGenerateColumns="False"
-                              IsReadOnly="True"
-                              CanUserAddRows="False">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{DynamicResource TaxAccountCode}" Binding="{Binding AccountCode}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxExpectedAmount}" Binding="{Binding ExpectedNetDebit, StringFormat=N3}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxLedgerAmount}" Binding="{Binding LedgerNetDebit, StringFormat=N3}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxDifference}" Binding="{Binding Difference, StringFormat=N3}" Width="*" />
-                            <DataGridCheckBoxColumn Header="{DynamicResource TaxReconciled}" Binding="{Binding IsBalanced}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    </StackPanel>
-
-                    <DataGrid Grid.Row="6"
-                              ItemsSource="{Binding SubledgerLines}"
-                              SelectedItem="{Binding SelectedSubledgerLine}"
-                              AutoGenerateColumns="False"
-                              IsReadOnly="True"
-                              SelectionMode="Single"
-                              CanUserAddRows="False">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{DynamicResource TaxJournalNo}" Binding="{Binding JournalNo}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxPostingDate}" Binding="{Binding PostingDate, StringFormat={}{0:d}}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxCode}" Binding="{Binding TaxCode}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxAdjustment}" Binding="{Binding AdjustmentKind}" Width="*" />
-                            <DataGridCheckBoxColumn Header="{DynamicResource TaxIsReversal}" Binding="{Binding IsReversal}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxNetAmount}" Binding="{Binding NetAmount, StringFormat=N3}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource TaxTaxAmount}" Binding="{Binding TaxAmount, StringFormat=N3}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-
-                    <TextBlock Grid.Row="8"
-                               Foreground="#FF555555"
-                               TextWrapping="Wrap"
-                               Text="{DynamicResource TaxDesktopPostBoundary}" />
-
-                    <Grid Grid.Row="10">
+                    <Grid Grid.Row="4">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="360" />
-                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <DatePicker Grid.Column="0"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource UiReversalDate}"
-                                    SelectedDate="{Binding ReversalPostingDate}" />
-                        <TextBox Grid.Column="1"
-                                 Margin="0,0,8,0"
-                                 MaxLength="500"
-                                 ToolTip="{DynamicResource UiReversalReason}"
-                                 Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="2"
-                                Content="{DynamicResource TaxReverseSelectedDocument}"
-                                Click="ReverseSelected_Click" />
+
+                        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top"
+                                           Style="{StaticResource SectionHeaderTextStyle}"
+                                           Margin="0,0,0,6"
+                                           Text="{DynamicResource TaxCode}" />
+                                <DataGrid MaxHeight="140"
+                                          ItemsSource="{Binding SubledgerTotals}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="{DynamicResource TaxCode}" Binding="{Binding TaxCode}" Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxDirection}" Binding="{Binding Direction}" Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxEntryCount}"
+                                                            Binding="{Binding EntryCount}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="70" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxNetAmount}"
+                                                            Binding="{Binding NetAmount, StringFormat=N3}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxTaxAmount}"
+                                                            Binding="{Binding TaxAmount, StringFormat=N3}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxRecoverableAmount}"
+                                                            Binding="{Binding RecoverableTaxAmount, StringFormat=N3}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top"
+                                           Style="{StaticResource SectionHeaderTextStyle}"
+                                           Margin="0,0,0,6"
+                                           Text="{DynamicResource TaxReconcile}" />
+                                <DataGrid MaxHeight="140"
+                                          ItemsSource="{Binding ReconciliationAccounts}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="{DynamicResource TaxAccountCode}" Binding="{Binding AccountCode}" Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxExpectedAmount}"
+                                                            Binding="{Binding ExpectedNetDebit, StringFormat=N3}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxLedgerAmount}"
+                                                            Binding="{Binding LedgerNetDebit, StringFormat=N3}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource TaxDifference}"
+                                                            Binding="{Binding Difference, StringFormat=N3}"
+                                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                            Width="*" />
+                                        <DataGridCheckBoxColumn Header="{DynamicResource TaxReconciled}" Binding="{Binding IsBalanced}" Width="80" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
                     </Grid>
+
+                    <Border Grid.Row="6" Style="{StaticResource CardBorderStyle}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top"
+                                       Style="{StaticResource SectionHeaderTextStyle}"
+                                       Margin="0,0,0,6"
+                                       Text="{DynamicResource TaxSubledgerTab}" />
+                            <DataGrid ItemsSource="{Binding SubledgerLines}"
+                                      SelectedItem="{Binding SelectedSubledgerLine}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      SelectionMode="Single"
+                                      CanUserAddRows="False">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="{DynamicResource TaxJournalNo}" Binding="{Binding JournalNo}" Width="*" />
+                                    <DataGridTextColumn Header="{DynamicResource TaxPostingDate}" Binding="{Binding PostingDate, StringFormat={}{0:d}}" Width="*" />
+                                    <DataGridTextColumn Header="{DynamicResource TaxCode}" Binding="{Binding TaxCode}" Width="*" />
+                                    <DataGridTextColumn Header="{DynamicResource TaxAdjustment}" Binding="{Binding AdjustmentKind}" Width="*" />
+                                    <DataGridCheckBoxColumn Header="{DynamicResource TaxIsReversal}" Binding="{Binding IsReversal}" Width="80" />
+                                    <DataGridTextColumn Header="{DynamicResource TaxNetAmount}"
+                                                        Binding="{Binding NetAmount, StringFormat=N3}"
+                                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="{DynamicResource TaxTaxAmount}"
+                                                        Binding="{Binding TaxAmount, StringFormat=N3}"
+                                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                        Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="8" Style="{StaticResource BannerBorderStyle}">
+                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
+                                   Text="{DynamicResource TaxDesktopPostBoundary}" />
+                    </Border>
+
+                    <Border Grid.Row="10" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="160" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource UiReversalDate}" />
+                                <DatePicker ToolTip="{DynamicResource UiReversalDate}"
+                                            SelectedDate="{Binding ReversalPostingDate}" />
+                            </StackPanel>
+                            <StackPanel Width="340" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource UiReversalReason}" />
+                                <TextBox MaxLength="500"
+                                         ToolTip="{DynamicResource UiReversalReason}"
+                                         Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource DangerButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Click="ReverseSelected_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconReverse}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource TaxReverseSelectedDocument}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
                 </Grid>
             </TabItem>
         </TabControl>
 
-        <DockPanel Grid.Row="4">
-            <TextBlock FontWeight="SemiBold"
-                       Text="{DynamicResource UiStatus}" />
-            <TextBlock Margin="8,0,0,0"
-                       TextWrapping="Wrap"
-                       Text="{Binding StatusMessage}" />
-        </DockPanel>
+        <Border Grid.Row="5" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           TextWrapping="Wrap"
+                           Text="{Binding StatusMessage}" />
+            </DockPanel>
+        </Border>
     </Grid>
 </UserControl>

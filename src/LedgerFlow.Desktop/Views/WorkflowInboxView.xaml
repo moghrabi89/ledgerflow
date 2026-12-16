@@ -2,87 +2,183 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Loaded="WorkflowInboxView_Loaded">
-    <Grid Margin="18">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
-        <DockPanel>
-            <StackPanel DockPanel.Dock="Left">
-                <TextBlock FontSize="24"
-                           FontWeight="SemiBold"
-                           Text="{DynamicResource UiApprovalInbox}" />
-                <TextBlock Margin="0,4,0,0"
-                           Foreground="#FF475467"
-                           Text="{DynamicResource UiOnlyWorkflowsMatchingYourCurrentApprovalPermissionOrActiveDelegationAreShown}" />
-            </StackPanel>
-            <Button DockPanel.Dock="Right"
-                    Width="100"
-                    Content="{DynamicResource UiRefresh}"
-                    Click="Refresh_Click" />
-        </DockPanel>
+        <Style x:Key="WorkflowStatePillBorderStyle" TargetType="Border" BasedOn="{StaticResource StatusPillNeutralStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Approved">
+                    <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Pending">
+                    <Setter Property="Background" Value="{DynamicResource ThemeWarningSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeWarningBorderBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Rejected">
+                    <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Returned">
+                    <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-        <DataGrid Grid.Row="2"
-                  ItemsSource="{Binding Items}"
-                  SelectedItem="{Binding SelectedWorkflow, Mode=TwoWay}"
-                  AutoGenerateColumns="False"
-                  IsReadOnly="True"
-                  SelectionMode="Single"
-                  SelectionUnit="FullRow">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="{DynamicResource UiWorkflow}" Binding="{Binding Id}" Width="90" />
-                <DataGridTextColumn Header="{DynamicResource UiSubject}" Binding="{Binding SubjectType}" Width="150" />
-                <DataGridTextColumn Header="{DynamicResource UiSubjectID}" Binding="{Binding SubjectId}" Width="100" />
-                <DataGridTextColumn Header="{DynamicResource UiAmount}" Binding="{Binding Amount, StringFormat=N3}" Width="110" />
-                <DataGridTextColumn Header="{DynamicResource UiMaker}" Binding="{Binding MakerUserId}" Width="90" />
-                <DataGridTextColumn Header="{DynamicResource UiStep}" Binding="{Binding CurrentStepSequence}" Width="70" />
-                <DataGridTextColumn Header="{DynamicResource UiState}" Binding="{Binding State}" Width="100" />
-                <DataGridTextColumn Header="{DynamicResource UiPolicy}" Binding="{Binding PolicyKey}" Width="*" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <Style x:Key="WorkflowStatePillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Approved">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Pending">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeWarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Rejected">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Returned">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
 
-        <Grid Grid.Row="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock VerticalAlignment="Center"
-                       FontWeight="SemiBold"
-                       Text="{DynamicResource UiReason}" />
-            <TextBox Grid.Column="1"
-                     Margin="10,0,18,0"
-                     Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="Required for Return and Reject" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <Button Width="90"
-                        Margin="0,0,8,0"
-                        Content="{DynamicResource UiApprove}"
-                        IsEnabled="{Binding CanDecide}"
-                        Click="Approve_Click" />
-                <Button Width="90"
-                        Margin="0,0,8,0"
-                        Content="{DynamicResource UiReturn}"
-                        IsEnabled="{Binding CanDecide}"
-                        Click="Return_Click" />
-                <Button Width="90"
-                        Content="{DynamicResource UiReject}"
-                        IsEnabled="{Binding CanDecide}"
-                        Click="Reject_Click" />
-            </StackPanel>
+    <DockPanel>
+        <ProgressBar DockPanel.Dock="Top"
+                     Style="{StaticResource IsBusyProgressBarStyle}"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+        <Grid Margin="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0">
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                               Text="{DynamicResource UiApprovalInbox}" />
+                    <TextBlock Margin="0,2,0,0"
+                               Style="{StaticResource PageSubtitleTextStyle}"
+                               Text="{DynamicResource UiOnlyWorkflowsMatchingYourCurrentApprovalPermissionOrActiveDelegationAreShown}" />
+                </StackPanel>
+                <Button DockPanel.Dock="Right"
+                        MinWidth="92"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Content="{DynamicResource UiRefresh}"
+                        Click="Refresh_Click" />
+            </DockPanel>
+
+            <DataGrid Grid.Row="2"
+                      ItemsSource="{Binding Items}"
+                      SelectedItem="{Binding SelectedWorkflow, Mode=TwoWay}"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{DynamicResource UiWorkflow}"
+                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                        Binding="{Binding Id}"
+                                        Width="90" />
+                    <DataGridTextColumn Header="{DynamicResource UiSubject}"
+                                        Binding="{Binding SubjectType}"
+                                        Width="150" />
+                    <DataGridTextColumn Header="{DynamicResource UiSubjectID}"
+                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                        Binding="{Binding SubjectId}"
+                                        Width="100" />
+                    <DataGridTextColumn Header="{DynamicResource UiAmount}"
+                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                        Binding="{Binding Amount, StringFormat=N3}"
+                                        Width="120" />
+                    <DataGridTextColumn Header="{DynamicResource UiMaker}"
+                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                        Binding="{Binding MakerUserId}"
+                                        Width="90" />
+                    <DataGridTextColumn Header="{DynamicResource UiStep}"
+                                        ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                        Binding="{Binding CurrentStepSequence}"
+                                        Width="70" />
+                    <DataGridTemplateColumn Header="{DynamicResource UiState}" Width="120">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource WorkflowStatePillBorderStyle}">
+                                    <TextBlock Style="{StaticResource WorkflowStatePillTextStyle}"
+                                               Text="{Binding State}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="{DynamicResource UiPolicy}"
+                                        Binding="{Binding PolicyKey}"
+                                        Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <Border Grid.Row="4" Style="{StaticResource CardBorderStyle}" Padding="10,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource FieldLabelTextStyle}"
+                               Margin="0"
+                               Text="{DynamicResource UiReason}" />
+                    <TextBox Grid.Column="1"
+                             Margin="10,0,14,0"
+                             Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{DynamicResource UiApprovalReasonTooltip}" />
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <Button MinWidth="88"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource FinancialCommitButtonStyle}"
+                                IsDefault="False"
+                                Content="{DynamicResource UiApprove}"
+                                IsEnabled="{Binding CanDecide}"
+                                Click="Approve_Click" />
+                        <Button MinWidth="88"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="{DynamicResource UiReturn}"
+                                IsEnabled="{Binding CanDecide}"
+                                Click="Return_Click" />
+                        <Button MinWidth="88"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Content="{DynamicResource UiReject}"
+                                IsEnabled="{Binding CanDecide}"
+                                Click="Reject_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="6" Style="{StaticResource BannerBorderStyle}">
+                <DockPanel>
+                    <TextBlock FontWeight="SemiBold"
+                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                               Text="{DynamicResource UiStatus}" />
+                    <TextBlock Margin="8,0,0,0"
+                               Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                               Text="{Binding StatusMessage}"
+                               TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
         </Grid>
-
-        <DockPanel Grid.Row="6">
-            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
-            <TextBlock Margin="8,0,0,0"
-                       Text="{Binding StatusMessage}"
-                       TextWrapping="Wrap" />
-        </DockPanel>
-    </Grid>
+    </DockPanel>
 </UserControl>

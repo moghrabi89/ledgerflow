@@ -4,107 +4,223 @@
              xmlns:views="clr-namespace:LedgerFlow.Desktop.Views"
              MinWidth="760"
              MinHeight="520">
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal">
-            <TextBlock VerticalAlignment="Center"
-                       FontSize="18"
-                       FontWeight="SemiBold"
-                       Text="{DynamicResource SupplierDocumentWorkspaceTitle}" />
-            <TextBox Width="140"
-                     Margin="16,0,8,0"
-                     ToolTip="{DynamicResource SupplierDocumentIdLabel}"
-                     AutomationProperties.Name="{DynamicResource SupplierDocumentIdLabel}"
-                     Text="{Binding DocumentIdText, UpdateSourceTrigger=PropertyChanged}" />
-            <Button Width="140"
-                    Content="{DynamicResource SupplierDocumentLoadButton}"
-                    Click="Load_Click" />
-        </StackPanel>
+        <Style x:Key="SupplierDocStatusPillBorderStyle" TargetType="Border" BasedOn="{StaticResource StatusPillNeutralStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Document.Status}" Value="Posted">
+                    <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Document.Status}" Value="Draft">
+                    <Setter Property="Background" Value="{DynamicResource ThemeNeutralPillSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeNeutralPillBorderBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Document.Status}" Value="Reversed">
+                    <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-        <TabControl Grid.Row="2">
-            <TabItem Header="{DynamicResource SupplierDocumentDetailsTab}">
-                <Grid Margin="10" IsEnabled="{Binding HasDocument}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="200" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+        <Style x:Key="SupplierDocStatusPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Document.Status}" Value="Posted">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Document.Status}" Value="Draft">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Document.Status}" Value="Reversed">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentInvoiceNumber}" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,4" Text="{Binding Document.SupplierInvoiceNumber, Mode=OneWay}" />
-                    <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentKindLabel}" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding DocumentKindDisplay, Mode=OneWay}" />
-                    <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,4" Text="{DynamicResource UiStatus}" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,4" Text="{Binding DocumentStatusDisplay, Mode=OneWay}" />
-                    <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentInvoiceDate}" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,4" Text="{Binding Document.InvoiceDate, Mode=OneWay, StringFormat={}{0:d}}" />
-                    <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentDueDate}" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,4" Text="{Binding Document.DueDate, Mode=OneWay, StringFormat={}{0:d}}" />
-                    <TextBlock Grid.Row="5" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentGross}" />
-                    <TextBlock Grid.Row="5" Grid.Column="1" Margin="0,4" Text="{Binding Document.GrossAmount, Mode=OneWay, StringFormat={}{0:N3}}" />
-                    <TextBlock Grid.Row="6" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentCurrency}" />
-                    <TextBlock Grid.Row="6" Grid.Column="1" Margin="0,4" Text="{Binding Document.CurrencyCode, Mode=OneWay}" />
-                    <TextBlock Grid.Row="7" Grid.Column="0" Margin="0,4" Text="{DynamicResource SupplierDocumentJournalEntry}" />
-                    <TextBlock Grid.Row="7" Grid.Column="1" Margin="0,4" Text="{Binding Document.JournalEntryId, Mode=OneWay}" />
+    <DockPanel>
+        <ProgressBar DockPanel.Dock="Top"
+                     Style="{StaticResource IsBusyProgressBarStyle}"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-                    <Grid Grid.Row="8" Grid.ColumnSpan="2" Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="130" />
-                            <ColumnDefinition Width="130" />
-                        </Grid.ColumnDefinitions>
-                        <DatePicker Grid.Column="0"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource SupplierDocumentActionDate}"
-                                    AutomationProperties.Name="{DynamicResource SupplierDocumentActionDate}"
-                                    SelectedDate="{Binding ActionPostingDate}" />
-                        <TextBox Grid.Column="1"
-                                 Margin="0,0,8,0"
-                                 MaxLength="500"
-                                 ToolTip="{DynamicResource UiReversalReason}"
-                                 AutomationProperties.Name="{DynamicResource UiReversalReason}"
-                                 Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="2"
-                                Margin="0,0,8,0"
-                                IsEnabled="{Binding CanPost}"
-                                Content="{DynamicResource SupplierDocumentPostButton}"
-                                Click="Post_Click" />
-                        <Button Grid.Column="3"
-                                IsEnabled="{Binding CanReverse}"
-                                Content="{DynamicResource SupplierDocumentReverseButton}"
-                                Click="Reverse_Click" />
-                    </Grid>
-                </Grid>
-            </TabItem>
-            <TabItem Header="{DynamicResource SupplierDocumentEvidenceTab}">
-                <views:DocumentEvidencePanelView DataContext="{Binding Evidence}" />
-            </TabItem>
-        </TabControl>
+        <Grid Margin="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="4">
-            <TextBlock FontWeight="SemiBold"
-                       Text="{DynamicResource UiStatus}" />
-            <TextBlock Margin="8,0,0,0"
-                       TextWrapping="Wrap"
-                       Text="{Binding StatusMessage}" />
-        </DockPanel>
-    </Grid>
+            <DockPanel Grid.Row="0">
+                <TextBlock DockPanel.Dock="Left"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource PageTitleTextStyle}"
+                           Text="{DynamicResource SupplierDocumentWorkspaceTitle}" />
+
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                   Text="{DynamicResource SupplierDocumentIdLabel}" />
+                        <TextBox Width="150"
+                                 ToolTip="{DynamicResource SupplierDocumentIdLabel}"
+                                 AutomationProperties.Name="{DynamicResource SupplierDocumentIdLabel}"
+                                 Text="{Binding DocumentIdText, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <Button MinWidth="96"
+                            VerticalAlignment="Bottom"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Content="{DynamicResource SupplierDocumentLoadButton}"
+                            Click="Load_Click" />
+                </StackPanel>
+            </DockPanel>
+
+            <TabControl Grid.Row="2" Style="{StaticResource UnderlineSubTabStyle}">
+                <TabItem Header="{DynamicResource SupplierDocumentDetailsTab}">
+                    <Border Style="{StaticResource CardBorderStyle}"
+                            VerticalAlignment="Top"
+                            IsEnabled="{Binding HasDocument}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentInvoiceNumber}" />
+                            <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,5" FontWeight="SemiBold" Text="{Binding Document.SupplierInvoiceNumber, Mode=OneWay}" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentKindLabel}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,5" Text="{Binding DocumentKindDisplay, Mode=OneWay}" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,5" VerticalAlignment="Center" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource UiStatus}" />
+                            <Border Grid.Row="2"
+                                    Grid.Column="1"
+                                    Margin="0,4"
+                                    Style="{StaticResource SupplierDocStatusPillBorderStyle}"
+                                    Visibility="{Binding HasDocument, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SupplierDocStatusPillTextStyle}"
+                                           Text="{Binding DocumentStatusDisplay, Mode=OneWay}" />
+                            </Border>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentInvoiceDate}" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,5" Text="{Binding Document.InvoiceDate, Mode=OneWay, StringFormat={}{0:d}}" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentDueDate}" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,5" Text="{Binding Document.DueDate, Mode=OneWay, StringFormat={}{0:d}}" />
+
+                            <TextBlock Grid.Row="5" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentGross}" />
+                            <TextBlock Grid.Row="5"
+                                       Grid.Column="1"
+                                       Margin="0,5"
+                                       Style="{StaticResource NumericTextStyle}"
+                                       HorizontalAlignment="Left"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding Document.GrossAmount, Mode=OneWay, StringFormat={}{0:N3}}" />
+
+                            <TextBlock Grid.Row="6" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentCurrency}" />
+                            <TextBlock Grid.Row="6" Grid.Column="1" Margin="0,5" Text="{Binding Document.CurrencyCode, Mode=OneWay}" />
+
+                            <TextBlock Grid.Row="7" Grid.Column="0" Margin="0,5" Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource SupplierDocumentJournalEntry}" />
+                            <TextBlock Grid.Row="7" Grid.Column="1" Margin="0,5" Text="{Binding Document.JournalEntryId, Mode=OneWay}" />
+
+                            <Border Grid.Row="8"
+                                    Grid.ColumnSpan="2"
+                                    Margin="0,14,0,0"
+                                    Style="{StaticResource BannerBorderStyle}"
+                                    Padding="12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="175" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="0"
+                                               Margin="0,0,8,3"
+                                               Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource SupplierDocumentActionDate}" />
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="1"
+                                               Margin="0,0,8,3"
+                                               Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource UiReversalReason}" />
+
+                                    <DatePicker Grid.Row="1"
+                                                Grid.Column="0"
+                                                Margin="0,0,8,0"
+                                                ToolTip="{DynamicResource SupplierDocumentActionDate}"
+                                                AutomationProperties.Name="{DynamicResource SupplierDocumentActionDate}"
+                                                SelectedDate="{Binding ActionPostingDate}" />
+                                    <TextBox Grid.Row="1"
+                                             Grid.Column="1"
+                                             Margin="0,0,8,0"
+                                             MaxLength="500"
+                                             ToolTip="{DynamicResource UiReversalReason}"
+                                             AutomationProperties.Name="{DynamicResource UiReversalReason}"
+                                             Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Row="1"
+                                            Grid.Column="2"
+                                            MinWidth="96"
+                                            Margin="0,0,8,0"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource FinancialCommitButtonStyle}"
+                                            IsDefault="False"
+                                            IsEnabled="{Binding CanPost}"
+                                            Content="{DynamicResource SupplierDocumentPostButton}"
+                                            Click="Post_Click" />
+                                    <Button Grid.Row="1"
+                                            Grid.Column="3"
+                                            MinWidth="96"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource DangerButtonStyle}"
+                                            IsEnabled="{Binding CanReverse}"
+                                            Content="{DynamicResource SupplierDocumentReverseButton}"
+                                            Click="Reverse_Click" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </TabItem>
+                <TabItem Header="{DynamicResource SupplierDocumentEvidenceTab}">
+                    <Border Style="{StaticResource CardBorderStyle}" Padding="4">
+                        <views:DocumentEvidencePanelView DataContext="{Binding Evidence}" />
+                    </Border>
+                </TabItem>
+            </TabControl>
+
+            <Border Grid.Row="4" Style="{StaticResource BannerBorderStyle}">
+                <DockPanel>
+                    <TextBlock FontWeight="SemiBold"
+                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                               Text="{DynamicResource UiStatus}" />
+                    <TextBlock Margin="8,0,0,0"
+                               Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="{Binding StatusMessage}" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
 </UserControl>

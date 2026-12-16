@@ -3,31 +3,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              MinWidth="760"
              MinHeight="520">
-    <Grid Margin="16">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal">
-            <TextBlock FontSize="18"
-                       FontWeight="SemiBold"
-                       Text="{DynamicResource FxAdministrationTitle}" />
-            <Button Margin="16,0,0,0"
-                    Width="110"
-                    Content="{DynamicResource UiReload}"
-                    Click="Reload_Click" />
-        </StackPanel>
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
 
-        <TabControl Grid.Row="2">
+        <DockPanel Grid.Row="1">
+            <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                       VerticalAlignment="Center"
+                       Text="{DynamicResource FxAdministrationTitle}" />
+            <Button DockPanel.Dock="Right"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Click="Reload_Click">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                          Data="{StaticResource IconRefresh}"
+                          Margin="0,0,6,0" />
+                    <TextBlock Text="{DynamicResource UiReload}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DockPanel>
+
+        <TabControl Grid.Row="3" Style="{StaticResource UnderlineSubTabStyle}">
             <TabItem Header="{DynamicResource FxCurrenciesTab}">
-                <Grid Margin="10">
+                <Grid Margin="0,4,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="12" />
+                        <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -40,48 +61,59 @@
                               CanUserAddRows="False">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{DynamicResource UiCode}" Binding="{Binding Code}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource FxPrecisionScale}" Binding="{Binding Scale}" Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource FxPrecisionScale}"
+                                                Binding="{Binding Scale}"
+                                                ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                Width="*" />
                             <DataGridCheckBoxColumn Header="{DynamicResource UiActive}" Binding="{Binding IsActive}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="110" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0"
-                                 Margin="0,0,8,0"
-                                 MaxLength="3"
-                                 ToolTip="{DynamicResource FxCurrencyCodeHint}"
-                                 Text="{Binding NewCurrencyCode, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBox Grid.Column="1"
-                                 Margin="0,0,8,0"
-                                 ToolTip="{DynamicResource FxPrecisionScale}"
-                                 Text="{Binding NewCurrencyScale, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="2"
-                                Content="{DynamicResource UiCreate}"
-                                Click="CreateCurrency_Click" />
-                        <Button Grid.Column="4"
-                                Content="{DynamicResource UiDeactivate}"
-                                Click="DeactivateCurrency_Click" />
-                        <Button Grid.Column="6"
-                                Content="{DynamicResource UiReactivate}"
-                                Click="ReactivateCurrency_Click" />
-                    </Grid>
+                    <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="130" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxCurrencyCodeHint}" />
+                                <TextBox MaxLength="3"
+                                         ToolTip="{DynamicResource FxCurrencyCodeHint}"
+                                         Text="{Binding NewCurrencyCode, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Width="130" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxPrecisionScale}" />
+                                <TextBox ToolTip="{DynamicResource FxPrecisionScale}"
+                                         Text="{Binding NewCurrencyScale, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,8,0"
+                                    Click="CreateCurrency_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconPlus}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource UiCreate}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource DangerButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,8,0"
+                                    Content="{DynamicResource UiDeactivate}"
+                                    Click="DeactivateCurrency_Click" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Content="{DynamicResource UiReactivate}"
+                                    Click="ReactivateCurrency_Click" />
+                        </WrapPanel>
+                    </Border>
                 </Grid>
             </TabItem>
 
             <TabItem Header="{DynamicResource FxExchangeRatesTab}">
-                <Grid Margin="10">
+                <Grid Margin="0,4,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="12" />
+                        <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -93,63 +125,79 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{DynamicResource FxTransactionCurrency}" Binding="{Binding TransactionCurrencyCode}" Width="*" />
                             <DataGridTextColumn Header="{DynamicResource FxBaseCurrency}" Binding="{Binding BaseCurrencyCode}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource FxRate}" Binding="{Binding Rate}" Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource FxRate}"
+                                                Binding="{Binding Rate}"
+                                                ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                Width="*" />
                             <DataGridTextColumn Header="{DynamicResource FxEffectiveDate}" Binding="{Binding EffectiveDate, StringFormat={}{0:d}}" Width="*" />
                             <DataGridTextColumn Header="{DynamicResource FxRateSource}" Binding="{Binding Source}" Width="*" />
                             <DataGridTextColumn Header="{DynamicResource FxSourceReference}" Binding="{Binding SourceReference}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="90" />
-                            <ColumnDefinition Width="90" />
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="145" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="120" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0"
-                                 Margin="0,0,8,0"
-                                 MaxLength="3"
-                                 ToolTip="{DynamicResource FxTransactionCurrency}"
-                                 Text="{Binding RateTransactionCurrencyCode, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBox Grid.Column="1"
-                                 Margin="0,0,8,0"
-                                 MaxLength="3"
-                                 ToolTip="{DynamicResource FxBaseCurrency}"
-                                 Text="{Binding RateBaseCurrencyCode, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBox Grid.Column="2"
-                                 Margin="0,0,8,0"
-                                 ToolTip="{DynamicResource FxRate}"
-                                 Text="{Binding RateValue, UpdateSourceTrigger=PropertyChanged}" />
-                        <DatePicker Grid.Column="3"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource FxEffectiveDate}"
-                                    SelectedDate="{Binding RateEffectiveDate}" />
-                        <TextBox Grid.Column="4"
-                                 Margin="0,0,8,0"
-                                 MaxLength="100"
-                                 ToolTip="{DynamicResource FxRateSource}"
-                                 Text="{Binding RateSource, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBox Grid.Column="5"
-                                 Margin="0,0,8,0"
-                                 MaxLength="200"
-                                 ToolTip="{DynamicResource FxSourceReference}"
-                                 Text="{Binding RateSourceReference, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="6"
-                                Content="{DynamicResource FxRecordRate}"
-                                Click="RecordRate_Click" />
-                    </Grid>
+                    <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="110" Margin="0,0,8,4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxTransactionCurrency}" />
+                                <TextBox MaxLength="3"
+                                         ToolTip="{DynamicResource FxTransactionCurrency}"
+                                         Text="{Binding RateTransactionCurrencyCode, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Width="110" Margin="0,0,8,4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxBaseCurrency}" />
+                                <TextBox MaxLength="3"
+                                         ToolTip="{DynamicResource FxBaseCurrency}"
+                                         Text="{Binding RateBaseCurrencyCode, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Width="120" Margin="0,0,8,4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxRate}" />
+                                <TextBox ToolTip="{DynamicResource FxRate}"
+                                         Text="{Binding RateValue, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Width="145" Margin="0,0,8,4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxEffectiveDate}" />
+                                <DatePicker ToolTip="{DynamicResource FxEffectiveDate}"
+                                            SelectedDate="{Binding RateEffectiveDate}" />
+                            </StackPanel>
+                            <StackPanel Width="150" Margin="0,0,8,4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxRateSource}" />
+                                <TextBox MaxLength="100"
+                                         ToolTip="{DynamicResource FxRateSource}"
+                                         Text="{Binding RateSource, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Width="150" Margin="0,0,12,4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource FxSourceReference}" />
+                                <TextBox MaxLength="200"
+                                         ToolTip="{DynamicResource FxSourceReference}"
+                                         Text="{Binding RateSourceReference, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,0,4"
+                                    Click="RecordRate_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconSave}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource FxRecordRate}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
                 </Grid>
             </TabItem>
 
             <TabItem Header="{DynamicResource FxRevaluationHistoryTab}">
-                <Grid Margin="10">
+                <Grid Margin="0,4,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="12" />
+                        <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
@@ -166,47 +214,105 @@
                             <DataGridTextColumn Header="{DynamicResource FxRunKey}" Binding="{Binding RunKey}" Width="2*" />
                             <DataGridTextColumn Header="{DynamicResource FxRevaluationDate}" Binding="{Binding RevaluationDate, StringFormat={}{0:d}}" Width="*" />
                             <DataGridTextColumn Header="{DynamicResource FxPair}" Binding="{Binding TransactionCurrencyCode}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource FxRate}" Binding="{Binding Rate}" Width="*" />
-                            <DataGridTextColumn Header="{DynamicResource UiStatus}" Binding="{Binding Status}" Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource FxRate}"
+                                                Binding="{Binding Rate}"
+                                                ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                                Width="*" />
+                            <DataGridTemplateColumn Header="{DynamicResource UiStatus}" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border>
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource StatusPillNeutralStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Posted">
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Active">
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Reversed">
+                                                            <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Status}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Posted">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Active">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Reversed">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="{DynamicResource FxJournalNo}" Binding="{Binding JournalNo}" Width="*" />
                             <DataGridTextColumn Header="{DynamicResource FxReversalJournalNo}" Binding="{Binding ReversalJournalNo}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock Grid.Row="2"
-                               Foreground="#FF555555"
-                               TextWrapping="Wrap"
-                               Text="{DynamicResource FxDesktopPostBoundary}" />
+                    <Border Grid.Row="2" Style="{StaticResource BannerBorderStyle}">
+                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
+                                   Text="{DynamicResource FxDesktopPostBoundary}" />
+                    </Border>
 
-                    <Grid Grid.Row="4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="360" />
-                            <ColumnDefinition Width="130" />
-                        </Grid.ColumnDefinitions>
-                        <DatePicker Grid.Column="0"
-                                    Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource UiReversalDate}"
-                                    SelectedDate="{Binding ReversalPostingDate}" />
-                        <TextBox Grid.Column="1"
-                                 Margin="0,0,8,0"
-                                 MaxLength="500"
-                                 ToolTip="{DynamicResource UiReversalReason}"
-                                 Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="2"
-                                Content="{DynamicResource FxReverseSelected}"
-                                Click="ReverseSelected_Click" />
-                    </Grid>
+                    <Border Grid.Row="4" Style="{StaticResource CardBorderStyle}">
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="160" Margin="0,0,8,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource UiReversalDate}" />
+                                <DatePicker ToolTip="{DynamicResource UiReversalDate}"
+                                            SelectedDate="{Binding ReversalPostingDate}" />
+                            </StackPanel>
+                            <StackPanel Width="340" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource UiReversalReason}" />
+                                <TextBox MaxLength="500"
+                                         ToolTip="{DynamicResource UiReversalReason}"
+                                         Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource DangerButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Click="ReverseSelected_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconReverse}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource FxReverseSelected}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Border>
                 </Grid>
             </TabItem>
         </TabControl>
 
-        <DockPanel Grid.Row="4">
-            <TextBlock FontWeight="SemiBold"
-                       Text="{DynamicResource UiStatus}" />
-            <TextBlock Margin="8,0,0,0"
-                       TextWrapping="Wrap"
-                       Text="{Binding StatusMessage}" />
-        </DockPanel>
+        <Border Grid.Row="5" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           TextWrapping="Wrap"
+                           Text="{Binding StatusMessage}" />
+            </DockPanel>
+        </Border>
     </Grid>
 </UserControl>
