@@ -1,0 +1,1143 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+  LEDGERFLOW_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Verify SDK and NuGet sources
+        shell: pwsh
+        run: |
+          $actual = dotnet --version
+          if ($actual -ne "11.0.100") {
+            throw "Expected .NET SDK 11.0.100 but resolved $actual"
+          }
+          dotnet --info
+          $sources = dotnet nuget list source | Out-String
+          $sources
+          if ($sources -notmatch "nuget.org") {
+            throw "nuget.org source is missing"
+          }
+
+      - name: Detect committed package lock files
+        id: locks
+        shell: pwsh
+        run: |
+          $projects = @(Get-ChildItem src,tests -Recurse -Filter *.csproj)
+          $locks = @(Get-ChildItem src,tests -Recurse -Filter packages.lock.json)
+          "project_count=$($projects.Count)" >> $env:GITHUB_OUTPUT
+          "lock_count=$($locks.Count)" >> $env:GITHUB_OUTPUT
+          if ($projects.Count -gt 0 -and $locks.Count -eq $projects.Count) {
+            "complete=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "complete=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Generate bootstrap lock files when absent
+        if: steps.locks.outputs.complete != 'true'
+        shell: pwsh
+        run: dotnet restore LedgerFlow.sln
+
+      - name: Upload generated bootstrap lock files
+        if: steps.locks.outputs.complete != 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: package-lock-bootstrap
+          overwrite: true
+          path: |
+            src/**/packages.lock.json
+            tests/**/packages.lock.json
+
+      - name: Stop when lock files require a repository commit
+        if: steps.locks.outputs.complete != 'true'
+        shell: pwsh
+        run: |
+          Write-Error "Package lock files were generated as an artifact. Commit them before closure; CI will never silently accept regenerated locks."
+          exit 1
+
+      - name: Locked restore and NuGet Audit
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          dotnet restore LedgerFlow.sln --locked-mode
+          python tools/validate_lockfiles.py
+
+      - name: Validate accounting acceptance matrix
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_acceptance_matrix.py
+
+      - name: Validate advanced risk test policy
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_advanced_risk_tests.py
+
+      - name: Validate UAT acceptance contract
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_uat_readiness.py
+
+      - name: Validate professional review boundary
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_professional_review_gate.py
+
+      - name: Validate release manifest and notes
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_release_manifest.py
+
+      - name: Validate deployment control
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_deployment_control.py
+
+      - name: Validate frontend quality contract
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_frontend_quality.py
+
+      - name: Validate release gate topology
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: python tools/validate_release_gate_topology.py
+
+      - name: Build Release
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet build LedgerFlow.sln --configuration Release --no-restore
+
+      - name: Publish controlled release artifacts
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/release/api,artifacts/release/desktop | Out-Null
+          dotnet publish src/LedgerFlow.Api/LedgerFlow.Api.csproj --configuration Release --no-build --no-restore --output artifacts/release/api
+          dotnet publish src/LedgerFlow.Desktop/LedgerFlow.Desktop.csproj --configuration Release --no-build --no-restore --output artifacts/release/desktop
+          if (-not (Test-Path artifacts/release/api/LedgerFlow.Api.dll)) { throw "Published API artifact is missing." }
+          if (-not (Test-Path artifacts/release/desktop/LedgerFlow.Desktop.dll)) { throw "Published Desktop artifact is missing." }
+
+      - name: Generate release SBOM
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/sbom | Out-Null
+          dotnet list LedgerFlow.sln package --include-transitive --format json |
+            Set-Content -Encoding utf8 artifacts/sbom/dependency-graph.json
+          python tools/generate_sbom.py `
+            --dependency-graph artifacts/sbom/dependency-graph.json `
+            --git-sha $env:LEDGERFLOW_CANDIDATE_SHA `
+            --output artifacts/sbom/ledgerflow.cyclonedx.json
+          python tools/validate_sbom.py `
+            artifacts/sbom/ledgerflow.cyclonedx.json `
+            $env:LEDGERFLOW_CANDIDATE_SHA
+
+      - name: Capture release artifact provenance
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          python tools/hash_release_artifacts.py `
+            --api-root artifacts/release/api `
+            --desktop-root artifacts/release/desktop `
+            --git-sha $env:LEDGERFLOW_CANDIDATE_SHA `
+            --output artifacts/release-artifact-provenance.json
+
+      - name: Restore repository tools
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet tool restore
+
+      - name: Run environment-independent tests with code coverage
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/coverage | Out-Null
+          $projects = @(
+            "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+            "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+            "tests/LedgerFlow.Api.IntegrationTests/LedgerFlow.Api.IntegrationTests.csproj",
+            "tests/LedgerFlow.Accounting.AcceptanceTests/LedgerFlow.Accounting.AcceptanceTests.csproj",
+            "tests/LedgerFlow.Architecture.Tests/LedgerFlow.Architecture.Tests.csproj"
+          )
+
+          foreach ($project in $projects) {
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($project)
+            $report = "artifacts/coverage/$name.cobertura.xml"
+            $testCommand = "dotnet test $project --configuration Release --no-build --no-restore"
+            dotnet dotnet-coverage collect `
+              --output $report `
+              --output-format cobertura `
+              $testCommand
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          dotnet dotnet-coverage merge `
+            --output artifacts/coverage/coverage.cobertura.xml `
+            --output-format cobertura `
+            "artifacts/coverage/*.cobertura.xml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          python tools/validate_coverage.py `
+            artifacts/coverage/coverage.cobertura.xml `
+            docs/testing/coverage-policy.json `
+            artifacts/coverage/coverage-summary.json
+
+      - name: Run targeted accounting mutation gate
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          python tools/run_targeted_mutation_tests.py `
+            --policy docs/testing/mutation-testing-policy.json `
+            --output artifacts/mutation/mutation-results.json
+          git diff --exit-code
+
+      - name: Verify formatting and analyzers
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: dotnet format LedgerFlow.sln --verify-no-changes --no-restore
+
+      - name: Validate scheduled backup plan
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          $dailyJson = & ./tools/backup-ledgerflow.ps1 `
+            -ServerInstance "localhost\SQLEXPRESS" `
+            -DatabaseName "LedgerFlow" `
+            -DestinationDirectory "C:\LedgerFlowBackups\Staging" `
+            -BackupClass Daily `
+            -PlanOnly
+          $daily = $dailyJson | ConvertFrom-Json
+
+          if ($daily.BackupClass -ne "Daily") { throw "Daily backup class was not preserved." }
+          if ($daily.CopyOnly) { throw "Normal Daily backup must not be COPY_ONLY." }
+          if ($daily.Sql -notmatch "BACKUP DATABASE \[LedgerFlow\]") { throw "Backup SQL was not generated." }
+          if ($daily.Sql -notmatch "WITH CHECKSUM, INIT, STATS = 5") { throw "Backup SQL is missing required CHECKSUM/INIT options." }
+          if ($daily.Sql -notmatch "RESTORE VERIFYONLY") { throw "Backup plan is missing immediate media verification." }
+          if ($daily.Sql -match "COPY_ONLY") { throw "Daily backup unexpectedly uses COPY_ONLY." }
+          if ($daily.BackupPath -notmatch "LedgerFlow_Daily_.*\.bak$") { throw "Daily backup filename is not deterministic." }
+
+          $preMigrationJson = & ./tools/backup-ledgerflow.ps1 `
+            -ServerInstance "localhost\SQLEXPRESS" `
+            -DatabaseName "LedgerFlow" `
+            -DestinationDirectory "C:\LedgerFlowBackups\Staging" `
+            -BackupClass PreMigration `
+            -PlanOnly
+          $preMigration = $preMigrationJson | ConvertFrom-Json
+
+          if (-not $preMigration.CopyOnly) { throw "PreMigration backup must be COPY_ONLY." }
+          if ($preMigration.Sql -notmatch "COPY_ONLY") { throw "PreMigration SQL is missing COPY_ONLY." }
+          if ($preMigration.Verification -ne "RESTORE VERIFYONLY WITH CHECKSUM") { throw "Verification contract changed unexpectedly." }
+
+          $adversarialJson = & ./tools/backup-ledgerflow.ps1 `
+            -ServerInstance "localhost\SQLEXPRESS" `
+            -DatabaseName "Ledger]Flow" `
+            -DestinationDirectory "C:\LedgerFlowBackups\Staging" `
+            -BackupClass Daily `
+            -PlanOnly
+          $adversarial = $adversarialJson | ConvertFrom-Json
+          if ($adversarial.Sql -notmatch "BACKUP DATABASE \[Ledger\]\]Flow\]") {
+            throw "Database identifier quoting is not fail-safe."
+          }
+
+      - name: Runtime API and OpenAPI probe
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $env:ASPNETCORE_URLS = "http://127.0.0.1:5080"
+          $process = Start-Process dotnet -ArgumentList "artifacts/release/api/LedgerFlow.Api.dll" -PassThru -RedirectStandardOutput artifacts/api-stdout.log -RedirectStandardError artifacts/api-stderr.log
+
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 20; $attempt++) {
+              try {
+                if ($process.HasExited) {
+                  Get-Content artifacts/api-stdout.log -ErrorAction SilentlyContinue
+                  Get-Content artifacts/api-stderr.log -ErrorAction SilentlyContinue
+                  throw "LedgerFlow.Api exited before becoming ready."
+                }
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/live" -UseBasicParsing -TimeoutSec 2
+                if ($response.StatusCode -eq 200) {
+                  $ready = $true
+                  break
+                }
+              } catch {
+                Start-Sleep -Milliseconds 500
+              }
+            }
+
+            if (-not $ready) {
+              throw "LedgerFlow.Api did not become ready."
+            }
+
+            Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/live" -UseBasicParsing -TimeoutSec 5 | Out-Null
+            $readiness = Invoke-WebRequest -Uri "http://127.0.0.1:5080/health/ready" -UseBasicParsing -TimeoutSec 5 -SkipHttpErrorCheck
+            if ($readiness.StatusCode -ne 503) {
+              throw "Unconfigured runtime readiness must fail closed: expected 503, got $($readiness.StatusCode)."
+            }
+            if ($readiness.Content -notmatch '"status"\s*:\s*"NotReady"') {
+              throw "Unconfigured readiness response did not return the minimal NotReady contract."
+            }
+            if ($readiness.Content -match '(?i)(connection|sql|database|server=)') {
+              throw "Anonymous readiness response leaked infrastructure detail."
+            }
+
+            $protected = Invoke-WebRequest -Uri "http://127.0.0.1:5080/api/v1/system/version" -UseBasicParsing -TimeoutSec 5 -SkipHttpErrorCheck
+            if ($protected.StatusCode -ne 401) {
+              throw "Protected API endpoint accepted anonymous access: expected 401, got $($protected.StatusCode)."
+            }
+            $protected.Content | Set-Content -Encoding utf8 artifacts/anonymous-protected-endpoint.json
+            Invoke-WebRequest -Uri "http://127.0.0.1:5080/openapi/v1.json" -UseBasicParsing -TimeoutSec 5 | Select-Object -ExpandProperty Content | Set-Content -Encoding utf8 artifacts/openapi-v1.json
+
+            python tools/validate_openapi.py artifacts/openapi-v1.json
+          }
+          finally {
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+            }
+          }
+
+      - name: Capture application deployment rehearsal evidence
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          python tools/capture_deployment_rehearsal.py application `
+            --artifact-provenance artifacts/release-artifact-provenance.json `
+            --output artifacts/deployment-application-evidence.json
+
+      - name: Capture build and test evidence
+        if: steps.locks.outputs.complete == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          @(
+            "repository=$env:GITHUB_REPOSITORY"
+            "commit=$env:LEDGERFLOW_CANDIDATE_SHA"
+            "workflow=$env:GITHUB_WORKFLOW"
+            "run_id=$env:GITHUB_RUN_ID"
+            "sdk=$(dotnet --version)"
+            "configuration=Release"
+            "locked_restore=passed"
+            "environment_independent_tests=passed"
+            "code_coverage_collection=passed"
+            "coverage_policy_validation=passed"
+            "targeted_mutation_testing=passed"
+            "cyclonedx_sbom_generation=passed"
+            "architecture_tests=passed"
+            "api_runtime_probe=passed"
+            "readiness_fail_closed_probe=passed"
+            "anonymous_protected_endpoint=passed"
+            "security_identity_tests=passed"
+            "openapi_3_2_validation=passed"
+            "database_tests=dedicated-persistence-sql-job"
+            "backup_plan_validation=passed"
+            "deployment_control_validation=passed"
+            "release_artifact_provenance=passed"
+            "deployment_application_rehearsal=passed"
+          ) | Set-Content artifacts/build-test-evidence.txt
+
+      - name: Upload release candidate artifacts
+        if: always() && steps.locks.outputs.complete == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-candidate-artifacts
+          overwrite: true
+          path: |
+            artifacts/release/
+            artifacts/release-artifact-provenance.json
+            artifacts/sbom/
+
+      - name: Upload build and test evidence
+        if: always() && steps.locks.outputs.complete == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: build-test-evidence
+          overwrite: true
+          path: |
+            artifacts/api-stdout.log
+            artifacts/api-stderr.log
+            artifacts/anonymous-protected-endpoint.json
+            artifacts/openapi-v1.json
+            artifacts/coverage/
+            artifacts/mutation/
+            artifacts/build-test-evidence.txt
+            artifacts/deployment-application-evidence.json
+
+  persistence-sql:
+    name: persistence-sql
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore tools and persistence test graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool restore
+          dotnet restore tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj --locked-mode
+
+      - name: Build persistence tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj --configuration Release --no-restore
+
+      - name: Start SQL Server 2025 Express
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_ADMIN_CREDENTIAL="Lf!Aa1$(openssl rand -hex 12)"
+          echo "::add-mask::$DB_ADMIN_CREDENTIAL"
+          echo "LEDGERFLOW_DB_ADMIN_CREDENTIAL=$DB_ADMIN_CREDENTIAL" >> "$GITHUB_ENV"
+          echo "LEDGERFLOW_TEST_CONNECTION=Server=127.0.0.1,1433;Database=master;User Id=sa;Password=$DB_ADMIN_CREDENTIAL;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "LEDGERFLOW_DESIGN_CONNECTION=Server=127.0.0.1,1433;Database=LedgerFlowDesignProbe;User Id=sa;Password=$DB_ADMIN_CREDENTIAL;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "LEDGERFLOW_TEST_BACKUP_DIRECTORY=/var/opt/mssql/data" >> "$GITHUB_ENV"
+
+          docker run --name ledgerflow-sql \
+            -e ACCEPT_EULA=Y \
+            -e MSSQL_PID=Express \
+            -e "MSSQL_SA_PASSWORD=$DB_ADMIN_CREDENTIAL" \
+            -p 1433:1433 \
+            -d mcr.microsoft.com/mssql/server@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
+
+          for attempt in $(seq 1 60); do
+            if docker exec ledgerflow-sql /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -P "$DB_ADMIN_CREDENTIAL" -C -Q "SET NOCOUNT ON; SELECT 1;" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs ledgerflow-sql
+          exit 1
+
+      - name: Capture SQL Server baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          docker exec ledgerflow-sql /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$LEDGERFLOW_DB_ADMIN_CREDENTIAL" -C \
+            -Q "SET NOCOUNT ON;
+                SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)) AS ProductVersion,
+                       CAST(SERVERPROPERTY('Edition') AS nvarchar(100)) AS Edition;
+                SELECT name FROM sys.fn_helpcollations()
+                WHERE name IN ('Arabic_100_CI_AS_SC_UTF8','Latin1_General_100_BIN2')
+                ORDER BY name;" | tee artifacts/sql-server-baseline.txt
+          grep -q "17.0.5065.9" artifacts/sql-server-baseline.txt
+          grep -q "Express Edition" artifacts/sql-server-baseline.txt
+          grep -q "Arabic_100_CI_AS_SC_UTF8" artifacts/sql-server-baseline.txt
+          grep -q "Latin1_General_100_BIN2" artifacts/sql-server-baseline.txt
+
+      - name: Run SQL Server persistence integration tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet test tests/LedgerFlow.Infrastructure.IntegrationTests/LedgerFlow.Infrastructure.IntegrationTests.csproj \
+            --configuration Release --no-build --no-restore | tee artifacts/persistence-test.log
+
+      - name: Verify migration/model consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ef migrations has-pending-model-changes \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build
+
+          dotnet ef migrations list \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build | tee artifacts/migrations.txt
+
+          grep -q "20261206102910_InitialLedgerSchema" artifacts/migrations.txt
+          grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/migrations.txt
+          grep -q "20261208133015_AddOrganizationalDimensions" artifacts/migrations.txt
+          grep -q "20261208192309_AddWorkflowApprovalFoundation" artifacts/migrations.txt
+          grep -q "20261208205848_AddPartyApprovalState" artifacts/migrations.txt
+          grep -q "20261209174500_AddPrivacyGovernancePersistence" artifacts/migrations.txt
+          grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/migrations.txt
+          grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/migrations.txt
+          grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/migrations.txt
+          grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/migrations.txt
+          grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/migrations.txt
+          grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/migrations.txt
+          grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/migrations.txt
+          grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/migrations.txt
+          grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/migrations.txt
+          grep -q "20261215090000_AddTaxRulesPersistence" artifacts/migrations.txt
+          grep -q "20261215120000_AddTaxDocumentPosting" artifacts/migrations.txt
+          grep -q "20261215180000_AddTaxComplianceControls" artifacts/migrations.txt
+          grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/migrations.txt
+
+      - name: Generate and review idempotent migration SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet ef migrations script 0 \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --idempotent \
+            --configuration Release \
+            --no-build \
+            --output artifacts/ledger-schema.sql
+
+          grep -q "20261206102910_InitialLedgerSchema" artifacts/ledger-schema.sql
+          grep -q "20261206110000_AddPersistenceIntegrityGuards" artifacts/ledger-schema.sql
+          grep -q "20261208133015_AddOrganizationalDimensions" artifacts/ledger-schema.sql
+          grep -q "20261208192309_AddWorkflowApprovalFoundation" artifacts/ledger-schema.sql
+          grep -q "20261208205848_AddPartyApprovalState" artifacts/ledger-schema.sql
+          grep -q "20261209174500_AddPrivacyGovernancePersistence" artifacts/ledger-schema.sql
+          grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/ledger-schema.sql
+          grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/ledger-schema.sql
+          grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/ledger-schema.sql
+          grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/ledger-schema.sql
+          grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/ledger-schema.sql
+          grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/ledger-schema.sql
+          grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/ledger-schema.sql
+          grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/ledger-schema.sql
+          grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/ledger-schema.sql
+          grep -q "20261215090000_AddTaxRulesPersistence" artifacts/ledger-schema.sql
+          grep -q "20261215120000_AddTaxDocumentPosting" artifacts/ledger-schema.sql
+          grep -q "20261215180000_AddTaxComplianceControls" artifacts/ledger-schema.sql
+          grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierPurchasingProfile]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseRequisition]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseRequisitionLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseOrder]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[PurchaseOrderLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[GoodsReceipt]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[GoodsReceiptLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierDocument]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierDocumentLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[SupplierSettlementAllocation]" artifacts/ledger-schema.sql
+          grep -Fq "FK_SupplierSettlementAllocation_Voucher_CompanyId_PaymentVoucherId" artifacts/ledger-schema.sql
+          grep -Fq "IX_SupplierDocument_CompanyId_SupplierPartyId_NormalizedNumber" artifacts/ledger-schema.sql
+          grep -Fq "IX_SupplierDocument_CompanyId_Fingerprint" artifacts/ledger-schema.sql
+          grep -Fq "FK_GoodsReceiptLine_PurchaseOrderLine_CompanyId_PurchaseOrderId_PurchaseOrderLineId" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxPeriod]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxRegimeActivation]" artifacts/ledger-schema.sql
+          grep -Fq "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId" artifacts/ledger-schema.sql
+          grep -Fq "[JournalType] IN (1,2,3,4,5,6,7)" artifacts/ledger-schema.sql
+          grep -Fq "FK_TaxCode_Account_CompanyId_TaxAccountId" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxCode]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TaxRateVersion]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[JournalLineTaxFact]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FxRevaluationRun]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FxRevaluationLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[Currency]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[ExchangeRate]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[JournalLineCurrencyFact]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [integration].[InboxMessage]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [integration].[OutboxMessage]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [integration].[DeliveryAttempt]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [integration].[AuditRecord]" artifacts/ledger-schema.sql
+          grep -q "ReportHeaderEn" artifacts/ledger-schema.sql
+          grep -q "ReportHeaderAr" artifacts/ledger-schema.sql
+          grep -q "ReportLogoAssetName" artifacts/ledger-schema.sql
+          grep -q "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8" artifacts/ledger-schema.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/ledger-schema.sql; then
+            echo "Destructive operation detected in the forward migration script."
+            exit 1
+          fi
+
+      - name: Generate and validate rollback migration SQL
+        id: rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          dotnet ef migrations script \
+            20261216090000_AddPurchasingSourcePersistence \
+            20261215180000_AddTaxComplianceControls \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/purchasing-source-rollback.sql
+
+          test -s artifacts/purchasing-source-rollback.sql
+          grep -q "20261216090000_AddPurchasingSourcePersistence" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierPurchasingProfile]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseRequisition]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseRequisitionLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseOrder]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[PurchaseOrderLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[GoodsReceipt]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[GoodsReceiptLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierDocument]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierDocumentLine]" artifacts/purchasing-source-rollback.sql
+          grep -Fq "DROP TABLE [acct].[SupplierSettlementAllocation]" artifacts/purchasing-source-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/purchasing-source-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in purchasing-source rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/purchasing-source-rollback.sql |
+            grep -Ev '\[acct\]\.\[(SupplierPurchasingProfile|PurchaseRequisition|PurchaseRequisitionLine|PurchaseOrder|PurchaseOrderLine|GoodsReceipt|GoodsReceiptLine|SupplierDocument|SupplierDocumentLine|SupplierSettlementAllocation)\]'; then
+            echo "Purchasing-source rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261215180000_AddTaxComplianceControls'" artifacts/purchasing-source-rollback.sql; then
+            echo "Purchasing-source rollback attempts to remove the retained tax-compliance migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261215180000_AddTaxComplianceControls \
+            20261215120000_AddTaxDocumentPosting \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/tax-compliance-rollback.sql
+
+          test -s artifacts/tax-compliance-rollback.sql
+          grep -q "20261215180000_AddTaxComplianceControls" artifacts/tax-compliance-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxRegimeActivation]" artifacts/tax-compliance-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxPeriod]" artifacts/tax-compliance-rollback.sql
+          grep -Fq "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId" artifacts/tax-compliance-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/tax-compliance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in tax-compliance rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/tax-compliance-rollback.sql |
+            grep -Ev '\[acct\]\.\[(TaxRegimeActivation|TaxPeriod)\]'; then
+            echo "Tax-compliance rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261215120000_AddTaxDocumentPosting'" artifacts/tax-compliance-rollback.sql; then
+            echo "Tax-compliance rollback attempts to remove the retained tax-document migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261215120000_AddTaxDocumentPosting \
+            20261215090000_AddTaxRulesPersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/tax-document-rollback.sql
+
+          test -s artifacts/tax-document-rollback.sql
+          grep -q "20261215120000_AddTaxDocumentPosting" artifacts/tax-document-rollback.sql
+          grep -Fq "FK_TaxCode_Account_CompanyId_TaxAccountId" artifacts/tax-document-rollback.sql
+          grep -Fq "[JournalType] IN (1,2,3,4,5,6)" artifacts/tax-document-rollback.sql
+          if grep -Eiq 'DROP[[:space:]]+TABLE|\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/tax-document-rollback.sql; then
+            echo "Tax-document rollback must not drop or truncate tables."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261215090000_AddTaxRulesPersistence'" artifacts/tax-document-rollback.sql; then
+            echo "Tax-document rollback attempts to remove the retained tax-rules migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261215090000_AddTaxRulesPersistence \
+            20261211210000_AddFxRevaluationLifecycle \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/tax-rules-rollback.sql
+
+          test -s artifacts/tax-rules-rollback.sql
+          grep -q "20261215090000_AddTaxRulesPersistence" artifacts/tax-rules-rollback.sql
+          grep -Fq "DROP TABLE [acct].[JournalLineTaxFact]" artifacts/tax-rules-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxRateVersion]" artifacts/tax-rules-rollback.sql
+          grep -Fq "DROP TABLE [acct].[TaxCode]" artifacts/tax-rules-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/tax-rules-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in tax-rules rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/tax-rules-rollback.sql |
+            grep -Ev '\[acct\]\.\[(JournalLineTaxFact|TaxRateVersion|TaxCode)\]'; then
+            echo "Tax-rules rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261211210000_AddFxRevaluationLifecycle'" artifacts/tax-rules-rollback.sql; then
+            echo "Tax-rules rollback attempts to remove the retained FX-revaluation migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261211210000_AddFxRevaluationLifecycle \
+            20261211183000_AddCurrencyPersistenceFoundation \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/fx-revaluation-rollback.sql
+
+          test -s artifacts/fx-revaluation-rollback.sql
+          grep -q "20261211210000_AddFxRevaluationLifecycle" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "DROP TABLE [acct].[FxRevaluationLine]" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "DROP TABLE [acct].[FxRevaluationRun]" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "[JournalType] IN (1,2,3,4,5)" artifacts/fx-revaluation-rollback.sql
+          grep -Fq "[DocumentType] IN (1,2,3,4,5)" artifacts/fx-revaluation-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/fx-revaluation-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in FX-revaluation rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/fx-revaluation-rollback.sql |
+            grep -Ev '\[acct\]\.\[(FxRevaluationLine|FxRevaluationRun)\]'; then
+            echo "FX-revaluation rollback attempts to drop a table outside its persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261211183000_AddCurrencyPersistenceFoundation'" artifacts/fx-revaluation-rollback.sql; then
+            echo "FX-revaluation rollback attempts to remove the retained currency-persistence migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261211183000_AddCurrencyPersistenceFoundation \
+            20261210144500_AddIntegrationPersistenceFoundation \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/currency-persistence-rollback.sql
+
+          test -s artifacts/currency-persistence-rollback.sql
+          grep -q "20261211183000_AddCurrencyPersistenceFoundation" artifacts/currency-persistence-rollback.sql
+          grep -Fq "DROP TABLE [acct].[JournalLineCurrencyFact]" artifacts/currency-persistence-rollback.sql
+          grep -Fq "DROP TABLE [acct].[ExchangeRate]" artifacts/currency-persistence-rollback.sql
+          grep -Fq "DROP TABLE [acct].[Currency]" artifacts/currency-persistence-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/currency-persistence-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in currency-persistence rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/currency-persistence-rollback.sql |
+            grep -Ev '\[acct\]\.\[(JournalLineCurrencyFact|ExchangeRate|Currency)\]'; then
+            echo "Currency-persistence rollback attempts to drop a table outside the FX persistence boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261210144500_AddIntegrationPersistenceFoundation'" artifacts/currency-persistence-rollback.sql; then
+            echo "Currency-persistence rollback attempts to remove the retained integration-persistence migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261210144500_AddIntegrationPersistenceFoundation \
+            20261210110000_AddCompanyPresentationSettings \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/integration-persistence-rollback.sql
+
+          test -s artifacts/integration-persistence-rollback.sql
+          grep -q "20261210144500_AddIntegrationPersistenceFoundation" artifacts/integration-persistence-rollback.sql
+          grep -Fq "DROP TABLE [integration].[DeliveryAttempt]" artifacts/integration-persistence-rollback.sql
+          grep -Fq "DROP TABLE [integration].[AuditRecord]" artifacts/integration-persistence-rollback.sql
+          grep -Fq "DROP TABLE [integration].[InboxMessage]" artifacts/integration-persistence-rollback.sql
+          grep -Fq "DROP TABLE [integration].[OutboxMessage]" artifacts/integration-persistence-rollback.sql
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/integration-persistence-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in integration-persistence rollback."
+            exit 1
+          fi
+          if grep -Ei 'DROP[[:space:]]+TABLE' artifacts/integration-persistence-rollback.sql |
+            grep -Ev '\[integration\]\.\[(DeliveryAttempt|AuditRecord|InboxMessage|OutboxMessage)\]'; then
+            echo "Integration-persistence rollback attempts to drop a table outside the integration schema boundary."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261210110000_AddCompanyPresentationSettings'" artifacts/integration-persistence-rollback.sql; then
+            echo "Integration-persistence rollback attempts to remove the retained company-presentation migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261210110000_AddCompanyPresentationSettings \
+            20261209235000_AddDocumentEvidenceAssurance \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/company-presentation-rollback.sql
+
+          test -s artifacts/company-presentation-rollback.sql
+          grep -q "20261210110000_AddCompanyPresentationSettings" artifacts/company-presentation-rollback.sql
+          grep -Fq "DROP COLUMN [ReportHeaderAr]" artifacts/company-presentation-rollback.sql
+          grep -Fq "DROP COLUMN [ReportHeaderEn]" artifacts/company-presentation-rollback.sql
+          grep -Fq "DROP COLUMN [ReportLogoAssetName]" artifacts/company-presentation-rollback.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/company-presentation-rollback.sql; then
+            echo "Unexpected destructive table operation detected in company-presentation rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N\'20261209235000_AddDocumentEvidenceAssurance\'" artifacts/company-presentation-rollback.sql; then
+            echo "Company-presentation rollback attempts to remove the retained document-evidence assurance migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209235000_AddDocumentEvidenceAssurance \
+            20261209213000_AddDocumentEvidencePersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/document-evidence-assurance-rollback.sql
+
+          test -s artifacts/document-evidence-assurance-rollback.sql
+          grep -q "20261209235000_AddDocumentEvidenceAssurance" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP CONSTRAINT [FK_Evidence_User_CompanyId_DeletionRequestedByUserId]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP CONSTRAINT [CK_DocumentEvidence_DeletionState]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP CONSTRAINT [CK_DocumentEvidenceVersion_MalwareScan]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP COLUMN [DeletedAtUtc]" artifacts/document-evidence-assurance-rollback.sql
+          grep -Fq "DROP COLUMN [MalwareScanStatus]" artifacts/document-evidence-assurance-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/document-evidence-assurance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in document-evidence assurance rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209213000_AddDocumentEvidencePersistence'" artifacts/document-evidence-assurance-rollback.sql; then
+            echo "Document-evidence assurance rollback attempts to remove the retained document-evidence persistence migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209213000_AddDocumentEvidencePersistence \
+            20261209200000_AddPrivacyOperationalAssurance \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/document-evidence-rollback.sql
+
+          test -s artifacts/document-evidence-rollback.sql
+          grep -q "20261209213000_AddDocumentEvidencePersistence" artifacts/document-evidence-rollback.sql
+          grep -Fq "DROP TABLE [docs].[EvidenceVersion]" artifacts/document-evidence-rollback.sql
+          grep -Fq "DROP TABLE [docs].[Evidence]" artifacts/document-evidence-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/document-evidence-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in document-evidence rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209200000_AddPrivacyOperationalAssurance'" artifacts/document-evidence-rollback.sql; then
+            echo "Document-evidence rollback attempts to remove the retained privacy operational-assurance migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209200000_AddPrivacyOperationalAssurance \
+            20261209193000_AddPrivacyProcessingGovernanceRegistry \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/privacy-operational-assurance-rollback.sql
+
+          test -s artifacts/privacy-operational-assurance-rollback.sql
+          grep -q "20261209200000_AddPrivacyOperationalAssurance" artifacts/privacy-operational-assurance-rollback.sql
+          grep -Fq "DROP TABLE [privacy].[Incident]" artifacts/privacy-operational-assurance-rollback.sql
+          grep -Fq "DROP COLUMN [CompletionArtifactHashSha256]" artifacts/privacy-operational-assurance-rollback.sql
+          grep -Fq "CK_PrivacyProcessingActivity_HighRiskDpia" artifacts/privacy-operational-assurance-rollback.sql
+          if grep -Eiq '\bTRUNCATE[[:space:]]+TABLE\b' artifacts/privacy-operational-assurance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in privacy operational-assurance rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209193000_AddPrivacyProcessingGovernanceRegistry'" artifacts/privacy-operational-assurance-rollback.sql; then
+            echo "Privacy operational-assurance rollback attempts to remove the retained processing-governance migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209193000_AddPrivacyProcessingGovernanceRegistry \
+            20261209190000_AddPrivacySubjectRequestWorkflow \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/privacy-processing-governance-rollback.sql
+
+          test -s artifacts/privacy-processing-governance-rollback.sql
+          grep -q "20261209193000_AddPrivacyProcessingGovernanceRegistry" artifacts/privacy-processing-governance-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/privacy-processing-governance-rollback.sql
+          for table in ConsentRecord ProcessingActivity NoticeVersion; do
+            grep -Fq "DROP TABLE [privacy].[$table]" artifacts/privacy-processing-governance-rollback.sql
+          done
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/privacy-processing-governance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in privacy processing-governance rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209190000_AddPrivacySubjectRequestWorkflow'" artifacts/privacy-processing-governance-rollback.sql; then
+            echo "Privacy processing-governance rollback attempts to remove the retained subject-request migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209190000_AddPrivacySubjectRequestWorkflow \
+            20261209174500_AddPrivacyGovernancePersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/privacy-subject-request-rollback.sql
+
+          test -s artifacts/privacy-subject-request-rollback.sql
+          grep -q "20261209190000_AddPrivacySubjectRequestWorkflow" artifacts/privacy-subject-request-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/privacy-subject-request-rollback.sql
+          for table in SubjectRequestTarget SubjectRequest; do
+            grep -Fq "DROP TABLE [privacy].[$table]" artifacts/privacy-subject-request-rollback.sql
+          done
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/privacy-subject-request-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in privacy subject-request rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261209174500_AddPrivacyGovernancePersistence'" artifacts/privacy-subject-request-rollback.sql; then
+            echo "Privacy subject-request rollback attempts to remove the retained privacy-governance migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261209174500_AddPrivacyGovernancePersistence \
+            20261208205848_AddPartyApprovalState \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/privacy-governance-rollback.sql
+
+          test -s artifacts/privacy-governance-rollback.sql
+          grep -q "20261209174500_AddPrivacyGovernancePersistence" artifacts/privacy-governance-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/privacy-governance-rollback.sql
+          for table in LegalHold GovernedRecord RetentionPolicy; do
+            grep -Fq "DROP TABLE [privacy].[$table]" artifacts/privacy-governance-rollback.sql
+          done
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/privacy-governance-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in privacy-governance rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261208205848_AddPartyApprovalState'" artifacts/privacy-governance-rollback.sql; then
+            echo "Privacy-governance rollback attempts to remove the retained Party approval-state migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261208205848_AddPartyApprovalState \
+            20261208192309_AddWorkflowApprovalFoundation \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/party-approval-rollback.sql
+
+          test -s artifacts/party-approval-rollback.sql
+          grep -q "20261208205848_AddPartyApprovalState" artifacts/party-approval-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/party-approval-rollback.sql
+          grep -Fq "DROP COLUMN [IsPendingApproval]" artifacts/party-approval-rollback.sql
+          if grep -Eiq '\\b(DROP[[:space:]]+TABLE|TRUNCATE[[:space:]]+TABLE)\\b' artifacts/party-approval-rollback.sql; then
+            echo "Unexpected destructive table operation detected in Party approval-state rollback."
+            exit 1
+          fi
+          if grep -Fq "WHERE [MigrationId] = N'20261208192309_AddWorkflowApprovalFoundation'" artifacts/party-approval-rollback.sql; then
+            echo "Party approval-state rollback attempts to remove the retained workflow migration."
+            exit 1
+          fi
+
+          dotnet ef migrations script \
+            20261208192309_AddWorkflowApprovalFoundation \
+            20261208133015_AddOrganizationalDimensions \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/workflow-rollback.sql
+
+          test -s artifacts/workflow-rollback.sql
+          grep -q "20261208192309_AddWorkflowApprovalFoundation" artifacts/workflow-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/workflow-rollback.sql
+          if grep -Fq "WHERE [MigrationId] = N'20261208133015_AddOrganizationalDimensions'" artifacts/workflow-rollback.sql; then
+            echo "Workflow rollback attempts to remove the retained organizational-dimension migration."
+            exit 1
+          fi
+
+          if grep -Eiq '\\bTRUNCATE[[:space:]]+TABLE\\b' artifacts/workflow-rollback.sql; then
+            echo "Unexpected TRUNCATE detected in controlled workflow rollback script."
+            exit 1
+          fi
+
+          for table in ApprovalRouteStep Delegation WorkflowStep ApprovalRoute Workflow Policy; do
+            grep -Fq "DROP TABLE [wf].[$table]" artifacts/workflow-rollback.sql
+          done
+
+          unexpected_drop_tables="$(
+            grep -Ei 'DROP[[:space:]]+TABLE' artifacts/workflow-rollback.sql |
+              grep -Eiv '\[wf\]\.\[(ApprovalRouteStep|Delegation|WorkflowStep|ApprovalRoute|Workflow|Policy)\]' || true
+          )"
+          if [ -n "$unexpected_drop_tables" ]; then
+            echo "Workflow rollback attempts to drop a pre-existing table:"
+            echo "$unexpected_drop_tables"
+            exit 1
+          fi
+
+      - name: Enforce performance regression policy
+        id: performance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/validate_performance_regression.py \
+            artifacts/report-performance/report-performance-baseline.json \
+            artifacts/system-capacity/system-capacity-baseline.json \
+            docs/testing/performance-regression-policy.json \
+            artifacts/performance-regression-summary.json
+
+      - name: Capture database deployment rehearsal evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/capture_deployment_rehearsal.py database \
+            --test-log artifacts/persistence-test.log \
+            --sql-baseline artifacts/sql-server-baseline.txt \
+            --migrations artifacts/migrations.txt \
+            --migration-sql artifacts/ledger-schema.sql \
+            --output artifacts/deployment-database-evidence.json
+
+      - name: Capture persistence evidence
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "repository=$GITHUB_REPOSITORY"
+            echo "commit=$LEDGERFLOW_CANDIDATE_SHA"
+            echo "workflow=$GITHUB_WORKFLOW"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "sdk=$(dotnet --version)"
+            echo "sql_server_expected=17.0.5065.9 Express"
+            echo "database_collation=Arabic_100_CI_AS_SC_UTF8"
+            echo "business_code_collation=Latin1_General_100_BIN2"
+            echo "initial_migration=20261206102910_InitialLedgerSchema"
+            echo "integrity_migration=20261206110000_AddPersistenceIntegrityGuards"
+            echo "dimension_migration=20261208133015_AddOrganizationalDimensions"
+            echo "workflow_migration=20261208192309_AddWorkflowApprovalFoundation"
+            echo "party_approval_migration=20261208205848_AddPartyApprovalState"
+            echo "privacy_governance_migration=20261209174500_AddPrivacyGovernancePersistence"
+            echo "privacy_subject_request_migration=20261209190000_AddPrivacySubjectRequestWorkflow"
+            echo "privacy_processing_governance_migration=20261209193000_AddPrivacyProcessingGovernanceRegistry"
+            echo "privacy_operational_assurance_migration=20261209200000_AddPrivacyOperationalAssurance"
+            echo "document_evidence_migration=20261209213000_AddDocumentEvidencePersistence"
+            echo "document_evidence_assurance_migration=20261209235000_AddDocumentEvidenceAssurance"
+            echo "company_presentation_migration=20261210110000_AddCompanyPresentationSettings"
+            echo "integration_persistence_migration=20261210144500_AddIntegrationPersistenceFoundation"
+            echo "currency_persistence_migration=20261211183000_AddCurrencyPersistenceFoundation"
+            echo "fx_revaluation_migration=20261211210000_AddFxRevaluationLifecycle"
+            echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
+            echo "recovery_assurance=actual-full-backup-isolated-restore"
+            echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"
+            echo "migration_rehearsal=integrity-baseline-copy-only+dimension-workflow-party-approval-privacy-governance-subject-request-processing-governance-operational-assurance-document-evidence-document-assurance-company-presentation-integration-persistence-currency-persistence-and-fx-revaluation-upgrade+legacy-readback+full-rollback-chain"
+            echo "rollback_sql_generation=${{ steps.rollback.outcome }}"
+            echo "performance_regression_policy=${{ steps.performance.outcome }}"
+          } > artifacts/database-persistence-evidence.txt
+
+      - name: Upload persistence evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: database-persistence-evidence
+          overwrite: true
+          path: artifacts/
+
+      - name: Stop SQL Server
+        if: always()
+        shell: bash
+        run: docker rm -f ledgerflow-sql >/dev/null 2>&1 || true
+
+  deployment-rehearsal:
+    name: deployment-rehearsal
+    needs: [build-test, persistence-sql]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Download application rehearsal evidence
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: build-test-evidence
+          path: evidence/application
+
+      - name: Download database rehearsal evidence
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: database-persistence-evidence
+          path: evidence/database
+
+      - name: Download release artifact provenance
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-candidate-artifacts
+          path: evidence/release
+
+      - name: Assemble exact-SHA deployment rehearsal evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/capture_deployment_rehearsal.py assemble \
+            --application evidence/application/deployment-application-evidence.json \
+            --database evidence/database/deployment-database-evidence.json \
+            --artifact-provenance evidence/release/release-artifact-provenance.json \
+            --output evidence/deployment-rehearsal-evidence.json
+
+      - name: Validate deployment rehearsal evidence
+        shell: bash
+        run: python tools/validate_deployment_rehearsal.py evidence/deployment-rehearsal-evidence.json
+
+      - name: Upload combined deployment rehearsal evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: deployment-rehearsal-evidence
+          overwrite: true
+          path: evidence/deployment-rehearsal-evidence.json

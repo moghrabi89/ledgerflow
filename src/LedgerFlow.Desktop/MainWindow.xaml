@@ -1,0 +1,158 @@
+<Window x:Class="LedgerFlow.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource ShellAppName}"
+        Height="768"
+        Width="1366"
+        MinHeight="720"
+        MinWidth="1280"
+        Background="#FFF7F7F7"
+        FlowDirection="{Binding LayoutDirection}"
+        Language="{Binding UiLanguage}">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="18" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{DynamicResource ShellAppName}"
+                           FontSize="30"
+                           FontWeight="SemiBold"
+                           Foreground="#FF202020" />
+                <TextBlock Margin="0,6,0,0"
+                           Text="{DynamicResource ShellAppSubtitle}"
+                           FontSize="15"
+                           Foreground="#FF666666" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Margin="24,0,0,0"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Top">
+                <TextBlock Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           Text="{DynamicResource ShellLanguageLabel}"
+                           FontWeight="SemiBold"
+                           Foreground="#FF444444" />
+                <Button MinWidth="72"
+                        Padding="10,5"
+                        Content="{DynamicResource ShellLanguageEnglish}"
+                        Command="{Binding SetCultureCommand}"
+                        CommandParameter="en-US" />
+                <Button MinWidth="72"
+                        Margin="8,0,0,0"
+                        Padding="10,5"
+                        Content="{DynamicResource ShellLanguageArabic}"
+                        Command="{Binding SetCultureCommand}"
+                        CommandParameter="ar-JO" />
+            </StackPanel>
+        </Grid>
+
+        <TabControl Grid.Row="2">
+            <TabItem Header="{DynamicResource ShellNavHome}">
+                <Border Padding="24"
+                        BorderBrush="#FFD8D8D8"
+                        BorderThickness="1"
+                        Background="White">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding HomeTitle}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#FF303030"
+                                   AutomationProperties.Name="{DynamicResource ShellHomeAccessibleName}" />
+                        <TextBlock Margin="0,8,0,0"
+                                   Text="{Binding HomeDescription}"
+                                   TextWrapping="Wrap"
+                                   Foreground="#FF555555" />
+
+                        <Border Margin="0,18,0,0"
+                                Padding="14"
+                                BorderBrush="#FFD0D5DD"
+                                BorderThickness="1"
+                                Background="#FFF8FAFC">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontWeight="SemiBold" Text="{DynamicResource ShellHomeUserLabel}" />
+                                    <TextBlock FontWeight="SemiBold" Text=": " />
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding AuthenticatedDisplayName}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+                                    <TextBlock Text="{DynamicResource ShellHomeRoleLabel}" />
+                                    <TextBlock Text=": " />
+                                    <TextBlock Text="{Binding HomeRoleName}" />
+                                </StackPanel>
+                                <ItemsControl Margin="0,10,0,0"
+                                              ItemsSource="{Binding HomeHighlights}"
+                                              AutomationProperties.Name="{DynamicResource ShellHomeHighlightsAccessibleName}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="0,3,0,0"
+                                                       Text="{Binding}"
+                                                       TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavChartOfAccounts}">
+                <ContentControl x:Name="AccountsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavParties}">
+                <ContentControl x:Name="PartiesHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavDimensions}">
+                <ContentControl x:Name="DimensionsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavFiscalPeriods}">
+                <ContentControl x:Name="FiscalPeriodsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavAudit}">
+                <ContentControl x:Name="AuditHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavCompanySettings}">
+                <ContentControl x:Name="CompanySettingsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavFxAdministration}">
+                <ContentControl x:Name="FxAdministrationHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavTaxAdministration}">
+                <ContentControl x:Name="TaxAdministrationHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavJournals}">
+                <ContentControl x:Name="JournalsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavApprovals}">
+                <ContentControl x:Name="ApprovalsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavReceipts}">
+                <ContentControl x:Name="ReceiptsHost" />
+            </TabItem>
+            <TabItem Header="{DynamicResource ShellNavPayments}">
+                <ContentControl x:Name="PaymentsHost" />
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="3"
+                    Margin="0,16,0,0"
+                    Orientation="Horizontal">
+            <TextBlock Text="{DynamicResource ShellServerLabel}"
+                       FontWeight="SemiBold"
+                       Foreground="#FF444444" />
+            <TextBlock Margin="8,0,0,0"
+                       Text="{Binding ConnectionStatus}"
+                       Foreground="#FF444444" />
+        </StackPanel>
+    </Grid>
+</Window>

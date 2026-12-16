@@ -1,0 +1,206 @@
+namespace LedgerFlow.Application.Security;
+
+public static class PermissionKeys
+{
+    public const string SettingsManage = "Settings.Manage";
+    public const string CurrenciesView = "Currencies.View";
+    public const string CurrenciesManage = "Currencies.Manage";
+    public const string FxRevaluationView = "Fx.Revaluation.View";
+    public const string FxRevaluationPost = "Fx.Revaluation.Post";
+    public const string FxRevaluationReverse = "Fx.Revaluation.Reverse";
+    public const string TaxDocumentsPost = "Tax.Documents.Post";
+    public const string TaxDocumentsReverse = "Tax.Documents.Reverse";
+    public const string TaxPeriodsManage = "Tax.Periods.Manage";
+    public const string TaxActivationManage = "Tax.Activation.Manage";
+    public const string TaxReportsView = "Tax.Reports.View";
+    public const string PurchasingView = "Purchasing.View";
+    public const string PurchasingProfilesManage = "Purchasing.Profiles.Manage";
+    public const string PurchasingRequisitionsManage = "Purchasing.Requisitions.Manage";
+    public const string PurchasingRequisitionsApprove = "Purchasing.Requisitions.Approve";
+    public const string PurchasingOrdersManage = "Purchasing.Orders.Manage";
+    public const string PurchasingOrdersApprove = "Purchasing.Orders.Approve";
+    public const string PurchasingReceiptsRecord = "Purchasing.Receipts.Record";
+    public const string SupplierDocumentsManage = "Purchasing.SupplierDocuments.Manage";
+    public const string SupplierDocumentsPost = "Purchasing.SupplierDocuments.Post";
+    public const string SupplierDocumentsReverse = "Purchasing.SupplierDocuments.Reverse";
+    public const string SupplierSettlementsManage = "Purchasing.Settlements.Manage";
+    public const string PayablesReportsView = "Purchasing.Payables.View";
+    public const string UsersManage = "Users.Manage";
+    public const string RolesManage = "Roles.Manage";
+    public const string AuditView = "Audit.View";
+    public const string PrivacyRequestsView = "Privacy.Requests.View";
+    public const string PrivacyRequestsManage = "Privacy.Requests.Manage";
+    public const string PrivacyGovernanceView = "Privacy.Governance.View";
+    public const string PrivacyGovernanceManage = "Privacy.Governance.Manage";
+    public const string DocumentsView = "Documents.View";
+    public const string DocumentsDownload = "Documents.Download";
+    public const string DocumentsManage = "Documents.Manage";
+    public const string DocumentsDelete = "Documents.Delete";
+    public const string DocumentsRestricted = "Documents.Restricted";
+    public const string AccountsView = "Accounts.View";
+    public const string AccountsCreate = "Accounts.Create";
+    public const string AccountsEdit = "Accounts.Edit";
+    public const string PartiesView = "Parties.View";
+    public const string PartiesCreate = "Parties.Create";
+    public const string PartiesEdit = "Parties.Edit";
+    public const string PartiesDeactivate = "Parties.Deactivate";
+    public const string DimensionsView = "Dimensions.View";
+    public const string DimensionsManage = "Dimensions.Manage";
+    public const string PeriodsLock = "Periods.Lock";
+    public const string PeriodsReopen = "Periods.Reopen";
+    public const string JournalView = "Journal.View";
+    public const string JournalCreate = "Journal.Create";
+    public const string JournalEditDraft = "Journal.EditDraft";
+    public const string JournalPost = "Journal.Post";
+    public const string ReportsView = "Reports.View";
+    public const string ReportsPrint = "Reports.Print";
+    public const string ReportsExport = "Reports.Export";
+    public const string ReceiptCreate = "Receipt.Create";
+    public const string ReceiptPost = "Receipt.Post";
+    public const string ReceiptPrint = "Receipt.Print";
+    public const string PaymentCreate = "Payment.Create";
+    public const string PaymentPost = "Payment.Post";
+    public const string PaymentPrint = "Payment.Print";
+    public const string WorkflowView = "Workflow.View";
+    public const string WorkflowSubmit = "Workflow.Submit";
+    public const string WorkflowDecide = "Workflow.Decide";
+    public const string WorkflowOverride = "Workflow.Override";
+    public const string WorkflowDelegate = "Workflow.Delegate";
+    public const string WorkflowManagePolicies = "Workflow.ManagePolicies";
+    public const string WorkflowApproveSupervisor = "Workflow.Approve.Supervisor";
+    public const string WorkflowApproveManager = "Workflow.Approve.Manager";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        SettingsManage,
+        CurrenciesView,
+        CurrenciesManage,
+        FxRevaluationView,
+        FxRevaluationPost,
+        FxRevaluationReverse,
+        TaxDocumentsPost,
+        TaxDocumentsReverse,
+        TaxPeriodsManage,
+        TaxActivationManage,
+        TaxReportsView,
+        PurchasingView,
+        PurchasingProfilesManage,
+        PurchasingRequisitionsManage,
+        PurchasingRequisitionsApprove,
+        PurchasingOrdersManage,
+        PurchasingOrdersApprove,
+        PurchasingReceiptsRecord,
+        SupplierDocumentsManage,
+        SupplierDocumentsPost,
+        SupplierDocumentsReverse,
+        SupplierSettlementsManage,
+        PayablesReportsView,
+        UsersManage,
+        RolesManage,
+        AuditView,
+        PrivacyRequestsView,
+        PrivacyRequestsManage,
+        PrivacyGovernanceView,
+        PrivacyGovernanceManage,
+        DocumentsView,
+        DocumentsDownload,
+        DocumentsManage,
+        DocumentsDelete,
+        DocumentsRestricted,
+        AccountsView,
+        AccountsCreate,
+        AccountsEdit,
+        PartiesView,
+        PartiesCreate,
+        PartiesEdit,
+        PartiesDeactivate,
+        DimensionsView,
+        DimensionsManage,
+        PeriodsLock,
+        PeriodsReopen,
+        JournalView,
+        JournalCreate,
+        JournalEditDraft,
+        JournalPost,
+        ReportsView,
+        ReportsPrint,
+        ReportsExport,
+        ReceiptCreate,
+        ReceiptPost,
+        ReceiptPrint,
+        PaymentCreate,
+        PaymentPost,
+        PaymentPrint,
+        WorkflowView,
+        WorkflowSubmit,
+        WorkflowDecide,
+        WorkflowOverride,
+        WorkflowDelegate,
+        WorkflowManagePolicies,
+        WorkflowApproveSupervisor,
+        WorkflowApproveManager
+    ];
+}
+
+public sealed record SecurityUser(
+    long Id,
+    long CompanyId,
+    string Username,
+    string DisplayName,
+    string PasswordHash,
+    bool IsActive,
+    int FailedAccessCount,
+    DateTime? LockoutEndUtc,
+    IReadOnlyList<string> Permissions);
+
+public sealed record AuthenticationFailureState(
+    int FailedAccessCount,
+    DateTime? LockoutEndUtc,
+    bool BecameLocked);
+
+public sealed record SecurityAuditEntry(
+    long CompanyId,
+    long? UserId,
+    string EventType,
+    string EntityType,
+    long? EntityId,
+    DateTime OccurredAtUtc,
+    string? ClientMachine,
+    Guid CorrelationId,
+    string? Reason);
+
+public interface IUserIdentityStore
+{
+    Task<SecurityUser?> FindByUsernameAsync(string username, CancellationToken cancellationToken);
+
+    Task<SecurityUser?> FindByIdAsync(long userId, CancellationToken cancellationToken);
+
+    Task<AuthenticationFailureState> RecordFailedLoginAsync(
+        long userId,
+        int maxFailedAccessAttempts,
+        TimeSpan lockoutDuration,
+        DateTime nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RecordSuccessfulLoginAsync(long userId, DateTime nowUtc, CancellationToken cancellationToken);
+
+    Task UpdatePasswordHashAsync(long userId, string passwordHash, CancellationToken cancellationToken);
+
+    Task WriteSecurityAuditAsync(SecurityAuditEntry auditEntry, CancellationToken cancellationToken);
+}
+
+public enum PasswordVerificationOutcome
+{
+    Failed = 0,
+    Success = 1,
+    SuccessRehashNeeded = 2
+}
+
+public interface IPasswordHashService
+{
+    string DummyHash { get; }
+
+    string HashPassword(string password);
+
+    PasswordVerificationOutcome VerifyHashedPassword(string hashedPassword, string providedPassword);
+}

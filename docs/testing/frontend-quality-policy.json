@@ -1,0 +1,235 @@
+{
+  "schema_version": 7,
+  "purpose": "Enforce Desktop behavior coverage, bilingual localization, locale-aware presentation, three-decimal JOD, Arabic search normalization, keyboard-first accounting UX, focus/accessibility foundations, permission-persona home behavior, bilingual financial output/company presentation, localized validation UX and canonical-value-safe option display. FX currency/rate administration and revaluation-history/reversal UX.",
+  "view_models": [
+    {
+      "class": "AuditViewerViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/AuditViewerViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/AuditViewerViewModelTests.cs"
+    },
+    {
+      "class": "ChartOfAccountsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/ChartOfAccountsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/ChartOfAccountsViewModelTests.cs"
+    },
+    {
+      "class": "CompanySettingsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/CompanySettingsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/CompanySettingsViewModelTests.cs"
+    },
+    {
+      "class": "FiscalPeriodsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/FiscalPeriodsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/FiscalPeriodsViewModelTests.cs"
+    },
+    {
+      "class": "FxAdministrationViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/FxAdministrationViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/FxAdministrationViewModelTests.cs"
+    },
+    {
+      "class": "TaxAdministrationViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/TaxAdministrationViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/TaxAdministrationViewModelTests.cs"
+    },
+    {
+      "class": "DimensionsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/DimensionsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/DimensionsViewModelTests.cs"
+    },
+    {
+      "class": "DocumentEvidencePanelViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/DocumentEvidencePanelViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/DocumentEvidencePanelViewModelTests.cs"
+    },
+    {
+      "class": "JournalWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/JournalWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/JournalWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "MainWindowViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/MainWindowViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/MainWindowViewModelTests.cs"
+    },
+    {
+      "class": "PartiesViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PartiesViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PartiesViewModelTests.cs"
+    },
+    {
+      "class": "PaymentWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PaymentWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PaymentWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "ReceiptWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/ReceiptWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs"
+    }
+  ],
+  "navigation": {
+    "source": "src/LedgerFlow.Desktop/Services/NavigationService.cs",
+    "test": "tests/LedgerFlow.Api.IntegrationTests/NavigationServiceTests.cs",
+    "required_tests": [
+      "BlankDestinationIsRejectedWithoutChangingCurrentDestination",
+      "UnknownDestinationIsRejectedWithoutChangingCurrentDestination",
+      "KnownDestinationUpdatesNavigationState"
+    ]
+  },
+  "localization": {
+    "default_culture": "en-US",
+    "supported_cultures": [
+      "en-US",
+      "ar-JO"
+    ],
+    "catalogs": {
+      "en-US": "src/LedgerFlow.Desktop/Resources/Strings.en-US.xaml",
+      "ar-JO": "src/LedgerFlow.Desktop/Resources/Strings.ar-JO.xaml"
+    },
+    "consumer": "src/LedgerFlow.Desktop/MainWindow.xaml",
+    "runtime_service": "src/LedgerFlow.Desktop/Services/LocalizationService.cs",
+    "runtime_service_test": "tests/LedgerFlow.Api.IntegrationTests/LocalizationServiceTests.cs",
+    "runtime_consumer": "src/LedgerFlow.Desktop/App.xaml.cs",
+    "required_keys": [
+      "ShellAppName",
+      "ShellAppSubtitle",
+      "ShellNavHome",
+      "ShellNavChartOfAccounts",
+      "ShellNavParties",
+      "ShellNavDimensions",
+      "ShellNavFiscalPeriods",
+      "ShellNavAudit",
+      "ShellNavCompanySettings",
+      "ShellNavFxAdministration",
+      "ShellNavTaxAdministration",
+      "ShellNavJournals",
+      "ShellNavApprovals",
+      "ShellNavReceipts",
+      "ShellNavPayments",
+      "ShellServerLabel",
+      "ShellLanguageLabel",
+      "ShellLanguageEnglish",
+      "ShellLanguageArabic",
+      "ShellHomeAccessibleName",
+      "ShellHomeHighlightsAccessibleName",
+      "ShellHomeUserLabel",
+      "ShellHomeRoleLabel"
+    ],
+    "arabic_invariant_keys": [
+      "ShellAppName",
+      "CommonMessage",
+      "UiNumberSign",
+      "UiSha256",
+      "UiUtc"
+    ],
+    "feature_localization": {
+      "views_root": "src/LedgerFlow.Desktop/Views",
+      "view_models_root": "src/LedgerFlow.Desktop/ViewModels",
+      "localized_view_model_base": "src/LedgerFlow.Desktop/ViewModels/LocalizedViewModelBase.cs",
+      "canonical_option_consumers": [
+        "src/LedgerFlow.Desktop/Views/DimensionsView.xaml",
+        "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PartiesView.xaml"
+      ],
+      "canonical_option_sources": [
+        "src/LedgerFlow.Desktop/Views/AccountEditorDialog.xaml.cs",
+        "src/LedgerFlow.Desktop/Views/PartyEditorDialog.xaml.cs"
+      ]
+    },
+    "locale_presentation": {
+      "shell_language_binding": "Language=\"{Binding UiLanguage}\"",
+      "business_date_views": [
+        "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/DocumentEvidencePanelView.xaml",
+        "src/LedgerFlow.Desktop/Views/FxAdministrationView.xaml",
+        "src/LedgerFlow.Desktop/Views/TaxAdministrationView.xaml"
+      ],
+      "financial_views": [
+        "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "src/LedgerFlow.Desktop/Views/TaxAdministrationView.xaml"
+      ],
+      "search_normalizer": "src/LedgerFlow.Application/Localization/ArabicSearchNormalizer.cs",
+      "search_normalizer_test": "tests/LedgerFlow.Application.Tests/ArabicSearchNormalizerTests.cs",
+      "database_text_semantics": "src/LedgerFlow.Infrastructure/Persistence/DatabaseTextSemantics.cs",
+      "search_stores": [
+        "src/LedgerFlow.Infrastructure/Accounting/EfAccountStore.cs",
+        "src/LedgerFlow.Infrastructure/Parties/EfPartyStore.cs",
+        "src/LedgerFlow.Infrastructure/Dimensions/EfOrganizationalDimensionStore.cs"
+      ],
+      "application_services": [
+        "src/LedgerFlow.Application/Accounting/AccountMasterService.cs",
+        "src/LedgerFlow.Application/Parties/PartyMasterService.cs",
+        "src/LedgerFlow.Application/Dimensions/OrganizationalDimensionService.cs"
+      ]
+    }
+  },
+  "keyboard_accessibility": {
+    "router": "src/LedgerFlow.Desktop/Services/AccountingKeyboardShortcutRouter.cs",
+    "test": "tests/LedgerFlow.Api.IntegrationTests/KeyboardAccessibilityFoundationTests.cs",
+    "critical_views": [
+      {
+        "xaml": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",
+        "code_behind": "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml.cs"
+      },
+      {
+        "xaml": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
+        "code_behind": "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml.cs"
+      },
+      {
+        "xaml": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml",
+        "code_behind": "src/LedgerFlow.Desktop/Views/PaymentWorkspaceView.xaml.cs"
+      }
+    ],
+    "role_home": {
+      "resolver": "src/LedgerFlow.Desktop/Services/HomeRoleProfileResolver.cs",
+      "main_view_model": "src/LedgerFlow.Desktop/ViewModels/MainWindowViewModel.cs",
+      "main_window": "src/LedgerFlow.Desktop/MainWindow.xaml",
+      "required_resource_keys": [
+        "ShellHomePersonaGeneral",
+        "ShellHomePersonaAccountant",
+        "ShellHomePersonaReviewerAuditor",
+        "ShellHomePersonaAdministrator",
+        "ShellHomePersonaSupport",
+        "ShellHomeGeneralTitle",
+        "ShellHomeAccountantTitle",
+        "ShellHomeReviewerAuditorTitle",
+        "ShellHomeAdministratorTitle",
+        "ShellHomeSupportTitle"
+      ]
+    }
+  },
+  "financial_output": {
+    "localizer": "src/LedgerFlow.Desktop/Printing/FinancialOutputLocalizer.cs",
+    "report_template": "src/LedgerFlow.Desktop/Printing/ReportPrintTemplates.cs",
+    "document_template": "src/LedgerFlow.Desktop/Printing/AccountingDocumentPrintTemplates.cs",
+    "renderer": "src/LedgerFlow.Desktop/Printing/FixedDocumentRenderer.cs",
+    "preview_service": "src/LedgerFlow.Desktop/Services/FinancialOutputPreviewService.cs",
+    "company_settings_view": "src/LedgerFlow.Desktop/Views/CompanySettingsView.xaml",
+    "company_settings_service": "src/LedgerFlow.Application/Foundation/CompanySettingsService.cs",
+    "validation_test": "tests/LedgerFlow.Api.IntegrationTests/BilingualFinancialOutputTests.cs",
+    "supported_cultures": [
+      "en-US",
+      "ar-JO"
+    ],
+    "required_resource_keys": [
+      "UiTaxRegistrationNo",
+      "UiNationalCompanyNo",
+      "UiFinancialOutputPresentation",
+      "UiReportHeaderEnglish",
+      "UiReportHeaderArabic",
+      "UiReportLogoAssetName",
+      "UiReportLogoAssetHint",
+      "CommonPrintPreviewRequiresPostedDocument",
+      "CommonPrintPreviewOpened",
+      "CommonPrintPreviewFailed"
+    ],
+    "preview_host": "src/LedgerFlow.Desktop/Views/PrintPreviewHost.xaml.cs"
+  }
+}

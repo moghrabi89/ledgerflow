@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "baseline_source": {
+    "workflow_run_id": 48057875758,
+    "persistence_job_id": 147447978006,
+    "captured_on": "2026-12-08",
+    "workload": "SQL Server 2025 Express; 5000 posted journals; 10000 journal lines; 100 baseline parties; 2000 lookup accounts; 2000 lookup parties; 3 measured iterations; 8 concurrent read clients; 6 concurrent financial writes"
+  },
+  "workload_contract": {
+    "report": {
+      "journal_count": 5000,
+      "journal_line_count": 10000,
+      "party_count": 100,
+      "measurement_iterations": 3
+    },
+    "system": {
+      "journal_count": 5000,
+      "journal_line_count": 10000,
+      "baseline_party_count": 100,
+      "lookup_entity_count": 2000,
+      "measurement_iterations": 3,
+      "concurrent_read_client_count": 8,
+      "concurrent_financial_write_count": 6
+    }
+  },
+  "regression_multiplier": 2.5,
+  "report_median_microseconds": {
+    "GeneralJournal": 374231,
+    "GeneralLedger": 224230,
+    "TrialBalance": 19936,
+    "CustomerStatement": 16770,
+    "SupplierStatement": 11037,
+    "AccountsReceivableReconciliation": 45545,
+    "AccountsPayableReconciliation": 167098
+  },
+  "system_median_microseconds": {
+    "AccountLookup": 18348,
+    "PartyLookup": 16263,
+    "JournalPost": 32445,
+    "ReceiptVoucherPost": 36572,
+    "PaymentVoucherPost": 32801
+  },
+  "concurrent_wall_microseconds": {
+    "baseline": 1298195,
+    "multiplier": 2.5
+  },
+  "hard_failures": {
+    "deadlock_victim_count": 0,
+    "timeout_failure_count": 0
+  }
+}

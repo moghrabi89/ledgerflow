@@ -1,0 +1,12 @@
+namespace LedgerFlow.Domain.Accounting;
+
+public enum FinancialDocumentType : byte
+{
+    ManualJournal = 1,
+    ReceiptVoucher = 2,
+    PaymentVoucher = 3,
+    OpeningBalance = 4,
+    Reversal = 5,
+    FxRevaluation = 6,
+    TaxDocument = 7
+}

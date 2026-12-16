@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "policy": "targeted-high-value-mutants",
+  "minimum_mutation_score_percent": 100,
+  "notes": [
+    "A mutant killed by compilation failure is invalid and fails the gate.",
+    "Every declared mutant must compile and then be killed by the selected tests.",
+    "FX mutation targets are active with the multi-currency domain foundation; tax calculation targets are active with the effective-dated tax rules engine; valuation targets activate when their production modules are introduced."
+  ],
+  "mutations": [
+    {
+      "id": "journal-balance-equality",
+      "path": "src/LedgerFlow.Domain/Journals/JournalTypes.cs",
+      "occurrence": 1,
+      "search": "public bool IsBalanced => Debit == Credit;",
+      "replace": "public bool IsBalanced => Debit != Credit;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~JournalRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "journal-jod-scale",
+      "path": "src/LedgerFlow.Domain/Journals/JournalTypes.cs",
+      "occurrence": 1,
+      "search": "public const int CurrencyScale = 3;",
+      "replace": "public const int CurrencyScale = 4;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~JournalRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "receipt-jod-precision-predicate",
+      "path": "src/LedgerFlow.Domain/Vouchers/VoucherTypes.cs",
+      "occurrence": 1,
+      "search": "decimal.Round(value, 3, MidpointRounding.ToEven) == value;",
+      "replace": "decimal.Round(value, 3, MidpointRounding.ToEven) != value;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~ReceiptVoucherRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "payment-jod-precision-predicate",
+      "path": "src/LedgerFlow.Domain/Vouchers/VoucherTypes.cs",
+      "occurrence": 2,
+      "search": "decimal.Round(value, 3, MidpointRounding.ToEven) == value;",
+      "replace": "decimal.Round(value, 3, MidpointRounding.ToEven) != value;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PaymentVoucherRulesTests|FullyQualifiedName~FinancialInvariantPropertyTests"
+    },
+    {
+      "id": "financial-command-type-separation",
+      "path": "src/LedgerFlow.Application/FinancialCommands/FinancialCommandService.cs",
+      "occurrence": 1,
+      "search": "public const string PostReceiptVoucher = \"PostReceiptVoucher\";",
+      "replace": "public const string PostReceiptVoucher = \"PostPaymentVoucher\";",
+      "test_project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialCommandServiceTests|FullyQualifiedName~FinancialCommandPropertyTests"
+    },
+    {
+      "id": "reversal-reason-normalization",
+      "path": "src/LedgerFlow.Application/FinancialCommands/FinancialCommandService.cs",
+      "occurrence": 1,
+      "search": "var normalizedReason = reason.Trim();",
+      "replace": "var normalizedReason = reason;",
+      "test_project": "tests/LedgerFlow.Application.Tests/LedgerFlow.Application.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialCommandPropertyTests"
+    },
+    {
+      "id": "fx-exchange-rate-scale",
+      "path": "src/LedgerFlow.Domain/Currencies/CurrencyTypes.cs",
+      "occurrence": 1,
+      "search": "public const int ExchangeRateScale = 12;",
+      "replace": "public const int ExchangeRateScale = 11;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~CurrencyRulesTests"
+    },
+    {
+      "id": "fx-monetary-rounding-mode",
+      "path": "src/LedgerFlow.Domain/Currencies/CurrencyTypes.cs",
+      "occurrence": 1,
+      "search": "public const MidpointRounding MonetaryRounding = MidpointRounding.ToEven;",
+      "replace": "public const MidpointRounding MonetaryRounding = MidpointRounding.AwayFromZero;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~CurrencyRulesTests"
+    },
+    {
+      "id": "fx-realization-receivable-direction",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRealization.cs",
+      "occurrence": 1,
+      "search": "? settlementBase - carryingBaseReleased",
+      "replace": "? carryingBaseReleased - settlementBase",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRealizationTests"
+    },
+    {
+      "id": "fx-realization-final-carrying-release",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRealization.cs",
+      "occurrence": 1,
+      "search": "? remainingBaseCarrying",
+      "replace": "? CurrencyRules.RoundMonetary(exposure.BaseCarryingAmount.Amount * settlementAmount / exposure.TransactionAmount.Amount, exposure.BaseCurrency.Scale)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRealizationTests"
+    },
+    {
+      "id": "fx-revaluation-receivable-direction",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRevaluation.cs",
+      "occurrence": 1,
+      "search": "? revaluedBase - exposure.BaseCarryingAmount.Amount",
+      "replace": "? exposure.BaseCarryingAmount.Amount - revaluedBase",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRevaluationTests"
+    },
+    {
+      "id": "fx-revaluation-future-rate-boundary",
+      "path": "src/LedgerFlow.Domain/Currencies/FxRevaluation.cs",
+      "occurrence": 1,
+      "search": "if (quote.EffectiveDate > revaluationDate)",
+      "replace": "if (quote.EffectiveDate < revaluationDate)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FxRevaluationTests"
+    },
+    {
+      "id": "tax-inclusive-extraction-divisor",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxCalculation.cs",
+      "occurrence": 1,
+      "search": "(TaxRules.PercentBase + rate)",
+      "replace": "TaxRules.PercentBase",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-effective-to-inclusive-boundary",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxTypes.cs",
+      "occurrence": 1,
+      "search": "taxPointDate <= version.EffectiveTo.Value",
+      "replace": "taxPointDate < version.EffectiveTo.Value",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-adjustment-original-rate-date",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxCalculation.cs",
+      "occurrence": 1,
+      "search": ": request.OriginalTaxPointDate ?? request.TaxPointDate;",
+      "replace": ": request.TaxPointDate;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-input-recoverability-direction",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxCalculation.cs",
+      "occurrence": 1,
+      "search": "recoverableTax = code.Direction == TaxFlowDirection.Input",
+      "replace": "recoverableTax = code.Direction == TaxFlowDirection.Output",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-active-version-overlap-boundary",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxTypes.cs",
+      "occurrence": 1,
+      "search": "previous.EffectiveTo.Value >= current.EffectiveFrom",
+      "replace": "previous.EffectiveTo.Value > current.EffectiveFrom",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxRulesTests|FullyQualifiedName~TaxCalculationTests|FullyQualifiedName~TaxCalculationPropertyTests"
+    },
+    {
+      "id": "tax-document-counterparty-side",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxDocumentComposition.cs",
+      "occurrence": 1,
+      "search": "(definition.Direction == TaxFlowDirection.Output) != isCreditAdjustment",
+      "replace": "(definition.Direction == TaxFlowDirection.Output) == isCreditAdjustment",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxDocumentComposerTests"
+    },
+    {
+      "id": "tax-document-input-nonrecoverable-capitalization",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxDocumentComposition.cs",
+      "occurrence": 1,
+      "search": "? result.NetAmount + result.NonRecoverableTaxAmount",
+      "replace": "? result.NetAmount",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxDocumentComposerTests"
+    },
+    {
+      "id": "tax-subledger-reversal-sign",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxSubledger.cs",
+      "occurrence": 1,
+      "search": "return isReversal ? -sign : sign;",
+      "replace": "return sign;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxSubledgerTests"
+    },
+    {
+      "id": "tax-subledger-net-payable-recoverable-only",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxSubledger.cs",
+      "occurrence": 1,
+      "search": "outputTax - recoverableInputTax);",
+      "replace": "outputTax - recoverableInputTax - nonRecoverableInputTax);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxSubledgerTests"
+    },
+    {
+      "id": "tax-period-posting-requires-open",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxComplianceControls.cs",
+      "occurrence": 1,
+      "search": "_ when matches[0].Status == TaxPeriodStatus.Open =>",
+      "replace": "_ when matches[0].Status != TaxPeriodStatus.Filed =>",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxComplianceControlsTests"
+    },
+    {
+      "id": "tax-period-filing-requires-closed",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxComplianceControls.cs",
+      "occurrence": 1,
+      "search": "(TaxPeriodStatus.Closed, TaxPeriodStatus.Filed) => true,",
+      "replace": "(TaxPeriodStatus.Open, TaxPeriodStatus.Filed) => true,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxComplianceControlsTests"
+    },
+    {
+      "id": "tax-activation-expiry-boundary",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxComplianceControls.cs",
+      "occurrence": 1,
+      "search": "return operationDate > activation.ReviewValidUntil",
+      "replace": "return operationDate > activation.ReviewValidUntil.AddDays(1)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxComplianceControlsTests"
+    },
+    {
+      "id": "tax-reconciliation-output-side",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxReconciliation.cs",
+      "occurrence": 1,
+      "search": "? -signedTaxAmount",
+      "replace": "? signedTaxAmount",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxReconciliationTests"
+    },
+    {
+      "id": "tax-reconciliation-exact-balance",
+      "path": "src/LedgerFlow.Domain/Taxes/TaxReconciliation.cs",
+      "occurrence": 1,
+      "search": "difference == 0m);",
+      "replace": "Math.Abs(difference) <= 0.01m);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TaxReconciliationTests"
+    },
+    {
+      "id": "purchase-receipt-over-tolerance-boundary",
+      "path": "src/LedgerFlow.Domain/Purchasing/PurchaseMatching.cs",
+      "occurrence": 1,
+      "search": "if (receivedAfter > maximumAcceptable)",
+      "replace": "if (receivedAfter >= maximumAcceptable)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PurchaseMatchingTests"
+    },
+    {
+      "id": "supplier-due-date-net-terms",
+      "path": "src/LedgerFlow.Domain/Purchasing/SupplierPurchasingProfile.cs",
+      "occurrence": 1,
+      "search": "return invoiceDate.AddDays(paymentTermsNetDays);",
+      "replace": "return invoiceDate.AddDays(paymentTermsNetDays + 1);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~SupplierPurchasingRulesTests|FullyQualifiedName~SupplierInvoiceComposerTests"
+    },
+    {
+      "id": "supplier-credit-note-reduces-invoiced-quantity",
+      "path": "src/LedgerFlow.Domain/Purchasing/SupplierDocumentLifecycle.cs",
+      "occurrence": 1,
+      "search": "SupplierDocumentKind.CreditNote => -quantity,",
+      "replace": "SupplierDocumentKind.CreditNote => quantity,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~SupplierDocumentLifecycleTests"
+    },
+    {
+      "id": "payables-aging-thirty-day-boundary",
+      "path": "src/LedgerFlow.Domain/Purchasing/SupplierSettlement.cs",
+      "occurrence": 1,
+      "search": "if (daysOverdue <= 30)",
+      "replace": "if (daysOverdue < 30)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~SupplierSettlementRulesTests"
+    },
+    {
+      "id": "purchase-order-cancel-requires-no-progress",
+      "path": "src/LedgerFlow.Domain/Purchasing/PurchaseDocumentLifecycle.cs",
+      "occurrence": 1,
+      "search": "totalReceivedQuantity == 0m && totalInvoicedQuantity == 0m",
+      "replace": "totalReceivedQuantity == 0m || totalInvoicedQuantity == 0m",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PurchaseDocumentActionsTests"
+    }
+  ]
+}
