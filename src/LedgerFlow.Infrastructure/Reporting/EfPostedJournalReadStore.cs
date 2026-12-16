@@ -153,9 +153,16 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
         DateOnly toDate,
         long? accountId)
     {
-        var query =
-            from line in context.JournalEntryLines.AsNoTracking()
-                .TagWith("LedgerFlow.Reporting.ListLines")
+        var lines = context.JournalEntryLines.AsNoTracking()
+            .TagWith("LedgerFlow.Reporting.ListLines");
+
+        if (accountId is { } requestedAccountId)
+        {
+            lines = lines.Where(line => line.AccountId == requestedAccountId);
+        }
+
+        return
+            from line in lines
             join journal in context.JournalEntries.AsNoTracking()
                 on new { line.CompanyId, JournalEntryId = line.JournalEntryId }
                 equals new { journal.CompanyId, JournalEntryId = journal.Id }
@@ -173,6 +180,7 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
                 journal.PostingDate <= toDate &&
                 (journal.Status == (byte)JournalStatus.Posted ||
                  journal.Status == (byte)JournalStatus.Reversed)
+            orderby journal.PostingDate, journal.Id, line.LineNo
             select new PostedJournalLineProjection(
                 journal.Id,
                 journal.JournalNo,
@@ -196,16 +204,6 @@ public sealed class EfPostedJournalReadStore(string? connectionString)
                 line.Credit,
                 line.Description,
                 line.ReferenceNo);
-
-        if (accountId is { } requestedAccountId)
-        {
-            query = query.Where(row => row.AccountId == requestedAccountId);
-        }
-
-        return query
-            .OrderBy(row => row.PostingDate)
-            .ThenBy(row => row.JournalEntryId)
-            .ThenBy(row => row.LineNo);
     }
 
     public async Task<ReportMovementTotals> GetAccountMovementBeforeAsync(
