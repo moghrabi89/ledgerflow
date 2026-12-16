@@ -15,5 +15,10 @@
     <NuGetAuditLevel>low</NuGetAuditLevel>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Version>0.1.0</Version>
+    <Authors>Eng. Saeed Almoghrabi;KeeperXTech</Authors>
+    <Company>KeeperXTech</Company>
+    <Copyright>Copyright (c) 2026 Eng. Saeed Almoghrabi / KeeperXTech</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://kxbase.com</PackageProjectUrl>
   </PropertyGroup>
 </Project>
