@@ -53,3 +53,9 @@ Controlled project contracts remain linked through `planning/source-manifest.md`
 ## Security
 
 Never commit production credentials, real customer/supplier financial data, database backups, private keys, tokens, confidential documents, or organization-specific source records.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Eng. Saeed Almoghrabi / KeeperXTech ([kxbase.com](https://kxbase.com) | support@kxbase.com).
