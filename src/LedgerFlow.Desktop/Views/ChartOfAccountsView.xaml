@@ -5,52 +5,150 @@
     <UserControl.Resources>
         <HierarchicalDataTemplate DataType="{x:Type vm:AccountTreeItemViewModel}"
                                   ItemsSource="{Binding Children}">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding DisplayName}" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding DisplayName}"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}" />
                 <TextBlock Margin="8,0,0,0"
-                           Foreground="#FF777777"
-                           Text="{Binding Account.AccountClass}" />
-                <TextBlock Margin="8,0,0,0"
-                           Foreground="#FF777777">
-                    <Run Text="{DynamicResource UiActive}" />
-                    <Run Text=": " />
-                    <Run Text="{Binding Account.IsActive, Mode=OneWay}" />
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedCaptionTextStyle}">
+                            <Setter Property="Text" Value="{Binding Account.AccountClass}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Account.AccountClass}" Value="Asset">
+                                    <Setter Property="Text" Value="{DynamicResource UiAccountClassAsset}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Account.AccountClass}" Value="Liability">
+                                    <Setter Property="Text" Value="{DynamicResource UiAccountClassLiability}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Account.AccountClass}" Value="Equity">
+                                    <Setter Property="Text" Value="{DynamicResource UiAccountClassEquity}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Account.AccountClass}" Value="Revenue">
+                                    <Setter Property="Text" Value="{DynamicResource UiAccountClassRevenue}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Account.AccountClass}" Value="Expense">
+                                    <Setter Property="Text" Value="{DynamicResource UiAccountClassExpense}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
                 </TextBlock>
+                <Border Margin="8,0,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource StatusPillNeutralStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Account.IsActive}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Account.IsActive}" Value="False">
+                                    <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+                                <Setter Property="Text" Value="{DynamicResource UiInactive}" />
+                                <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Account.IsActive}" Value="True">
+                                        <Setter Property="Text" Value="{DynamicResource UiActive}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
             </StackPanel>
         </HierarchicalDataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="18">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal">
-            <Button Width="90" Margin="0,0,8,0" Content="{DynamicResource UiReload}" Click="Reload_Click" />
-            <Button Width="90" Margin="0,0,8,0" Content="{DynamicResource UiNew}" Click="New_Click" />
-            <Button Width="90" Margin="0,0,8,0" Content="{DynamicResource UiEdit}" Click="Edit_Click" />
-            <Button Width="100" Margin="0,0,8,0" Content="{DynamicResource UiDeactivate}" Click="Deactivate_Click" />
-            <Button Width="100" Content="{DynamicResource UiReactivate}" Click="Reactivate_Click" />
-        </StackPanel>
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
 
-        <Border Grid.Row="2"
-                Padding="12"
-                BorderBrush="#FFD8D8D8"
-                BorderThickness="1"
-                Background="White">
-            <TreeView ItemsSource="{Binding Roots}"
+        <DockPanel Grid.Row="1">
+            <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                       VerticalAlignment="Center"
+                       Text="{DynamicResource ShellNavChartOfAccounts}" />
+            <WrapPanel DockPanel.Dock="Right"
+                       HorizontalAlignment="Right"
+                       Orientation="Horizontal">
+                <Button Margin="0,0,8,0"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Click="New_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconPlus}"
+                              Margin="0,0,6,0" />
+                        <TextBlock Text="{DynamicResource UiNew}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Margin="0,0,8,0"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Content="{DynamicResource UiEdit}"
+                        Click="Edit_Click" />
+                <Button Margin="0,0,8,0"
+                        Style="{StaticResource DangerButtonStyle}"
+                        Content="{DynamicResource UiDeactivate}"
+                        Click="Deactivate_Click" />
+                <Button Margin="0,0,8,0"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Content="{DynamicResource UiReactivate}"
+                        Click="Reactivate_Click" />
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        Click="Reload_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconRefresh}"
+                              Margin="0,0,6,0" />
+                        <TextBlock Text="{DynamicResource UiReload}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </DockPanel>
+
+        <Border Grid.Row="3" Style="{StaticResource CardBorderStyle}">
+            <TreeView BorderThickness="0"
+                      Background="Transparent"
+                      ItemsSource="{Binding Roots}"
                       SelectedItemChanged="AccountsTree_SelectedItemChanged" />
         </Border>
 
-        <DockPanel Grid.Row="4">
-            <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiStatus}" />
-            <TextBlock Margin="8,0,0,0"
-                       Text="{Binding StatusMessage}"
-                       TextWrapping="Wrap" />
-        </DockPanel>
+        <Border Grid.Row="5" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           Text="{Binding StatusMessage}"
+                           TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
     </Grid>
 </UserControl>

@@ -791,4 +791,26 @@
     <sys:String x:Key="PayablesSupplierInvalid">يجب أن يكون رقم المورد عدداً موجباً.</sys:String>
     <sys:String x:Key="PayablesAgingReconciled">تم تحميل الأعمار لـ {0} مورداً وهي مطابقة لدفتر الأستاذ (الفرق {1}).</sys:String>
     <sys:String x:Key="PayablesAgingUnreconciled">تم تحميل الأعمار لـ {0} مورداً لكنها غير مطابقة لدفتر الأستاذ (الفرق {1}).</sys:String>
+    <sys:String x:Key="ShellGroupOverview">نظرة عامة</sys:String>
+    <sys:String x:Key="ShellGroupDailyOperations">العمليات اليومية</sys:String>
+    <sys:String x:Key="ShellGroupPayables">المشتريات والذمم الدائنة</sys:String>
+    <sys:String x:Key="ShellGroupMasterData">البيانات الأساسية</sys:String>
+    <sys:String x:Key="ShellGroupTaxAndFx">الضرائب والعملات</sys:String>
+    <sys:String x:Key="ShellGroupGovernance">الحوكمة والإدارة</sys:String>
+    <sys:String x:Key="ShellToggleSidebar">طي أو توسيع قائمة التنقل</sys:String>
+    <sys:String x:Key="ShellShortcutHint">اختصارات: Ctrl+N جديد · Ctrl+S حفظ · Ctrl+P طباعة · F5 تحديث · F6 مساحة العمل</sys:String>
+    <sys:String x:Key="ShellHomeQuickActionsTitle">وصول سريع</sys:String>
+    <sys:String x:Key="ShellHomeQuickActionOpen">فتح</sys:String>
+    <sys:String x:Key="UiDebitAmount">المبلغ المدين</sys:String>
+    <sys:String x:Key="UiInactive">غير نشط</sys:String>
+    <sys:String x:Key="UiDocumentTypeTooltip">نوع المستند</sys:String>
+    <sys:String x:Key="UiFiscalPeriodReasonTooltip">السبب مطلوب لقفل أو إعادة فتح الفترة.</sys:String>
+    <sys:String x:Key="UiJournalIdTooltip">رقم القيد</sys:String>
+    <sys:String x:Key="UiApprovalReasonTooltip">مطلوب عند الإرجاع أو الرفض</sys:String>
+    <sys:String x:Key="UiNoRecordsFound">لا توجد سجلات للعرض.</sys:String>
+    <sys:String x:Key="UiAccountClassAsset">أصل</sys:String>
+    <sys:String x:Key="UiAccountClassLiability">التزام</sys:String>
+    <sys:String x:Key="UiAccountClassEquity">حقوق ملكية</sys:String>
+    <sys:String x:Key="UiAccountClassRevenue">إيراد</sys:String>
+    <sys:String x:Key="UiAccountClassExpense">مصروف</sys:String>
 </ResourceDictionary>

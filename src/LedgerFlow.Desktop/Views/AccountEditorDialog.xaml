@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource UiAccount}"
+        Background="{DynamicResource ThemeAppCanvasBrush}"
         Width="520"
         Height="720"
         MinWidth="460"
@@ -9,74 +10,90 @@
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="24">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="180" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <Border Margin="16" Style="{StaticResource CardBorderStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiCode}" VerticalAlignment="Center" />
-            <TextBox x:Name="CodeTextBox" Grid.Row="0" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiCode}" VerticalAlignment="Center" />
+                <TextBox x:Name="CodeTextBox" Grid.Row="0" Grid.Column="1" Margin="0,0,0,10" />
 
-            <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiNameEnglish}" VerticalAlignment="Center" />
-            <TextBox x:Name="NameEnTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiNameEnglish}" VerticalAlignment="Center" />
+                <TextBox x:Name="NameEnTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" />
 
-            <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiNameArabic}" VerticalAlignment="Center" />
-            <TextBox x:Name="NameArTextBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" FlowDirection="RightToLeft" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiNameArabic}" VerticalAlignment="Center" />
+                <TextBox x:Name="NameArTextBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" FlowDirection="RightToLeft" />
 
-            <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiParentAccountID}" VerticalAlignment="Center" />
-            <TextBox x:Name="ParentAccountIdTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiParentAccountID}" VerticalAlignment="Center" />
+                <TextBox x:Name="ParentAccountIdTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" />
 
-            <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiAccountClass}" VerticalAlignment="Center" />
-            <ComboBox x:Name="AccountClassComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiAccountClass}" VerticalAlignment="Center" />
+                <ComboBox x:Name="AccountClassComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" />
 
-            <TextBlock Grid.Row="5" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiNormalBalance}" VerticalAlignment="Center" />
-            <ComboBox x:Name="NormalBalanceComboBox" Grid.Row="5" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiNormalBalance}" VerticalAlignment="Center" />
+                <ComboBox x:Name="NormalBalanceComboBox" Grid.Row="5" Grid.Column="1" Margin="0,0,0,10" />
 
-            <CheckBox x:Name="PostingCheckBox" Grid.Row="6" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiPostingAccount}" />
-            <CheckBox x:Name="RequiresPartyCheckBox" Grid.Row="7" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiRequiresPartyDimension}" />
+                <CheckBox x:Name="PostingCheckBox" Grid.Row="6" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiPostingAccount}" />
+                <CheckBox x:Name="RequiresPartyCheckBox" Grid.Row="7" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiRequiresPartyDimension}" />
 
-            <TextBlock Grid.Row="8" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiPartyRole}" VerticalAlignment="Center" />
-            <ComboBox x:Name="PartyRoleComboBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="8" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiPartyRole}" VerticalAlignment="Center" />
+                <ComboBox x:Name="PartyRoleComboBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,10" />
 
-            <CheckBox x:Name="CashCheckBox" Grid.Row="9" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiCashAccount}" />
-            <CheckBox x:Name="BankCheckBox" Grid.Row="10" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiBankAccount}" />
-            <CheckBox x:Name="ControlCheckBox" Grid.Row="11" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiControlAccount}" />
+                <CheckBox x:Name="CashCheckBox" Grid.Row="9" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiCashAccount}" />
+                <CheckBox x:Name="BankCheckBox" Grid.Row="10" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiBankAccount}" />
+                <CheckBox x:Name="ControlCheckBox" Grid.Row="11" Grid.ColumnSpan="2" Margin="0,4,0,10" Content="{DynamicResource UiControlAccount}" />
 
-            <TextBlock Grid.Row="12" Grid.Column="0" Margin="0,0,12,10" Text="{DynamicResource UiControlType}" VerticalAlignment="Center" />
-            <ComboBox x:Name="ControlTypeComboBox" Grid.Row="12" Grid.Column="1" Margin="0,0,0,10" />
+                <TextBlock Grid.Row="12" Grid.Column="0" Style="{StaticResource FieldLabelTextStyle}" Margin="0,0,12,10" Text="{DynamicResource UiControlType}" VerticalAlignment="Center" />
+                <ComboBox x:Name="ControlTypeComboBox" Grid.Row="12" Grid.Column="1" Margin="0,0,0,10" />
 
-            <TextBlock Grid.Row="13"
-                       Grid.ColumnSpan="2"
-                       Margin="0,10,0,16"
-                       Foreground="#FF666666"
-                       TextWrapping="Wrap"
-                       Text="{DynamicResource UiHierarchyPartyControlAccountAndConcurrencyRulesAreValidatedByTheServerAccountActivationIsManagedSeparately}" />
-
-            <StackPanel Grid.Row="14"
+                <Border Grid.Row="13"
                         Grid.ColumnSpan="2"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right">
-                <Button Width="90" Margin="0,0,10,0" Content="{DynamicResource UiCancel}" IsCancel="True" />
-                <Button Width="90" Content="{DynamicResource UiSave}" IsDefault="True" Click="Save_Click" />
-            </StackPanel>
-        </Grid>
+                        Margin="0,8,0,14"
+                        Style="{StaticResource BannerBorderStyle}">
+                    <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap"
+                               Text="{DynamicResource UiHierarchyPartyControlAccountAndConcurrencyRulesAreValidatedByTheServerAccountActivationIsManagedSeparately}" />
+                </Border>
+
+                <StackPanel Grid.Row="14"
+                            Grid.ColumnSpan="2"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Content="{DynamicResource UiCancel}"
+                            IsCancel="True" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}"
+                            IsDefault="True"
+                            Click="Save_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource ButtonIconPathStyle}"
+                                  Data="{StaticResource IconSave}"
+                                  Margin="0,0,6,0" />
+                            <TextBlock Text="{DynamicResource UiSave}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
     </ScrollViewer>
 </Window>

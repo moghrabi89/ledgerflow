@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/Tokens.xaml" />
+        <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/Typography.xaml" />
+        <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/Icons.xaml" />
+        <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/Controls.xaml" />
+        <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/DataGrid.xaml" />
+        <ResourceDictionary Source="/LedgerFlow.Desktop;component/Resources/Themes/NavigationAndBadges.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

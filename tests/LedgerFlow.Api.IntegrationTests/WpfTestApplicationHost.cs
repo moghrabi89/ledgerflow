@@ -1,4 +1,5 @@
 using System.Threading;
+using System.Windows;
 using System.Windows.Threading;
 using WpfApplication = System.Windows.Application;
 using WpfShutdownMode = System.Windows.ShutdownMode;
@@ -43,10 +44,17 @@ internal static class WpfTestApplicationHost
                     return;
                 }
 
-                _ = new WpfApplication
+                var app = new WpfApplication
                 {
                     ShutdownMode = WpfShutdownMode.OnExplicitShutdown
                 };
+
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "/LedgerFlow.Desktop;component/Resources/Themes/Theme.xaml",
+                        UriKind.RelativeOrAbsolute)
+                });
 
                 ready.TrySetResult(true);
                 Dispatcher.Run();

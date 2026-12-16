@@ -9,539 +9,645 @@
              PreviewKeyDown="JournalWorkspaceView_PreviewKeyDown">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        <Style x:Key="BalanceStatusPillBorderStyle" TargetType="Border" BasedOn="{StaticResource StatusPillBorderStyle}">
+            <Setter Property="Background" Value="{DynamicResource ThemeWarningSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeWarningBorderBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBalanced}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="BalanceStatusPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeWarningBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBalanced}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="12" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="8" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <DockPanel>
+        <ProgressBar DockPanel.Dock="Top"
+                     Style="{StaticResource IsBusyProgressBarStyle}"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-        <DockPanel Grid.Row="0">
-            <StackPanel DockPanel.Dock="Left">
-                <TextBlock FontSize="24"
-                           FontWeight="SemiBold"
-                           Text="{DynamicResource UiManualJournal}" />
-                <TextBlock Margin="0,4,0,0"
-                           Foreground="#FF475467"
-                           Text="{Binding JournalIdentityDisplay}" />
-            </StackPanel>
-
-            <StackPanel DockPanel.Dock="Right"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right">
-                <Button Width="96"
-                        Margin="8,0,0,0"
-                        AutomationProperties.Name="{DynamicResource UiNewJournalDraft}"
-                        Content="{DynamicResource UiNewDraft}"
-                        Click="NewDraft_Click" />
-                <TextBox x:Name="JournalIdTextBox"
-                         Width="110"
-                         Margin="8,0,0,0"
-                         VerticalContentAlignment="Center"
-                         AutomationProperties.Name="{DynamicResource UiJournalIDToLoad}"
-                         ToolTip="Journal ID" />
-                <Button Width="80"
-                        Margin="8,0,0,0"
-                        AutomationProperties.Name="{DynamicResource UiLoadJournal}"
-                        Content="{DynamicResource UiLoad}"
-                        Click="Load_Click" />
-            </StackPanel>
-        </DockPanel>
-
-        <Border Grid.Row="2"
-                Padding="12"
-                BorderBrush="#FFD0D5DD"
-                BorderThickness="1"
-                Background="#FFF7F8FA">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel>
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding Status}" />
-                    <TextBlock x:Name="StatusMessageTextBlock"
-                               Margin="0,4,0,0"
-                               Text="{Binding StatusMessage}"
-                               TextWrapping="Wrap"
-                               Focusable="True"
-                               AutomationProperties.Name="{DynamicResource UiValidationSummary}"
-                               AutomationProperties.LiveSetting="Assertive" />
-                    <TextBlock Margin="0,4,0,0"
-                               Foreground="#FF475467"
-                               Text="{Binding PendingCommandDisplay}"
-                               TextWrapping="Wrap" />
-                    <TextBlock Margin="0,4,0,0"
-                               Foreground="#FF475467"
-                               TextWrapping="Wrap">
-                        <Run Text="{DynamicResource UiCorrelation}" />
-                        <Run Text=": " />
-                        <Run Text="{Binding LastCorrelationId, Mode=OneWay}" />
-                    </TextBlock>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1"
-                            Margin="16,0,0,0"
-                            Orientation="Horizontal"
-                            Visibility="{Binding HasConcurrencyConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Button Width="110"
-                            Margin="0,0,8,0"
-                            Content="{DynamicResource UiReloadLatest}"
-                            Click="ReloadLatest_Click" />
-                    <Button Width="130"
-                            Content="{DynamicResource UiReviewMyChanges}"
-                            Click="ReviewChanges_Click" />
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="4">
-            <Grid.Style>
-                <Style TargetType="Grid">
-                    <Setter Property="Visibility" Value="Visible" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsPosted}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Grid.Style>
-
+        <Grid Margin="12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="12" />
+                <RowDefinition Height="8" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="12" />
+                <RowDefinition Height="10" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="12" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="6" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Border Padding="16"
-                    BorderBrush="#FFD0D5DD"
-                    BorderThickness="1"
-                    Background="White">
+            <DockPanel Grid.Row="0">
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                               Text="{DynamicResource UiManualJournal}" />
+                    <TextBlock Margin="0,2,0,0"
+                               Style="{StaticResource PageSubtitleTextStyle}"
+                               Text="{Binding JournalIdentityDisplay}" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <Button MinWidth="92"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            AutomationProperties.Name="{DynamicResource UiNewJournalDraft}"
+                            Content="{DynamicResource UiNewDraft}"
+                            Click="NewDraft_Click" />
+                    <TextBox x:Name="JournalIdTextBox"
+                             Width="110"
+                             Margin="8,0,0,0"
+                             VerticalAlignment="Center"
+                             VerticalContentAlignment="Center"
+                             AutomationProperties.Name="{DynamicResource UiJournalIDToLoad}"
+                             ToolTip="{DynamicResource UiJournalIdTooltip}" />
+                    <Button MinWidth="88"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            AutomationProperties.Name="{DynamicResource UiLoadJournal}"
+                            Content="{DynamicResource UiLoad}"
+                            Click="Load_Click" />
+                </StackPanel>
+            </DockPanel>
+
+            <Border Grid.Row="2" Style="{StaticResource BannerBorderStyle}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="200" />
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="200" />
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
 
-                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiType}" />
-                    <ComboBox Grid.Column="1"
-                              ItemsSource="{Binding JournalTypes}"
-                              DisplayMemberPath="DisplayName"
-                              SelectedValuePath="Value"
-                              SelectedValue="{Binding JournalType, UpdateSourceTrigger=PropertyChanged}"
-                              AutomationProperties.Name="{DynamicResource UiJournalType}" />
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                   Text="{Binding Status}" />
+                        <TextBlock x:Name="StatusMessageTextBlock"
+                                   Margin="0,3,0,0"
+                                   Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                   Text="{Binding StatusMessage}"
+                                   TextWrapping="Wrap"
+                                   Focusable="True"
+                                   AutomationProperties.Name="{DynamicResource UiValidationSummary}"
+                                   AutomationProperties.LiveSetting="Assertive" />
+                        <TextBlock Margin="0,2,0,0"
+                                   Style="{StaticResource MutedCaptionTextStyle}"
+                                   Text="{Binding PendingCommandDisplay}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
 
-                    <TextBlock Grid.Column="3"
-                               VerticalAlignment="Center"
-                               Text="{DynamicResource UiDocumentDate}" />
-                    <DatePicker Grid.Column="4"
-                                SelectedDate="{Binding DocumentDate, Mode=TwoWay}"
-                                AutomationProperties.Name="{DynamicResource UiDocumentDate}" />
-
-                    <TextBlock Grid.Column="6"
-                               VerticalAlignment="Center"
-                               Text="{DynamicResource UiPostingDate}" />
-                    <DatePicker Grid.Column="7"
-                                SelectedDate="{Binding PostingDate, Mode=TwoWay}"
-                                AutomationProperties.Name="{DynamicResource UiPostingDate}" />
-
-                    <TextBlock Grid.Row="2"
-                               VerticalAlignment="Center"
-                               Text="{DynamicResource UiReference}" />
-                    <TextBox Grid.Row="2"
-                             Grid.Column="1"
-                             Text="{Binding ReferenceNo, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="{DynamicResource UiJournalReference}" />
-
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="3"
-                               VerticalAlignment="Center"
-                               Text="{DynamicResource UiDescription}" />
-                    <TextBox Grid.Row="2"
-                             Grid.Column="4"
-                             Grid.ColumnSpan="4"
-                             Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="{DynamicResource UiJournalDescription}" />
+                    <StackPanel Grid.Column="1"
+                                Margin="12,0,0,0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasConcurrencyConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Button MinWidth="88"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="{DynamicResource UiReloadLatest}"
+                                Click="ReloadLatest_Click" />
+                        <Button MinWidth="88"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="{DynamicResource UiReviewMyChanges}"
+                                Click="ReviewChanges_Click" />
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="2">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <!-- Draft Editor View -->
+            <Grid Grid.Row="4">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPosted}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
 
-                <TextBlock VerticalAlignment="Center" Text="{DynamicResource UiAccountLookup}" />
-                <TextBox x:Name="AccountSearchTextBox"
-                         Grid.Column="1"
-                         Margin="8,0,0,0"
-                         AutomationProperties.Name="{DynamicResource UiAccountLookupSearch}" />
-                <TextBlock Grid.Column="3"
-                           VerticalAlignment="Center"
-                           Text="{DynamicResource UiPartyLookup}" />
-                <TextBox x:Name="PartySearchTextBox"
-                         Grid.Column="4"
-                         Margin="8,0,0,0"
-                         AutomationProperties.Name="{DynamicResource UiPartyLookupSearch}" />
-                <Button Grid.Column="6"
-                        Width="130"
-                        Content="{DynamicResource UiRefreshLookups}"
-                        Click="RefreshLookups_Click" />
-            </Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <DataGrid Grid.Row="4"
-                      ItemsSource="{Binding Lines}"
-                      SelectedItem="{Binding SelectedLine, Mode=TwoWay}"
-                      AutoGenerateColumns="False"
-                      CanUserAddRows="False"
-                      HeadersVisibility="Column"
-                      GridLinesVisibility="Horizontal"
-                      SelectionMode="Single"
-                      AutomationProperties.Name="{DynamicResource UiJournalLines}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Width="55"
-                                        Header="{DynamicResource UiLine}"
-                                        IsReadOnly="True"
-                                        Binding="{Binding LineNo}" />
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                    <DataGridTemplateColumn Width="2.2*" Header="{DynamicResource UiAccount}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ComboBox ItemsSource="{Binding DataContext.EligibleAccounts, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                          SelectedValuePath="Id"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValue="{Binding AccountId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsTextSearchEnabled="True"
-                                          AutomationProperties.Name="{DynamicResource UiPostingAccount}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <TextBlock VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiType}" />
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding JournalTypes}"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding JournalType, UpdateSourceTrigger=PropertyChanged}"
+                                  AutomationProperties.Name="{DynamicResource UiJournalType}" />
 
-                    <DataGridTemplateColumn Width="1.8*" Header="{DynamicResource UiParty}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Grid>
-                                    <ComboBox ItemsSource="{Binding DataContext.ActiveParties, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        <TextBlock Grid.Column="3"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiDocumentDate}" />
+                        <DatePicker Grid.Column="4"
+                                    SelectedDate="{Binding DocumentDate, Mode=TwoWay}"
+                                    AutomationProperties.Name="{DynamicResource UiDocumentDate}" />
+
+                        <TextBlock Grid.Column="6"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiPostingDate}" />
+                        <DatePicker Grid.Column="7"
+                                    SelectedDate="{Binding PostingDate, Mode=TwoWay}"
+                                    AutomationProperties.Name="{DynamicResource UiPostingDate}" />
+
+                        <TextBlock Grid.Row="2"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiReference}" />
+                        <TextBox Grid.Row="2"
+                                 Grid.Column="1"
+                                 Text="{Binding ReferenceNo, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{DynamicResource UiJournalReference}" />
+
+                        <TextBlock Grid.Row="2"
+                                   Grid.Column="3"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiDescription}" />
+                        <TextBox Grid.Row="2"
+                                 Grid.Column="4"
+                                 Grid.ColumnSpan="4"
+                                 Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{DynamicResource UiJournalDescription}" />
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="210" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="210" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource FieldLabelTextStyle}"
+                               Margin="0"
+                               Text="{DynamicResource UiAccountLookup}" />
+                    <TextBox x:Name="AccountSearchTextBox"
+                             Grid.Column="1"
+                             Margin="8,0,0,0"
+                             AutomationProperties.Name="{DynamicResource UiAccountLookupSearch}" />
+                    <TextBlock Grid.Column="3"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource FieldLabelTextStyle}"
+                               Margin="0"
+                               Text="{DynamicResource UiPartyLookup}" />
+                    <TextBox x:Name="PartySearchTextBox"
+                             Grid.Column="4"
+                             Margin="8,0,0,0"
+                             AutomationProperties.Name="{DynamicResource UiPartyLookupSearch}" />
+                    <Button Grid.Column="6"
+                            MinWidth="88"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Content="{DynamicResource UiRefreshLookups}"
+                            Click="RefreshLookups_Click" />
+                </Grid>
+
+                <DataGrid Grid.Row="4"
+                          ItemsSource="{Binding Lines}"
+                          SelectedItem="{Binding SelectedLine, Mode=TwoWay}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          SelectionMode="Single"
+                          AutomationProperties.Name="{DynamicResource UiJournalLines}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Width="52"
+                                            Header="{DynamicResource UiLine}"
+                                            IsReadOnly="True"
+                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                            Binding="{Binding LineNo}" />
+
+                        <DataGridTemplateColumn Width="2.2*" Header="{DynamicResource UiAccount}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.EligibleAccounts, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                               SelectedValuePath="Id"
                                               DisplayMemberPath="DisplayName"
-                                              SelectedValue="{Binding PartyId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              SelectedValue="{Binding AccountId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsTextSearchEnabled="True"
-                                              AutomationProperties.Name="{DynamicResource UiParty}" />
-                                    <TextBlock Margin="0,22,0,0"
-                                               FontSize="10"
-                                               Foreground="#FFB42318"
-                                               Text="{DynamicResource UiPartyRequired}"
-                                               Visibility="{Binding PartyRequired, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                </Grid>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                                              AutomationProperties.Name="{DynamicResource UiPostingAccount}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Width="1.5*" Header="{DynamicResource UiCostCenter}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ComboBox ItemsSource="{Binding DataContext.CostCenters, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                          SelectedValuePath="Id"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValue="{Binding CostCenterId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsTextSearchEnabled="True" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiDepartment}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ComboBox ItemsSource="{Binding DataContext.Departments, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                          SelectedValuePath="Id"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValue="{Binding DepartmentId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsTextSearchEnabled="True" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.2*" Header="{DynamicResource UiBranch}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ComboBox ItemsSource="{Binding DataContext.Branches, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                          SelectedValuePath="Id"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValue="{Binding BranchId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsTextSearchEnabled="True" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiProject}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ComboBox ItemsSource="{Binding DataContext.Projects, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                          SelectedValuePath="Id"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValue="{Binding ProjectId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsTextSearchEnabled="True" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiProfitCenter}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <ComboBox ItemsSource="{Binding DataContext.ProfitCenters, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                          SelectedValuePath="Id"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValue="{Binding ProfitCenterId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsTextSearchEnabled="True" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="1.8*" Header="{DynamicResource UiParty}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Vertical">
+                                        <ComboBox ItemsSource="{Binding DataContext.ActiveParties, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  SelectedValuePath="Id"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectedValue="{Binding PartyId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsTextSearchEnabled="True"
+                                                  AutomationProperties.Name="{DynamicResource UiParty}" />
+                                        <TextBlock Margin="2,2,0,0"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource ThemeDangerBrush}"
+                                                   Text="{DynamicResource UiPartyRequired}"
+                                                   Visibility="{Binding PartyRequired, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Width="2*"
-                                        Header="{DynamicResource UiDescription}"
-                                        Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
-                    <DataGridTextColumn Width="120"
-                                        Header="{DynamicResource UiDebit}"
-                                        Binding="{Binding Debit, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
-                    <DataGridTextColumn Width="120"
-                                        Header="{DynamicResource UiCredit}"
-                                        Binding="{Binding Credit, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
-                </DataGrid.Columns>
-            </DataGrid>
+                        <DataGridTemplateColumn Width="1.5*" Header="{DynamicResource UiCostCenter}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.CostCenters, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              SelectedValuePath="Id"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValue="{Binding CostCenterId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsTextSearchEnabled="True" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiDepartment}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.Departments, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              SelectedValuePath="Id"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValue="{Binding DepartmentId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsTextSearchEnabled="True" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="1.2*" Header="{DynamicResource UiBranch}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.Branches, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              SelectedValuePath="Id"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValue="{Binding BranchId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsTextSearchEnabled="True" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiProject}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.Projects, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              SelectedValuePath="Id"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValue="{Binding ProjectId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsTextSearchEnabled="True" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="1.4*" Header="{DynamicResource UiProfitCenter}">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ComboBox ItemsSource="{Binding DataContext.ProfitCenters, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              SelectedValuePath="Id"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValue="{Binding ProfitCenterId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsTextSearchEnabled="True" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-            <Grid Grid.Row="6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+                        <DataGridTextColumn Width="2*"
+                                            Header="{DynamicResource UiDescription}"
+                                            EditingElementStyle="{StaticResource DataGridEditingTextBoxStyle}"
+                                            Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+                        <DataGridTextColumn Width="120"
+                                            Header="{DynamicResource UiDebit}"
+                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                            EditingElementStyle="{StaticResource DataGridEditingTextBoxStyle}"
+                                            Binding="{Binding Debit, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
+                        <DataGridTextColumn Width="120"
+                                            Header="{DynamicResource UiCredit}"
+                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                            EditingElementStyle="{StaticResource DataGridEditingTextBoxStyle}"
+                                            Binding="{Binding Credit, UpdateSourceTrigger=PropertyChanged, StringFormat=N3}" />
+                    </DataGrid.Columns>
+                </DataGrid>
 
-                <StackPanel Orientation="Horizontal">
-                    <Button Width="90"
-                            Margin="0,0,8,0"
-                            Content="{DynamicResource UiAddLine}"
-                            IsEnabled="{Binding IsEditable}"
-                            Click="AddLine_Click" />
-                    <Button Width="100"
-                            Content="{DynamicResource UiRemoveLine}"
-                            IsEnabled="{Binding IsEditable}"
-                            Click="RemoveLine_Click" />
-                </StackPanel>
+                <Border Grid.Row="6" Style="{StaticResource CardBorderStyle}" Padding="10,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="1"
-                            HorizontalAlignment="Center"
-                            Orientation="Horizontal">
-                    <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
-                        <Run Text="{DynamicResource UiDebit}" />
-                        <Run Text=" " />
-                        <Run Text="{Binding TotalDebit, Mode=OneWay, StringFormat=N3}" />
-                        <Run Text=" " />
-                        <Run Text="{DynamicResource UiJodCode}" />
-                    </TextBlock>
-                    <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
-                        <Run Text="{DynamicResource UiCredit}" />
-                        <Run Text=" " />
-                        <Run Text="{Binding TotalCredit, Mode=OneWay, StringFormat=N3}" />
-                        <Run Text=" " />
-                        <Run Text="{DynamicResource UiJodCode}" />
-                    </TextBlock>
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding BalanceStatus}" />
-                </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button MinWidth="88"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource UiAddLine}"
+                                    IsEnabled="{Binding IsEditable}"
+                                    Click="AddLine_Click" />
+                            <Button MinWidth="88"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource UiRemoveLine}"
+                                    IsEnabled="{Binding IsEditable}"
+                                    Click="RemoveLine_Click" />
+                        </StackPanel>
 
-                <StackPanel Grid.Column="2"
-                            Orientation="Horizontal">
-                    <Button Width="110"
-                            Margin="0,0,8,0"
-                            Content="{DynamicResource UiDiscardDraft}"
-                            IsEnabled="{Binding IsEditable}"
-                            Click="Discard_Click" />
-                    <Button Width="110"
-                            Margin="0,0,8,0"
-                            Content="{DynamicResource UiSaveDraft}"
-                            IsEnabled="{Binding CanSave}"
-                            Click="Save_Click" />
-                    <Button Width="130"
-                            Margin="0,0,8,0"
-                            Content="{DynamicResource UiSubmitApproval}"
-                            IsEnabled="{Binding CanPost}"
-                            Click="SubmitApproval_Click" />
-                    <Button Width="100"
-                            Content="{DynamicResource UiPost}"
-                            IsDefault="False"
-                            IsEnabled="{Binding CanPost}"
-                            Click="Post_Click" />
-                </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal">
+                            <TextBlock Margin="0,0,16,0"
+                                       VerticalAlignment="Center"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}">
+                                <Run Text="{DynamicResource UiDebit}" />
+                                <Run Text=" " />
+                                <Run Text="{Binding TotalDebit, Mode=OneWay, StringFormat=N3}" />
+                                <Run Text=" " />
+                                <Run Text="{DynamicResource UiJodCode}" />
+                            </TextBlock>
+                            <TextBlock Margin="0,0,16,0"
+                                       VerticalAlignment="Center"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextPrimaryBrush}">
+                                <Run Text="{DynamicResource UiCredit}" />
+                                <Run Text=" " />
+                                <Run Text="{Binding TotalCredit, Mode=OneWay, StringFormat=N3}" />
+                                <Run Text=" " />
+                                <Run Text="{DynamicResource UiJodCode}" />
+                            </TextBlock>
+                            <Border Style="{StaticResource BalanceStatusPillBorderStyle}">
+                                <TextBlock Style="{StaticResource BalanceStatusPillTextStyle}"
+                                           Text="{Binding BalanceStatus}" />
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Button MinWidth="88"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Content="{DynamicResource UiDiscardDraft}"
+                                    IsEnabled="{Binding IsEditable}"
+                                    Click="Discard_Click" />
+                            <Button MinWidth="88"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Content="{DynamicResource UiSaveDraft}"
+                                    IsEnabled="{Binding CanSave}"
+                                    Click="Save_Click" />
+                            <Button MinWidth="88"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource UiSubmitApproval}"
+                                    IsEnabled="{Binding CanPost}"
+                                    Click="SubmitApproval_Click" />
+                            <Button MinWidth="88"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource FinancialCommitButtonStyle}"
+                                    Content="{DynamicResource UiPost}"
+                                    IsDefault="False"
+                                    IsEnabled="{Binding CanPost}"
+                                    Click="Post_Click" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </Grid>
-        </Grid>
 
-        <Grid Grid.Row="4">
-            <Grid.Style>
-                <Style TargetType="Grid">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsPosted}" Value="True">
-                            <Setter Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Grid.Style>
+            <!-- Posted View -->
+            <Grid Grid.Row="4">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPosted}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
 
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="12" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="12" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <Border Padding="16"
-                    BorderBrush="#FFD0D5DD"
-                    BorderThickness="1"
-                    Background="White">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="8" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="8" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                    <TextBlock FontWeight="SemiBold" Text="{DynamicResource UiOfficialNo}" />
-                    <TextBlock Grid.Column="1"
-                               Margin="12,0,24,0"
-                               FontWeight="SemiBold"
-                               Text="{Binding OfficialNumberDisplay}" />
-                    <TextBlock Grid.Column="2"
-                               FontWeight="SemiBold"
-                               Text="{DynamicResource UiStatus}" />
-                    <TextBlock Grid.Column="3"
-                               Margin="12,0,0,0"
-                               Text="{Binding Status}" />
+                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Margin="0" Text="{DynamicResource UiOfficialNo}" />
+                        <TextBlock Grid.Column="1"
+                                   Margin="12,0,24,0"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding OfficialNumberDisplay}" />
+                        <TextBlock Grid.Column="2"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiStatus}" />
+                        <Border Grid.Column="3"
+                                Margin="12,0,0,0"
+                                Style="{StaticResource StatusPillSuccessStyle}">
+                            <TextBlock Style="{StaticResource StatusPillTextStyle}"
+                                       Foreground="{DynamicResource ThemeSuccessBrush}"
+                                       Text="{Binding Status}" />
+                        </Border>
 
-                    <TextBlock Grid.Row="2"
-                               FontWeight="SemiBold"
-                               Text="{DynamicResource UiPostingDate}" />
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="1"
-                               Margin="12,0,24,0"
-                               Text="{Binding PostingDate, StringFormat={}{0:d}}" />
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="2"
-                               FontWeight="SemiBold"
-                               Text="{DynamicResource UiDocumentDate}" />
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="3"
-                               Margin="12,0,0,0"
-                               Text="{Binding DocumentDate, StringFormat={}{0:d}}" />
+                        <TextBlock Grid.Row="2"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiPostingDate}" />
+                        <TextBlock Grid.Row="2"
+                                   Grid.Column="1"
+                                   Margin="12,0,24,0"
+                                   Text="{Binding PostingDate, StringFormat={}{0:d}}" />
+                        <TextBlock Grid.Row="2"
+                                   Grid.Column="2"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiDocumentDate}" />
+                        <TextBlock Grid.Row="2"
+                                   Grid.Column="3"
+                                   Margin="12,0,0,0"
+                                   Text="{Binding DocumentDate, StringFormat={}{0:d}}" />
 
-                    <TextBlock Grid.Row="4"
-                               FontWeight="SemiBold"
-                               Text="{DynamicResource UiReference}" />
-                    <TextBlock Grid.Row="4"
-                               Grid.Column="1"
-                               Margin="12,0,24,0"
-                               Text="{Binding ReferenceNo}" />
-                    <TextBlock Grid.Row="4"
-                               Grid.Column="2"
-                               FontWeight="SemiBold"
-                               Text="{DynamicResource UiPostedAtUtc}" />
-                    <TextBlock Grid.Row="4"
-                               Grid.Column="3"
-                               Margin="12,0,0,0"
-                               Text="{Binding PostedAtUtc, StringFormat={}{0:u}}" />
-                </Grid>
-            </Border>
+                        <TextBlock Grid.Row="4"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiReference}" />
+                        <TextBlock Grid.Row="4"
+                                   Grid.Column="1"
+                                   Margin="12,0,24,0"
+                                   Text="{Binding ReferenceNo}" />
+                        <TextBlock Grid.Row="4"
+                                   Grid.Column="2"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource UiPostedAtUtc}" />
+                        <TextBlock Grid.Row="4"
+                                   Grid.Column="3"
+                                   Margin="12,0,0,0"
+                                   Text="{Binding PostedAtUtc, StringFormat={}{0:u}}" />
+                    </Grid>
+                </Border>
 
-            <DataGrid Grid.Row="2"
-                      ItemsSource="{Binding Lines}"
-                      AutoGenerateColumns="False"
-                      IsReadOnly="True"
-                      CanUserAddRows="False"
-                      HeadersVisibility="Column"
-                      GridLinesVisibility="Horizontal"
-                      AutomationProperties.Name="{DynamicResource UiPostedJournalAccountingEffect}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Width="55" Header="{DynamicResource UiLine}" Binding="{Binding LineNo}" />
-                    <DataGridTextColumn Width="2.2*" Header="{DynamicResource UiAccount}" Binding="{Binding AccountDisplay}" />
-                    <DataGridTextColumn Width="1.8*" Header="{DynamicResource UiParty}" Binding="{Binding PartyDisplay}" />
-                    <DataGridTextColumn Width="2*" Header="{DynamicResource UiDescription}" Binding="{Binding Description}" />
-                    <DataGridTextColumn Width="120" Header="{DynamicResource UiDebit}" Binding="{Binding Debit, StringFormat=N3}" />
-                    <DataGridTextColumn Width="120" Header="{DynamicResource UiCredit}" Binding="{Binding Credit, StringFormat=N3}" />
-                </DataGrid.Columns>
-            </DataGrid>
+                <DataGrid Grid.Row="2"
+                          ItemsSource="{Binding Lines}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          CanUserAddRows="False"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          AutomationProperties.Name="{DynamicResource UiPostedJournalAccountingEffect}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Width="52"
+                                            Header="{DynamicResource UiLine}"
+                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                            Binding="{Binding LineNo}" />
+                        <DataGridTextColumn Width="2.2*" Header="{DynamicResource UiAccount}" Binding="{Binding AccountDisplay}" />
+                        <DataGridTextColumn Width="1.8*" Header="{DynamicResource UiParty}" Binding="{Binding PartyDisplay}" />
+                        <DataGridTextColumn Width="2*" Header="{DynamicResource UiDescription}" Binding="{Binding Description}" />
+                        <DataGridTextColumn Width="120"
+                                            Header="{DynamicResource UiDebit}"
+                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                            Binding="{Binding Debit, StringFormat=N3}" />
+                        <DataGridTextColumn Width="120"
+                                            Header="{DynamicResource UiCredit}"
+                                            ElementStyle="{StaticResource NumericDataGridCellStyle}"
+                                            Binding="{Binding Credit, StringFormat=N3}" />
+                    </DataGrid.Columns>
+                </DataGrid>
 
-            <StackPanel Grid.Row="4"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right">
-                <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
-                    <Run Text="{DynamicResource UiTotalDebit}" />
-                    <Run Text=" " />
-                    <Run Text="{Binding TotalDebit, Mode=OneWay, StringFormat=N3}" />
-                    <Run Text=" " />
-                    <Run Text="{DynamicResource UiJodCode}" />
+                <Border Grid.Row="4" Style="{StaticResource CardBorderStyle}" Padding="10,8">
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock Margin="0,0,18,0"
+                                   VerticalAlignment="Center"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemeTextPrimaryBrush}">
+                            <Run Text="{DynamicResource UiTotalDebit}" />
+                            <Run Text=" " />
+                            <Run Text="{Binding TotalDebit, Mode=OneWay, StringFormat=N3}" />
+                            <Run Text=" " />
+                            <Run Text="{DynamicResource UiJodCode}" />
+                        </TextBlock>
+                        <TextBlock Margin="0,0,18,0"
+                                   VerticalAlignment="Center"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemeTextPrimaryBrush}">
+                            <Run Text="{DynamicResource UiTotalCredit}" />
+                            <Run Text=" " />
+                            <Run Text="{Binding TotalCredit, Mode=OneWay, StringFormat=N3}" />
+                            <Run Text=" " />
+                            <Run Text="{DynamicResource UiJodCode}" />
+                        </TextBlock>
+                        <Border Style="{StaticResource BalanceStatusPillBorderStyle}">
+                            <TextBlock Style="{StaticResource BalanceStatusPillTextStyle}"
+                                       Text="{Binding BalanceStatus}" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Expander Grid.Row="6"
+                      Header="{DynamicResource UiSupportingEvidence}"
+                      IsExpanded="False"
+                      AutomationProperties.Name="{DynamicResource UiJournalSupportingEvidence}">
+                <Border Margin="0,8,0,0"
+                        Style="{StaticResource CardBorderStyle}"
+                        Padding="4">
+                    <views:DocumentEvidencePanelView DataContext="{Binding Evidence}" />
+                </Border>
+            </Expander>
+
+            <DockPanel Grid.Row="8" LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left"
+                           Style="{StaticResource MutedCaptionTextStyle}"
+                           Text="{DynamicResource UiKeyboardCtrlNNewDraftCtrlSSaveDraftF5ReloadCurrentJournal}"
+                           TextWrapping="Wrap" />
+                <TextBlock DockPanel.Dock="Right"
+                           Margin="12,0,0,0"
+                           Style="{StaticResource MutedCaptionTextStyle}">
+                    <Run Text="{DynamicResource UiCorrelation}" />
+                    <Run Text=": " />
+                    <Run Text="{Binding LastCorrelationId, Mode=OneWay}" />
                 </TextBlock>
-                <TextBlock Margin="0,0,18,0" FontWeight="SemiBold">
-                    <Run Text="{DynamicResource UiTotalCredit}" />
-                    <Run Text=" " />
-                    <Run Text="{Binding TotalCredit, Mode=OneWay, StringFormat=N3}" />
-                    <Run Text=" " />
-                    <Run Text="{DynamicResource UiJodCode}" />
-                </TextBlock>
-                <TextBlock FontWeight="SemiBold"
-                           Text="{Binding BalanceStatus}" />
-            </StackPanel>
+            </DockPanel>
         </Grid>
-
-        <Expander Grid.Row="6"
-                  Header="{DynamicResource UiSupportingEvidence}"
-                  IsExpanded="False"
-                  AutomationProperties.Name="{DynamicResource UiJournalSupportingEvidence}">
-            <Border Margin="0,8,0,0"
-                    Padding="4"
-                    BorderBrush="#FFD0D5DD"
-                    BorderThickness="1"
-                    Background="White">
-                <views:DocumentEvidencePanelView DataContext="{Binding Evidence}" />
-            </Border>
-        </Expander>
-
-        <TextBlock Grid.Row="8"
-                   Foreground="#FF475467"
-                   Text="{DynamicResource UiKeyboardCtrlNNewDraftCtrlSSaveDraftF5ReloadCurrentJournal}"
-                   TextWrapping="Wrap" />
-    </Grid>
+    </DockPanel>
 </UserControl>
