@@ -1,13 +1,39 @@
+# Build outputs & .NET artifacts
 bin/
 obj/
 artifacts/
+publish/
+packages/
+*.nupkg
+*.snupkg
+*.binlog
+BenchmarkDotNet.Artifacts/
+
+# Test & coverage outputs
 TestResults/
 coverage/
+TestResult.xml
+*.trx
+*.coverage
+*.coveragexml
+*.cobertura.xml
+
+# IDE & Editor files (Visual Studio, JetBrains Rider, VS Code)
 .vs/
 .idea/
+.vscode/
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
 *.DotSettings.user
+*.vsidx
+*.cache
+*.swp
+*.swo
+*~
+
+# Secrets, local configuration & certificates (NEVER commit)
 .env
 .env.*
 !.env.example
@@ -16,16 +42,39 @@ secrets.json
 *.pfx
 *.p12
 *.key
+*.pem
+*.cer
+*.crt
+*.jks
+
+# Database files & backups (NEVER commit)
 *.mdf
 *.ldf
 *.ndf
 *.bak
 *.trn
-*.nupkg
-*.snupkg
-packages/
-publish/
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime logs & local document storage
+logs/
+*.log
+document-storage/
+
+# Python tooling caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Temporary & OS files
 *.tmp
 *.temp
+*.pid
+*.seed
+*.pid.lock
 .DS_Store
 Thumbs.db
+desktop.ini

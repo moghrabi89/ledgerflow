@@ -1,28 +1,29 @@
-# LedgerFlow
+# LedgerFlow (`v0.3.0`)
 
-LedgerFlow is a Windows-first accounting system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
+LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline
+## Current executable baseline (`v0.3.0`)
 
-The repository currently implements the V1 accounting-core path on .NET 11 / C# 15:
+The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
 
-- WPF Desktop / MVVM client;
-- ASP.NET Core 11 API with Windows Service hosting support;
-- SQL Server 2025 Express / EF Core 11 persistence;
-- local authentication, roles and server-side permissions;
-- Company settings, Chart of Accounts, Parties and fiscal periods;
-- Manual Journal draft/post/reversal;
-- Receipt and Payment Voucher draft/post/reversal;
-- durable financial CommandId idempotency and ambiguous-response recovery;
-- server-side official numbering and rowversion concurrency;
-- General Journal, General Ledger, Trial Balance and Party/account statements;
-- AR/AP reconciliation;
-- deterministic FixedDocument printing, print preview and PDF delivery;
-- administration, audit viewer, health/readiness and maintenance mode;
-- backup/restore and migration-rehearsal assurance;
-- representative performance/capacity evidence;
-- native OpenAPI 3.2 generation and RFC 9457-compatible problem details;
-- architecture, security, accounting, recovery and governance CI gates.
+- WPF Desktop / MVVM client with bilingual Arabic/English (`ar-JO` / `en-US`) UX and Soft Light Fluent Financial design system;
+- ASP.NET Core 11 API with Windows Service hosting support, HTTPS/TLS 1.2+ transport hardening, and structured JSON rolling file logging;
+- SQL Server 2025 Express / EF Core 11 persistence with database-level financial immutability triggers (`ADR-032`) and append-only audit enforcement;
+- local authentication, roles, server-side permissions, user-wide session revocation, lockout, and rate limiting;
+- Company settings, Chart of Accounts, Parties, Organizational Dimensions, and fiscal periods (`Open` / `SoftClosed` / `Locked`);
+- Manual Journal, Receipt Voucher, and Payment Voucher draft/post/reversal;
+- reusable Maker/Checker approval workflow engine, Document Management & Evidence with quarantine malware scanning, and Privacy & Data Governance;
+- Integration & Import Platform with constant-time HMAC-SHA256 webhooks and Windows DPAPI secret support;
+- Multi-Currency & FX engine with period-end revaluation and realized gain/loss arithmetic;
+- Jordan Tax / VAT-GST rules engine and tax document posting/reconciliation;
+- Purchasing & Accounts Payable (supplier profiles, requisitions, purchase orders, goods receipts, supplier documents, settlements, AP aging);
+- Sales & Accounts Receivable (customer profiles, quotations, sales orders, customer documents, credit-limit enforcement, receipt/advance allocations, AR aging);
+- durable financial `CommandId` idempotency, `rowversion` concurrency, and ambiguous-response recovery;
+- General Journal, General Ledger, Trial Balance, Party/account statements, and zero-difference AR/AP reconciliation;
+- deterministic FixedDocument printing, print preview, and off-UI-thread PDF delivery;
+- administration, audit viewer, health/readiness, fail-closed maintenance mode, and coordinated SQL + document-storage backup/restore;
+- native OpenAPI 3.2 generation and centralized RFC 9457 Problem Details;
+- architecture, security, accounting, coverage, targeted mutation, frontend theme discipline, recovery, and governance CI gates.
 
 The authoritative accounting source of truth remains Posted/Reversed Journal history. Desktop clients do not access SQL Server directly.
 
