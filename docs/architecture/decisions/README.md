@@ -35,5 +35,6 @@
 | ADR-031 | [privacy-data-governance-controls.md](privacy-data-governance-controls.md) | Accepted |
 | ADR-032 | [database-financial-immutability-guards.md](database-financial-immutability-guards.md) | Accepted |
 | ADR-033 | [transport-security-sessions-and-maintenance-mode.md](transport-security-sessions-and-maintenance-mode.md) | Accepted |
+| ADR-034 | [sales-source-lifecycle-and-receivables.md](sales-source-lifecycle-and-receivables.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

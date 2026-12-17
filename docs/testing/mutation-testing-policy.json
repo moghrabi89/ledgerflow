@@ -286,6 +286,24 @@
       "replace": "totalReceivedQuantity == 0m || totalInvoicedQuantity == 0m",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~PurchaseDocumentActionsTests"
+    },
+    {
+      "id": "customer-credit-limit-boundary",
+      "path": "src/LedgerFlow.Domain/Sales/CustomerSalesProfile.cs",
+      "occurrence": 1,
+      "search": "var isExceeded = projectedExposure > roundedLimit;",
+      "replace": "var isExceeded = projectedExposure >= roundedLimit;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~CustomerSalesRulesTests"
+    },
+    {
+      "id": "receivables-aging-thirty-day-boundary",
+      "path": "src/LedgerFlow.Domain/Sales/CustomerSettlement.cs",
+      "occurrence": 1,
+      "search": "if (daysOverdue <= 30)",
+      "replace": "if (daysOverdue < 30)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~CustomerSettlementRulesTests"
     }
   ]
 }

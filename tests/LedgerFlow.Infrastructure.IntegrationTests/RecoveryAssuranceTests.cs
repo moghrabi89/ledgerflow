@@ -28,6 +28,7 @@ public sealed class RecoveryAssuranceTests
     private const string CurrencyPersistenceMigrationId = "20261211183000_AddCurrencyPersistenceFoundation";
     private const string PurchasingSourceMigrationId = "20261216090000_AddPurchasingSourcePersistence";
     private const string FinancialImmutabilityGuardsMigrationId = "20261216125454_AddFinancialImmutabilityGuards";
+    private const string SalesSourceMigrationId = "20261217072830_AddSalesSourcePersistence";
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -166,15 +167,15 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 20,
-                expectedLatestMigration: FinancialImmutabilityGuardsMigrationId);
+                expectedCount: 21,
+                expectedLatestMigration: SalesSourceMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(FinancialImmutabilityGuardsMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(SalesSourceMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -206,7 +207,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(FinancialImmutabilityGuardsMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(SalesSourceMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);

@@ -43,6 +43,16 @@
       "test": "tests/LedgerFlow.Api.IntegrationTests/PayablesAgingViewModelTests.cs"
     },
     {
+      "class": "CustomerDocumentWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/CustomerDocumentWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/CustomerDocumentWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "ReceivablesAgingViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/ReceivablesAgingViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/ReceivablesAgingViewModelTests.cs"
+    },
+    {
       "class": "DimensionsViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/DimensionsViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/DimensionsViewModelTests.cs"
@@ -115,6 +125,8 @@
       "ShellNavTaxAdministration",
       "ShellNavSupplierDocuments",
       "ShellNavPayablesAging",
+      "ShellNavCustomerDocuments",
+      "ShellNavReceivablesAging",
       "ShellNavJournals",
       "ShellNavApprovals",
       "ShellNavReceipts",
@@ -159,7 +171,8 @@
         "src/LedgerFlow.Desktop/Views/ReceiptWorkspaceView.xaml",
         "src/LedgerFlow.Desktop/Views/DocumentEvidencePanelView.xaml",
         "src/LedgerFlow.Desktop/Views/FxAdministrationView.xaml",
-        "src/LedgerFlow.Desktop/Views/TaxAdministrationView.xaml"
+        "src/LedgerFlow.Desktop/Views/TaxAdministrationView.xaml",
+        "src/LedgerFlow.Desktop/Views/CustomerDocumentWorkspaceView.xaml"
       ],
       "financial_views": [
         "src/LedgerFlow.Desktop/Views/JournalWorkspaceView.xaml",

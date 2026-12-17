@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Journals;
+using LedgerFlow.Application.Sales;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Accounting;
@@ -10,6 +11,7 @@ using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Domain.Purchasing;
+using LedgerFlow.Domain.Sales;
 using LedgerFlow.Domain.Vouchers;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.Persistence;
@@ -758,6 +760,19 @@ public sealed class EfVoucherDraftStore(
                 VoucherReverseStoreStatus.LifecycleConflict,
                 VoucherIssueCodes.SupplierAllocationsOutstanding,
                 $"Release the supplier settlement allocations of this {behavior.DisplayName} Voucher before reversing it.");
+        }
+
+        if (string.Equals(voucher.VoucherType, "R", StringComparison.Ordinal) &&
+            await context.CustomerSettlementAllocations.AnyAsync(
+                item => item.CompanyId == companyId &&
+                    item.ReceiptVoucherId == voucher.Id &&
+                    item.Status == (byte)CustomerAllocationStatus.Active,
+                cancellationToken))
+        {
+            return ReverseFailure(
+                VoucherReverseStoreStatus.LifecycleConflict,
+                CustomerSettlementIssueCodes.VoucherCustomerAllocationsOutstanding,
+                $"Release the customer settlement allocations of this {behavior.DisplayName} Voucher before reversing it.");
         }
 
         if (voucher.JournalEntryId is not { } originalJournalEntryId ||

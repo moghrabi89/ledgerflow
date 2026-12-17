@@ -83,7 +83,7 @@ These high-level requirements register the 23 approved ERP additions. Detailed o
 | ID | Requirement | Verification expectation | Status |
 |---|---|---|---|
 | ERP-001 | Purchasing & AP | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P26 |
-| ERP-002 | Sales & AR | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-002 | Sales & AR | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P27 |
 | ERP-003 | Jordan Tax / VAT-GST Engine | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P25 |
 | ERP-004 | JoFotara | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-005 | Financial Statements | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |

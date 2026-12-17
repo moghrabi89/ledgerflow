@@ -510,6 +510,18 @@ public sealed class EfTaxDocumentStore(
                     TaxDocumentIssueCodes.OwnedBySupplierDocument,
                     "A supplier-document Journal must be reversed through the Purchasing supplier-document workflow.");
             }
+
+            if (await context.CustomerDocuments
+                .AsNoTracking()
+                .AnyAsync(
+                    document => document.CompanyId == actor.CompanyId && document.JournalEntryId == journalEntryId,
+                    cancellationToken))
+            {
+                return Failure<TaxDocumentReversalOutcomeSnapshot>(
+                    TaxDocumentOperationStatus.LifecycleConflict,
+                    TaxDocumentIssueCodes.OwnedByCustomerDocument,
+                    "A customer-document Journal must be reversed through the Sales customer-document workflow.");
+            }
         }
 
         var period = await ResolvePostingPeriodAsync(context, actor.CompanyId, command.PostingDate, cancellationToken);
@@ -698,7 +710,7 @@ public sealed class EfTaxDocumentStore(
 
         if (extension is not null)
         {
-            var sourceIssue = await extension.CompleteSourceAsync(context, original.Id, cancellationToken);
+            var sourceIssue = await extension.CompleteSourceAsync(context, reversal.Id, cancellationToken);
             if (sourceIssue is not null)
             {
                 return new TaxDocumentResult<TaxDocumentReversalOutcomeSnapshot>(

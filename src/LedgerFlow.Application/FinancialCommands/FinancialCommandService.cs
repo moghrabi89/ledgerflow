@@ -19,6 +19,9 @@ public static class FinancialCommandTypes
     public const string PostSupplierDocument = "PostSupplierDocument";
     public const string ReverseSupplierDocument = "ReverseSupplierDocument";
     public const string AllocateSupplierSettlement = "AllocateSupplierSettlement";
+    public const string PostCustomerDocument = "PostCustomerDocument";
+    public const string ReverseCustomerDocument = "ReverseCustomerDocument";
+    public const string AllocateCustomerSettlement = "AllocateCustomerSettlement";
 }
 
 public static class FinancialCommandTargetTypes
@@ -27,6 +30,7 @@ public static class FinancialCommandTargetTypes
     public const string Voucher = "Voucher";
     public const string FxRevaluationRun = "FxRevaluationRun";
     public const string SupplierDocument = "SupplierDocument";
+    public const string CustomerDocument = "CustomerDocument";
 }
 
 public static class FinancialCommandStates
@@ -386,6 +390,112 @@ public static class FinancialCommandRequestHash
             FinancialCommandTargetTypes.SupplierDocument,
             "|",
             supplierDocumentId.ToString(CultureInfo.InvariantCulture),
+            "|",
+            sourceKind.ToString(CultureInfo.InvariantCulture),
+            "|",
+            sourceId.ToString(CultureInfo.InvariantCulture),
+            "|",
+            amount.ToString("0.############################", CultureInfo.InvariantCulture),
+            "|",
+            allocationDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            "|",
+            expectedRowVersion is not null ? Convert.ToHexString(expectedRowVersion) : string.Empty);
+
+        return SHA256.HashData(Encoding.UTF8.GetBytes(material));
+    }
+
+    public static byte[] ForCustomerDocumentPost(
+        long customerDocumentId,
+        DateOnly postingDate,
+        byte[] rowVersion)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(customerDocumentId, 1);
+        ArgumentNullException.ThrowIfNull(rowVersion);
+        if (rowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "Customer document posting requires an 8-byte SQL Server rowversion token.",
+                nameof(rowVersion));
+        }
+
+        var material = string.Concat(
+            "LedgerFlow|FinancialCommand|v1|",
+            FinancialCommandTypes.PostCustomerDocument,
+            "|",
+            FinancialCommandTargetTypes.CustomerDocument,
+            "|",
+            customerDocumentId.ToString(CultureInfo.InvariantCulture),
+            "|",
+            postingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            "|",
+            Convert.ToHexString(rowVersion));
+
+        return SHA256.HashData(Encoding.UTF8.GetBytes(material));
+    }
+
+    public static byte[] ForCustomerDocumentReversal(
+        long customerDocumentId,
+        byte[] rowVersion,
+        DateOnly postingDate,
+        string reason)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(customerDocumentId, 1);
+        ArgumentNullException.ThrowIfNull(rowVersion);
+        if (rowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "Customer document reversal requires an 8-byte SQL Server rowversion token.",
+                nameof(rowVersion));
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("Customer document reversal reason is required.", nameof(reason));
+        }
+
+        var normalizedReason = reason.Trim();
+        var encodedReason = Convert.ToBase64String(Encoding.UTF8.GetBytes(normalizedReason));
+        var material = string.Concat(
+            "LedgerFlow|FinancialCommand|v1|",
+            FinancialCommandTypes.ReverseCustomerDocument,
+            "|",
+            FinancialCommandTargetTypes.CustomerDocument,
+            "|",
+            customerDocumentId.ToString(CultureInfo.InvariantCulture),
+            "|",
+            Convert.ToHexString(rowVersion),
+            "|",
+            postingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            "|",
+            encodedReason);
+
+        return SHA256.HashData(Encoding.UTF8.GetBytes(material));
+    }
+
+    public static byte[] ForCustomerSettlementAllocation(
+        long targetCustomerDocumentId,
+        byte sourceKind,
+        long sourceId,
+        decimal amount,
+        DateOnly allocationDate,
+        byte[]? expectedRowVersion = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(targetCustomerDocumentId, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(sourceId, 1);
+        if (expectedRowVersion is not null && expectedRowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "Customer settlement allocation rowversion must be an 8-byte SQL Server rowversion token when supplied.",
+                nameof(expectedRowVersion));
+        }
+
+        var material = string.Concat(
+            "LedgerFlow|FinancialCommand|v1|",
+            FinancialCommandTypes.AllocateCustomerSettlement,
+            "|",
+            FinancialCommandTargetTypes.CustomerDocument,
+            "|",
+            targetCustomerDocumentId.ToString(CultureInfo.InvariantCulture),
             "|",
             sourceKind.ToString(CultureInfo.InvariantCulture),
             "|",

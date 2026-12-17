@@ -258,6 +258,42 @@
                             </StackPanel>
                         </RadioButton>
 
+                        <!-- Group 3b: Sales & Receivables -->
+                        <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
+                                   Text="{DynamicResource ShellGroupSales}" />
+                        <RadioButton x:Name="NavCustomerDocumentsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewCustomerDocuments, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="CustomerDocuments"
+                                     ToolTip="{DynamicResource ShellNavCustomerDocuments}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavCustomerDocuments}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconSupplierDoc}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavCustomerDocuments}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavReceivablesAgingButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewReceivablesAging, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="ReceivablesAging"
+                                     ToolTip="{DynamicResource ShellNavReceivablesAging}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavReceivablesAging}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconAging}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavReceivablesAging}" />
+                            </StackPanel>
+                        </RadioButton>
+
                         <!-- Group 4: Master Data -->
                         <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
                                    Text="{DynamicResource ShellGroupMasterData}" />
@@ -623,6 +659,8 @@
                 <ContentControl x:Name="TaxAdministrationHost" Visibility="Collapsed" />
                 <ContentControl x:Name="SupplierDocumentsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="PayablesAgingHost" Visibility="Collapsed" />
+                <ContentControl x:Name="CustomerDocumentsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="ReceivablesAgingHost" Visibility="Collapsed" />
                 <ContentControl x:Name="JournalsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="ApprovalsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="ReceiptsHost" Visibility="Collapsed" />
