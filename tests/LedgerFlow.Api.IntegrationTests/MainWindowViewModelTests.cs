@@ -182,6 +182,30 @@ public sealed class MainWindowViewModelTests
         Assert.True(viewModel.ShowAdminQuickActions);
     }
 
+    [Fact]
+    public void SalesNavigationRespectsSalesDocumentAndAgingPermissions()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        Assert.True(viewModel.CanViewCustomerDocuments);
+        Assert.True(viewModel.CanViewReceivablesAging);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                20,
+                "ar-clerk",
+                "AR Clerk",
+                [PermissionKeys.SalesDocumentsView]));
+
+        Assert.True(viewModel.CanViewCustomerDocuments);
+        Assert.False(viewModel.CanViewReceivablesAging);
+
+        viewModel.NavigateCommand.Execute("ReceivablesAging");
+        Assert.Equal("Home", viewModel.SelectedDestination);
+
+        viewModel.NavigateCommand.Execute("CustomerDocuments");
+        Assert.Equal("CustomerDocuments", viewModel.SelectedDestination);
+    }
+
     private static MainWindowViewModel CreateViewModel(ServerMode mode)
     {
         var client = new HttpClient(new ServerHandler(mode))

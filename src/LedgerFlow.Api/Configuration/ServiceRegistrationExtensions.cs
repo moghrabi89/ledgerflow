@@ -21,6 +21,7 @@ using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Privacy;
 using LedgerFlow.Application.Purchasing;
 using LedgerFlow.Application.Reporting;
+using LedgerFlow.Application.Sales;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Taxes;
 using LedgerFlow.Application.Vouchers;
@@ -43,6 +44,7 @@ using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Privacy;
 using LedgerFlow.Infrastructure.Purchasing;
 using LedgerFlow.Infrastructure.Reporting;
+using LedgerFlow.Infrastructure.Sales;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Taxes;
 using LedgerFlow.Infrastructure.Vouchers;
@@ -178,6 +180,17 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ISupplierSettlementStore>(_ =>
             new EfSupplierSettlementStore(ledgerFlowConnectionString));
         services.AddSingleton<SupplierSettlementService>();
+        services.AddSingleton<ISalesOperationsStore>(_ =>
+            new EfSalesOperationsStore(ledgerFlowConnectionString));
+        services.AddSingleton<ISalesOrderApprovalGate, WorkflowSalesOrderApprovalGate>();
+        services.AddSingleton<SalesOperationsService>();
+        services.AddSingleton<ICustomerDocumentStore>(_ =>
+            new EfCustomerDocumentStore(ledgerFlowConnectionString));
+        services.AddSingleton<ICustomerDocumentApprovalGate, WorkflowCustomerDocumentApprovalGate>();
+        services.AddSingleton<CustomerDocumentService>();
+        services.AddSingleton<ICustomerSettlementStore>(_ =>
+            new EfCustomerSettlementStore(ledgerFlowConnectionString));
+        services.AddSingleton<CustomerSettlementService>();
 
         services.AddSingleton(_ => new EfVoucherDraftStore(ledgerFlowConnectionString));
         services.AddSingleton<IVoucherDraftStore>(serviceProvider =>

@@ -25,6 +25,20 @@ public static class PermissionKeys
     public const string SupplierDocumentsReverse = "Purchasing.SupplierDocuments.Reverse";
     public const string SupplierSettlementsManage = "Purchasing.Settlements.Manage";
     public const string PayablesReportsView = "Purchasing.Payables.View";
+    public const string SalesProfileView = "Sales.Profile.View";
+    public const string SalesProfileManage = "Sales.Profile.Manage";
+    public const string SalesQuotationsView = "Sales.Quotations.View";
+    public const string SalesQuotationsCreate = "Sales.Quotations.Create";
+    public const string SalesQuotationsApprove = "Sales.Quotations.Approve";
+    public const string SalesOrdersView = "Sales.Orders.View";
+    public const string SalesOrdersCreate = "Sales.Orders.Create";
+    public const string SalesOrdersApprove = "Sales.Orders.Approve";
+    public const string SalesDocumentsView = "Sales.Documents.View";
+    public const string SalesDocumentsCreate = "Sales.Documents.Create";
+    public const string SalesDocumentsPost = "Sales.Documents.Post";
+    public const string SalesDocumentsReverse = "Sales.Documents.Reverse";
+    public const string SalesSettlementsManage = "Sales.Settlements.Manage";
+    public const string SalesAgingView = "Sales.Aging.View";
     public const string UsersManage = "Users.Manage";
     public const string RolesManage = "Roles.Manage";
     public const string AuditView = "Audit.View";
@@ -95,6 +109,20 @@ public static class PermissionKeys
         SupplierDocumentsReverse,
         SupplierSettlementsManage,
         PayablesReportsView,
+        SalesProfileView,
+        SalesProfileManage,
+        SalesQuotationsView,
+        SalesQuotationsCreate,
+        SalesQuotationsApprove,
+        SalesOrdersView,
+        SalesOrdersCreate,
+        SalesOrdersApprove,
+        SalesDocumentsView,
+        SalesDocumentsCreate,
+        SalesDocumentsPost,
+        SalesDocumentsReverse,
+        SalesSettlementsManage,
+        SalesAgingView,
         UsersManage,
         RolesManage,
         AuditView,

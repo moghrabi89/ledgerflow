@@ -63,6 +63,9 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<TaxAdministrationViewModel>();
         builder.Services.AddSingleton<IPurchasingApiClient, PurchasingApiClient>();
         builder.Services.AddSingleton<PayablesAgingViewModel>();
+        builder.Services.AddSingleton<ISalesApiClient, SalesApiClient>();
+        builder.Services.AddSingleton<CustomerDocumentWorkspaceViewModel>();
+        builder.Services.AddSingleton<ReceivablesAgingViewModel>();
         builder.Services.AddSingleton<IJournalsApiClient, JournalsApiClient>();
         builder.Services.AddSingleton<IDocumentEvidenceApiClient, DocumentEvidenceApiClient>();
         builder.Services.AddSingleton<JournalWorkspaceViewModel>();

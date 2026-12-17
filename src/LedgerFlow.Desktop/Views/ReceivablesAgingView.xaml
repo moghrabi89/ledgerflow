@@ -1,0 +1,173 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.ReceivablesAgingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="760"
+             MinHeight="520">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        <Style x:Key="ReceivablesReconcilePillBorderStyle" TargetType="Border" BasedOn="{StaticResource StatusPillNeutralStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsReconciled}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsReconciled}" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ReceivablesReconcilePillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsReconciled}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsReconciled}" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="8" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+
+        <TextBlock Grid.Row="1"
+                   Style="{StaticResource PageTitleTextStyle}"
+                   Text="{DynamicResource ReceivablesAgingTitle}" />
+
+        <Border Grid.Row="3" Style="{StaticResource CardBorderStyle}">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <StackPanel Width="160" Margin="0,0,10,0">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                               Text="{DynamicResource ReceivablesAsOfDateLabel}" />
+                    <DatePicker ToolTip="{DynamicResource ReceivablesAsOfDateLabel}"
+                                AutomationProperties.Name="{DynamicResource ReceivablesAsOfDateLabel}"
+                                SelectedDate="{Binding AsOfDate}" />
+                </StackPanel>
+                <StackPanel Width="180" Margin="0,0,12,0">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                               Text="{DynamicResource ReceivablesCustomerIdLabel}" />
+                    <TextBox ToolTip="{DynamicResource ReceivablesCustomerIdLabel}"
+                             AutomationProperties.Name="{DynamicResource ReceivablesCustomerIdLabel}"
+                             Text="{Binding CustomerPartyIdText, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <Button Style="{StaticResource PrimaryButtonStyle}"
+                        VerticalAlignment="Bottom"
+                        Click="Load_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconRefresh}"
+                              Margin="0,0,6,0" />
+                        <TextBlock Text="{DynamicResource ReceivablesLoadButton}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </Border>
+
+        <DataGrid Grid.Row="5"
+                  ItemsSource="{Binding Rows}"
+                  FrozenColumnCount="2"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  CanUserAddRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnCode}" Binding="{Binding PartyCode}" Width="95" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnName}" Binding="{Binding PartyName}" Width="220" MinWidth="180" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnNotDue}" Binding="{Binding OpenDocuments.NotDue, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumn1To30}" Binding="{Binding OpenDocuments.Days1To30, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumn31To60}" Binding="{Binding OpenDocuments.Days31To60, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumn61To90}" Binding="{Binding OpenDocuments.Days61To90, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnOver90}" Binding="{Binding OpenDocuments.Over90, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnTotal}" Binding="{Binding OpenDocuments.Total, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnUnappliedReceipts}" Binding="{Binding UnappliedReceipts, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnUnappliedCredits}" Binding="{Binding UnappliedCredits, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnNetOpen}" Binding="{Binding NetOpenItems, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnLedger}" Binding="{Binding LedgerBalance, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                <DataGridTextColumn Header="{DynamicResource ReceivablesColumnDifference}" Binding="{Binding Difference, StringFormat={}{0:N3}}" Width="100" MinWidth="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Border Grid.Row="7"
+                Style="{StaticResource CardBorderStyle}"
+                Visibility="{Binding HasReport, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Margin="0,0,16,0"
+                        Style="{StaticResource ReceivablesReconcilePillBorderStyle}">
+                    <TextBlock Style="{StaticResource ReceivablesReconcilePillTextStyle}"
+                               Text="{Binding ReconciliationBadgeText, Mode=OneWay}" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                               Margin="0,0,6,0"
+                               VerticalAlignment="Center"
+                               Text="{DynamicResource ReceivablesColumnNetOpen}" />
+                    <TextBlock Style="{StaticResource NumericTextStyle}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Text="{Binding NetOpenItems, Mode=OneWay, StringFormat={}{0:N3}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                               Margin="0,0,6,0"
+                               VerticalAlignment="Center"
+                               Text="{DynamicResource ReceivablesColumnLedger}" />
+                    <TextBlock Style="{StaticResource NumericTextStyle}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Text="{Binding LedgerBalance, Mode=OneWay, StringFormat={}{0:N3}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                               Margin="0,0,6,0"
+                               VerticalAlignment="Center"
+                               Text="{DynamicResource ReceivablesColumnDifference}" />
+                    <TextBlock Style="{StaticResource NumericTextStyle}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Text="{Binding Difference, Mode=OneWay, StringFormat={}{0:N3}}" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <Border Grid.Row="9" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           TextWrapping="Wrap"
+                           Text="{Binding StatusMessage}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

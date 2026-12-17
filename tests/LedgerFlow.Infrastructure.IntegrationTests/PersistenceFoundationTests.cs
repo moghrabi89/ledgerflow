@@ -30,6 +30,7 @@ public sealed class PersistenceFoundationTests
     private const string TaxComplianceMigrationId = "20261215180000_AddTaxComplianceControls";
     private const string PurchasingSourceMigrationId = "20261216090000_AddPurchasingSourcePersistence";
     private const string FinancialImmutabilityGuardsMigrationId = "20261216125454_AddFinancialImmutabilityGuards";
+    private const string SalesSourceMigrationId = "20261217072830_AddSalesSourcePersistence";
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -47,7 +48,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 20);
+            VerifyMigrationHistory(connectionString, expectedCount: 21);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -91,7 +92,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 20);
+            VerifyMigrationHistory(connectionString, expectedCount: 21);
 
             using (var context = CreateContext(connectionString))
             {
@@ -109,7 +110,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 20);
+            VerifyMigrationHistory(connectionString, expectedCount: 21);
         }
         finally
         {
@@ -184,12 +185,15 @@ public sealed class PersistenceFoundationTests
 
         var expectedFinancialImmutabilityCount = expectedCount >= 20 ? 1 : 0;
         Assert.Equal(expectedFinancialImmutabilityCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{FinancialImmutabilityGuardsMigrationId}';"));
+
+        var expectedSalesSourceCount = expectedCount >= 21 ? 1 : 0;
+        Assert.Equal(expectedSalesSourceCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{SalesSourceMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)
     {
         Assert.Equal(DatabaseTextSemantics.HumanTextCollation, ExecuteScalarString(connectionString, "SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'));"));
-        Assert.Equal(46, ExecuteScalarInt(
+        Assert.Equal(54, ExecuteScalarInt(
             connectionString,
             "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name IN (N'core', N'acct', N'sec', N'audit');"));
         Assert.Equal(4, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name IN (N'core', N'acct', N'sec', N'audit');"));

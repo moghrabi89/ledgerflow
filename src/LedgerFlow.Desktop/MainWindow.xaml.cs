@@ -30,6 +30,8 @@ public partial class MainWindow : Window
         FxAdministrationViewModel fxAdministrationViewModel,
         TaxAdministrationViewModel taxAdministrationViewModel,
         PayablesAgingViewModel payablesAgingViewModel,
+        CustomerDocumentWorkspaceViewModel customerDocumentWorkspaceViewModel,
+        ReceivablesAgingViewModel receivablesAgingViewModel,
         JournalWorkspaceViewModel journalWorkspaceViewModel,
         SupplierDocumentWorkspaceViewModel supplierDocumentWorkspaceViewModel,
         WorkflowInboxViewModel workflowInboxViewModel,
@@ -52,6 +54,10 @@ public partial class MainWindow : Window
         PayablesAgingHost.Content = new PayablesAgingView(payablesAgingViewModel);
         SupplierDocumentsHost.Content = new SupplierDocumentWorkspaceView(
             supplierDocumentWorkspaceViewModel);
+        CustomerDocumentsHost.Content = new CustomerDocumentWorkspaceView(
+            customerDocumentWorkspaceViewModel);
+        ReceivablesAgingHost.Content = new ReceivablesAgingView(
+            receivablesAgingViewModel);
         JournalsHost.Content = new JournalWorkspaceView(
             journalWorkspaceViewModel,
             financialOutputPreviewService);
@@ -71,6 +77,8 @@ public partial class MainWindow : Window
             ["Payments"] = (PaymentsHost, NavPaymentsButton),
             ["SupplierDocuments"] = (SupplierDocumentsHost, NavSupplierDocumentsButton),
             ["PayablesAging"] = (PayablesAgingHost, NavPayablesAgingButton),
+            ["CustomerDocuments"] = (CustomerDocumentsHost, NavCustomerDocumentsButton),
+            ["ReceivablesAging"] = (ReceivablesAgingHost, NavReceivablesAgingButton),
             ["ChartOfAccounts"] = (AccountsHost, NavChartOfAccountsButton),
             ["Parties"] = (PartiesHost, NavPartiesButton),
             ["Dimensions"] = (DimensionsHost, NavDimensionsButton),

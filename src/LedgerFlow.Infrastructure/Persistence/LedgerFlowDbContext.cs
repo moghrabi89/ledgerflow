@@ -4,6 +4,7 @@ using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Purchasing;
+using LedgerFlow.Domain.Sales;
 using LedgerFlow.Domain.Taxes;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,14 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<SupplierDocumentRecord> SupplierDocuments => Set<SupplierDocumentRecord>();
     public DbSet<SupplierDocumentLineRecord> SupplierDocumentLines => Set<SupplierDocumentLineRecord>();
     public DbSet<SupplierSettlementAllocationRecord> SupplierSettlementAllocations => Set<SupplierSettlementAllocationRecord>();
+    public DbSet<CustomerSalesProfileRecord> CustomerSalesProfiles => Set<CustomerSalesProfileRecord>();
+    public DbSet<SalesQuotation> SalesQuotations => Set<SalesQuotation>();
+    public DbSet<SalesQuotationLine> SalesQuotationLines => Set<SalesQuotationLine>();
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<SalesOrderLine> SalesOrderLines => Set<SalesOrderLine>();
+    public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
+    public DbSet<CustomerDocumentLine> CustomerDocumentLines => Set<CustomerDocumentLine>();
+    public DbSet<CustomerSettlementAllocation> CustomerSettlementAllocations => Set<CustomerSettlementAllocation>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<ApplicationRelease> ApplicationReleases => Set<ApplicationRelease>();

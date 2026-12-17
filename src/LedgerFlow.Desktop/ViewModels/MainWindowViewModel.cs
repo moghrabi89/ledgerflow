@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
@@ -98,6 +99,14 @@ public sealed class MainWindowViewModel : ObservableObject
     public bool ShowAdminQuickActions =>
         _homeRoleProfile.Persona is HomePersona.Administrator or HomePersona.Support;
 
+    public bool CanViewCustomerDocuments =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.SalesDocumentsView, StringComparer.Ordinal);
+
+    public bool CanViewReceivablesAging =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.SalesAgingView, StringComparer.Ordinal);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -138,6 +147,12 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         var normalized = destination.Trim();
+        if ((string.Equals(normalized, "CustomerDocuments", StringComparison.Ordinal) && !CanViewCustomerDocuments) ||
+            (string.Equals(normalized, "ReceivablesAging", StringComparison.Ordinal) && !CanViewReceivablesAging))
+        {
+            return;
+        }
+
         if (string.Equals(SelectedDestination, normalized, StringComparison.Ordinal))
         {
             return;
@@ -175,6 +190,8 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowAccountingQuickActions));
         OnPropertyChanged(nameof(ShowApprovalQuickActions));
         OnPropertyChanged(nameof(ShowAdminQuickActions));
+        OnPropertyChanged(nameof(CanViewCustomerDocuments));
+        OnPropertyChanged(nameof(CanViewReceivablesAging));
     }
 
     private void SetCulture(string? cultureName)
