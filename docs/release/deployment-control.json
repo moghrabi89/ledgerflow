@@ -94,7 +94,7 @@
     "production_deployment_claim": false,
     "git_sha": "git_commit_containing_this_control; exact candidate and merged-main SHA are retained in GitHub and Google Drive closure evidence",
     "ci_runs": "exact candidate and merged-main workflow run IDs are retained in GitHub and Google Drive closure evidence",
-    "application_version": "0.1.0",
+    "application_version": "0.3.0",
     "api_version": "1.0",
     "schema_version": "20261206110000_AddPersistenceIntegrityGuards",
     "artifact_sha256": "generated per exact SHA by CI and retained in release-candidate/deployment-rehearsal evidence; final merged-main value is retained externally",
