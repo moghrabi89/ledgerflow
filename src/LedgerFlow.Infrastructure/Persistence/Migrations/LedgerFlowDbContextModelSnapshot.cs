@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217072830_AddSalesSourcePersistence";
+    public override string LastMigrationId => "20261217125928_AddJordanEInvoicingPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -602,6 +602,195 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceCompanyConfigurationRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("ActivationState")
+                    .HasColumnType("int");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CredentialKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("EndpointUrl")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
+
+                b.Property<string>("EnvironmentKey")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsSandboxVerified")
+                    .HasColumnType("bit");
+
+                b.Property<string>("IstdGuideReference")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<DateTimeOffset?>("IstdGuideVerifiedOnUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("ProfessionalReviewReference")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<DateTimeOffset?>("ProfessionalReviewValidUntilUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "EnvironmentKey")
+                    .IsUnique();
+
+                b.ToTable("EInvoiceCompanyConfiguration", "integration", t =>
+                    {
+                        t.HasCheckConstraint("CK_EInvoiceCompanyConfiguration_ProductionGate", "[ActivationState] <> 2 OR ([IsEnabled] = 1 AND [IsSandboxVerified] = 1 AND [IstdGuideReference] IS NOT NULL AND [ProfessionalReviewReference] IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceSubmissionRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("AcceptedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("int");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CreditNoteReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long>("CustomerDocumentId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("DocumentTypeCode")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("InvoiceUuid")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("LastErrorCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int?>("LastHttpStatusCode")
+                    .HasColumnType("int");
+
+                b.Property<string>("LastSafeMessage")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<Guid?>("OriginalInvoiceUuid")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long?>("OutboxMessageId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("PayloadSha256Hex")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("QrCode")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<long?>("SignedXmlEvidenceId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SignedXmlSha256Hex")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<DateTimeOffset?>("SubmittedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("SubtypeCode")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("nvarchar(16)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CustomerDocumentId");
+
+                b.HasIndex("OutboxMessageId");
+
+                b.HasIndex("CompanyId", "CustomerDocumentId")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "InvoiceUuid")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "Status", "UpdatedAtUtc");
+
+                b.ToTable("EInvoiceSubmission", "integration", t =>
+                    {
+                        t.HasTrigger("TR_EInvoiceSubmission_ImmutableAccepted");
+
+                        t.HasCheckConstraint("CK_EInvoiceSubmission_CreditNoteRequirements", "[DocumentTypeCode] <> 381 OR ([OriginalInvoiceUuid] IS NOT NULL AND [CreditNoteReason] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_EInvoiceSubmission_VerifiedAccepted", "[Status] <> 2 OR ([QrCode] IS NOT NULL AND [SignedXmlSha256Hex] IS NOT NULL AND [AcceptedAtUtc] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1082,6 +1271,10 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<string>("ActivityNumber")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
                 b.Property<string>("BaseCurrencyCode")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -1109,6 +1302,9 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bit")
                     .HasDefaultValue(true);
 
+                b.Property<int?>("JoFotaraTaxpayerRegime")
+                    .HasColumnType("int");
+
                 b.Property<string>("NameAr")
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
@@ -1127,6 +1323,22 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("rowversion");
+
+                b.Property<string>("SellerCity")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("SellerCountryCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("nvarchar(2)");
+
+                b.Property<string>("SellerGovernorate")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("SellerPostalCode")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<string>("TaxRegistrationNo")
                     .HasMaxLength(50)
@@ -1766,6 +1978,29 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Address")
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("BuyerCity")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("BuyerCountryCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("nvarchar(2)");
+
+                b.Property<string>("BuyerGovernorate")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<int?>("BuyerIdentifierScheme")
+                    .HasColumnType("int");
+
+                b.Property<string>("BuyerIdentifierValue")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<string>("BuyerPostalCode")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<long>("CompanyId")
                     .HasColumnType("bigint");
@@ -5383,6 +5618,17 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bit")
                     .HasDefaultValue(true);
 
+                b.Property<string>("JoFotaraExemptionReasonCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<string>("JoFotaraExemptionReasonText")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<int?>("JoFotaraTaxCategory")
+                    .HasColumnType("int");
+
                 b.Property<string>("NameAr")
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
@@ -5806,6 +6052,35 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceCompanyConfigurationRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceSubmissionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Sales.CustomerDocument", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerDocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Integrations.IntegrationOutboxMessage", null)
+                    .WithMany()
+                    .HasForeignKey("OutboxMessageId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>

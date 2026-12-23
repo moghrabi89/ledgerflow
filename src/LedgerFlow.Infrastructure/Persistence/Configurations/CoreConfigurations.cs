@@ -25,6 +25,11 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(x => x.CurrencyScale).HasDefaultValue((byte)3);
         builder.Property(x => x.IsActive).HasDefaultValue(true);
         builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(x => x.ActivityNumber).HasMaxLength(64);
+        builder.Property(x => x.SellerCity).HasMaxLength(128);
+        builder.Property(x => x.SellerPostalCode).HasMaxLength(32);
+        builder.Property(x => x.SellerGovernorate).HasMaxLength(128);
+        builder.Property(x => x.SellerCountryCode).HasMaxLength(2);
         builder.Property(x => x.RowVersion).IsRowVersion();
     }
 }

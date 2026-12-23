@@ -36,5 +36,6 @@
 | ADR-032 | [database-financial-immutability-guards.md](database-financial-immutability-guards.md) | Accepted |
 | ADR-033 | [transport-security-sessions-and-maintenance-mode.md](transport-security-sessions-and-maintenance-mode.md) | Accepted |
 | ADR-034 | [sales-source-lifecycle-and-receivables.md](sales-source-lifecycle-and-receivables.md) | Accepted |
+| ADR-035 | [jordan-national-einvoicing-jofotara.md](jordan-national-einvoicing-jofotara.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

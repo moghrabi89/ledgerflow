@@ -27,6 +27,8 @@ public sealed class TaxCodeRecordConfiguration : IEntityTypeConfiguration<TaxCod
         builder.Property(x => x.NameAr).HasMaxLength(200);
         builder.Property(x => x.IsActive).HasDefaultValue(true);
         builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
+        builder.Property(x => x.JoFotaraExemptionReasonCode).HasMaxLength(64);
+        builder.Property(x => x.JoFotaraExemptionReasonText).HasMaxLength(500);
         builder.Property(x => x.RowVersion).IsRowVersion();
         builder.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<Account>().WithMany().HasForeignKey(x => new { x.CompanyId, x.TaxAccountId }).HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.NoAction);

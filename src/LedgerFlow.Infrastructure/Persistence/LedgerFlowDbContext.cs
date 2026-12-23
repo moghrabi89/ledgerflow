@@ -1,5 +1,6 @@
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
+using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Privacy;
@@ -87,6 +88,8 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<IntegrationOutboxMessage> IntegrationOutboxMessages => Set<IntegrationOutboxMessage>();
     public DbSet<IntegrationDeliveryAttempt> IntegrationDeliveryAttempts => Set<IntegrationDeliveryAttempt>();
     public DbSet<IntegrationAuditRecord> IntegrationAuditRecords => Set<IntegrationAuditRecord>();
+    public DbSet<EInvoiceCompanyConfigurationRecord> EInvoiceCompanyConfigurations => Set<EInvoiceCompanyConfigurationRecord>();
+    public DbSet<EInvoiceSubmissionRecord> EInvoiceSubmissions => Set<EInvoiceSubmissionRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

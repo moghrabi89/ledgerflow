@@ -376,6 +376,22 @@
                                            Text="{DynamicResource ShellNavFxAdministration}" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavEInvoicingButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewEInvoicing, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="EInvoicing"
+                                     ToolTip="{DynamicResource ShellNavEInvoicing}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavEInvoicing}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconTax}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavEInvoicing}" />
+                            </StackPanel>
+                        </RadioButton>
 
                         <!-- Group 6: Governance & Admin -->
                         <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
@@ -665,6 +681,7 @@
                 <ContentControl x:Name="ApprovalsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="ReceiptsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="PaymentsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="EInvoicingHost" Visibility="Collapsed" />
             </Grid>
         </Grid>
 
@@ -688,6 +705,9 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ConnectionState}" Value="Compatible">
                                         <Setter Property="Fill" Value="{DynamicResource ThemeSuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding ConnectionState}" Value="AuthenticationRequired">
+                                        <Setter Property="Fill" Value="{DynamicResource ThemeBrandPrimaryBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding ConnectionState}" Value="Incompatible">
                                         <Setter Property="Fill" Value="{DynamicResource ThemeWarningBrush}" />

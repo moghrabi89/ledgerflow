@@ -3,6 +3,7 @@ using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Sales;
 using LedgerFlow.Application.Taxes;
 using LedgerFlow.Domain.Currencies;
+using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Domain.Sales;
 using LedgerFlow.Domain.Taxes;
@@ -518,6 +519,17 @@ public sealed class EfCustomerDocumentStore(
                         [new TaxDocumentIssue(
                             CustomerDocumentIssueCodes.LifecycleConflict,
                             "The customer document is no longer the unchanged posted document that was requested for reversal.")]);
+                }
+
+                if (await context.EInvoiceSubmissions.AnyAsync(
+                        s => s.CompanyId == document.CompanyId &&
+                            s.CustomerDocumentId == document.Id &&
+                            s.Status == (int)EInvoiceSubmissionStatus.Accepted,
+                        token))
+                {
+                    throw new EInvoicingDomainException(
+                        "EINV_ACCEPTED_REVERSAL_BLOCKED",
+                        "Cannot reverse a customer invoice that has been accepted by JoFotara. Issue a governed Credit Note (381) instead.");
                 }
 
                 var reversalIssues = TaxDocumentService.ValidateReversal(journalEntryId, reversalCommand);

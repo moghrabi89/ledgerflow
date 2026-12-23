@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using LedgerFlow.Api.EInvoicing;
 using LedgerFlow.Api.Integrations;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
@@ -10,6 +11,7 @@ using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Documents;
+using LedgerFlow.Application.EInvoicing;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -33,6 +35,7 @@ using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.Currencies;
 using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.Documents;
+using LedgerFlow.Infrastructure.EInvoicing;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -224,6 +227,13 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IntegrationExecutionService>();
         services.AddSingleton<IntegrationOperationsService>();
         services.AddSingleton<IntegrationWebhookReceiverService>();
+
+        services.AddSingleton<IEInvoicingStore>(_ =>
+            new EfEInvoicingStore(ledgerFlowConnectionString));
+        services.AddHttpClient<IJoFotaraGatewayClient, JoFotaraHttpGatewayClient>();
+        services.AddScoped<IEInvoicingService, EInvoicingService>();
+        services.AddSingleton<IExternalSystemConnector, JoFotaraExternalSystemConnector>();
+        services.AddHostedService<EInvoicingOfflineQueueWorker>();
 
         return services;
     }

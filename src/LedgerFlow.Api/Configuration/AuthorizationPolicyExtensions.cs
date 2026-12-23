@@ -88,7 +88,12 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.WorkflowDecide,
         PermissionKeys.WorkflowOverride,
         PermissionKeys.WorkflowDelegate,
-        PermissionKeys.WorkflowManagePolicies
+        PermissionKeys.WorkflowManagePolicies,
+        PermissionKeys.EInvoicingView,
+        PermissionKeys.EInvoicingSubmit,
+        PermissionKeys.EInvoicingConfigure,
+        PermissionKeys.EInvoicingActivate,
+        PermissionKeys.EInvoicingResubmit
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

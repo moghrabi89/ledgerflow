@@ -13,6 +13,9 @@ public sealed class TaxCodeRecord
     public long? TaxAccountId { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }
+    public int? JoFotaraTaxCategory { get; set; }
+    public string? JoFotaraExemptionReasonCode { get; set; }
+    public string? JoFotaraExemptionReasonText { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 

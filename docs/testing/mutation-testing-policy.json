@@ -304,6 +304,33 @@
       "replace": "if (daysOverdue < 30)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~CustomerSettlementRulesTests"
+    },
+    {
+      "id": "einvoice-verified-success-uuid-match",
+      "path": "src/LedgerFlow.Domain/EInvoicing/JoFotaraResponseVerifier.cs",
+      "occurrence": 1,
+      "search": "if (returnedUuid != expectedInvoiceUuid)",
+      "replace": "if (returnedUuid == expectedInvoiceUuid)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~JoFotaraResponseVerifierTests"
+    },
+    {
+      "id": "einvoice-accepted-terminal-immutable",
+      "path": "src/LedgerFlow.Domain/EInvoicing/EInvoiceStateTransitions.cs",
+      "occurrence": 1,
+      "search": "EInvoiceSubmissionStatus.Accepted => false,",
+      "replace": "EInvoiceSubmissionStatus.Accepted => true,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~EInvoiceStateTransitionsAndActivationTests"
+    },
+    {
+      "id": "einvoice-activation-requires-pr-einv",
+      "path": "src/LedgerFlow.Domain/EInvoicing/EInvoiceActivationPolicy.cs",
+      "occurrence": 1,
+      "search": "if (string.IsNullOrWhiteSpace(professionalReviewReference))",
+      "replace": "if (!string.IsNullOrWhiteSpace(professionalReviewReference))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~EInvoiceStateTransitionsAndActivationTests"
     }
   ]
 }

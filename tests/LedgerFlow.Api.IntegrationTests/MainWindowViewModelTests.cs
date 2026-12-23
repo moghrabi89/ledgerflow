@@ -206,6 +206,21 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("CustomerDocuments", viewModel.SelectedDestination);
     }
 
+    [Fact]
+    public async Task InitializeAsyncShowsAuthenticationRequiredWhenVersionEndpointRequiresSignIn()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var viewModel = CreateViewModel(ServerMode.AuthenticationRequired);
+
+        await viewModel.InitializeAsync(cancellationToken);
+
+        Assert.Equal(ServerConnectionState.AuthenticationRequired, viewModel.ConnectionState);
+        Assert.Equal("Connected / ready — sign in required", viewModel.ConnectionStatus);
+
+        viewModel.SetCultureCommand.Execute("ar-JO");
+        Assert.Equal("متصل وجاهز — يرجى تسجيل الدخول", viewModel.ConnectionStatus);
+    }
+
     private static MainWindowViewModel CreateViewModel(ServerMode mode)
     {
         var client = new HttpClient(new ServerHandler(mode))
@@ -221,7 +236,8 @@ public sealed class MainWindowViewModelTests
     {
         Compatible,
         Incompatible,
-        Unreachable
+        Unreachable,
+        AuthenticationRequired
     }
 
     private sealed class ServerHandler(ServerMode mode) : HttpMessageHandler
@@ -244,6 +260,11 @@ public sealed class MainWindowViewModelTests
 
             if (path == "/api/v1/system/version")
             {
+                if (mode == ServerMode.AuthenticationRequired)
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+                }
+
                 var apiVersion = mode == ServerMode.Incompatible ? "2.0" : "1.0";
                 return Task.FromResult(
                     Json(

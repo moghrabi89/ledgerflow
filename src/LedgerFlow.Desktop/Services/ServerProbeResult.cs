@@ -5,4 +5,5 @@ namespace LedgerFlow.Desktop.Services;
 public sealed record ServerProbeResult(
     bool IsReachable,
     ServerCompatibilityResult Compatibility,
-    string Message);
+    string Message,
+    bool RequiresAuthentication = false);

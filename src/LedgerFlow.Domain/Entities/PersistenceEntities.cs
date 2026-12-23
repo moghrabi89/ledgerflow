@@ -12,6 +12,12 @@ public sealed class Company
     public byte CurrencyScale { get; set; } = 3;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }
+    public string? ActivityNumber { get; set; }
+    public string? SellerCity { get; set; }
+    public string? SellerPostalCode { get; set; }
+    public string? SellerGovernorate { get; set; }
+    public string? SellerCountryCode { get; set; }
+    public int? JoFotaraTaxpayerRegime { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 
@@ -139,6 +145,12 @@ public sealed class Party
     public DateTime CreatedAtUtc { get; set; }
     public long? UpdatedByUserId { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
+    public int? BuyerIdentifierScheme { get; set; }
+    public string? BuyerIdentifierValue { get; set; }
+    public string? BuyerCity { get; set; }
+    public string? BuyerPostalCode { get; set; }
+    public string? BuyerGovernorate { get; set; }
+    public string? BuyerCountryCode { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 

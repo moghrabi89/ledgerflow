@@ -15,6 +15,26 @@ MIGRATIONS = ROOT / "src" / "LedgerFlow.Infrastructure" / "Persistence" / "Migra
 EXPECTED_MIGRATIONS = [
     "20261206102910_InitialLedgerSchema",
     "20261206110000_AddPersistenceIntegrityGuards",
+    "20261208133015_AddOrganizationalDimensions",
+    "20261208192309_AddWorkflowApprovalFoundation",
+    "20261208205848_AddPartyApprovalState",
+    "20261209174500_AddPrivacyGovernancePersistence",
+    "20261209190000_AddPrivacySubjectRequestWorkflow",
+    "20261209193000_AddPrivacyProcessingGovernanceRegistry",
+    "20261209200000_AddPrivacyOperationalAssurance",
+    "20261209213000_AddDocumentEvidencePersistence",
+    "20261209235000_AddDocumentEvidenceAssurance",
+    "20261210110000_AddCompanyPresentationSettings",
+    "20261210144500_AddIntegrationPersistenceFoundation",
+    "20261211183000_AddCurrencyPersistenceFoundation",
+    "20261211210000_AddFxRevaluationLifecycle",
+    "20261215090000_AddTaxRulesPersistence",
+    "20261215120000_AddTaxDocumentPosting",
+    "20261215180000_AddTaxComplianceControls",
+    "20261216090000_AddPurchasingSourcePersistence",
+    "20261216125454_AddFinancialImmutabilityGuards",
+    "20261217072830_AddSalesSourcePersistence",
+    "20261217125928_AddJordanEInvoicingPersistence",
 ]
 EXPECTED_LIMITATIONS = {f"LIMIT-{i:03d}" for i in range(1, 9)}
 REQUIRED_REFERENCES = {
