@@ -7,12 +7,16 @@ namespace LedgerFlow.Api.Security;
 
 public sealed class AspNetPasswordHashService : IPasswordHashService
 {
+    // OWASP Password Storage Cheat Sheet: PBKDF2-HMAC-SHA512 should use >= 210,000 iterations.
+    // Hashes created with fewer iterations verify as SuccessRehashNeeded and are upgraded at next sign-in.
+    internal const int IterationCount = 220_000;
+
     private static readonly PasswordSubject Subject = new();
     private readonly PasswordHasher<PasswordSubject> _passwordHasher;
 
     public AspNetPasswordHashService()
     {
-        _passwordHasher = new PasswordHasher<PasswordSubject>(Options.Create(new PasswordHasherOptions()));
+        _passwordHasher = new PasswordHasher<PasswordSubject>(Options.Create(new PasswordHasherOptions { IterationCount = IterationCount }));
         DummyHash = _passwordHasher.HashPassword(
             Subject,
             Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));

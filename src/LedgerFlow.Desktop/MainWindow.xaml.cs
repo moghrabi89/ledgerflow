@@ -37,6 +37,8 @@ public partial class MainWindow : Window
         WorkflowInboxViewModel workflowInboxViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
         PaymentWorkspaceViewModel paymentWorkspaceViewModel,
+        TreasuryWorkspaceViewModel treasuryWorkspaceViewModel,
+        EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
         FinancialOutputPreviewService financialOutputPreviewService)
     {
         InitializeComponent();
@@ -68,6 +70,10 @@ public partial class MainWindow : Window
         PaymentsHost.Content = new PaymentWorkspaceView(
             paymentWorkspaceViewModel,
             financialOutputPreviewService);
+        TreasuryHost.Content = new TreasuryWorkspaceView(
+            treasuryWorkspaceViewModel);
+        EInvoicingHost.Content = new EInvoicingDashboardView(
+            eInvoicingDashboardViewModel);
 
         _destinations = new Dictionary<string, (UIElement Host, RadioButton NavButton)>(StringComparer.Ordinal)
         {
@@ -75,6 +81,7 @@ public partial class MainWindow : Window
             ["Journals"] = (JournalsHost, NavJournalsButton),
             ["Receipts"] = (ReceiptsHost, NavReceiptsButton),
             ["Payments"] = (PaymentsHost, NavPaymentsButton),
+            ["Treasury"] = (TreasuryHost, NavTreasuryButton),
             ["SupplierDocuments"] = (SupplierDocumentsHost, NavSupplierDocumentsButton),
             ["PayablesAging"] = (PayablesAgingHost, NavPayablesAgingButton),
             ["CustomerDocuments"] = (CustomerDocumentsHost, NavCustomerDocumentsButton),
@@ -84,6 +91,7 @@ public partial class MainWindow : Window
             ["Dimensions"] = (DimensionsHost, NavDimensionsButton),
             ["TaxAdministration"] = (TaxAdministrationHost, NavTaxAdministrationButton),
             ["FxAdministration"] = (FxAdministrationHost, NavFxAdministrationButton),
+            ["EInvoicing"] = (EInvoicingHost, NavEInvoicingButton),
             ["Approvals"] = (ApprovalsHost, NavApprovalsButton),
             ["FiscalPeriods"] = (FiscalPeriodsHost, NavFiscalPeriodsButton),
             ["Audit"] = (AuditHost, NavAuditButton),

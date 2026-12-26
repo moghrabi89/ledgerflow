@@ -10,7 +10,10 @@ public enum JournalType : byte
     OpeningBalance = 4,
     Reversal = 5,
     FxRevaluation = 6,
-    TaxDocument = 7
+    TaxDocument = 7,
+    TreasuryTransfer = 8,
+    TreasuryAdjustment = 9,
+    ChequeClearing = 10
 }
 
 public enum JournalStatus : byte

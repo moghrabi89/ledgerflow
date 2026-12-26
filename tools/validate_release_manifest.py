@@ -15,6 +15,27 @@ MIGRATIONS = ROOT / "src" / "LedgerFlow.Infrastructure" / "Persistence" / "Migra
 EXPECTED_MIGRATIONS = [
     "20261206102910_InitialLedgerSchema",
     "20261206110000_AddPersistenceIntegrityGuards",
+    "20261208133015_AddOrganizationalDimensions",
+    "20261208192309_AddWorkflowApprovalFoundation",
+    "20261208205848_AddPartyApprovalState",
+    "20261209174500_AddPrivacyGovernancePersistence",
+    "20261209190000_AddPrivacySubjectRequestWorkflow",
+    "20261209193000_AddPrivacyProcessingGovernanceRegistry",
+    "20261209200000_AddPrivacyOperationalAssurance",
+    "20261209213000_AddDocumentEvidencePersistence",
+    "20261209235000_AddDocumentEvidenceAssurance",
+    "20261210110000_AddCompanyPresentationSettings",
+    "20261210144500_AddIntegrationPersistenceFoundation",
+    "20261211183000_AddCurrencyPersistenceFoundation",
+    "20261211210000_AddFxRevaluationLifecycle",
+    "20261215090000_AddTaxRulesPersistence",
+    "20261215120000_AddTaxDocumentPosting",
+    "20261215180000_AddTaxComplianceControls",
+    "20261216090000_AddPurchasingSourcePersistence",
+    "20261216125454_AddFinancialImmutabilityGuards",
+    "20261217072830_AddSalesSourcePersistence",
+    "20261217125928_AddJordanEInvoicingPersistence",
+    "20261226124156_AddCashAndTreasuryPersistence",
 ]
 EXPECTED_LIMITATIONS = {f"LIMIT-{i:03d}" for i in range(1, 9)}
 REQUIRED_REFERENCES = {
@@ -86,6 +107,15 @@ def main() -> None:
         fail("database collation changed")
     if database.get("invariant_code_collation") != "Latin1_General_100_BIN2":
         fail("invariant-code collation changed")
+
+    capabilities = data.get("capabilities", {})
+    cash_treasury = capabilities.get("cash_and_treasury")
+    if (
+        not isinstance(cash_treasury, dict)
+        or cash_treasury.get("enabled") is not True
+        or cash_treasury.get("requirement_id") != "ERP-007"
+    ):
+        fail("capabilities.cash_and_treasury must be enabled with requirement_id ERP-007")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

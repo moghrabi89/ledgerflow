@@ -14,7 +14,8 @@ public enum ServerConnectionState
     NotChecked = 0,
     Compatible = 1,
     Incompatible = 2,
-    Unreachable = 3
+    Unreachable = 3,
+    AuthenticationRequired = 4
 }
 
 public sealed class MainWindowViewModel : ObservableObject
@@ -107,6 +108,14 @@ public sealed class MainWindowViewModel : ObservableObject
         _authenticatedUser is null ||
         _authenticatedUser.Permissions.Contains(PermissionKeys.SalesAgingView, StringComparer.Ordinal);
 
+    public bool CanViewEInvoicing =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.EInvoicingView, StringComparer.Ordinal);
+
+    public bool CanViewTreasury =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.TreasuryView, StringComparer.Ordinal);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -123,6 +132,12 @@ public sealed class MainWindowViewModel : ObservableObject
             SetConnectionStatus(
                 ServerConnectionState.Compatible,
                 "ShellConnectionCompatible");
+        }
+        else if (result.IsReachable && result.RequiresAuthentication)
+        {
+            SetConnectionStatus(
+                ServerConnectionState.AuthenticationRequired,
+                "ShellConnectionAuthenticationRequired");
         }
         else if (result.IsReachable)
         {
@@ -148,7 +163,9 @@ public sealed class MainWindowViewModel : ObservableObject
 
         var normalized = destination.Trim();
         if ((string.Equals(normalized, "CustomerDocuments", StringComparison.Ordinal) && !CanViewCustomerDocuments) ||
-            (string.Equals(normalized, "ReceivablesAging", StringComparison.Ordinal) && !CanViewReceivablesAging))
+            (string.Equals(normalized, "ReceivablesAging", StringComparison.Ordinal) && !CanViewReceivablesAging) ||
+            (string.Equals(normalized, "EInvoicing", StringComparison.Ordinal) && !CanViewEInvoicing) ||
+            (string.Equals(normalized, "Treasury", StringComparison.Ordinal) && !CanViewTreasury))
         {
             return;
         }
@@ -192,6 +209,8 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowAdminQuickActions));
         OnPropertyChanged(nameof(CanViewCustomerDocuments));
         OnPropertyChanged(nameof(CanViewReceivablesAging));
+        OnPropertyChanged(nameof(CanViewEInvoicing));
+        OnPropertyChanged(nameof(CanViewTreasury));
     }
 
     private void SetCulture(string? cultureName)

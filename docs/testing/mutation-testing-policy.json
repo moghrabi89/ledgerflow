@@ -304,6 +304,60 @@
       "replace": "if (daysOverdue < 30)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~CustomerSettlementRulesTests"
+    },
+    {
+      "id": "einvoice-verified-success-uuid-match",
+      "path": "src/LedgerFlow.Domain/EInvoicing/JoFotaraResponseVerifier.cs",
+      "occurrence": 1,
+      "search": "if (returnedUuid != expectedInvoiceUuid)",
+      "replace": "if (returnedUuid == expectedInvoiceUuid)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~JoFotaraResponseVerifierTests"
+    },
+    {
+      "id": "einvoice-accepted-terminal-immutable",
+      "path": "src/LedgerFlow.Domain/EInvoicing/EInvoiceStateTransitions.cs",
+      "occurrence": 1,
+      "search": "EInvoiceSubmissionStatus.Accepted => false,",
+      "replace": "EInvoiceSubmissionStatus.Accepted => true,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~EInvoiceStateTransitionsAndActivationTests"
+    },
+    {
+      "id": "einvoice-activation-requires-pr-einv",
+      "path": "src/LedgerFlow.Domain/EInvoicing/EInvoiceActivationPolicy.cs",
+      "occurrence": 1,
+      "search": "if (string.IsNullOrWhiteSpace(professionalReviewReference))",
+      "replace": "if (!string.IsNullOrWhiteSpace(professionalReviewReference))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~EInvoiceStateTransitionsAndActivationTests"
+    },
+    {
+      "id": "treasury-reconciliation-match-amount-equality",
+      "path": "src/LedgerFlow.Domain/Treasury/BankReconciliationEngine.cs",
+      "occurrence": 1,
+      "search": "if (totalBookAmount != statementLine.SignedAmount)",
+      "replace": "if (totalBookAmount == statementLine.SignedAmount)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~BankStatementAndReconciliationEngineTests"
+    },
+    {
+      "id": "treasury-pdc-early-clearing-boundary",
+      "path": "src/LedgerFlow.Domain/Treasury/ChequeLifecycleRules.cs",
+      "occurrence": 1,
+      "search": "if (actionDate.Value < maturityDate)",
+      "replace": "if (actionDate.Value > maturityDate)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~ChequeAndPdcLifecycleTests"
+    },
+    {
+      "id": "treasury-transfer-distinct-accounts",
+      "path": "src/LedgerFlow.Domain/Treasury/TreasuryTransferRules.cs",
+      "occurrence": 1,
+      "search": "request.SourceTreasuryAccountId == request.DestinationTreasuryAccountId)",
+      "replace": "request.SourceTreasuryAccountId != request.DestinationTreasuryAccountId)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~TreasuryAccountAndTransferRulesTests"
     }
   ]
 }

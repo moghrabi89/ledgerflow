@@ -83,6 +83,15 @@ public static class PermissionKeys
     public const string WorkflowManagePolicies = "Workflow.ManagePolicies";
     public const string WorkflowApproveSupervisor = "Workflow.Approve.Supervisor";
     public const string WorkflowApproveManager = "Workflow.Approve.Manager";
+    public const string EInvoicingView = "EInvoicing.View";
+    public const string EInvoicingSubmit = "EInvoicing.Submit";
+    public const string EInvoicingConfigure = "EInvoicing.Configure";
+    public const string EInvoicingActivate = "EInvoicing.Activate";
+    public const string EInvoicingResubmit = "EInvoicing.Resubmit";
+    public const string TreasuryView = "Treasury.View";
+    public const string TreasuryManage = "Treasury.Manage";
+    public const string TreasuryReconcile = "Treasury.Reconcile";
+    public const string TreasuryPost = "Treasury.Post";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -166,7 +175,16 @@ public static class PermissionKeys
         WorkflowDelegate,
         WorkflowManagePolicies,
         WorkflowApproveSupervisor,
-        WorkflowApproveManager
+        WorkflowApproveManager,
+        EInvoicingView,
+        EInvoicingSubmit,
+        EInvoicingConfigure,
+        EInvoicingActivate,
+        EInvoicingResubmit,
+        TreasuryView,
+        TreasuryManage,
+        TreasuryReconcile,
+        TreasuryPost
     ];
 }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using LedgerFlow.Api.EInvoicing;
 using LedgerFlow.Api.Integrations;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
@@ -10,6 +11,7 @@ using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Documents;
+using LedgerFlow.Application.EInvoicing;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
@@ -24,6 +26,7 @@ using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Sales;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Taxes;
+using LedgerFlow.Application.Treasury;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Privacy;
@@ -33,6 +36,7 @@ using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.Currencies;
 using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.Documents;
+using LedgerFlow.Infrastructure.EInvoicing;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
@@ -47,6 +51,7 @@ using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Sales;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Taxes;
+using LedgerFlow.Infrastructure.Treasury;
 using LedgerFlow.Infrastructure.Vouchers;
 using LedgerFlow.Infrastructure.Workflow;
 using LedgerFlow.Reporting;
@@ -224,6 +229,17 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IntegrationExecutionService>();
         services.AddSingleton<IntegrationOperationsService>();
         services.AddSingleton<IntegrationWebhookReceiverService>();
+
+        services.AddSingleton<IEInvoicingStore>(_ =>
+            new EfEInvoicingStore(ledgerFlowConnectionString));
+        services.AddHttpClient<IJoFotaraGatewayClient, JoFotaraHttpGatewayClient>();
+        services.AddScoped<IEInvoicingService, EInvoicingService>();
+        services.AddSingleton<IExternalSystemConnector, JoFotaraExternalSystemConnector>();
+        services.AddHostedService<EInvoicingOfflineQueueWorker>();
+
+        services.AddSingleton<ITreasuryStore>(_ =>
+            new EfTreasuryStore(ledgerFlowConnectionString));
+        services.AddScoped<ITreasuryService, TreasuryService>();
 
         return services;
     }

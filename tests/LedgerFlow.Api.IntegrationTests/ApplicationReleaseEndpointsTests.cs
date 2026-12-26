@@ -128,7 +128,7 @@ public sealed class ApplicationReleaseEndpointsTests
 
     private static RecordApplicationReleaseRequest ValidRequest() =>
         new(
-            "0.3.0",
+            "0.5.0",
             "1.0",
             TestSystemReadinessProbe.SchemaVersion,
             "0123456789abcdef0123456789abcdef01234567",

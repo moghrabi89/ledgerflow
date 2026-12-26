@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using LedgerFlow.Application;
@@ -27,8 +28,34 @@ public sealed class ServerHealthClient
                 return Unreachable($"Live health check returned {(int)live.StatusCode}.");
             }
 
-            var version = await _httpClient.GetFromJsonAsync<SystemVersionResponse>(
+            using var ready = await _httpClient.GetAsync("/health/ready", cancellationToken);
+            if (!ready.IsSuccessStatusCode)
+            {
+                return new ServerProbeResult(
+                    true,
+                    new ServerCompatibilityResult(false, "Server is live but not ready."),
+                    $"Ready health check returned {(int)ready.StatusCode}.");
+            }
+
+            using var versionResponse = await _httpClient.GetAsync(
                 "/api/v1/system/version",
+                cancellationToken);
+
+            if (versionResponse.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return new ServerProbeResult(
+                    true,
+                    new ServerCompatibilityResult(false, "Authentication required."),
+                    "Server is live and ready; sign in to verify compatibility.",
+                    RequiresAuthentication: true);
+            }
+
+            if (!versionResponse.IsSuccessStatusCode)
+            {
+                return Unreachable($"Version check returned {(int)versionResponse.StatusCode}.");
+            }
+
+            var version = await versionResponse.Content.ReadFromJsonAsync<SystemVersionResponse>(
                 cancellationToken);
 
             if (version is null)
@@ -40,15 +67,6 @@ public sealed class ServerHealthClient
             if (!compatibility.IsCompatible)
             {
                 return new ServerProbeResult(true, compatibility, compatibility.Message);
-            }
-
-            using var ready = await _httpClient.GetAsync("/health/ready", cancellationToken);
-            if (!ready.IsSuccessStatusCode)
-            {
-                return new ServerProbeResult(
-                    true,
-                    new ServerCompatibilityResult(false, "Server is live but not ready."),
-                    $"Ready health check returned {(int)ready.StatusCode}.");
             }
 
             return new ServerProbeResult(true, compatibility, compatibility.Message);
