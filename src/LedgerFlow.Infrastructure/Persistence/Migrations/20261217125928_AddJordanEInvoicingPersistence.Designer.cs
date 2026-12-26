@@ -611,6 +611,10 @@ partial class AddJordanEInvoicingPersistence
                 b.Property<int>("ActivationState")
                     .HasColumnType("int");
 
+                b.Property<string>("ActivityNumber")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
                 b.Property<long>("CompanyId")
                     .HasColumnType("bigint");
 
@@ -644,6 +648,9 @@ partial class AddJordanEInvoicingPersistence
                 b.Property<DateTimeOffset?>("IstdGuideVerifiedOnUtc")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<int?>("JoFotaraTaxpayerRegime")
+                    .HasColumnType("int");
+
                 b.Property<string>("ProfessionalReviewReference")
                     .HasMaxLength(128)
                     .HasColumnType("nvarchar(128)");
@@ -656,6 +663,22 @@ partial class AddJordanEInvoicingPersistence
                     .IsRequired()
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("rowversion");
+
+                b.Property<string>("SellerCity")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("SellerCountryCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("nvarchar(2)");
+
+                b.Property<string>("SellerGovernorate")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("SellerPostalCode")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<DateTimeOffset>("UpdatedAtUtc")
                     .HasColumnType("datetimeoffset");
@@ -672,6 +695,57 @@ partial class AddJordanEInvoicingPersistence
                     {
                         t.HasCheckConstraint("CK_EInvoiceCompanyConfiguration_ProductionGate", "[ActivationState] <> 2 OR ([IsEnabled] = 1 AND [IsSandboxVerified] = 1 AND [IstdGuideReference] IS NOT NULL AND [ProfessionalReviewReference] IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoicePartyFiscalProfileRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("BuyerCity")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("BuyerCountryCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("nvarchar(2)");
+
+                b.Property<string>("BuyerGovernorate")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<int?>("BuyerIdentifierScheme")
+                    .HasColumnType("int");
+
+                b.Property<string>("BuyerIdentifierValue")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<string>("BuyerPostalCode")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("PartyId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "PartyId")
+                    .IsUnique();
+
+                b.ToTable("EInvoicePartyFiscalProfile", "integration");
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceSubmissionRecord", b =>
@@ -787,6 +861,45 @@ partial class AddJordanEInvoicingPersistence
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceTaxCodeMappingRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("JoFotaraExemptionReasonCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<string>("JoFotaraExemptionReasonText")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<int?>("JoFotaraTaxCategory")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<long>("TaxCodeId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "TaxCodeId")
+                    .IsUnique();
+
+                b.ToTable("EInvoiceTaxCodeMapping", "integration");
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>
@@ -1269,10 +1382,6 @@ partial class AddJordanEInvoicingPersistence
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                b.Property<string>("ActivityNumber")
-                    .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
-
                 b.Property<string>("BaseCurrencyCode")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -1300,9 +1409,6 @@ partial class AddJordanEInvoicingPersistence
                     .HasColumnType("bit")
                     .HasDefaultValue(true);
 
-                b.Property<int?>("JoFotaraTaxpayerRegime")
-                    .HasColumnType("int");
-
                 b.Property<string>("NameAr")
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
@@ -1321,22 +1427,6 @@ partial class AddJordanEInvoicingPersistence
                     .IsRequired()
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("rowversion");
-
-                b.Property<string>("SellerCity")
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
-
-                b.Property<string>("SellerCountryCode")
-                    .HasMaxLength(2)
-                    .HasColumnType("nvarchar(2)");
-
-                b.Property<string>("SellerGovernorate")
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
-
-                b.Property<string>("SellerPostalCode")
-                    .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
 
                 b.Property<string>("TaxRegistrationNo")
                     .HasMaxLength(50)
@@ -1976,29 +2066,6 @@ partial class AddJordanEInvoicingPersistence
                 b.Property<string>("Address")
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
-
-                b.Property<string>("BuyerCity")
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
-
-                b.Property<string>("BuyerCountryCode")
-                    .HasMaxLength(2)
-                    .HasColumnType("nvarchar(2)");
-
-                b.Property<string>("BuyerGovernorate")
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
-
-                b.Property<int?>("BuyerIdentifierScheme")
-                    .HasColumnType("int");
-
-                b.Property<string>("BuyerIdentifierValue")
-                    .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
-
-                b.Property<string>("BuyerPostalCode")
-                    .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
 
                 b.Property<long>("CompanyId")
                     .HasColumnType("bigint");
@@ -5616,17 +5683,6 @@ partial class AddJordanEInvoicingPersistence
                     .HasColumnType("bit")
                     .HasDefaultValue(true);
 
-                b.Property<string>("JoFotaraExemptionReasonCode")
-                    .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
-
-                b.Property<string>("JoFotaraExemptionReasonText")
-                    .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
-
-                b.Property<int?>("JoFotaraTaxCategory")
-                    .HasColumnType("int");
-
                 b.Property<string>("NameAr")
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
@@ -6061,6 +6117,22 @@ partial class AddJordanEInvoicingPersistence
                     .IsRequired();
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoicePartyFiscalProfileRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PartyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceSubmissionRecord", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -6079,6 +6151,22 @@ partial class AddJordanEInvoicingPersistence
                     .WithMany()
                     .HasForeignKey("OutboxMessageId")
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceTaxCodeMappingRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Taxes.TaxCodeRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "TaxCodeId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Account", b =>

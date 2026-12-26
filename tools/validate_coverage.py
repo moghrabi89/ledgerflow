@@ -19,7 +19,13 @@ def normalize(filename: str) -> str:
 
 def is_under_src(filename: str) -> bool:
     value = "/" + normalize(filename)
-    return "/src/" in value
+    if "/src/" not in value:
+        return False
+    if "/obj/" in value:
+        return False
+    if value.endswith(".Designer.cs") or value.endswith("ModelSnapshot.cs"):
+        return False
+    return True
 
 
 def module_is_critical(filename: str, modules: list[str]) -> bool:

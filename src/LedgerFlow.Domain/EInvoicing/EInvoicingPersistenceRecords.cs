@@ -14,8 +14,39 @@ public sealed class EInvoiceCompanyConfigurationRecord
     public string? ProfessionalReviewReference { get; set; }
     public DateTimeOffset? ProfessionalReviewValidUntilUtc { get; set; }
     public int ActivationState { get; set; }
+    public string? ActivityNumber { get; set; }
+    public string? SellerCity { get; set; }
+    public string? SellerPostalCode { get; set; }
+    public string? SellerGovernorate { get; set; }
+    public string? SellerCountryCode { get; set; }
+    public int? JoFotaraTaxpayerRegime { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public long? UpdatedByUserId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class EInvoicePartyFiscalProfileRecord
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long PartyId { get; set; }
+    public int? BuyerIdentifierScheme { get; set; }
+    public string? BuyerIdentifierValue { get; set; }
+    public string? BuyerCity { get; set; }
+    public string? BuyerPostalCode { get; set; }
+    public string? BuyerGovernorate { get; set; }
+    public string? BuyerCountryCode { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class EInvoiceTaxCodeMappingRecord
+{
+    public long Id { get; set; }
+    public long CompanyId { get; set; }
+    public long TaxCodeId { get; set; }
+    public int? JoFotaraTaxCategory { get; set; }
+    public string? JoFotaraExemptionReasonCode { get; set; }
+    public string? JoFotaraExemptionReasonText { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 

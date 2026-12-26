@@ -2,6 +2,7 @@ using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Sales;
+using LedgerFlow.Domain.Taxes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -37,11 +38,73 @@ public sealed class EInvoiceCompanyConfigurationRecordConfiguration
             .UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
         builder.Property(x => x.IstdGuideReference).HasMaxLength(128);
         builder.Property(x => x.ProfessionalReviewReference).HasMaxLength(128);
+        builder.Property(x => x.ActivityNumber).HasMaxLength(64);
+        builder.Property(x => x.SellerCity).HasMaxLength(128);
+        builder.Property(x => x.SellerPostalCode).HasMaxLength(32);
+        builder.Property(x => x.SellerGovernorate).HasMaxLength(128);
+        builder.Property(x => x.SellerCountryCode).HasMaxLength(2);
         builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.HasOne<Company>()
             .WithMany()
             .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+public sealed class EInvoicePartyFiscalProfileRecordConfiguration
+    : IEntityTypeConfiguration<EInvoicePartyFiscalProfileRecord>
+{
+    public void Configure(EntityTypeBuilder<EInvoicePartyFiscalProfileRecord> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("EInvoicePartyFiscalProfile", "integration");
+        builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.CompanyId, x.PartyId }).IsUnique();
+
+        builder.Property(x => x.BuyerIdentifierValue).HasMaxLength(64);
+        builder.Property(x => x.BuyerCity).HasMaxLength(128);
+        builder.Property(x => x.BuyerPostalCode).HasMaxLength(32);
+        builder.Property(x => x.BuyerGovernorate).HasMaxLength(128);
+        builder.Property(x => x.BuyerCountryCode).HasMaxLength(2);
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>()
+            .WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Party>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.PartyId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+public sealed class EInvoiceTaxCodeMappingRecordConfiguration
+    : IEntityTypeConfiguration<EInvoiceTaxCodeMappingRecord>
+{
+    public void Configure(EntityTypeBuilder<EInvoiceTaxCodeMappingRecord> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.ToTable("EInvoiceTaxCodeMapping", "integration");
+        builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.CompanyId, x.TaxCodeId }).IsUnique();
+
+        builder.Property(x => x.JoFotaraExemptionReasonCode).HasMaxLength(64);
+        builder.Property(x => x.JoFotaraExemptionReasonText).HasMaxLength(500);
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
+        builder.HasOne<Company>()
+            .WithMany()
+            .HasForeignKey(x => x.CompanyId)
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<TaxCodeRecord>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.TaxCodeId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

@@ -204,6 +204,181 @@ public sealed class EInvoicingEndpointsTests
         {
             await AssertProblemAsync(missing, HttpStatusCode.NotFound, "EINV_SUBMISSION_NOT_FOUND", cancellationToken);
         }
+
+        // GET /config returns the persisted configuration when present
+        using (var getConfig = await admin.GetAsync("/api/v1/einvoicing/config", cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, getConfig.StatusCode);
+            var config = await getConfig.Content.ReadFromJsonAsync<EInvoiceCompanyConfigResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(config);
+            Assert.Equal("Sandbox", config.EnvironmentKey);
+            Assert.Equal("SandboxReady", config.ActivationState);
+        }
+
+        // Invalid status filter returns 400 BadRequest
+        using (var badStatus = await admin.GetAsync("/api/v1/einvoicing/submissions?status=NotAStatus", cancellationToken))
+        {
+            await AssertProblemAsync(badStatus, HttpStatusCode.BadRequest, "EINV_INVALID_STATUS_FILTER", cancellationToken);
+        }
+
+        // Filter by customerDocumentId
+        using (var byDoc = await admin.GetAsync("/api/v1/einvoicing/submissions?customerDocumentId=501", cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, byDoc.StatusCode);
+            var page = await byDoc.Content.ReadFromJsonAsync<EInvoiceSubmissionPageResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(page);
+            Assert.Equal(1, page.TotalCount);
+        }
+
+        // Idempotent readback on already-accepted submission
+        using (var idempotentReadback = await admin.PostAsJsonAsync(
+                   $"/api/v1/einvoicing/submissions/{submitted.Id}/readback",
+                   new ReconcileEInvoiceReadbackRequest("Sandbox"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, idempotentReadback.StatusCode);
+            var readback = await idempotentReadback.Content.ReadFromJsonAsync<EInvoiceSubmissionResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(readback);
+            Assert.Equal("Accepted", readback.Status);
+        }
+
+        // Resubmitting an already-accepted submission returns 409 Conflict
+        using (var conflictResubmit = await admin.PostAsJsonAsync(
+                   $"/api/v1/einvoicing/submissions/{submitted.Id}/resubmit",
+                   new ResubmitEInvoiceRequest("Duplicate attempt", "Sandbox"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, conflictResubmit.StatusCode);
+            Assert.Equal("application/problem+json", conflictResubmit.Content.Headers.ContentType?.MediaType);
+        }
+
+        // Readback & resubmit on missing submission return 422 with EINV_SUBMISSION_NOT_FOUND
+        using (var missingReadback = await admin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/submissions/99999/readback",
+                   new ReconcileEInvoiceReadbackRequest("Sandbox"),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(missingReadback, HttpStatusCode.UnprocessableEntity, "EINV_SUBMISSION_NOT_FOUND", cancellationToken);
+        }
+
+        using (var missingResubmit = await admin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/submissions/99999/resubmit",
+                   new ResubmitEInvoiceRequest(null, "Sandbox"),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(missingResubmit, HttpStatusCode.UnprocessableEntity, "EINV_SUBMISSION_NOT_FOUND", cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task ReadbackAndResubmitEndpointsRecoverRetryAndRejectedSubmissions()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new EInvoicingTestWebApplicationFactory();
+        using var admin = await AuthenticatedAsync(factory, "einv-admin", "EInv-Admin-2026!", cancellationToken);
+
+        using (var configResponse = await admin.PutAsJsonAsync(
+                   "/api/v1/einvoicing/config",
+                   new UpsertEInvoiceCompanyConfigRequest(
+                       "Sandbox",
+                       "https://sandbox.jofotara.gov.jo/api/v1/invoices",
+                       "jofotara-sandbox",
+                       IsEnabled: true,
+                       IsSandboxVerified: true),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, configResponse.StatusCode);
+        }
+
+        // 1) Simulate transient 503 on submit -> Retry, then recover via POST /readback
+        factory.GatewayClient.NextSubmitOverride = request => new JoFotaraGatewayResponse(
+            HttpStatusCode: 503,
+            ReportedStatus: null,
+            ReturnedInvoiceUuid: null,
+            QrCode: null,
+            SignedInvoiceXmlBase64: null,
+            ErrorCode: "GATEWAY_UNAVAILABLE",
+            SafeMessage: "Temporary outage",
+            IsMalformedPayload: false);
+
+        EInvoiceSubmissionResponse retrySubmission;
+        using (var submitResponse = await admin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/submissions",
+                   new SubmitEInvoiceRequest(501, null, "Sandbox"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, submitResponse.StatusCode);
+            retrySubmission = await submitResponse.Content.ReadFromJsonAsync<EInvoiceSubmissionResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Submission response was empty.");
+        }
+
+        Assert.Equal("Retry", retrySubmission.Status);
+        factory.GatewayClient.NextSubmitOverride = null;
+
+        using (var readbackResponse = await admin.PostAsJsonAsync(
+                   $"/api/v1/einvoicing/submissions/{retrySubmission.Id}/readback",
+                   new ReconcileEInvoiceReadbackRequest("Sandbox"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, readbackResponse.StatusCode);
+            var reconciled = await readbackResponse.Content.ReadFromJsonAsync<EInvoiceSubmissionResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(reconciled);
+            Assert.Equal("Accepted", reconciled.Status);
+            Assert.False(string.IsNullOrWhiteSpace(reconciled.QrCode));
+        }
+
+        // 2) Simulate rejection on a second factory instance -> Rejected, then recover via POST /resubmit
+        await using var rejectFactory = new EInvoicingTestWebApplicationFactory();
+        using var rejectAdmin = await AuthenticatedAsync(rejectFactory, "einv-admin", "EInv-Admin-2026!", cancellationToken);
+
+        using (var cfg = await rejectAdmin.PutAsJsonAsync(
+                   "/api/v1/einvoicing/config",
+                   new UpsertEInvoiceCompanyConfigRequest(
+                       "Sandbox",
+                       "https://sandbox.jofotara.gov.jo/api/v1/invoices",
+                       "jofotara-sandbox",
+                       IsEnabled: true,
+                       IsSandboxVerified: true),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, cfg.StatusCode);
+        }
+
+        rejectFactory.GatewayClient.NextSubmitOverride = _ => new JoFotaraGatewayResponse(
+            HttpStatusCode: 400,
+            ReportedStatus: "REJECTED",
+            ReturnedInvoiceUuid: null,
+            QrCode: null,
+            SignedInvoiceXmlBase64: null,
+            ErrorCode: "INVALID_BUYER_TIN",
+            SafeMessage: "Buyer TIN rejected.",
+            IsMalformedPayload: false);
+
+        EInvoiceSubmissionResponse rejectedSubmission;
+        using (var rejectedResp = await rejectAdmin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/submissions",
+                   new SubmitEInvoiceRequest(501, null, "Sandbox"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, rejectedResp.StatusCode);
+            rejectedSubmission = await rejectedResp.Content.ReadFromJsonAsync<EInvoiceSubmissionResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Rejected submission response was empty.");
+        }
+
+        Assert.Equal("Rejected", rejectedSubmission.Status);
+        rejectFactory.GatewayClient.NextSubmitOverride = null;
+
+        using (var resubmitResp = await rejectAdmin.PostAsJsonAsync(
+                   $"/api/v1/einvoicing/submissions/{rejectedSubmission.Id}/resubmit",
+                   new ResubmitEInvoiceRequest("Fixed buyer TIN", "Sandbox"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, resubmitResp.StatusCode);
+            var resubmitted = await resubmitResp.Content.ReadFromJsonAsync<EInvoiceSubmissionResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(resubmitted);
+            Assert.Equal("Accepted", resubmitted.Status);
+            Assert.True(resubmitted.AttemptCount >= 2);
+        }
     }
 
     private static async Task<HttpClient> AuthenticatedAsync(
@@ -551,10 +726,17 @@ public sealed class EInvoicingEndpointsTests
 
     private sealed class FakeJoFotaraGatewayClient : IJoFotaraGatewayClient
     {
+        public Func<JoFotaraGatewayRequest, JoFotaraGatewayResponse>? NextSubmitOverride { get; set; }
+
         public Task<JoFotaraGatewayResponse> SubmitAsync(
             JoFotaraGatewayRequest request,
             CancellationToken cancellationToken)
         {
+            if (NextSubmitOverride is not null)
+            {
+                return Task.FromResult(NextSubmitOverride(request));
+            }
+
             var signedXml = $"<Invoice><UUID>{request.InvoiceUuid}</UUID></Invoice>";
             var signedXmlBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(signedXml));
             return Task.FromResult(new JoFotaraGatewayResponse(
@@ -570,7 +752,19 @@ public sealed class EInvoicingEndpointsTests
 
         public Task<JoFotaraGatewayResponse> ReadbackAsync(
             JoFotaraGatewayRequest request,
-            CancellationToken cancellationToken) =>
-            SubmitAsync(request, cancellationToken);
+            CancellationToken cancellationToken)
+        {
+            var signedXml = $"<Invoice><UUID>{request.InvoiceUuid}</UUID></Invoice>";
+            var signedXmlBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(signedXml));
+            return Task.FromResult(new JoFotaraGatewayResponse(
+                HttpStatusCode: 200,
+                ReportedStatus: "REPORTED",
+                ReturnedInvoiceUuid: request.InvoiceUuid.ToString(),
+                QrCode: $"QR-{request.InvoiceUuid:N}",
+                SignedInvoiceXmlBase64: signedXmlBase64,
+                ErrorCode: null,
+                SafeMessage: "Reconciled from JoFotara sandbox.",
+                IsMalformedPayload: false));
+        }
     }
 }

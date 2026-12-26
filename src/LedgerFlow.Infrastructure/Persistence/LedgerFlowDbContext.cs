@@ -90,6 +90,8 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<IntegrationDeliveryAttempt> IntegrationDeliveryAttempts => Set<IntegrationDeliveryAttempt>();
     public DbSet<IntegrationAuditRecord> IntegrationAuditRecords => Set<IntegrationAuditRecord>();
     public DbSet<EInvoiceCompanyConfigurationRecord> EInvoiceCompanyConfigurations => Set<EInvoiceCompanyConfigurationRecord>();
+    public DbSet<EInvoicePartyFiscalProfileRecord> EInvoicePartyFiscalProfiles => Set<EInvoicePartyFiscalProfileRecord>();
+    public DbSet<EInvoiceTaxCodeMappingRecord> EInvoiceTaxCodeMappings => Set<EInvoiceTaxCodeMappingRecord>();
     public DbSet<EInvoiceSubmissionRecord> EInvoiceSubmissions => Set<EInvoiceSubmissionRecord>();
     public DbSet<TreasuryAccountRecord> TreasuryAccounts => Set<TreasuryAccountRecord>();
     public DbSet<BankStatementImportRecord> BankStatementImports => Set<BankStatementImportRecord>();

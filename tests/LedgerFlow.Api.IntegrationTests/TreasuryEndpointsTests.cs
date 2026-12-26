@@ -512,6 +512,313 @@ public sealed class TreasuryEndpointsTests
             Assert.Equal(250.000m, position.TotalBaseCurrencyBalance);
             Assert.NotEmpty(position.ForecastBuckets);
         }
+
+        // Reverse finalized reconciliation -> Reversed, then second reversal -> 409 Conflict
+        using (var reverseRecResponse = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/reconciliations/{reconciliation.Id}/reverse",
+                   new ReverseBankReconciliationRequest("Incorrect statement date", reconciliation.RowVersion),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, reverseRecResponse.StatusCode);
+            reconciliation = await reverseRecResponse.Content.ReadFromJsonAsync<BankReconciliationResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Reversed reconciliation response was empty.");
+        }
+
+        Assert.Equal("Reversed", reconciliation.Status);
+
+        using (var reverseAgain = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/reconciliations/{reconciliation.Id}/reverse",
+                   new ReverseBankReconciliationRequest("Second attempt", reconciliation.RowVersion),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(
+                reverseAgain,
+                HttpStatusCode.Conflict,
+                TreasuryService.ReconciliationStatusConflictErrorCode,
+                cancellationToken);
+        }
+
+        // Reverse transfer -> Reversed
+        using (var reverseTransferResponse = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/transfers/{transfer.Id}/reverse",
+                   new ReverseTreasuryDocumentRequest(
+                       Guid.NewGuid(),
+                       new DateOnly(2026, 12, 21),
+                       "Duplicate funding transfer",
+                       transfer.RowVersion),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, reverseTransferResponse.StatusCode);
+            var reversedTransfer = await reverseTransferResponse.Content.ReadFromJsonAsync<TreasuryTransferResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(reversedTransfer);
+            Assert.Equal("Reversed", reversedTransfer.Status);
+        }
+
+        // Missing transfer reversal -> 404 NotFound
+        using (var missingTransferReverse = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/transfers/99999/reverse",
+                   new ReverseTreasuryDocumentRequest(
+                       Guid.NewGuid(),
+                       new DateOnly(2026, 12, 21),
+                       "Not found",
+                       transfer.RowVersion),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(
+                missingTransferReverse,
+                HttpStatusCode.NotFound,
+                "TREASURY_RESOURCE_NOT_FOUND",
+                cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task ChequesAdjustmentsAndInvalidEnumBranchesWorkEndToEnd()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new TreasuryTestWebApplicationFactory();
+        using var admin = await AuthenticatedAsync(factory, "treasury-admin", "Treasury-Admin-2026!", cancellationToken);
+
+        // Invalid account kind -> 400 BadRequest
+        using (var badKind = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/accounts",
+                   new CreateTreasuryAccountRequest(
+                       "BAD-01",
+                       "Invalid Kind",
+                       "CryptoWallet",
+                       1010,
+                       "JOD",
+                       null,
+                       null,
+                       null,
+                       0m,
+                       0m,
+                       null),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(badKind, HttpStatusCode.BadRequest, "TREASURY_INVALID_ACCOUNT_KIND", cancellationToken);
+        }
+
+        TreasuryAccountResponse bankAccount;
+        using (var createBank = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/accounts",
+                   new CreateTreasuryAccountRequest(
+                       "BANK-CHQ",
+                       "Cheque Clearing Bank",
+                       "BankAccount",
+                       1010,
+                       "JOD",
+                       "Arab Bank",
+                       "JO94CBJO0010000000000131000302",
+                       "ARABJOAX",
+                       0m,
+                       0m,
+                       null),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, createBank.StatusCode);
+            bankAccount = await createBank.Content.ReadFromJsonAsync<TreasuryAccountResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Bank account response was empty.");
+        }
+
+        // Invalid cheque direction -> 400 BadRequest
+        using (var badDir = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/cheques",
+                   new RegisterChequeRequest(
+                       bankAccount.Id,
+                       "Inbound",
+                       "CHQ-BAD",
+                       null,
+                       null,
+                       new DateOnly(2026, 12, 10),
+                       new DateOnly(2026, 12, 20),
+                       150.000m,
+                       "JOD"),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(badDir, HttpStatusCode.BadRequest, "TREASURY_INVALID_CHEQUE_DIRECTION", cancellationToken);
+        }
+
+        // Register received cheque
+        ChequeResponse cheque;
+        using (var regResp = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/cheques",
+                   new RegisterChequeRequest(
+                       bankAccount.Id,
+                       "Received",
+                       "CHQ-2026-001",
+                       null,
+                       null,
+                       new DateOnly(2026, 12, 10),
+                       new DateOnly(2026, 12, 20),
+                       150.000m,
+                       "JOD"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, regResp.StatusCode);
+            cheque = await regResp.Content.ReadFromJsonAsync<ChequeResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Cheque response was empty.");
+        }
+
+        Assert.Equal("Registered", cheque.Status);
+
+        // List cheques with filters and invalid status
+        using (var listResp = await admin.GetAsync(
+                   $"/api/v1/treasury/cheques?treasuryAccountId={bankAccount.Id}&status=Registered",
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, listResp.StatusCode);
+            var cheques = await listResp.Content.ReadFromJsonAsync<ChequeResponse[]>(cancellationToken: cancellationToken);
+            Assert.NotNull(cheques);
+            Assert.Single(cheques);
+        }
+
+        using (var badChequeFilter = await admin.GetAsync("/api/v1/treasury/cheques?status=Unknown", cancellationToken))
+        {
+            await AssertProblemAsync(badChequeFilter, HttpStatusCode.BadRequest, "TREASURY_INVALID_CHEQUE_STATUS", cancellationToken);
+        }
+
+        // Invalid transition target status -> 400 BadRequest
+        using (var badTarget = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/cheques/{cheque.Id}/transition",
+                   new TransitionChequeRequest(
+                       Guid.NewGuid(),
+                       "NotAStatus",
+                       new DateOnly(2026, 12, 12),
+                       null,
+                       null,
+                       null,
+                       cheque.RowVersion),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(badTarget, HttpStatusCode.BadRequest, "TREASURY_INVALID_CHEQUE_STATUS", cancellationToken);
+        }
+
+        // Transition Registered -> Deposited -> Cleared
+        using (var depositResp = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/cheques/{cheque.Id}/transition",
+                   new TransitionChequeRequest(
+                       Guid.NewGuid(),
+                       "Deposited",
+                       new DateOnly(2026, 12, 15),
+                       null,
+                       null,
+                       null,
+                       cheque.RowVersion),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, depositResp.StatusCode);
+            cheque = await depositResp.Content.ReadFromJsonAsync<ChequeResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Deposited cheque response was empty.");
+        }
+
+        Assert.Equal("Deposited", cheque.Status);
+
+        using (var clearResp = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/cheques/{cheque.Id}/transition",
+                   new TransitionChequeRequest(
+                       Guid.NewGuid(),
+                       "Cleared",
+                       new DateOnly(2026, 12, 20),
+                       5010,
+                       null,
+                       null,
+                       cheque.RowVersion),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, clearResp.StatusCode);
+            cheque = await clearResp.Content.ReadFromJsonAsync<ChequeResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Cleared cheque response was empty.");
+        }
+
+        Assert.Equal("Cleared", cheque.Status);
+        Assert.NotNull(cheque.ClearingJournalEntryId);
+
+        // Missing cheque transition -> 422 UnprocessableEntity
+        using (var missingCheque = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/cheques/99999/transition",
+                   new TransitionChequeRequest(
+                       Guid.NewGuid(),
+                       "Deposited",
+                       new DateOnly(2026, 12, 15),
+                       null,
+                       null,
+                       null,
+                       cheque.RowVersion),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(missingCheque, HttpStatusCode.UnprocessableEntity, TreasuryService.ChequeNotFoundErrorCode, cancellationToken);
+        }
+
+        // Post adjustment: invalid kind -> 400 BadRequest
+        using (var badAdjKind = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/adjustments",
+                   new PostTreasuryAdjustmentRequest(
+                       Guid.NewGuid(),
+                       bankAccount.Id,
+                       5010,
+                       "InvalidKind",
+                       new DateOnly(2026, 12, 22),
+                       15.000m,
+                       1m,
+                       "Invalid kind test"),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(badAdjKind, HttpStatusCode.BadRequest, "TREASURY_INVALID_ADJUSTMENT_KIND", cancellationToken);
+        }
+
+        // Post BankCharge adjustment -> 200 OK
+        TreasuryAdjustmentResponse adjustment;
+        using (var adjResp = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/adjustments",
+                   new PostTreasuryAdjustmentRequest(
+                       Guid.NewGuid(),
+                       bankAccount.Id,
+                       5010,
+                       "BankCharge",
+                       new DateOnly(2026, 12, 22),
+                       15.000m,
+                       1m,
+                       "Monthly wire fee"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, adjResp.StatusCode);
+            adjustment = await adjResp.Content.ReadFromJsonAsync<TreasuryAdjustmentResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Adjustment response was empty.");
+        }
+
+        Assert.Equal("Posted", adjustment.Status);
+        Assert.Equal("BankCharge", adjustment.Kind);
+        Assert.Equal(15.000m, adjustment.BaseAmount);
+
+        // Reverse adjustment -> 200 OK
+        using (var revAdjResp = await admin.PostAsJsonAsync(
+                   $"/api/v1/treasury/adjustments/{adjustment.Id}/reverse",
+                   new ReverseTreasuryDocumentRequest(
+                       Guid.NewGuid(),
+                       new DateOnly(2026, 12, 23),
+                       "Bank waived monthly fee",
+                       adjustment.RowVersion),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, revAdjResp.StatusCode);
+            var reversedAdj = await revAdjResp.Content.ReadFromJsonAsync<TreasuryAdjustmentResponse>(cancellationToken: cancellationToken);
+            Assert.NotNull(reversedAdj);
+            Assert.Equal("Reversed", reversedAdj.Status);
+        }
+
+        // Reverse non-existent adjustment -> 404 NotFound
+        using (var missingAdj = await admin.PostAsJsonAsync(
+                   "/api/v1/treasury/adjustments/99999/reverse",
+                   new ReverseTreasuryDocumentRequest(
+                       Guid.NewGuid(),
+                       new DateOnly(2026, 12, 23),
+                       "Not found",
+                       adjustment.RowVersion),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(missingAdj, HttpStatusCode.NotFound, "TREASURY_RESOURCE_NOT_FOUND", cancellationToken);
+        }
     }
 
     private static async Task<HttpClient> AuthenticatedAsync(
@@ -1166,7 +1473,11 @@ public sealed class TreasuryEndpointsTests
         {
             lock (_gate)
             {
-                var transfer = _transfers[transferId];
+                if (!_transfers.TryGetValue(transferId, out var transfer) || transfer.CompanyId != companyId)
+                {
+                    throw new KeyNotFoundException($"Treasury transfer {transferId} was not found.");
+                }
+
                 transfer.Status = (int)TreasuryTransferStatus.Reversed;
                 transfer.UpdatedAtUtc = occurredAtUtc;
                 transfer.RowVersion = NextRowVersion();
@@ -1234,7 +1545,11 @@ public sealed class TreasuryEndpointsTests
         {
             lock (_gate)
             {
-                var adjustment = _adjustments[adjustmentId];
+                if (!_adjustments.TryGetValue(adjustmentId, out var adjustment) || adjustment.CompanyId != companyId)
+                {
+                    throw new KeyNotFoundException($"Treasury adjustment {adjustmentId} was not found.");
+                }
+
                 adjustment.Status = (int)TreasuryTransferStatus.Reversed;
                 adjustment.UpdatedAtUtc = occurredAtUtc;
                 adjustment.RowVersion = NextRowVersion();

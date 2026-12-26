@@ -77,6 +77,12 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
         existing.ProfessionalReviewReference = record.ProfessionalReviewReference;
         existing.ProfessionalReviewValidUntilUtc = record.ProfessionalReviewValidUntilUtc;
         existing.ActivationState = record.ActivationState;
+        existing.ActivityNumber = record.ActivityNumber;
+        existing.SellerCity = record.SellerCity;
+        existing.SellerPostalCode = record.SellerPostalCode;
+        existing.SellerGovernorate = record.SellerGovernorate;
+        existing.SellerCountryCode = record.SellerCountryCode;
+        existing.JoFotaraTaxpayerRegime = record.JoFotaraTaxpayerRegime;
         existing.UpdatedAtUtc = record.UpdatedAtUtc;
         existing.UpdatedByUserId = record.UpdatedByUserId;
 
@@ -278,6 +284,19 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
             return null;
         }
 
+        var companyConfig = await context.EInvoiceCompanyConfigurations
+            .AsNoTracking()
+            .Where(c => c.CompanyId == companyId)
+            .OrderByDescending(c => c.UpdatedAtUtc)
+            .ThenByDescending(c => c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var partyFiscalProfile = await context.EInvoicePartyFiscalProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                p => p.CompanyId == companyId && p.PartyId == party.Id,
+                cancellationToken);
+
         var lines = await context.CustomerDocumentLines
             .AsNoTracking()
             .Where(l => l.CompanyId == companyId && l.CustomerDocumentId == customerDocumentId)
@@ -289,6 +308,11 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
             .AsNoTracking()
             .Where(t => t.CompanyId == companyId && taxCodeIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, cancellationToken);
+
+        var taxCodeMappings = await context.EInvoiceTaxCodeMappings
+            .AsNoTracking()
+            .Where(m => m.CompanyId == companyId && taxCodeIds.Contains(m.TaxCodeId))
+            .ToDictionaryAsync(m => m.TaxCodeId, cancellationToken);
 
         var rateVersions = (await context.TaxRateVersions
                 .AsNoTracking()
@@ -319,36 +343,37 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
 
         var seller = new JoFotaraSellerProfile(
             company.TaxRegistrationNo ?? string.Empty,
-            company.ActivityNumber ?? string.Empty,
+            companyConfig?.ActivityNumber ?? string.Empty,
             company.NameEn,
-            company.SellerCity ?? string.Empty,
-            company.SellerPostalCode ?? string.Empty,
-            company.SellerGovernorate ?? string.Empty,
-            string.IsNullOrWhiteSpace(company.SellerCountryCode) ? "JO" : company.SellerCountryCode,
-            company.JoFotaraTaxpayerRegime.HasValue
-                ? (JoFotaraTaxpayerRegime)company.JoFotaraTaxpayerRegime.Value
+            companyConfig?.SellerCity ?? string.Empty,
+            companyConfig?.SellerPostalCode ?? string.Empty,
+            companyConfig?.SellerGovernorate ?? string.Empty,
+            string.IsNullOrWhiteSpace(companyConfig?.SellerCountryCode) ? "JO" : companyConfig.SellerCountryCode,
+            companyConfig?.JoFotaraTaxpayerRegime.HasValue == true
+                ? (JoFotaraTaxpayerRegime)companyConfig.JoFotaraTaxpayerRegime.Value
                 : JoFotaraTaxpayerRegime.GeneralSalesTax);
 
         var buyer = new JoFotaraBuyerProfile(
             party.NameEn,
-            party.BuyerIdentifierScheme.HasValue
-                ? (JoFotaraBuyerIdentifierScheme)party.BuyerIdentifierScheme.Value
+            partyFiscalProfile?.BuyerIdentifierScheme.HasValue == true
+                ? (JoFotaraBuyerIdentifierScheme)partyFiscalProfile.BuyerIdentifierScheme.Value
                 : null,
-            party.BuyerIdentifierValue,
-            party.BuyerCity,
-            party.BuyerPostalCode,
-            party.BuyerGovernorate,
-            string.IsNullOrWhiteSpace(party.BuyerCountryCode) ? "JO" : party.BuyerCountryCode);
+            partyFiscalProfile?.BuyerIdentifierValue,
+            partyFiscalProfile?.BuyerCity,
+            partyFiscalProfile?.BuyerPostalCode,
+            partyFiscalProfile?.BuyerGovernorate,
+            string.IsNullOrWhiteSpace(partyFiscalProfile?.BuyerCountryCode) ? "JO" : partyFiscalProfile.BuyerCountryCode);
 
         var lineData = new List<EInvoiceDocumentLineData>(lines.Length);
         foreach (var line in lines)
         {
             taxCodes.TryGetValue(line.TaxCodeId, out var taxCode);
+            taxCodeMappings.TryGetValue(line.TaxCodeId, out var taxCodeMapping);
             var ratePercent = ResolveEffectiveRatePercent(
                 rateVersions.TryGetValue(line.TaxCodeId, out var versions) ? versions : [],
                 document.DocumentDate);
 
-            var category = ResolveTaxCategory(taxCode, ratePercent);
+            var category = ResolveTaxCategory(taxCode, taxCodeMapping, ratePercent);
             lineData.Add(new EInvoiceDocumentLineData(
                 line.LineNo,
                 line.Description ?? $"Line {line.LineNo}",
@@ -358,8 +383,8 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
                 line.TaxCodeId,
                 ratePercent,
                 category,
-                taxCode?.JoFotaraExemptionReasonCode,
-                taxCode?.JoFotaraExemptionReasonText));
+                taxCodeMapping?.JoFotaraExemptionReasonCode,
+                taxCodeMapping?.JoFotaraExemptionReasonText));
         }
 
         return new EInvoiceDocumentContext(
@@ -396,9 +421,10 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
 
     private static JoFotaraTaxCategoryCode ResolveTaxCategory(
         TaxCodeRecord? taxCode,
+        EInvoiceTaxCodeMappingRecord? taxCodeMapping,
         decimal ratePercent)
     {
-        if (taxCode?.JoFotaraTaxCategory is { } configured)
+        if (taxCodeMapping?.JoFotaraTaxCategory is { } configured)
         {
             return (JoFotaraTaxCategoryCode)configured;
         }

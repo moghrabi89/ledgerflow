@@ -31,6 +31,8 @@ public sealed class PersistenceFoundationTests
     private const string PurchasingSourceMigrationId = "20261216090000_AddPurchasingSourcePersistence";
     private const string FinancialImmutabilityGuardsMigrationId = "20261216125454_AddFinancialImmutabilityGuards";
     private const string SalesSourceMigrationId = "20261217072830_AddSalesSourcePersistence";
+    private const string JordanEInvoicingMigrationId = "20261217125928_AddJordanEInvoicingPersistence";
+    private const string CashAndTreasuryMigrationId = "20261226124156_AddCashAndTreasuryPersistence";
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -48,7 +50,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 21);
+            VerifyMigrationHistory(connectionString, expectedCount: 23);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -92,7 +94,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 21);
+            VerifyMigrationHistory(connectionString, expectedCount: 23);
 
             using (var context = CreateContext(connectionString))
             {
@@ -110,7 +112,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 21);
+            VerifyMigrationHistory(connectionString, expectedCount: 23);
         }
         finally
         {
@@ -188,12 +190,18 @@ public sealed class PersistenceFoundationTests
 
         var expectedSalesSourceCount = expectedCount >= 21 ? 1 : 0;
         Assert.Equal(expectedSalesSourceCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{SalesSourceMigrationId}';"));
+
+        var expectedJordanEInvoicingCount = expectedCount >= 22 ? 1 : 0;
+        Assert.Equal(expectedJordanEInvoicingCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{JordanEInvoicingMigrationId}';"));
+
+        var expectedCashAndTreasuryCount = expectedCount >= 23 ? 1 : 0;
+        Assert.Equal(expectedCashAndTreasuryCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{CashAndTreasuryMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)
     {
         Assert.Equal(DatabaseTextSemantics.HumanTextCollation, ExecuteScalarString(connectionString, "SELECT CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'));"));
-        Assert.Equal(54, ExecuteScalarInt(
+        Assert.Equal(62, ExecuteScalarInt(
             connectionString,
             "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name IN (N'core', N'acct', N'sec', N'audit');"));
         Assert.Equal(4, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name IN (N'core', N'acct', N'sec', N'audit');"));
@@ -209,7 +217,7 @@ public sealed class PersistenceFoundationTests
             connectionString,
             "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name = N'docs';"));
         Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name = N'docs';"));
-        Assert.Equal(4, ExecuteScalarInt(
+        Assert.Equal(8, ExecuteScalarInt(
             connectionString,
             "SELECT COUNT(*) FROM sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE s.name = N'integration';"));
         Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name = N'integration';"));

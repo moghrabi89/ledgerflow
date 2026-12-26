@@ -122,11 +122,6 @@ public sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         builder.Property(x => x.IsPendingApproval).HasDefaultValue(false);
         builder.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(7)").HasDefaultValueSql("SYSUTCDATETIME()");
         builder.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(7)");
-        builder.Property(x => x.BuyerIdentifierValue).HasMaxLength(64);
-        builder.Property(x => x.BuyerCity).HasMaxLength(128);
-        builder.Property(x => x.BuyerPostalCode).HasMaxLength(32);
-        builder.Property(x => x.BuyerGovernorate).HasMaxLength(128);
-        builder.Property(x => x.BuyerCountryCode).HasMaxLength(2);
         builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.NoAction);

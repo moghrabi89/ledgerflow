@@ -9,129 +9,15 @@ namespace LedgerFlow.Infrastructure.Persistence.Migrations;
 public partial class AddJordanEInvoicingPersistence : Migration
 {
     private static readonly string[] CompanyIdEnvironmentKeyColumns = ["CompanyId", "EnvironmentKey"];
+    private static readonly string[] CompanyIdPartyIdColumns = ["CompanyId", "PartyId"];
+    private static readonly string[] CompanyIdTaxCodeIdColumns = ["CompanyId", "TaxCodeId"];
+    private static readonly string[] CompanyIdIdColumns = ["CompanyId", "Id"];
     private static readonly string[] CompanyIdCustomerDocumentIdColumns = ["CompanyId", "CustomerDocumentId"];
     private static readonly string[] CompanyIdInvoiceUuidColumns = ["CompanyId", "InvoiceUuid"];
     private static readonly string[] CompanyIdStatusUpdatedAtUtcColumns = ["CompanyId", "Status", "UpdatedAtUtc"];
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.AddColumn<string>(
-            name: "JoFotaraExemptionReasonCode",
-            schema: "acct",
-            table: "TaxCode",
-            type: "nvarchar(64)",
-            maxLength: 64,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "JoFotaraExemptionReasonText",
-            schema: "acct",
-            table: "TaxCode",
-            type: "nvarchar(500)",
-            maxLength: 500,
-            nullable: true);
-
-        migrationBuilder.AddColumn<int>(
-            name: "JoFotaraTaxCategory",
-            schema: "acct",
-            table: "TaxCode",
-            type: "int",
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "BuyerCity",
-            schema: "acct",
-            table: "Party",
-            type: "nvarchar(128)",
-            maxLength: 128,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "BuyerCountryCode",
-            schema: "acct",
-            table: "Party",
-            type: "nvarchar(2)",
-            maxLength: 2,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "BuyerGovernorate",
-            schema: "acct",
-            table: "Party",
-            type: "nvarchar(128)",
-            maxLength: 128,
-            nullable: true);
-
-        migrationBuilder.AddColumn<int>(
-            name: "BuyerIdentifierScheme",
-            schema: "acct",
-            table: "Party",
-            type: "int",
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "BuyerIdentifierValue",
-            schema: "acct",
-            table: "Party",
-            type: "nvarchar(64)",
-            maxLength: 64,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "BuyerPostalCode",
-            schema: "acct",
-            table: "Party",
-            type: "nvarchar(32)",
-            maxLength: 32,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "ActivityNumber",
-            schema: "core",
-            table: "Company",
-            type: "nvarchar(64)",
-            maxLength: 64,
-            nullable: true);
-
-        migrationBuilder.AddColumn<int>(
-            name: "JoFotaraTaxpayerRegime",
-            schema: "core",
-            table: "Company",
-            type: "int",
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "SellerCity",
-            schema: "core",
-            table: "Company",
-            type: "nvarchar(128)",
-            maxLength: 128,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "SellerCountryCode",
-            schema: "core",
-            table: "Company",
-            type: "nvarchar(2)",
-            maxLength: 2,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "SellerGovernorate",
-            schema: "core",
-            table: "Company",
-            type: "nvarchar(128)",
-            maxLength: 128,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "SellerPostalCode",
-            schema: "core",
-            table: "Company",
-            type: "nvarchar(32)",
-            maxLength: 32,
-            nullable: true);
-
         migrationBuilder.CreateTable(
             name: "EInvoiceCompanyConfiguration",
             schema: "integration",
@@ -150,6 +36,12 @@ public partial class AddJordanEInvoicingPersistence : Migration
                 ProfessionalReviewReference = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
                 ProfessionalReviewValidUntilUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                 ActivationState = table.Column<int>(type: "int", nullable: false),
+                ActivityNumber = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                SellerCity = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
+                SellerPostalCode = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
+                SellerGovernorate = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
+                SellerCountryCode = table.Column<string>(type: "nvarchar(2)", maxLength: 2, nullable: true),
+                JoFotaraTaxpayerRegime = table.Column<int>(type: "int", nullable: true),
                 UpdatedAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                 UpdatedByUserId = table.Column<long>(type: "bigint", nullable: true),
                 RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
@@ -164,6 +56,71 @@ public partial class AddJordanEInvoicingPersistence : Migration
                     principalSchema: "core",
                     principalTable: "Company",
                     principalColumn: "Id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "EInvoicePartyFiscalProfile",
+            schema: "integration",
+            columns: table => new
+            {
+                Id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("SqlServer:Identity", "1, 1"),
+                CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                PartyId = table.Column<long>(type: "bigint", nullable: false),
+                BuyerIdentifierScheme = table.Column<int>(type: "int", nullable: true),
+                BuyerIdentifierValue = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                BuyerCity = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
+                BuyerPostalCode = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
+                BuyerGovernorate = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
+                BuyerCountryCode = table.Column<string>(type: "nvarchar(2)", maxLength: 2, nullable: true),
+                RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_EInvoicePartyFiscalProfile", x => x.Id);
+                table.ForeignKey(
+                    name: "FK_EInvoicePartyFiscalProfile_Company_CompanyId",
+                    column: x => x.CompanyId,
+                    principalSchema: "core",
+                    principalTable: "Company",
+                    principalColumn: "Id");
+                table.ForeignKey(
+                    name: "FK_EInvoicePartyFiscalProfile_Party_CompanyId_PartyId",
+                    columns: x => new { x.CompanyId, x.PartyId },
+                    principalSchema: "acct",
+                    principalTable: "Party",
+                    principalColumns: CompanyIdIdColumns);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "EInvoiceTaxCodeMapping",
+            schema: "integration",
+            columns: table => new
+            {
+                Id = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("SqlServer:Identity", "1, 1"),
+                CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                TaxCodeId = table.Column<long>(type: "bigint", nullable: false),
+                JoFotaraTaxCategory = table.Column<int>(type: "int", nullable: true),
+                JoFotaraExemptionReasonCode = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                JoFotaraExemptionReasonText = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_EInvoiceTaxCodeMapping", x => x.Id);
+                table.ForeignKey(
+                    name: "FK_EInvoiceTaxCodeMapping_Company_CompanyId",
+                    column: x => x.CompanyId,
+                    principalSchema: "core",
+                    principalTable: "Company",
+                    principalColumn: "Id");
+                table.ForeignKey(
+                    name: "FK_EInvoiceTaxCodeMapping_TaxCode_CompanyId_TaxCodeId",
+                    columns: x => new { x.CompanyId, x.TaxCodeId },
+                    principalSchema: "acct",
+                    principalTable: "TaxCode",
+                    principalColumns: CompanyIdIdColumns);
             });
 
         migrationBuilder.CreateTable(
@@ -228,6 +185,20 @@ public partial class AddJordanEInvoicingPersistence : Migration
             schema: "integration",
             table: "EInvoiceCompanyConfiguration",
             columns: CompanyIdEnvironmentKeyColumns,
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "IX_EInvoicePartyFiscalProfile_CompanyId_PartyId",
+            schema: "integration",
+            table: "EInvoicePartyFiscalProfile",
+            columns: CompanyIdPartyIdColumns,
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "IX_EInvoiceTaxCodeMapping_CompanyId_TaxCodeId",
+            schema: "integration",
+            table: "EInvoiceTaxCodeMapping",
+            columns: CompanyIdTaxCodeIdColumns,
             unique: true);
 
         migrationBuilder.CreateIndex(
@@ -298,82 +269,15 @@ public partial class AddJordanEInvoicingPersistence : Migration
             schema: "integration");
 
         migrationBuilder.DropTable(
-            name: "EInvoiceSubmission",
+            name: "EInvoicePartyFiscalProfile",
             schema: "integration");
 
-        migrationBuilder.DropColumn(
-            name: "JoFotaraExemptionReasonCode",
-            schema: "acct",
-            table: "TaxCode");
+        migrationBuilder.DropTable(
+            name: "EInvoiceTaxCodeMapping",
+            schema: "integration");
 
-        migrationBuilder.DropColumn(
-            name: "JoFotaraExemptionReasonText",
-            schema: "acct",
-            table: "TaxCode");
-
-        migrationBuilder.DropColumn(
-            name: "JoFotaraTaxCategory",
-            schema: "acct",
-            table: "TaxCode");
-
-        migrationBuilder.DropColumn(
-            name: "BuyerCity",
-            schema: "acct",
-            table: "Party");
-
-        migrationBuilder.DropColumn(
-            name: "BuyerCountryCode",
-            schema: "acct",
-            table: "Party");
-
-        migrationBuilder.DropColumn(
-            name: "BuyerGovernorate",
-            schema: "acct",
-            table: "Party");
-
-        migrationBuilder.DropColumn(
-            name: "BuyerIdentifierScheme",
-            schema: "acct",
-            table: "Party");
-
-        migrationBuilder.DropColumn(
-            name: "BuyerIdentifierValue",
-            schema: "acct",
-            table: "Party");
-
-        migrationBuilder.DropColumn(
-            name: "BuyerPostalCode",
-            schema: "acct",
-            table: "Party");
-
-        migrationBuilder.DropColumn(
-            name: "ActivityNumber",
-            schema: "core",
-            table: "Company");
-
-        migrationBuilder.DropColumn(
-            name: "JoFotaraTaxpayerRegime",
-            schema: "core",
-            table: "Company");
-
-        migrationBuilder.DropColumn(
-            name: "SellerCity",
-            schema: "core",
-            table: "Company");
-
-        migrationBuilder.DropColumn(
-            name: "SellerCountryCode",
-            schema: "core",
-            table: "Company");
-
-        migrationBuilder.DropColumn(
-            name: "SellerGovernorate",
-            schema: "core",
-            table: "Company");
-
-        migrationBuilder.DropColumn(
-            name: "SellerPostalCode",
-            schema: "core",
-            table: "Company");
+        migrationBuilder.DropTable(
+            name: "EInvoiceSubmission",
+            schema: "integration");
     }
 }

@@ -34,6 +34,8 @@ public sealed class EInvoicingPersistenceTests
             }
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoiceCompanyConfiguration';"));
+            Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoicePartyFiscalProfile';"));
+            Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoiceTaxCodeMapping';"));
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoiceSubmission';"));
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.triggers WHERE name = N'TR_EInvoiceSubmission_ImmutableAccepted';"));
 
@@ -47,6 +49,8 @@ public sealed class EInvoicingPersistenceTests
             }
 
             Assert.Equal(0, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoiceCompanyConfiguration';"));
+            Assert.Equal(0, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoicePartyFiscalProfile';"));
+            Assert.Equal(0, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoiceTaxCodeMapping';"));
             Assert.Equal(0, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id = t.schema_id WHERE s.name = N'integration' AND t.name = N'EInvoiceSubmission';"));
             Assert.Equal(0, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.triggers WHERE name = N'TR_EInvoiceSubmission_ImmutableAccepted';"));
 
@@ -90,13 +94,7 @@ public sealed class EInvoicingPersistenceTests
                     BaseCurrencyCode = "JOD",
                     CurrencyScale = 3,
                     IsActive = true,
-                    CreatedAtUtc = DateTime.UtcNow,
-                    ActivityNumber = "12345678",
-                    SellerCity = "Amman",
-                    SellerPostalCode = "11118",
-                    SellerGovernorate = "Amman",
-                    SellerCountryCode = "JO",
-                    JoFotaraTaxpayerRegime = (int)JoFotaraTaxpayerRegime.GeneralSalesTax
+                    CreatedAtUtc = DateTime.UtcNow
                 };
                 context.Companies.Add(company);
                 context.SaveChanges();
@@ -132,13 +130,7 @@ public sealed class EInvoicingPersistenceTests
                     NameEn = "Amman Buyer LLC",
                     IsActive = true,
                     CreatedByUserId = 1,
-                    CreatedAtUtc = DateTime.UtcNow,
-                    BuyerIdentifierScheme = (int)JoFotaraBuyerIdentifierScheme.TaxIdentificationNumber,
-                    BuyerIdentifierValue = "99887766",
-                    BuyerCity = "Amman",
-                    BuyerPostalCode = "11181",
-                    BuyerGovernorate = "Amman",
-                    BuyerCountryCode = "JO"
+                    CreatedAtUtc = DateTime.UtcNow
                 };
                 context.Parties.Add(customer);
 
@@ -150,12 +142,30 @@ public sealed class EInvoicingPersistenceTests
                     Direction = (byte)TaxFlowDirection.Output,
                     Treatment = (byte)TaxTreatment.Exempt,
                     SupplyLocation = (byte)TaxSupplyLocation.Domestic,
-                    IsActive = true,
+                    IsActive = true
+                };
+                context.TaxCodes.Add(taxCode);
+                context.SaveChanges();
+
+                context.EInvoicePartyFiscalProfiles.Add(new EInvoicePartyFiscalProfileRecord
+                {
+                    CompanyId = companyId,
+                    PartyId = customer.Id,
+                    BuyerIdentifierScheme = (int)JoFotaraBuyerIdentifierScheme.TaxIdentificationNumber,
+                    BuyerIdentifierValue = "99887766",
+                    BuyerCity = "Amman",
+                    BuyerPostalCode = "11181",
+                    BuyerGovernorate = "Amman",
+                    BuyerCountryCode = "JO"
+                });
+                context.EInvoiceTaxCodeMappings.Add(new EInvoiceTaxCodeMappingRecord
+                {
+                    CompanyId = companyId,
+                    TaxCodeId = taxCode.Id,
                     JoFotaraTaxCategory = (int)JoFotaraTaxCategoryCode.Exempt,
                     JoFotaraExemptionReasonCode = "VATEX-JO-01",
                     JoFotaraExemptionReasonText = "Exempt under Jordan GST schedule"
-                };
-                context.TaxCodes.Add(taxCode);
+                });
                 context.SaveChanges();
 
                 var invoice = NewCustomerDocument(companyId, customer.Id, cashAccount.Id, "INV-JO-001", new string('a', 64), (byte)CustomerDocumentKind.Invoice);
@@ -185,6 +195,12 @@ public sealed class EInvoicingPersistenceTests
                     IstdGuideReference = null,
                     ProfessionalReviewReference = null,
                     ActivationState = (int)EInvoiceActivationState.ProductionActivated,
+                    ActivityNumber = "12345678",
+                    SellerCity = "Amman",
+                    SellerPostalCode = "11118",
+                    SellerGovernorate = "Amman",
+                    SellerCountryCode = "JO",
+                    JoFotaraTaxpayerRegime = (int)JoFotaraTaxpayerRegime.GeneralSalesTax,
                     UpdatedAtUtc = DateTimeOffset.UtcNow
                 });
 
@@ -204,6 +220,12 @@ public sealed class EInvoicingPersistenceTests
                     ProfessionalReviewReference = "JO-TAX-REVIEW-2026-01",
                     ProfessionalReviewValidUntilUtc = DateTimeOffset.UtcNow.AddYears(1),
                     ActivationState = (int)EInvoiceActivationState.ProductionActivated,
+                    ActivityNumber = "12345678",
+                    SellerCity = "Amman",
+                    SellerPostalCode = "11118",
+                    SellerGovernorate = "Amman",
+                    SellerCountryCode = "JO",
+                    JoFotaraTaxpayerRegime = (int)JoFotaraTaxpayerRegime.GeneralSalesTax,
                     UpdatedAtUtc = DateTimeOffset.UtcNow
                 });
                 context.SaveChanges();
