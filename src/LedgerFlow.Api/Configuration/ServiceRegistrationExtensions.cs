@@ -26,6 +26,7 @@ using LedgerFlow.Application.Reporting;
 using LedgerFlow.Application.Sales;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Taxes;
+using LedgerFlow.Application.Treasury;
 using LedgerFlow.Application.Vouchers;
 using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Privacy;
@@ -50,6 +51,7 @@ using LedgerFlow.Infrastructure.Reporting;
 using LedgerFlow.Infrastructure.Sales;
 using LedgerFlow.Infrastructure.Security;
 using LedgerFlow.Infrastructure.Taxes;
+using LedgerFlow.Infrastructure.Treasury;
 using LedgerFlow.Infrastructure.Vouchers;
 using LedgerFlow.Infrastructure.Workflow;
 using LedgerFlow.Reporting;
@@ -234,6 +236,10 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IEInvoicingService, EInvoicingService>();
         services.AddSingleton<IExternalSystemConnector, JoFotaraExternalSystemConnector>();
         services.AddHostedService<EInvoicingOfflineQueueWorker>();
+
+        services.AddSingleton<ITreasuryStore>(_ =>
+            new EfTreasuryStore(ledgerFlowConnectionString));
+        services.AddScoped<ITreasuryService, TreasuryService>();
 
         return services;
     }

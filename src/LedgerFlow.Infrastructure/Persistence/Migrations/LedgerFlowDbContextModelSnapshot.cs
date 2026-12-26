@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217125928_AddJordanEInvoicingPersistence";
+    public override string LastMigrationId => "20261226124156_AddCashAndTreasuryPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1685,7 +1685,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
 
-                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7)");
+                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10)");
                     });
             });
 
@@ -1864,7 +1864,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
 
-                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7)");
+                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -5868,6 +5868,604 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankReconciliationMatchRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("BankReconciliationId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("BankStatementLineId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("JournalEntryLineId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("MatchEvidence")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<decimal>("MatchedAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BankReconciliationId");
+
+                b.HasIndex("BankStatementLineId");
+
+                b.HasIndex("JournalEntryLineId");
+
+                b.HasIndex("CompanyId", "JournalEntryLineId")
+                    .IsUnique();
+
+                b.ToTable("BankReconciliationMatch", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BankReconciliationMatch_ImmutableFinalized");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankReconciliationRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("BankStatementImportId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("BookBalance")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<decimal>("Difference")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<DateTimeOffset?>("FinalizedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("FinalizedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("OutstandingDepositsTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<decimal>("StatementClosingBalance")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<DateOnly>("StatementDate")
+                    .HasColumnType("date");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<long>("TreasuryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("UnpresentedChequesTotal")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BankStatementImportId");
+
+                b.HasIndex("TreasuryAccountId");
+
+                b.HasIndex("CompanyId", "TreasuryAccountId", "StatementDate");
+
+                b.ToTable("BankReconciliation", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BankReconciliation_ImmutableFinalized");
+
+                        t.HasCheckConstraint("CK_BankReconciliation_FinalizedBalanced", "[Status] <> 2 OR ([Difference] = 0 AND [FinalizedAtUtc] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankStatementImportRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("ClosingBalance")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("FingerprintSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("ImportedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("ImportedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("InboxMessageId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("LineCount")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("OpeningBalance")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateOnly>("StatementEndDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("StatementReference")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<DateOnly>("StatementStartDate")
+                    .HasColumnType("date");
+
+                b.Property<long>("TreasuryAccountId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TreasuryAccountId");
+
+                b.HasIndex("CompanyId", "TreasuryAccountId", "FingerprintSha256")
+                    .IsUnique();
+
+                b.ToTable("BankStatementImport", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankStatementLineRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("BankStatementImportId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("BookingDate")
+                    .HasColumnType("date");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("CreditAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("DebitAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<int>("LineNumber")
+                    .HasColumnType("int");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<decimal?>("RunningBalance")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("SignedAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("ValueDate")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BankStatementImportId");
+
+                b.HasIndex("CompanyId", "BankStatementImportId", "LineNumber")
+                    .IsUnique();
+
+                b.ToTable("BankStatementLine", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.ChequeRegisterRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("BounceReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("ChequeNumber")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long?>("ClearingJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("nvarchar(3)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("Direction")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("IssueDate")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("MaturityDate")
+                    .HasColumnType("date");
+
+                b.Property<long?>("PartyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ReplacementChequeId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<long>("TreasuryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("VoucherId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TreasuryAccountId");
+
+                b.HasIndex("CompanyId", "TreasuryAccountId", "Direction", "ChequeNumber")
+                    .IsUnique();
+
+                b.ToTable("ChequeRegister", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_ChequeRegister_Dates", "[MaturityDate] >= [IssueDate]");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AccountNumberOrIban")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("BankName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("nvarchar(3)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long?>("CustodianUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("GlAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("ImprestLimit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("int");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal>("OverdraftLimit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("SwiftBic")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("GlAccountId");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "GlAccountId")
+                    .IsUnique();
+
+                b.ToTable("TreasuryAccount", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryAdjustmentRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateOnly>("AdjustmentDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("AdjustmentNumber")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("BaseAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("nvarchar(3)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<decimal>("ExchangeRate")
+                    .HasPrecision(19, 12)
+                    .HasColumnType("decimal(19,12)");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("int");
+
+                b.Property<long>("OffsetAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<long>("TreasuryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OffsetAccountId");
+
+                b.HasIndex("TreasuryAccountId");
+
+                b.HasIndex("CompanyId", "AdjustmentNumber")
+                    .IsUnique();
+
+                b.ToTable("TreasuryAdjustment", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryTransferRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("BaseAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long>("DestinationTreasuryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("ExchangeRate")
+                    .HasPrecision(19, 12)
+                    .HasColumnType("decimal(19,12)");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<decimal>("SourceAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("SourceCurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("nvarchar(3)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("SourceTreasuryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("TransferDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("TransferNumber")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DestinationTreasuryAccountId");
+
+                b.HasIndex("SourceTreasuryAccountId");
+
+                b.HasIndex("CompanyId", "TransferNumber")
+                    .IsUnique();
+
+                b.ToTable("TreasuryTransfer", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_TreasuryTransfer_DistinctAccounts", "[SourceTreasuryAccountId] <> [DestinationTreasuryAccountId]");
+                    });
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -7381,6 +7979,156 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("CompanyId")
                     .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankReconciliationMatchRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Treasury.BankReconciliationRecord", null)
+                    .WithMany()
+                    .HasForeignKey("BankReconciliationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.BankStatementLineRecord", null)
+                    .WithMany()
+                    .HasForeignKey("BankStatementLineId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntryLine", null)
+                    .WithMany()
+                    .HasForeignKey("JournalEntryLineId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankReconciliationRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Treasury.BankStatementImportRecord", null)
+                    .WithMany()
+                    .HasForeignKey("BankStatementImportId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", null)
+                    .WithMany()
+                    .HasForeignKey("TreasuryAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankStatementImportRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", null)
+                    .WithMany()
+                    .HasForeignKey("TreasuryAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankStatementLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Treasury.BankStatementImportRecord", null)
+                    .WithMany()
+                    .HasForeignKey("BankStatementImportId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.ChequeRegisterRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", null)
+                    .WithMany()
+                    .HasForeignKey("TreasuryAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("GlAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryAdjustmentRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("OffsetAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", null)
+                    .WithMany()
+                    .HasForeignKey("TreasuryAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryTransferRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", null)
+                    .WithMany()
+                    .HasForeignKey("DestinationTreasuryAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Treasury.TreasuryAccountRecord", null)
+                    .WithMany()
+                    .HasForeignKey("SourceTreasuryAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });
 #pragma warning restore 612, 618

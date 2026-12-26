@@ -1188,6 +1188,34 @@ public sealed class EfVoucherDraftStore(
                     VoucherIssueCodes.CashBankAccountInvalid,
                     $"{voucherName} CashBankAccountId must reference a Cash or Bank account."));
             }
+            else
+            {
+                var treasuryAccount = await context.TreasuryAccounts
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(
+                        account =>
+                            account.CompanyId == voucher.CompanyId &&
+                            account.GlAccountId == voucher.CashBankAccountId,
+                        cancellationToken);
+                if (treasuryAccount is not null)
+                {
+                    var baseCurrencyCode = await context.Companies
+                        .AsNoTracking()
+                        .Where(company => company.Id == voucher.CompanyId)
+                        .Select(company => company.BaseCurrencyCode)
+                        .SingleOrDefaultAsync(cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(baseCurrencyCode) &&
+                        !string.Equals(
+                            treasuryAccount.CurrencyCode,
+                            baseCurrencyCode,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add(new VoucherIssue(
+                            VoucherIssueCodes.FxBankAccountNotSupported,
+                            $"{voucherName} cannot post directly to foreign-currency treasury account '{treasuryAccount.Code}' ({treasuryAccount.CurrencyCode}); base currency is {baseCurrencyCode}."));
+                    }
+                }
+            }
         }
 
         var partyIds = voucherLines

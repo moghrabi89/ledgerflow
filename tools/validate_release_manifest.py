@@ -35,6 +35,7 @@ EXPECTED_MIGRATIONS = [
     "20261216125454_AddFinancialImmutabilityGuards",
     "20261217072830_AddSalesSourcePersistence",
     "20261217125928_AddJordanEInvoicingPersistence",
+    "20261226124156_AddCashAndTreasuryPersistence",
 ]
 EXPECTED_LIMITATIONS = {f"LIMIT-{i:03d}" for i in range(1, 9)}
 REQUIRED_REFERENCES = {
@@ -106,6 +107,15 @@ def main() -> None:
         fail("database collation changed")
     if database.get("invariant_code_collation") != "Latin1_General_100_BIN2":
         fail("invariant-code collation changed")
+
+    capabilities = data.get("capabilities", {})
+    cash_treasury = capabilities.get("cash_and_treasury")
+    if (
+        not isinstance(cash_treasury, dict)
+        or cash_treasury.get("enabled") is not True
+        or cash_treasury.get("requirement_id") != "ERP-007"
+    ):
+        fail("capabilities.cash_and_treasury must be enabled with requirement_id ERP-007")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

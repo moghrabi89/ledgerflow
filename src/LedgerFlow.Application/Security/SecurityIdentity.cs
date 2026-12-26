@@ -88,6 +88,10 @@ public static class PermissionKeys
     public const string EInvoicingConfigure = "EInvoicing.Configure";
     public const string EInvoicingActivate = "EInvoicing.Activate";
     public const string EInvoicingResubmit = "EInvoicing.Resubmit";
+    public const string TreasuryView = "Treasury.View";
+    public const string TreasuryManage = "Treasury.Manage";
+    public const string TreasuryReconcile = "Treasury.Reconcile";
+    public const string TreasuryPost = "Treasury.Post";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -176,7 +180,11 @@ public static class PermissionKeys
         EInvoicingSubmit,
         EInvoicingConfigure,
         EInvoicingActivate,
-        EInvoicingResubmit
+        EInvoicingResubmit,
+        TreasuryView,
+        TreasuryManage,
+        TreasuryReconcile,
+        TreasuryPost
     ];
 }
 

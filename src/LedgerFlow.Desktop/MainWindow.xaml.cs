@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         WorkflowInboxViewModel workflowInboxViewModel,
         ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
         PaymentWorkspaceViewModel paymentWorkspaceViewModel,
+        TreasuryWorkspaceViewModel treasuryWorkspaceViewModel,
         EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
         FinancialOutputPreviewService financialOutputPreviewService)
     {
@@ -69,6 +70,8 @@ public partial class MainWindow : Window
         PaymentsHost.Content = new PaymentWorkspaceView(
             paymentWorkspaceViewModel,
             financialOutputPreviewService);
+        TreasuryHost.Content = new TreasuryWorkspaceView(
+            treasuryWorkspaceViewModel);
         EInvoicingHost.Content = new EInvoicingDashboardView(
             eInvoicingDashboardViewModel);
 
@@ -78,6 +81,7 @@ public partial class MainWindow : Window
             ["Journals"] = (JournalsHost, NavJournalsButton),
             ["Receipts"] = (ReceiptsHost, NavReceiptsButton),
             ["Payments"] = (PaymentsHost, NavPaymentsButton),
+            ["Treasury"] = (TreasuryHost, NavTreasuryButton),
             ["SupplierDocuments"] = (SupplierDocumentsHost, NavSupplierDocumentsButton),
             ["PayablesAging"] = (PayablesAgingHost, NavPayablesAgingButton),
             ["CustomerDocuments"] = (CustomerDocumentsHost, NavCustomerDocumentsButton),

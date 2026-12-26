@@ -223,6 +223,22 @@
                                            Text="{DynamicResource ShellNavPayments}" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavTreasuryButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewTreasury, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Treasury"
+                                     ToolTip="{DynamicResource ShellNavTreasury}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavTreasury}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconPayment}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavTreasury}" />
+                            </StackPanel>
+                        </RadioButton>
 
                         <!-- Group 3: Payables & Purchasing -->
                         <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
@@ -681,6 +697,7 @@
                 <ContentControl x:Name="ApprovalsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="ReceiptsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="PaymentsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="TreasuryHost" Visibility="Collapsed" />
                 <ContentControl x:Name="EInvoicingHost" Visibility="Collapsed" />
             </Grid>
         </Grid>

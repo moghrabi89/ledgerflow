@@ -1,0 +1,198 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.TreasuryWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="760"
+             MinHeight="520">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+
+        <!-- Header & Refresh Button -->
+        <DockPanel Grid.Row="1" LastChildFill="True">
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    VerticalAlignment="Center"
+                    Command="{Binding RefreshCommand}">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                          Data="{StaticResource IconRefresh}"
+                          Margin="0,0,6,0" />
+                    <TextBlock Text="{DynamicResource TreasuryRefreshButton}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <TextBlock VerticalAlignment="Center"
+                       Style="{StaticResource PageTitleTextStyle}"
+                       Text="{DynamicResource TreasuryWorkspaceTitle}" />
+        </DockPanel>
+
+        <!-- Main Scrollable Workspace Content -->
+        <ScrollViewer Grid.Row="3"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <!-- KPI Summary Card: Consolidated Base-Currency Cash Position -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                   Text="{DynamicResource TreasuryCashPositionCardTitle}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Style="{StaticResource NumericTextStyle}"
+                                       FontSize="24"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeBrandPrimaryBrush}"
+                                       Text="{Binding TotalBaseCurrencyBalance, StringFormat={}{0:N3}}" />
+                            <TextBlock Margin="8,0,0,3"
+                                       VerticalAlignment="Bottom"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                       Text="{Binding BaseCurrencyCode}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Treasury Accounts & Cashboxes -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource TreasuryAccountsSectionTitle}" />
+                        <DataGrid ItemsSource="{Binding Accounts}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="220">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnCode}" Binding="{Binding Code}" Width="110" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnName}" Binding="{Binding Name}" Width="180" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnKind}" Binding="{Binding Kind}" Width="120" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnCurrency}" Binding="{Binding CurrencyCode}" Width="85" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnBankName}" Binding="{Binding BankName}" Width="140" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnAccountNumber}" Binding="{Binding AccountNumberOrIban}" Width="180" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnOverdraftLimit}" Binding="{Binding OverdraftLimit, StringFormat={}{0:N3}}" Width="120" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryAccountColumnImprestLimit}" Binding="{Binding ImprestLimit, StringFormat={}{0:N3}}" Width="120" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource TreasuryAccountColumnIsActive}" Binding="{Binding IsActive, Mode=OneWay}" Width="75" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Short-Horizon Cash Forecast -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource TreasuryForecastSectionTitle}" />
+                        <DataGrid ItemsSource="{Binding ForecastBuckets}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="200">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource TreasuryForecastColumnBucket}" Binding="{Binding BucketLabel}" Width="160" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryForecastColumnHorizonDays}" Binding="{Binding HorizonDays}" Width="110" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryForecastColumnExpectedInflows}" Binding="{Binding ExpectedInflows, StringFormat={}{0:N3}}" Width="140" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryForecastColumnExpectedOutflows}" Binding="{Binding ExpectedOutflows, StringFormat={}{0:N3}}" Width="140" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryForecastColumnNetChange}" Binding="{Binding NetChange, StringFormat={}{0:N3}}" Width="140" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryForecastColumnProjectedBalance}" Binding="{Binding ProjectedClosingBalance, StringFormat={}{0:N3}}" Width="160" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Cheques / PDC Register -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource TreasuryChequesSectionTitle}" />
+                        <DataGrid ItemsSource="{Binding Cheques}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="220">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnNumber}" Binding="{Binding ChequeNumber}" Width="130" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnDirection}" Binding="{Binding Direction}" Width="100" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnIssueDate}" Binding="{Binding IssueDate, StringFormat={}{0:yyyy-MM-dd}}" Width="110" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnMaturityDate}" Binding="{Binding MaturityDate, StringFormat={}{0:yyyy-MM-dd}}" Width="110" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource TreasuryChequeColumnIsPostDated}" Binding="{Binding IsPostDated, Mode=OneWay}" Width="90" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnAmount}" Binding="{Binding Amount, StringFormat={}{0:N3}}" Width="120" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnCurrency}" Binding="{Binding CurrencyCode}" Width="85" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnStatus}" Binding="{Binding Status}" Width="120" />
+                                <DataGridTextColumn Header="{DynamicResource TreasuryChequeColumnBounceReason}" Binding="{Binding BounceReason}" Width="180" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Reconciliation Lookup Bar -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource TreasuryReconciliationSectionTitle}" />
+                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <StackPanel Width="200" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource TreasuryReconciliationIdLabel}" />
+                                <TextBox ToolTip="{DynamicResource TreasuryReconciliationIdLabel}"
+                                         AutomationProperties.Name="{DynamicResource TreasuryReconciliationIdLabel}"
+                                         Text="{Binding ReconciliationIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Bottom"
+                                    Command="{Binding LoadReconciliationCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource ButtonIconPathStyle}"
+                                          Data="{StaticResource IconSearch}"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="{DynamicResource TreasuryLoadReconciliationButton}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                        <TextBlock Margin="0,10,0,0"
+                                   Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding ReconciliationSummary}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Status Banner -->
+        <Border Grid.Row="5" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           TextWrapping="Wrap"
+                           Text="{Binding StatusMessage}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -4,6 +4,7 @@ using LedgerFlow.Domain.Accounting;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.Journals;
+using LedgerFlow.Domain.Treasury;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,7 +53,8 @@ internal static class FinancialReversalPersistence
         JournalType? requiredSourceType,
         string? requiredSourceJournalNo,
         decimal? requiredSourceAmount,
-        CancellationToken cancellationToken)
+        bool rejectTreasuryLinkedSource = true,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(faultInjector);
@@ -128,6 +130,39 @@ internal static class FinancialReversalPersistence
                 FinancialReversalPersistenceStatus.LifecycleConflict,
                 JournalIssueCodes.JournalReversalSourceInvalid,
                 "A tax document Journal must be reversed through its tax document workflow.");
+        }
+
+        if (rejectTreasuryLinkedSource &&
+            original.JournalType is (byte)JournalType.TreasuryTransfer
+                or (byte)JournalType.TreasuryAdjustment
+                or (byte)JournalType.ChequeClearing)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalTreasuryLinked,
+                "Treasury-generated journals must be reversed through their owning Treasury workflow.");
+        }
+
+        var hasActiveBankReconciliationMatch = await (
+            from match in context.BankReconciliationMatches.AsNoTracking()
+            join line in context.JournalEntryLines.AsNoTracking()
+                on new { match.CompanyId, Id = match.JournalEntryLineId }
+                equals new { line.CompanyId, line.Id }
+            join reconciliation in context.BankReconciliations.AsNoTracking()
+                on new { match.CompanyId, Id = match.BankReconciliationId }
+                equals new { reconciliation.CompanyId, reconciliation.Id }
+            where
+                match.CompanyId == companyId &&
+                line.JournalEntryId == journalId &&
+                reconciliation.Status != (int)BankReconciliationStatus.Reversed
+            select match.Id)
+            .AnyAsync(cancellationToken);
+        if (hasActiveBankReconciliationMatch)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalBankReconciled,
+                "Cannot reverse a journal or voucher that is matched in an active or finalized bank reconciliation.");
         }
 
         if (requiredSourceType is { } expectedType &&

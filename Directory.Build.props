@@ -14,7 +14,7 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <Authors>Eng. Saeed Almoghrabi;KeeperXTech</Authors>
     <Company>KeeperXTech</Company>
     <Copyright>Copyright (c) 2026 Eng. Saeed Almoghrabi / KeeperXTech</Copyright>

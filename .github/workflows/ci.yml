@@ -512,6 +512,7 @@ jobs:
           grep -q "20261216125454_AddFinancialImmutabilityGuards" artifacts/migrations.txt
           grep -q "20261217072830_AddSalesSourcePersistence" artifacts/migrations.txt
           grep -q "20261217125928_AddJordanEInvoicingPersistence" artifacts/migrations.txt
+          grep -q "20261226124156_AddCashAndTreasuryPersistence" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -548,6 +549,17 @@ jobs:
           grep -q "20261216125454_AddFinancialImmutabilityGuards" artifacts/ledger-schema.sql
           grep -q "20261217072830_AddSalesSourcePersistence" artifacts/ledger-schema.sql
           grep -q "20261217125928_AddJordanEInvoicingPersistence" artifacts/ledger-schema.sql
+          grep -q "20261226124156_AddCashAndTreasuryPersistence" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TreasuryAccount]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[BankStatementImport]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[BankStatementLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[BankReconciliation]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[BankReconciliationMatch]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TreasuryTransfer]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[TreasuryAdjustment]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[ChequeRegister]" artifacts/ledger-schema.sql
+          grep -Fq "TR_BankReconciliation_ImmutableFinalized" artifacts/ledger-schema.sql
+          grep -Fq "TR_BankReconciliationMatch_ImmutableFinalized" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [integration].[EInvoiceCompanyConfiguration]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [integration].[EInvoiceSubmission]" artifacts/ledger-schema.sql
           grep -Fq "TR_EInvoiceSubmission_ImmutableAccepted" artifacts/ledger-schema.sql
@@ -608,6 +620,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261226124156_AddCashAndTreasuryPersistence \
+            20261217125928_AddJordanEInvoicingPersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/cash-and-treasury-rollback.sql
+
+          test -s artifacts/cash-and-treasury-rollback.sql
+          grep -q "20261226124156_AddCashAndTreasuryPersistence" artifacts/cash-and-treasury-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/cash-and-treasury-rollback.sql
+          grep -Fq "DROP TRIGGER IF EXISTS [acct].[TR_BankReconciliationMatch_ImmutableFinalized]" artifacts/cash-and-treasury-rollback.sql
+          grep -Fq "DROP TRIGGER IF EXISTS [acct].[TR_BankReconciliation_ImmutableFinalized]" artifacts/cash-and-treasury-rollback.sql
+          for table in \
+            BankReconciliationMatch \
+            ChequeRegister \
+            TreasuryAdjustment \
+            TreasuryTransfer \
+            BankReconciliation \
+            BankStatementLine \
+            BankStatementImport \
+            TreasuryAccount; do
+            grep -Fq "DROP TABLE [acct].[${table}]" artifacts/cash-and-treasury-rollback.sql
+          done
+          if grep -Eiq "TRUNCATE TABLE" artifacts/cash-and-treasury-rollback.sql; then
+            echo "Cash & Treasury rollback must not truncate tables."
+            exit 1
+          fi
+          if grep -q "20261217125928_AddJordanEInvoicingPersistence" artifacts/cash-and-treasury-rollback.sql; then
+            echo "Cash & Treasury rollback must not remove the retained Jordan e-invoicing migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261217125928_AddJordanEInvoicingPersistence \
@@ -1232,6 +1279,7 @@ jobs:
             echo "financial_immutability_migration=20261216125454_AddFinancialImmutabilityGuards"
             echo "sales_source_migration=20261217072830_AddSalesSourcePersistence"
             echo "jordan_einvoicing_migration=20261217125928_AddJordanEInvoicingPersistence"
+            echo "cash_and_treasury_migration=20261226124156_AddCashAndTreasuryPersistence"
             echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"

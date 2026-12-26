@@ -112,6 +112,10 @@ public sealed class MainWindowViewModel : ObservableObject
         _authenticatedUser is null ||
         _authenticatedUser.Permissions.Contains(PermissionKeys.EInvoicingView, StringComparer.Ordinal);
 
+    public bool CanViewTreasury =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.TreasuryView, StringComparer.Ordinal);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -160,7 +164,8 @@ public sealed class MainWindowViewModel : ObservableObject
         var normalized = destination.Trim();
         if ((string.Equals(normalized, "CustomerDocuments", StringComparison.Ordinal) && !CanViewCustomerDocuments) ||
             (string.Equals(normalized, "ReceivablesAging", StringComparison.Ordinal) && !CanViewReceivablesAging) ||
-            (string.Equals(normalized, "EInvoicing", StringComparison.Ordinal) && !CanViewEInvoicing))
+            (string.Equals(normalized, "EInvoicing", StringComparison.Ordinal) && !CanViewEInvoicing) ||
+            (string.Equals(normalized, "Treasury", StringComparison.Ordinal) && !CanViewTreasury))
         {
             return;
         }
@@ -205,6 +210,7 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanViewCustomerDocuments));
         OnPropertyChanged(nameof(CanViewReceivablesAging));
         OnPropertyChanged(nameof(CanViewEInvoicing));
+        OnPropertyChanged(nameof(CanViewTreasury));
     }
 
     private void SetCulture(string? cultureName)

@@ -260,9 +260,47 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedTreasuryEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateTreasuryAccount",
+            "ImportBankStatement",
+            "StartBankReconciliation",
+            "ApplyManualReconciliationMatch",
+            "FinalizeBankReconciliation",
+            "ReverseBankReconciliation",
+            "RegisterCheque",
+            "TransitionCheque",
+            "PostTreasuryTransfer",
+            "ReverseTreasuryTransfer",
+            "PostTreasuryAdjustment",
+            "ReverseTreasuryAdjustment"
+        };
+
+        var treasuryWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedTreasuryEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedTreasuryEndpointNames.Count, treasuryWriteEndpoints.Length);
+        Assert.True(
+            expectedTreasuryEndpointNames.SetEquals(
+                treasuryWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            treasuryWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            21,
-            routeMatches.Length + fxWriteEndpoints.Length + taxWriteEndpoints.Length);
+            33,
+            routeMatches.Length + fxWriteEndpoints.Length + taxWriteEndpoints.Length + treasuryWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

@@ -93,7 +93,11 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.EInvoicingSubmit,
         PermissionKeys.EInvoicingConfigure,
         PermissionKeys.EInvoicingActivate,
-        PermissionKeys.EInvoicingResubmit
+        PermissionKeys.EInvoicingResubmit,
+        PermissionKeys.TreasuryView,
+        PermissionKeys.TreasuryManage,
+        PermissionKeys.TreasuryReconcile,
+        PermissionKeys.TreasuryPost
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

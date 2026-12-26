@@ -7,6 +7,7 @@ using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Sales;
 using LedgerFlow.Domain.Taxes;
+using LedgerFlow.Domain.Treasury;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Infrastructure.Persistence;
@@ -90,6 +91,14 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<IntegrationAuditRecord> IntegrationAuditRecords => Set<IntegrationAuditRecord>();
     public DbSet<EInvoiceCompanyConfigurationRecord> EInvoiceCompanyConfigurations => Set<EInvoiceCompanyConfigurationRecord>();
     public DbSet<EInvoiceSubmissionRecord> EInvoiceSubmissions => Set<EInvoiceSubmissionRecord>();
+    public DbSet<TreasuryAccountRecord> TreasuryAccounts => Set<TreasuryAccountRecord>();
+    public DbSet<BankStatementImportRecord> BankStatementImports => Set<BankStatementImportRecord>();
+    public DbSet<BankStatementLineRecord> BankStatementLines => Set<BankStatementLineRecord>();
+    public DbSet<BankReconciliationRecord> BankReconciliations => Set<BankReconciliationRecord>();
+    public DbSet<BankReconciliationMatchRecord> BankReconciliationMatches => Set<BankReconciliationMatchRecord>();
+    public DbSet<ChequeRegisterRecord> ChequeRegisters => Set<ChequeRegisterRecord>();
+    public DbSet<TreasuryTransferRecord> TreasuryTransfers => Set<TreasuryTransferRecord>();
+    public DbSet<TreasuryAdjustmentRecord> TreasuryAdjustments => Set<TreasuryAdjustmentRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
