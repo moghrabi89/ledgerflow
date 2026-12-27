@@ -1,0 +1,566 @@
+{
+  "schemaVersion": 1,
+  "requireLatestMigrationRollbackGuard": true,
+  "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[FixedAssetCategory]",
+    "CREATE TABLE [acct].[FixedAssetDepreciationRun]",
+    "CREATE TABLE [acct].[FixedAsset]",
+    "CREATE TABLE [acct].[FixedAssetDepreciationLine]",
+    "CREATE TABLE [acct].[FixedAssetDisposal]",
+    "CREATE TABLE [acct].[FixedAssetImpairment]",
+    "CREATE TABLE [acct].[FixedAssetTransfer]",
+    "TR_FixedAssetDepreciationRun_ImmutablePosted",
+    "TR_FixedAssetDepreciationLine_ImmutablePosted",
+    "TR_FixedAssetDisposal_ImmutablePosted",
+    "CREATE TABLE [acct].[InventoryItem]",
+    "CREATE TABLE [acct].[InventoryValuationPolicy]",
+    "CREATE TABLE [acct].[Warehouse]",
+    "CREATE TABLE [acct].[InventoryUomConversion]",
+    "CREATE TABLE [acct].[StockBalance]",
+    "CREATE TABLE [acct].[StockLedgerEntry]",
+    "CREATE TABLE [acct].[PhysicalInventoryCount]",
+    "CREATE TABLE [acct].[StockCostLayer]",
+    "TR_StockLedgerEntry_ImmutablePosted",
+    "TR_PhysicalInventoryCount_ImmutablePosted",
+    "CREATE TABLE [acct].[TreasuryAccount]",
+    "CREATE TABLE [acct].[BankStatementImport]",
+    "CREATE TABLE [acct].[BankStatementLine]",
+    "CREATE TABLE [acct].[BankReconciliation]",
+    "CREATE TABLE [acct].[BankReconciliationMatch]",
+    "CREATE TABLE [acct].[TreasuryTransfer]",
+    "CREATE TABLE [acct].[TreasuryAdjustment]",
+    "CREATE TABLE [acct].[ChequeRegister]",
+    "TR_BankReconciliation_ImmutableFinalized",
+    "TR_BankReconciliationMatch_ImmutableFinalized",
+    "CREATE TABLE [integration].[EInvoiceCompanyConfiguration]",
+    "CREATE TABLE [integration].[EInvoiceSubmission]",
+    "TR_EInvoiceSubmission_ImmutableAccepted",
+    "CREATE TABLE [acct].[CustomerSalesProfile]",
+    "CREATE TABLE [acct].[SalesQuotation]",
+    "CREATE TABLE [acct].[SalesQuotationLine]",
+    "CREATE TABLE [acct].[SalesOrder]",
+    "CREATE TABLE [acct].[SalesOrderLine]",
+    "CREATE TABLE [acct].[CustomerDocument]",
+    "CREATE TABLE [acct].[CustomerDocumentLine]",
+    "CREATE TABLE [acct].[CustomerSettlementAllocation]",
+    "TR_CustomerDocument_ImmutablePosted",
+    "TR_CustomerDocumentLine_ImmutablePosted",
+    "CK_JournalEntry_PostedBalance",
+    "TR_JournalEntry_ImmutablePosted",
+    "CREATE TABLE [acct].[SupplierPurchasingProfile]",
+    "CREATE TABLE [acct].[PurchaseRequisition]",
+    "CREATE TABLE [acct].[PurchaseRequisitionLine]",
+    "CREATE TABLE [acct].[PurchaseOrder]",
+    "CREATE TABLE [acct].[PurchaseOrderLine]",
+    "CREATE TABLE [acct].[GoodsReceipt]",
+    "CREATE TABLE [acct].[GoodsReceiptLine]",
+    "CREATE TABLE [acct].[SupplierDocument]",
+    "CREATE TABLE [acct].[SupplierDocumentLine]",
+    "CREATE TABLE [acct].[SupplierSettlementAllocation]",
+    "FK_SupplierSettlementAllocation_Voucher_CompanyId_PaymentVoucherId",
+    "IX_SupplierDocument_CompanyId_SupplierPartyId_NormalizedNumber",
+    "IX_SupplierDocument_CompanyId_Fingerprint",
+    "FK_GoodsReceiptLine_PurchaseOrderLine_CompanyId_PurchaseOrderId_PurchaseOrderLineId",
+    "CREATE TABLE [acct].[TaxPeriod]",
+    "CREATE TABLE [acct].[TaxRegimeActivation]",
+    "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId",
+    "[JournalType] IN (1,2,3,4,5,6,7)",
+    "FK_TaxCode_Account_CompanyId_TaxAccountId",
+    "CREATE TABLE [acct].[TaxCode]",
+    "CREATE TABLE [acct].[TaxRateVersion]",
+    "CREATE TABLE [acct].[JournalLineTaxFact]",
+    "CREATE TABLE [acct].[FxRevaluationRun]",
+    "CREATE TABLE [acct].[FxRevaluationLine]",
+    "CREATE TABLE [acct].[Currency]",
+    "CREATE TABLE [acct].[ExchangeRate]",
+    "CREATE TABLE [acct].[JournalLineCurrencyFact]",
+    "CREATE TABLE [integration].[InboxMessage]",
+    "CREATE TABLE [integration].[OutboxMessage]",
+    "CREATE TABLE [integration].[DeliveryAttempt]",
+    "CREATE TABLE [integration].[AuditRecord]",
+    "ReportHeaderEn",
+    "ReportHeaderAr",
+    "ReportLogoAssetName",
+    "ALTER DATABASE CURRENT COLLATE Arabic_100_CI_AS_SC_UTF8"
+  ],
+  "forbidInSchemaSql": [
+    "DROP TABLE",
+    "TRUNCATE TABLE"
+  ],
+  "rollbacks": [
+    {
+      "id": "20261227073532_AddFixedAssetsPersistence",
+      "rollbackTo": "20261227062959_AddInventoryAndWarehousingPersistence",
+      "outputFile": "fixed-assets-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetDisposal_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetDepreciationLine_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetDepreciationRun_ImmutablePosted]"
+      ],
+      "mustDropTables": [
+        "acct.FixedAssetDepreciationLine",
+        "acct.FixedAssetDisposal",
+        "acct.FixedAssetImpairment",
+        "acct.FixedAssetTransfer",
+        "acct.FixedAssetDepreciationRun",
+        "acct.FixedAsset",
+        "acct.FixedAssetCategory"
+      ],
+      "mustNotTouchMigrations": [
+        "20261227062959_AddInventoryAndWarehousingPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261227062959_AddInventoryAndWarehousingPersistence",
+      "rollbackTo": "20261226124156_AddCashAndTreasuryPersistence",
+      "outputFile": "inventory-and-warehousing-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_PhysicalInventoryCount_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_StockLedgerEntry_ImmutablePosted]"
+      ],
+      "mustDropTables": [
+        "acct.InventoryUomConversion",
+        "acct.InventoryValuationPolicy",
+        "acct.PhysicalInventoryCount",
+        "acct.StockBalance",
+        "acct.StockCostLayer",
+        "acct.StockLedgerEntry",
+        "acct.InventoryItem",
+        "acct.Warehouse"
+      ],
+      "mustNotTouchMigrations": [
+        "20261226124156_AddCashAndTreasuryPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261226124156_AddCashAndTreasuryPersistence",
+      "rollbackTo": "20261217125928_AddJordanEInvoicingPersistence",
+      "outputFile": "cash-and-treasury-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_BankReconciliationMatch_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_BankReconciliation_ImmutableFinalized]"
+      ],
+      "mustDropTables": [
+        "acct.BankReconciliationMatch",
+        "acct.ChequeRegister",
+        "acct.TreasuryAdjustment",
+        "acct.TreasuryTransfer",
+        "acct.BankReconciliation",
+        "acct.BankStatementLine",
+        "acct.BankStatementImport",
+        "acct.TreasuryAccount"
+      ],
+      "mustNotTouchMigrations": [
+        "20261217125928_AddJordanEInvoicingPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261217125928_AddJordanEInvoicingPersistence",
+      "rollbackTo": "20261217072830_AddSalesSourcePersistence",
+      "outputFile": "jordan-einvoicing-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [integration].[TR_EInvoiceSubmission_ImmutableAccepted]"
+      ],
+      "mustDropTables": [
+        "integration.EInvoiceSubmission",
+        "integration.EInvoiceCompanyConfiguration",
+        "integration.EInvoicePartyFiscalProfile",
+        "integration.EInvoiceTaxCodeMapping"
+      ],
+      "mustNotTouchMigrations": [
+        "20261217072830_AddSalesSourcePersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261217072830_AddSalesSourcePersistence",
+      "rollbackTo": "20261216125454_AddFinancialImmutabilityGuards",
+      "outputFile": "sales-source-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_CustomerDocumentLine_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_CustomerDocument_ImmutablePosted]"
+      ],
+      "mustDropTables": [
+        "acct.CustomerSettlementAllocation",
+        "acct.CustomerDocumentLine",
+        "acct.CustomerDocument",
+        "acct.SalesOrderLine",
+        "acct.SalesOrder",
+        "acct.SalesQuotationLine",
+        "acct.SalesQuotation",
+        "acct.CustomerSalesProfile"
+      ],
+      "mustNotTouchMigrations": [
+        "20261216125454_AddFinancialImmutabilityGuards"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261216125454_AddFinancialImmutabilityGuards",
+      "rollbackTo": "20261216090000_AddPurchasingSourcePersistence",
+      "outputFile": "financial-immutability-rollback.sql",
+      "mustContain": [
+        "CK_JournalEntry_PostedBalance",
+        "DROP TRIGGER IF EXISTS [acct].[TR_SupplierDocumentLine_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_SupplierDocument_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_VoucherLine_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_Voucher_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_JournalLineTaxFact_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_JournalLineCurrencyFact_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_JournalEntryLine_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_JournalEntry_ImmutablePosted]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261216090000_AddPurchasingSourcePersistence"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": false
+    },
+    {
+      "id": "20261216090000_AddPurchasingSourcePersistence",
+      "rollbackTo": "20261215180000_AddTaxComplianceControls",
+      "outputFile": "purchasing-source-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "acct.SupplierPurchasingProfile",
+        "acct.PurchaseRequisition",
+        "acct.PurchaseRequisitionLine",
+        "acct.PurchaseOrder",
+        "acct.PurchaseOrderLine",
+        "acct.GoodsReceipt",
+        "acct.GoodsReceiptLine",
+        "acct.SupplierDocument",
+        "acct.SupplierDocumentLine",
+        "acct.SupplierSettlementAllocation"
+      ],
+      "mustNotTouchMigrations": [
+        "20261215180000_AddTaxComplianceControls"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261215180000_AddTaxComplianceControls",
+      "rollbackTo": "20261215120000_AddTaxDocumentPosting",
+      "outputFile": "tax-compliance-rollback.sql",
+      "mustContain": [
+        "FK_JournalLineTaxFact_JournalLineTaxFact_CompanyId_ReversalOfTaxFactId"
+      ],
+      "mustDropTables": [
+        "acct.TaxRegimeActivation",
+        "acct.TaxPeriod"
+      ],
+      "mustNotTouchMigrations": [
+        "20261215120000_AddTaxDocumentPosting"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261215120000_AddTaxDocumentPosting",
+      "rollbackTo": "20261215090000_AddTaxRulesPersistence",
+      "outputFile": "tax-document-rollback.sql",
+      "mustContain": [
+        "FK_TaxCode_Account_CompanyId_TaxAccountId",
+        "[JournalType] IN (1,2,3,4,5,6)"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261215090000_AddTaxRulesPersistence"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": false
+    },
+    {
+      "id": "20261215090000_AddTaxRulesPersistence",
+      "rollbackTo": "20261211210000_AddFxRevaluationLifecycle",
+      "outputFile": "tax-rules-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "acct.JournalLineTaxFact",
+        "acct.TaxRateVersion",
+        "acct.TaxCode"
+      ],
+      "mustNotTouchMigrations": [
+        "20261211210000_AddFxRevaluationLifecycle"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261211210000_AddFxRevaluationLifecycle",
+      "rollbackTo": "20261211183000_AddCurrencyPersistenceFoundation",
+      "outputFile": "fx-revaluation-rollback.sql",
+      "mustContain": [
+        "[JournalType] IN (1,2,3,4,5)",
+        "[DocumentType] IN (1,2,3,4,5)"
+      ],
+      "mustDropTables": [
+        "acct.FxRevaluationLine",
+        "acct.FxRevaluationRun"
+      ],
+      "mustNotTouchMigrations": [
+        "20261211183000_AddCurrencyPersistenceFoundation"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261211183000_AddCurrencyPersistenceFoundation",
+      "rollbackTo": "20261210144500_AddIntegrationPersistenceFoundation",
+      "outputFile": "currency-persistence-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "acct.JournalLineCurrencyFact",
+        "acct.ExchangeRate",
+        "acct.Currency"
+      ],
+      "mustNotTouchMigrations": [
+        "20261210144500_AddIntegrationPersistenceFoundation"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261210144500_AddIntegrationPersistenceFoundation",
+      "rollbackTo": "20261210110000_AddCompanyPresentationSettings",
+      "outputFile": "integration-persistence-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "integration.DeliveryAttempt",
+        "integration.AuditRecord",
+        "integration.InboxMessage",
+        "integration.OutboxMessage"
+      ],
+      "mustNotTouchMigrations": [
+        "20261210110000_AddCompanyPresentationSettings"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261210110000_AddCompanyPresentationSettings",
+      "rollbackTo": "20261209235000_AddDocumentEvidenceAssurance",
+      "outputFile": "company-presentation-rollback.sql",
+      "mustContain": [
+        "DROP COLUMN [ReportHeaderAr]",
+        "DROP COLUMN [ReportHeaderEn]",
+        "DROP COLUMN [ReportLogoAssetName]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261209235000_AddDocumentEvidenceAssurance"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": false
+    },
+    {
+      "id": "20261209235000_AddDocumentEvidenceAssurance",
+      "rollbackTo": "20261209213000_AddDocumentEvidencePersistence",
+      "outputFile": "document-evidence-assurance-rollback.sql",
+      "mustContain": [
+        "DROP CONSTRAINT [FK_Evidence_User_CompanyId_DeletionRequestedByUserId]",
+        "DROP CONSTRAINT [CK_DocumentEvidence_DeletionState]",
+        "DROP CONSTRAINT [CK_DocumentEvidenceVersion_MalwareScan]",
+        "DROP COLUMN [DeletedAtUtc]",
+        "DROP COLUMN [MalwareScanStatus]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261209213000_AddDocumentEvidencePersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": false
+    },
+    {
+      "id": "20261209213000_AddDocumentEvidencePersistence",
+      "rollbackTo": "20261209200000_AddPrivacyOperationalAssurance",
+      "outputFile": "document-evidence-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "docs.EvidenceVersion",
+        "docs.Evidence"
+      ],
+      "mustNotTouchMigrations": [
+        "20261209200000_AddPrivacyOperationalAssurance"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261209200000_AddPrivacyOperationalAssurance",
+      "rollbackTo": "20261209193000_AddPrivacyProcessingGovernanceRegistry",
+      "outputFile": "privacy-operational-assurance-rollback.sql",
+      "mustContain": [
+        "DROP COLUMN [CompletionArtifactHashSha256]",
+        "CK_PrivacyProcessingActivity_HighRiskDpia"
+      ],
+      "mustDropTables": [
+        "privacy.Incident"
+      ],
+      "mustNotTouchMigrations": [
+        "20261209193000_AddPrivacyProcessingGovernanceRegistry"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261209193000_AddPrivacyProcessingGovernanceRegistry",
+      "rollbackTo": "20261209190000_AddPrivacySubjectRequestWorkflow",
+      "outputFile": "privacy-processing-governance-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "privacy.ConsentRecord",
+        "privacy.ProcessingActivity",
+        "privacy.NoticeVersion"
+      ],
+      "mustNotTouchMigrations": [
+        "20261209190000_AddPrivacySubjectRequestWorkflow"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261209190000_AddPrivacySubjectRequestWorkflow",
+      "rollbackTo": "20261209174500_AddPrivacyGovernancePersistence",
+      "outputFile": "privacy-subject-request-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "privacy.SubjectRequestTarget",
+        "privacy.SubjectRequest"
+      ],
+      "mustNotTouchMigrations": [
+        "20261209174500_AddPrivacyGovernancePersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261209174500_AddPrivacyGovernancePersistence",
+      "rollbackTo": "20261208205848_AddPartyApprovalState",
+      "outputFile": "privacy-governance-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "privacy.LegalHold",
+        "privacy.GovernedRecord",
+        "privacy.RetentionPolicy"
+      ],
+      "mustNotTouchMigrations": [
+        "20261208205848_AddPartyApprovalState"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261208205848_AddPartyApprovalState",
+      "rollbackTo": "20261208192309_AddWorkflowApprovalFoundation",
+      "outputFile": "party-approval-rollback.sql",
+      "mustContain": [
+        "DROP COLUMN [IsPendingApproval]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261208192309_AddWorkflowApprovalFoundation"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": false
+    },
+    {
+      "id": "20261208192309_AddWorkflowApprovalFoundation",
+      "rollbackTo": "20261208133015_AddOrganizationalDimensions",
+      "outputFile": "workflow-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "wf.ApprovalRouteStep",
+        "wf.Delegation",
+        "wf.WorkflowStep",
+        "wf.ApprovalRoute",
+        "wf.Workflow",
+        "wf.Policy"
+      ],
+      "mustNotTouchMigrations": [
+        "20261208133015_AddOrganizationalDimensions"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
+    {
+      "id": "20261208133015_AddOrganizationalDimensions",
+      "rollbackTo": "20261206110000_AddPersistenceIntegrityGuards",
+      "outputFile": "organizational-dimensions-rollback.sql",
+      "mustContain": [],
+      "mustDropTables": [
+        "acct.Branch",
+        "acct.CostCenter",
+        "acct.Department",
+        "acct.DimensionPolicy",
+        "acct.ProfitCenter",
+        "acct.Project"
+      ],
+      "mustNotTouchMigrations": [
+        "20261206110000_AddPersistenceIntegrityGuards"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    }
+  ]
+}

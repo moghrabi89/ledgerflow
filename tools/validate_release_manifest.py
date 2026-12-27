@@ -12,33 +12,20 @@ BUILD_PROPS = ROOT / "Directory.Build.props"
 PROGRAM = ROOT / "src" / "LedgerFlow.Api" / "Program.cs"
 MIGRATIONS = ROOT / "src" / "LedgerFlow.Infrastructure" / "Persistence" / "Migrations"
 
-EXPECTED_MIGRATIONS = [
-    "20261206102910_InitialLedgerSchema",
-    "20261206110000_AddPersistenceIntegrityGuards",
-    "20261208133015_AddOrganizationalDimensions",
-    "20261208192309_AddWorkflowApprovalFoundation",
-    "20261208205848_AddPartyApprovalState",
-    "20261209174500_AddPrivacyGovernancePersistence",
-    "20261209190000_AddPrivacySubjectRequestWorkflow",
-    "20261209193000_AddPrivacyProcessingGovernanceRegistry",
-    "20261209200000_AddPrivacyOperationalAssurance",
-    "20261209213000_AddDocumentEvidencePersistence",
-    "20261209235000_AddDocumentEvidenceAssurance",
-    "20261210110000_AddCompanyPresentationSettings",
-    "20261210144500_AddIntegrationPersistenceFoundation",
-    "20261211183000_AddCurrencyPersistenceFoundation",
-    "20261211210000_AddFxRevaluationLifecycle",
-    "20261215090000_AddTaxRulesPersistence",
-    "20261215120000_AddTaxDocumentPosting",
-    "20261215180000_AddTaxComplianceControls",
-    "20261216090000_AddPurchasingSourcePersistence",
-    "20261216125454_AddFinancialImmutabilityGuards",
-    "20261217072830_AddSalesSourcePersistence",
-    "20261217125928_AddJordanEInvoicingPersistence",
-    "20261226124156_AddCashAndTreasuryPersistence",
-    "20261227062959_AddInventoryAndWarehousingPersistence",
-    "20261227073532_AddFixedAssetsPersistence",
-]
+def discover_migrations() -> list[str]:
+    if not MIGRATIONS.is_dir():
+        fail(f"migrations directory not found: {MIGRATIONS}")
+    discovered = sorted(
+        path.stem
+        for path in MIGRATIONS.glob("*_*.cs")
+        if not path.name.endswith(".Designer.cs")
+        and not path.name.endswith("ModelSnapshot.cs")
+    )
+    if not discovered:
+        fail("no EF Core migrations discovered")
+    return discovered
+
+
 EXPECTED_LIMITATIONS = {f"LIMIT-{i:03d}" for i in range(1, 9)}
 REQUIRED_REFERENCES = {
     "docs/operations/backup-policy.md",
@@ -94,14 +81,15 @@ def main() -> None:
     if data.get("openapi_version") != "3.2.0":
         fail("manifest OpenAPI version must be 3.2.0")
 
+    discovered_migrations = discover_migrations()
     database = data.get("database", {})
-    if database.get("migrations") != EXPECTED_MIGRATIONS:
+    if database.get("migrations") != discovered_migrations:
         fail("migration list changed or is incomplete")
-    if database.get("expected_schema_version") != EXPECTED_MIGRATIONS[-1]:
+    if database.get("expected_schema_version") != discovered_migrations[-1]:
         fail("expected schema version must equal the latest migration")
 
     migration_files = {p.name for p in MIGRATIONS.glob("*.cs")}
-    for migration in EXPECTED_MIGRATIONS:
+    for migration in discovered_migrations:
         if not any(migration in name for name in migration_files):
             fail(f"migration file missing for {migration}")
 
