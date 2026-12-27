@@ -401,15 +401,49 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedIfrsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateAccountingPolicyVersion",
+            "UpdateAccountingPolicyVersion",
+            "ActivateAccountingPolicyVersion",
+            "CreateReportMappingVersion",
+            "ActivateReportMappingVersion",
+            "RecordIfrsAuthorityVerification",
+            "SaveIfrs18ReadinessAssessment"
+        };
+
+        var ifrsWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedIfrsEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedIfrsEndpointNames.Count, ifrsWriteEndpoints.Length);
+        Assert.True(
+            expectedIfrsEndpointNames.SetEquals(
+                ifrsWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            ifrsWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            58,
+            65,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
             treasuryWriteEndpoints.Length +
             inventoryWriteEndpoints.Length +
             fixedAssetsWriteEndpoints.Length +
-            closingWriteEndpoints.Length);
+            closingWriteEndpoints.Length +
+            ifrsWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

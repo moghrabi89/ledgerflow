@@ -17,6 +17,7 @@ using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.FixedAssets;
 using LedgerFlow.Application.Foundation;
+using LedgerFlow.Application.Ifrs;
 using LedgerFlow.Application.Integrations;
 using LedgerFlow.Application.Inventory;
 using LedgerFlow.Application.Journals;
@@ -45,6 +46,7 @@ using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.FixedAssets;
 using LedgerFlow.Infrastructure.Foundation;
+using LedgerFlow.Infrastructure.Ifrs;
 using LedgerFlow.Infrastructure.Integrations;
 using LedgerFlow.Infrastructure.Inventory;
 using LedgerFlow.Infrastructure.Journals;
@@ -258,6 +260,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IPeriodCloseStore>(_ =>
             new EfPeriodCloseStore(ledgerFlowConnectionString));
         services.AddScoped<IPeriodCloseService, PeriodCloseService>();
+
+        services.AddSingleton<IIfrsReadinessStore>(_ =>
+            new EfIfrsReadinessStore(ledgerFlowConnectionString));
+        services.AddScoped<IIfrsReadinessService, IfrsReadinessService>();
 
         return services;
     }

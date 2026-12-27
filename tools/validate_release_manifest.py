@@ -127,6 +127,13 @@ def main() -> None:
         or period_closing.get("requirement_id") != "ERP-006"
     ):
         fail("capabilities.period_and_year_end_closing must be enabled with requirement_id ERP-006")
+    ifrs_readiness = capabilities.get("ifrs_reporting_readiness")
+    if (
+        not isinstance(ifrs_readiness, dict)
+        or ifrs_readiness.get("enabled") is not True
+        or ifrs_readiness.get("requirement_id") != "ERP-015"
+    ):
+        fail("capabilities.ifrs_reporting_readiness must be enabled with requirement_id ERP-015")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

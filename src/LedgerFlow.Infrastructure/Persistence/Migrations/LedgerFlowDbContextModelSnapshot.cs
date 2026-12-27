@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227115018_AddPeriodAndYearEndClosingPersistence";
+    public override string LastMigrationId => "20261227133801_AddIfrsAccountingReadinessPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4122,6 +4122,454 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "FixedAssetId", "TransferDate");
 
                 b.ToTable("FixedAssetTransfer", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.AccountingPolicyVersionRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("ActivatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ActivatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ApprovedTreatment")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<byte>("EntityProfile")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("PolicyCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("ReportMappingImpact")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("ReviewerReference")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Scope")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("StandardReference")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("StandardVersion")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTimeOffset?>("SupersededAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.Property<long?>("WorkflowApprovalRequestId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "PolicyCode", "EntityProfile", "VersionNumber")
+                    .IsUnique();
+
+                b.ToTable("AccountingPolicyVersion", "acct", t =>
+                    {
+                        t.HasTrigger("TR_AccountingPolicyVersion_ImmutableApproved");
+
+                        t.HasCheckConstraint("CK_AccountingPolicyVersion_EffectiveRange", "([EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom])");
+
+                        t.HasCheckConstraint("CK_AccountingPolicyVersion_EntityProfile", "[EntityProfile] BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("CK_AccountingPolicyVersion_Scope", "[Scope] BETWEEN 1 AND 8");
+
+                        t.HasCheckConstraint("CK_AccountingPolicyVersion_Status", "[Status] IN (1, 2, 3, 4)");
+
+                        t.HasCheckConstraint("CK_AccountingPolicyVersion_VersionNumber", "[VersionNumber] >= 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.Ifrs18ReadinessAssessmentRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset>("AssessedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("AssessedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("ComparativeImpactReviewed")
+                    .HasColumnType("bit");
+
+                b.Property<byte>("EntityProfile")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("MappingDeltaReviewed")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("MpmInventoryReviewed")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<bool>("PresentationStructureReviewed")
+                    .HasColumnType("bit");
+
+                b.Property<string>("ReviewerReference")
+                    .HasMaxLength(250)
+                    .HasColumnType("nvarchar(250)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<bool>("TransitionPlanReviewed")
+                    .HasColumnType("bit");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "FiscalYearId")
+                    .IsUnique();
+
+                b.ToTable("Ifrs18ReadinessAssessment", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_Ifrs18ReadinessAssessment_EntityProfile", "[EntityProfile] BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("CK_Ifrs18ReadinessAssessment_Status", "[Status] IN (1, 2, 3, 4)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.IfrsAuthorityVerificationRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AuthorityCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("EvidenceReference")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<bool>("HasConflict")
+                    .HasColumnType("bit");
+
+                b.Property<DateOnly>("NextReviewDueDate")
+                    .HasColumnType("date");
+
+                b.Property<bool>("PrIfrsApproved")
+                    .HasColumnType("bit");
+
+                b.Property<string>("PrIfrsReviewerReference")
+                    .HasMaxLength(250)
+                    .HasColumnType("nvarchar(250)");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("RecordedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SourceReference")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("SourceTitle")
+                    .IsRequired()
+                    .HasMaxLength(250)
+                    .HasColumnType("nvarchar(250)");
+
+                b.Property<DateTimeOffset>("VerifiedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AuthorityCode", "VerifiedAtUtc");
+
+                b.ToTable("IfrsAuthorityVerification", "acct", t =>
+                    {
+                        t.HasTrigger("TR_IfrsAuthorityVerification_AppendOnly");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportAccountMappingRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("MappedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("MappedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ReportMappingLineId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ReportMappingVersionId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccountId");
+
+                b.HasIndex("CompanyId", "ReportMappingLineId");
+
+                b.HasIndex("CompanyId", "ReportMappingVersionId", "AccountId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ReportAccountMapping_Company_Version_Account");
+
+                b.ToTable("ReportAccountMapping", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportMappingLineRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("DisplayOrder")
+                    .HasColumnType("int");
+
+                b.Property<byte>("ExpectedAccountClass")
+                    .HasColumnType("tinyint");
+
+                b.Property<bool>("IsContraAllowed")
+                    .HasColumnType("bit");
+
+                b.Property<string>("LineCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("LinkedPolicyCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("NameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long>("ReportMappingVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SectionCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte>("StatementKind")
+                    .HasColumnType("tinyint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "ReportMappingVersionId", "LineCode")
+                    .IsUnique();
+
+                b.ToTable("ReportMappingLine", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_ReportMappingLine_DisplayOrder", "[DisplayOrder] >= 1");
+
+                        t.HasCheckConstraint("CK_ReportMappingLine_ExpectedAccountClass", "[ExpectedAccountClass] BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("CK_ReportMappingLine_StatementKind", "[StatementKind] BETWEEN 1 AND 4");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportMappingVersionRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("ActivatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ActivatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CompletenessSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<byte>("EntityProfile")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("MappingCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("NameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("ReviewerReference")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.Property<long?>("WorkflowApprovalRequestId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "MappingCode", "VersionNumber")
+                    .IsUnique();
+
+                b.ToTable("ReportMappingVersion", "acct", t =>
+                    {
+                        t.HasTrigger("TR_ReportMappingVersion_ImmutableApproved");
+
+                        t.HasCheckConstraint("CK_ReportMappingVersion_EffectiveRange", "([EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom])");
+
+                        t.HasCheckConstraint("CK_ReportMappingVersion_EntityProfile", "[EntityProfile] BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("CK_ReportMappingVersion_Status", "[Status] IN (1, 2, 3, 4)");
+
+                        t.HasCheckConstraint("CK_ReportMappingVersion_VersionNumber", "[VersionNumber] >= 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationAuditRecord", b =>
@@ -9406,6 +9854,95 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompanyId", "ToProjectId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.AccountingPolicyVersionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.Ifrs18ReadinessAssessmentRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.IfrsAuthorityVerificationRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportAccountMappingRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Ifrs.ReportMappingLineRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReportMappingLineId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Ifrs.ReportMappingVersionRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReportMappingVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportMappingLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Ifrs.ReportMappingVersionRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReportMappingVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportMappingVersionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationAuditRecord", b =>
