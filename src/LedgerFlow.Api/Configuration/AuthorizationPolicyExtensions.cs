@@ -101,7 +101,11 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.InventoryView,
         PermissionKeys.InventoryManage,
         PermissionKeys.InventoryTransact,
-        PermissionKeys.InventoryAdjust
+        PermissionKeys.InventoryAdjust,
+        PermissionKeys.FixedAssetsView,
+        PermissionKeys.FixedAssetsManage,
+        PermissionKeys.FixedAssetsDepreciate,
+        PermissionKeys.FixedAssetsDispose
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

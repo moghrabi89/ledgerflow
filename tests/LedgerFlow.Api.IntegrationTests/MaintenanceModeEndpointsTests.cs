@@ -335,13 +335,49 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedFixedAssetsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateFixedAssetCategory",
+            "CapitalizeFixedAsset",
+            "ReverseFixedAssetCapitalization",
+            "TransferFixedAsset",
+            "DisposeFixedAsset",
+            "ReverseFixedAssetDisposal",
+            "ImpairFixedAsset",
+            "RunFixedAssetDepreciation",
+            "ReverseFixedAssetDepreciationRun"
+        };
+
+        var fixedAssetsWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedFixedAssetsEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedFixedAssetsEndpointNames.Count, fixedAssetsWriteEndpoints.Length);
+        Assert.True(
+            expectedFixedAssetsEndpointNames.SetEquals(
+                fixedAssetsWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            fixedAssetsWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            44,
+            53,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
             treasuryWriteEndpoints.Length +
-            inventoryWriteEndpoints.Length);
+            inventoryWriteEndpoints.Length +
+            fixedAssetsWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

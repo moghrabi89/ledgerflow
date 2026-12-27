@@ -514,6 +514,7 @@ jobs:
           grep -q "20261217125928_AddJordanEInvoicingPersistence" artifacts/migrations.txt
           grep -q "20261226124156_AddCashAndTreasuryPersistence" artifacts/migrations.txt
           grep -q "20261227062959_AddInventoryAndWarehousingPersistence" artifacts/migrations.txt
+          grep -q "20261227073532_AddFixedAssetsPersistence" artifacts/migrations.txt
 
       - name: Generate and review idempotent migration SQL
         shell: bash
@@ -552,6 +553,17 @@ jobs:
           grep -q "20261217125928_AddJordanEInvoicingPersistence" artifacts/ledger-schema.sql
           grep -q "20261226124156_AddCashAndTreasuryPersistence" artifacts/ledger-schema.sql
           grep -q "20261227062959_AddInventoryAndWarehousingPersistence" artifacts/ledger-schema.sql
+          grep -q "20261227073532_AddFixedAssetsPersistence" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAssetCategory]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAssetDepreciationRun]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAsset]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAssetDepreciationLine]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAssetDisposal]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAssetImpairment]" artifacts/ledger-schema.sql
+          grep -Fq "CREATE TABLE [acct].[FixedAssetTransfer]" artifacts/ledger-schema.sql
+          grep -Fq "TR_FixedAssetDepreciationRun_ImmutablePosted" artifacts/ledger-schema.sql
+          grep -Fq "TR_FixedAssetDepreciationLine_ImmutablePosted" artifacts/ledger-schema.sql
+          grep -Fq "TR_FixedAssetDisposal_ImmutablePosted" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[InventoryItem]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[InventoryValuationPolicy]" artifacts/ledger-schema.sql
           grep -Fq "CREATE TABLE [acct].[Warehouse]" artifacts/ledger-schema.sql
@@ -632,6 +644,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          dotnet ef migrations script \
+            20261227073532_AddFixedAssetsPersistence \
+            20261227062959_AddInventoryAndWarehousingPersistence \
+            --project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --startup-project src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj \
+            --context LedgerFlowDbContext \
+            --configuration Release \
+            --no-build \
+            --output artifacts/fixed-assets-rollback.sql
+
+          test -s artifacts/fixed-assets-rollback.sql
+          grep -q "20261227073532_AddFixedAssetsPersistence" artifacts/fixed-assets-rollback.sql
+          grep -Fq "DELETE FROM [__EFMigrationsHistory]" artifacts/fixed-assets-rollback.sql
+          grep -Fq "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetDisposal_ImmutablePosted]" artifacts/fixed-assets-rollback.sql
+          grep -Fq "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetDepreciationLine_ImmutablePosted]" artifacts/fixed-assets-rollback.sql
+          grep -Fq "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetDepreciationRun_ImmutablePosted]" artifacts/fixed-assets-rollback.sql
+          for table in \
+            FixedAssetDepreciationLine \
+            FixedAssetDisposal \
+            FixedAssetImpairment \
+            FixedAssetTransfer \
+            FixedAssetDepreciationRun \
+            FixedAsset \
+            FixedAssetCategory; do
+            grep -Fq "DROP TABLE [acct].[${table}]" artifacts/fixed-assets-rollback.sql
+          done
+          if grep -Eiq "TRUNCATE TABLE" artifacts/fixed-assets-rollback.sql; then
+            echo "Fixed Assets rollback must not truncate tables."
+            exit 1
+          fi
+          if grep -q "20261227062959_AddInventoryAndWarehousingPersistence" artifacts/fixed-assets-rollback.sql; then
+            echo "Fixed Assets rollback must not remove the retained inventory-and-warehousing migration."
+            exit 1
+          fi
 
           dotnet ef migrations script \
             20261227062959_AddInventoryAndWarehousingPersistence \
@@ -1328,6 +1375,7 @@ jobs:
             echo "jordan_einvoicing_migration=20261217125928_AddJordanEInvoicingPersistence"
             echo "cash_and_treasury_migration=20261226124156_AddCashAndTreasuryPersistence"
             echo "inventory_and_warehousing_migration=20261227062959_AddInventoryAndWarehousingPersistence"
+            echo "fixed_assets_migration=20261227073532_AddFixedAssetsPersistence"
             echo "sql_server_image_digest=sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9"
             echo "recovery_assurance=actual-full-backup-isolated-restore"
             echo "recovery_validation=DBCC+schema+diagnostics+AR_AP+trial_balance+CommandExecution"

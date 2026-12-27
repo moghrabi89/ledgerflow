@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227062959_AddInventoryAndWarehousingPersistence";
+    public override string LastMigrationId => "20261227073532_AddFixedAssetsPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1775,7 +1775,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
 
-                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14)");
+                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)");
                     });
             });
 
@@ -1954,7 +1954,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
 
-                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14)");
+                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -3005,6 +3005,752 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_WorkflowPolicy_EffectiveDates", "[EffectiveToUtc] IS NULL OR [EffectiveToUtc] > [EffectiveFromUtc]");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetCategoryRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccumulatedDepreciationAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("AssetCostAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<decimal?>("DefaultDecliningBalanceRatePercent")
+                    .HasPrecision(9, 4)
+                    .HasColumnType("decimal(9,4)");
+
+                b.Property<byte>("DefaultDepreciationMethod")
+                    .HasColumnType("tinyint");
+
+                b.Property<int>("DefaultUsefulLifeMonths")
+                    .HasColumnType("int");
+
+                b.Property<long>("DepreciationExpenseAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long>("DisposalGainAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("DisposalLossAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ImpairmentLossAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccumulatedDepreciationAccountId");
+
+                b.HasIndex("CompanyId", "AssetCostAccountId");
+
+                b.HasIndex("CompanyId", "Code")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "DepreciationExpenseAccountId");
+
+                b.HasIndex("CompanyId", "DisposalGainAccountId");
+
+                b.HasIndex("CompanyId", "DisposalLossAccountId");
+
+                b.HasIndex("CompanyId", "ImpairmentLossAccountId");
+
+                b.ToTable("FixedAssetCategory", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAssetCategory_DefaultMethod", "[DefaultDepreciationMethod] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_FixedAssetCategory_DefaultUsefulLife", "[DefaultUsefulLifeMonths] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDepreciationLineRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AccumulatedDepreciationAfterBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("AccumulatedDepreciationBeforeBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<bool>("BecameFullyDepreciated")
+                    .HasColumnType("bit");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<decimal>("DepreciationAmountBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("DepreciationRunId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("FixedAssetId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NetBookValueAfterBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("NetBookValueBeforeBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<bool>("WasCappedAtSalvage")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("WasProRata")
+                    .HasColumnType("bit");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "FixedAssetId");
+
+                b.HasIndex("CompanyId", "DepreciationRunId", "FixedAssetId")
+                    .IsUnique();
+
+                b.ToTable("FixedAssetDepreciationLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FixedAssetDepreciationLine_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationLine_Amounts", "[DepreciationAmountBase] > 0 AND [AccumulatedDepreciationAfterBase] >= [AccumulatedDepreciationBeforeBase]");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDepreciationRunRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccountingPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("AssetCount")
+                    .HasColumnType("int");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("PostedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ReversalReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateOnly>("RunDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("RunNumber")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("TotalDepreciationBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccountingPeriodId")
+                    .IsUnique()
+                    .HasFilter("[Status] = 1");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "RunNumber")
+                    .IsUnique();
+
+                b.ToTable("FixedAssetDepreciationRun", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FixedAssetDepreciationRun_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationRun_Status", "[Status] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationRun_Totals", "[AssetCount] >= 0 AND [TotalDepreciationBase] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDisposalRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AccumulatedDepreciationBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("AcquisitionCostBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("DisposalDate")
+                    .HasColumnType("date");
+
+                b.Property<byte>("DisposalKind")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("DisposalNumber")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("FixedAssetId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("GainOrLossBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NetBookValueBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("PostedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ProceedsAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("ProceedsBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ReversalReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "DisposalNumber")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "ProceedsAccountId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "FixedAssetId", "DisposalDate");
+
+                b.ToTable("FixedAssetDisposal", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FixedAssetDisposal_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_FixedAssetDisposal_Amounts", "[AcquisitionCostBase] > 0 AND [AccumulatedDepreciationBase] >= 0 AND [ProceedsBase] >= 0");
+
+                        t.HasCheckConstraint("CK_FixedAssetDisposal_Kind", "[DisposalKind] IN (1, 2, 3)");
+
+                        t.HasCheckConstraint("CK_FixedAssetDisposal_Status", "[Status] IN (1, 2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetImpairmentRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AccumulatedDepreciationAfterBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("AccumulatedDepreciationBeforeBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("FixedAssetId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("ImpairmentAmountBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<DateOnly>("ImpairmentDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("ImpairmentNumber")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NetBookValueAfterBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("NetBookValueBeforeBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<DateTimeOffset?>("PostedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ReversalReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "ImpairmentNumber")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "FixedAssetId", "ImpairmentDate");
+
+                b.ToTable("FixedAssetImpairment", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAssetImpairment_Amount", "[ImpairmentAmountBase] > 0");
+
+                        t.HasCheckConstraint("CK_FixedAssetImpairment_Status", "[Status] IN (1, 2)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AccumulatedDepreciationBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("AcquisitionCostBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("AcquisitionCostTransaction")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<DateOnly>("AcquisitionDate")
+                    .HasColumnType("date");
+
+                b.Property<long?>("AcquisitionJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("AssetCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long?>("BranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CategoryId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("nvarchar(3)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("Custodian")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal?>("DecliningBalanceRatePercent")
+                    .HasPrecision(9, 4)
+                    .HasColumnType("decimal(9,4)");
+
+                b.Property<long?>("DepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("DepreciationMethod")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateOnly?>("DisposedDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("ExchangeRate")
+                    .HasPrecision(19, 12)
+                    .HasColumnType("decimal(19,12)");
+
+                b.Property<DateOnly>("InServiceDate")
+                    .HasColumnType("date");
+
+                b.Property<long?>("LastDepreciationPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Location")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal>("NetBookValueBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long?>("ParentAssetId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<decimal>("SalvageValueBase")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("SerialNumber")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<long?>("SupplierDocumentLineId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int>("UsefulLifeMonths")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AcquisitionJournalEntryId");
+
+                b.HasIndex("CompanyId", "AssetCode")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "BranchId");
+
+                b.HasIndex("CompanyId", "CostCenterId");
+
+                b.HasIndex("CompanyId", "DepartmentId");
+
+                b.HasIndex("CompanyId", "LastDepreciationPeriodId");
+
+                b.HasIndex("CompanyId", "ParentAssetId");
+
+                b.HasIndex("CompanyId", "ProjectId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "SupplierDocumentLineId");
+
+                b.HasIndex("CompanyId", "CategoryId", "Status");
+
+                b.ToTable("FixedAsset", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAsset_Dates", "[InServiceDate] >= [AcquisitionDate]");
+
+                        t.HasCheckConstraint("CK_FixedAsset_DepreciationMethod", "[DepreciationMethod] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_FixedAsset_NbvFloor", "[Status] IN (3, 4) OR [NetBookValueBase] >= [SalvageValueBase]");
+
+                        t.HasCheckConstraint("CK_FixedAsset_SalvageBounds", "[SalvageValueBase] >= 0 AND [SalvageValueBase] <= [AcquisitionCostBase]");
+
+                        t.HasCheckConstraint("CK_FixedAsset_Status", "[Status] IN (0, 1, 2, 3, 4)");
+
+                        t.HasCheckConstraint("CK_FixedAsset_UsefulLife", "[UsefulLifeMonths] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetTransferRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("FixedAssetId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("FromBranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("FromCostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("FromCustodian")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long?>("FromDepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("FromLocation")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long?>("FromProjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long?>("ToBranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ToCostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ToCustodian")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long?>("ToDepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ToLocation")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long?>("ToProjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("TransferDate")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "FromBranchId");
+
+                b.HasIndex("CompanyId", "FromCostCenterId");
+
+                b.HasIndex("CompanyId", "FromDepartmentId");
+
+                b.HasIndex("CompanyId", "FromProjectId");
+
+                b.HasIndex("CompanyId", "ToBranchId");
+
+                b.HasIndex("CompanyId", "ToCostCenterId");
+
+                b.HasIndex("CompanyId", "ToDepartmentId");
+
+                b.HasIndex("CompanyId", "ToProjectId");
+
+                b.HasIndex("CompanyId", "FixedAssetId", "TransferDate");
+
+                b.ToTable("FixedAssetTransfer", "acct");
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationAuditRecord", b =>
@@ -5170,8 +5916,6 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("decimal(19,6)");
 
                 b.HasKey("Id");
-
-                b.HasAlternateKey("CompanyId", "Id");
 
                 b.HasIndex("CompanyId", "AccountId");
 
@@ -7868,6 +8612,304 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompanyId", "UpdatedByUserId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetCategoryRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccumulatedDepreciationAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AssetCostAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepreciationExpenseAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DisposalGainAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DisposalLossAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ImpairmentLossAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDepreciationLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetDepreciationRunRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepreciationRunId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FixedAssetId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDepreciationRunRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountingPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDisposalRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FixedAssetId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProceedsAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetImpairmentRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FixedAssetId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AcquisitionJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetCategoryRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CategoryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "LastDepreciationPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ParentAssetId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Purchasing.SupplierDocumentLineRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "SupplierDocumentLineId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetTransferRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FixedAssetId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FromBranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FromCostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FromDepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FromProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ToBranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ToCostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ToDepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ToProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationAuditRecord", b =>

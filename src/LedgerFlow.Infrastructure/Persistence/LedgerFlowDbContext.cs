@@ -2,6 +2,7 @@ using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Inventory;
 using LedgerFlow.Domain.Privacy;
@@ -110,6 +111,13 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<StockCostLayerRecord> StockCostLayers => Set<StockCostLayerRecord>();
     public DbSet<StockLedgerEntryRecord> StockLedgerEntries => Set<StockLedgerEntryRecord>();
     public DbSet<PhysicalInventoryCountRecord> PhysicalInventoryCounts => Set<PhysicalInventoryCountRecord>();
+    public DbSet<FixedAssetCategoryRecord> FixedAssetCategories => Set<FixedAssetCategoryRecord>();
+    public DbSet<FixedAssetRecord> FixedAssets => Set<FixedAssetRecord>();
+    public DbSet<FixedAssetDepreciationRunRecord> FixedAssetDepreciationRuns => Set<FixedAssetDepreciationRunRecord>();
+    public DbSet<FixedAssetDepreciationLineRecord> FixedAssetDepreciationLines => Set<FixedAssetDepreciationLineRecord>();
+    public DbSet<FixedAssetTransferRecord> FixedAssetTransfers => Set<FixedAssetTransferRecord>();
+    public DbSet<FixedAssetDisposalRecord> FixedAssetDisposals => Set<FixedAssetDisposalRecord>();
+    public DbSet<FixedAssetImpairmentRecord> FixedAssetImpairments => Set<FixedAssetImpairmentRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

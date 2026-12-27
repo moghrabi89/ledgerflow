@@ -55,6 +55,7 @@ internal static class FinancialReversalPersistence
         decimal? requiredSourceAmount,
         bool rejectTreasuryLinkedSource = true,
         bool rejectInventoryLinkedSource = true,
+        bool rejectFixedAssetLinkedSource = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -154,6 +155,18 @@ internal static class FinancialReversalPersistence
                 FinancialReversalPersistenceStatus.LifecycleConflict,
                 JournalIssueCodes.JournalInventoryLinked,
                 "Inventory-generated journals must be reversed through their owning Inventory workflow.");
+        }
+
+        if (rejectFixedAssetLinkedSource &&
+            original.JournalType is (byte)JournalType.FixedAssetCapitalization
+                or (byte)JournalType.FixedAssetDepreciation
+                or (byte)JournalType.FixedAssetDisposal
+                or (byte)JournalType.FixedAssetAdjustment)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalFixedAssetLinked,
+                "Fixed asset-generated journals must be reversed through their owning Fixed Assets workflow.");
         }
 
         var hasActiveBankReconciliationMatch = await (

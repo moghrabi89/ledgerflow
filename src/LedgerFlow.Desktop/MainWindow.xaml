@@ -255,6 +255,22 @@
                                            Text="{DynamicResource ShellNavInventory}" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavFixedAssetsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewFixedAssets, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="FixedAssets"
+                                     ToolTip="{DynamicResource ShellNavFixedAssets}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavFixedAssets}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconAccounts}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavFixedAssets}" />
+                            </StackPanel>
+                        </RadioButton>
 
                         <!-- Group 3: Payables & Purchasing -->
                         <TextBlock Style="{StaticResource SidebarGroupHeaderTextStyle}"
@@ -715,6 +731,7 @@
                 <ContentControl x:Name="PaymentsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="TreasuryHost" Visibility="Collapsed" />
                 <ContentControl x:Name="InventoryHost" Visibility="Collapsed" />
+                <ContentControl x:Name="FixedAssetsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="EInvoicingHost" Visibility="Collapsed" />
             </Grid>
         </Grid>

@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using LedgerFlow.Application.Documents;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Vouchers;
@@ -29,7 +30,7 @@ public sealed class EfDocumentEvidenceGovernanceProvisioner(
         ArgumentNullException.ThrowIfNull(actor);
 
         var normalizedType = recordType.Trim();
-        if (normalizedType is not "JournalEntry" and not "Voucher")
+        if (normalizedType is not "JournalEntry" and not "Voucher" and not "FixedAsset")
         {
             return Result(
                 DocumentEvidenceGovernanceProvisionStatus.UnsupportedRecordType,
@@ -269,6 +270,28 @@ public sealed class EfDocumentEvidenceGovernanceProvisioner(
                 journal.DocumentDate,
                 (JournalStatus)journal.Status is JournalStatus.Posted or JournalStatus.Reversed,
                 partyLinked);
+        }
+
+        if (recordType == "FixedAsset")
+        {
+            var asset = await context.FixedAssets
+                .AsNoTracking()
+                .Where(row => row.CompanyId == companyId && row.Id == recordId)
+                .Select(row => new
+                {
+                    row.AcquisitionDate,
+                    row.Status
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (asset is null)
+            {
+                return null;
+            }
+
+            return new(
+                asset.AcquisitionDate,
+                (FixedAssetStatus)asset.Status is not FixedAssetStatus.Draft,
+                PartyLinked: false);
         }
 
         var voucher = await context.Vouchers

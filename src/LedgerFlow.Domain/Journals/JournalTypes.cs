@@ -17,7 +17,11 @@ public enum JournalType : byte
     InventoryReceipt = 11,
     InventoryIssue = 12,
     InventoryTransfer = 13,
-    InventoryAdjustment = 14
+    InventoryAdjustment = 14,
+    FixedAssetCapitalization = 15,
+    FixedAssetDepreciation = 16,
+    FixedAssetDisposal = 17,
+    FixedAssetAdjustment = 18
 }
 
 public enum JournalStatus : byte

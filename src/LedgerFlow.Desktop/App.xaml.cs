@@ -80,6 +80,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<TreasuryWorkspaceViewModel>();
         builder.Services.AddSingleton<IInventoryApiClient, InventoryApiClient>();
         builder.Services.AddSingleton<InventoryWorkspaceViewModel>();
+        builder.Services.AddSingleton<IFixedAssetsApiClient, FixedAssetsApiClient>();
+        builder.Services.AddSingleton<FixedAssetsWorkspaceViewModel>();
         builder.Services.AddSingleton<IEInvoicingApiClient, EInvoicingApiClient>();
         builder.Services.AddSingleton<EInvoicingDashboardViewModel>();
         builder.Services.AddSingleton<FinancialOutputPreviewService>();
