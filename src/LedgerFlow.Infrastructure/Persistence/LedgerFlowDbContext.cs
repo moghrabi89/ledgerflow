@@ -1,3 +1,4 @@
+using LedgerFlow.Domain.Closing;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.EInvoicing;
@@ -118,6 +119,11 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<FixedAssetTransferRecord> FixedAssetTransfers => Set<FixedAssetTransferRecord>();
     public DbSet<FixedAssetDisposalRecord> FixedAssetDisposals => Set<FixedAssetDisposalRecord>();
     public DbSet<FixedAssetImpairmentRecord> FixedAssetImpairments => Set<FixedAssetImpairmentRecord>();
+    public DbSet<PeriodCloseRunRecord> PeriodCloseRuns => Set<PeriodCloseRunRecord>();
+    public DbSet<PeriodCloseChecklistItemRecord> PeriodCloseChecklistItems => Set<PeriodCloseChecklistItemRecord>();
+    public DbSet<YearEndCloseRunRecord> YearEndCloseRuns => Set<YearEndCloseRunRecord>();
+    public DbSet<FiscalYearOpeningBalanceSnapshotRecord> FiscalYearOpeningBalanceSnapshots => Set<FiscalYearOpeningBalanceSnapshotRecord>();
+    public DbSet<PeriodCloseAuditEvidenceRecord> PeriodCloseAuditEvidences => Set<PeriodCloseAuditEvidenceRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

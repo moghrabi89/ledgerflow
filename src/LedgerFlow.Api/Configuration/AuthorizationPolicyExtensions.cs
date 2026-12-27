@@ -105,7 +105,11 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.FixedAssetsView,
         PermissionKeys.FixedAssetsManage,
         PermissionKeys.FixedAssetsDepreciate,
-        PermissionKeys.FixedAssetsDispose
+        PermissionKeys.FixedAssetsDispose,
+        PermissionKeys.ClosingView,
+        PermissionKeys.ClosingManage,
+        PermissionKeys.ClosingReopen,
+        PermissionKeys.ClosingYearEnd
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

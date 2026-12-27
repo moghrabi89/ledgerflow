@@ -100,6 +100,10 @@ public static class PermissionKeys
     public const string FixedAssetsManage = "FixedAssets.Manage";
     public const string FixedAssetsDepreciate = "FixedAssets.Depreciate";
     public const string FixedAssetsDispose = "FixedAssets.Dispose";
+    public const string ClosingView = "Closing.View";
+    public const string ClosingManage = "Closing.Manage";
+    public const string ClosingReopen = "Closing.Reopen";
+    public const string ClosingYearEnd = "Closing.YearEnd";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -200,7 +204,11 @@ public static class PermissionKeys
         FixedAssetsView,
         FixedAssetsManage,
         FixedAssetsDepreciate,
-        FixedAssetsDispose
+        FixedAssetsDispose,
+        ClosingView,
+        ClosingManage,
+        ClosingReopen,
+        ClosingYearEnd
     ];
 }
 

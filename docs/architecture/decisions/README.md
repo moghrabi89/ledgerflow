@@ -40,5 +40,6 @@
 | ADR-036 | [cash-banking-and-treasury.md](cash-banking-and-treasury.md) | Accepted |
 | ADR-037 | [inventory-valuation-and-warehousing.md](inventory-valuation-and-warehousing.md) | Accepted |
 | ADR-038 | [fixed-assets-cost-model-and-lifecycle.md](fixed-assets-cost-model-and-lifecycle.md) | Accepted |
+| ADR-039 | [period-and-year-end-closing-and-opening-balance-rollover.md](period-and-year-end-closing-and-opening-balance-rollover.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

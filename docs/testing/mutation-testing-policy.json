@@ -412,6 +412,33 @@
       "replace": "var gainOrLoss = netBookValue - proceeds;",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~FixedAssetMasterAndDisposalTests"
+    },
+    {
+      "id": "period-close-lifo-reopen-guard",
+      "path": "src/LedgerFlow.Domain/Closing/PeriodCloseRules.cs",
+      "occurrence": 1,
+      "search": "period => period.PeriodNumber > target.PeriodNumber &&",
+      "replace": "period => period.PeriodNumber < target.PeriodNumber &&",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PeriodCloseRulesTests"
+    },
+    {
+      "id": "period-close-mandatory-reconciliation-blocker",
+      "path": "src/LedgerFlow.Domain/Closing/PeriodCloseRules.cs",
+      "occurrence": 1,
+      "search": "var hasVarianceOrExceptions = roundedVariance != 0m || check.OpenExceptionCount > 0;",
+      "replace": "var hasVarianceOrExceptions = roundedVariance != 0m && check.OpenExceptionCount > 0;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PeriodCloseRulesTests"
+    },
+    {
+      "id": "period-close-break-even-retained-earnings-omission",
+      "path": "src/LedgerFlow.Domain/Closing/PeriodCloseRules.cs",
+      "occurrence": 1,
+      "search": "if (netIncome > 0m)",
+      "replace": "if (netIncome >= 0m)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PeriodCloseRulesTests"
     }
   ]
 }

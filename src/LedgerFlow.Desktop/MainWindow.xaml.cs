@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         TreasuryWorkspaceViewModel treasuryWorkspaceViewModel,
         InventoryWorkspaceViewModel inventoryWorkspaceViewModel,
         FixedAssetsWorkspaceViewModel fixedAssetsWorkspaceViewModel,
+        PeriodCloseWorkspaceViewModel periodCloseWorkspaceViewModel,
         EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
         FinancialOutputPreviewService financialOutputPreviewService)
     {
@@ -78,6 +79,8 @@ public partial class MainWindow : Window
             inventoryWorkspaceViewModel);
         FixedAssetsHost.Content = new FixedAssetsWorkspaceView(
             fixedAssetsWorkspaceViewModel);
+        PeriodCloseHost.Content = new PeriodCloseWorkspaceView(
+            periodCloseWorkspaceViewModel);
         EInvoicingHost.Content = new EInvoicingDashboardView(
             eInvoicingDashboardViewModel);
 
@@ -102,6 +105,7 @@ public partial class MainWindow : Window
             ["EInvoicing"] = (EInvoicingHost, NavEInvoicingButton),
             ["Approvals"] = (ApprovalsHost, NavApprovalsButton),
             ["FiscalPeriods"] = (FiscalPeriodsHost, NavFiscalPeriodsButton),
+            ["PeriodClose"] = (PeriodCloseHost, NavPeriodCloseButton),
             ["Audit"] = (AuditHost, NavAuditButton),
             ["CompanySettings"] = (CompanySettingsHost, NavCompanySettingsButton)
         };

@@ -124,6 +124,10 @@ public sealed class MainWindowViewModel : ObservableObject
         _authenticatedUser is null ||
         _authenticatedUser.Permissions.Contains(PermissionKeys.FixedAssetsView, StringComparer.Ordinal);
 
+    public bool CanViewPeriodClose =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.ClosingView, StringComparer.Ordinal);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -175,7 +179,8 @@ public sealed class MainWindowViewModel : ObservableObject
             (string.Equals(normalized, "EInvoicing", StringComparison.Ordinal) && !CanViewEInvoicing) ||
             (string.Equals(normalized, "Treasury", StringComparison.Ordinal) && !CanViewTreasury) ||
             (string.Equals(normalized, "Inventory", StringComparison.Ordinal) && !CanViewInventory) ||
-            (string.Equals(normalized, "FixedAssets", StringComparison.Ordinal) && !CanViewFixedAssets))
+            (string.Equals(normalized, "FixedAssets", StringComparison.Ordinal) && !CanViewFixedAssets) ||
+            (string.Equals(normalized, "PeriodClose", StringComparison.Ordinal) && !CanViewPeriodClose))
         {
             return;
         }
@@ -223,6 +228,7 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanViewTreasury));
         OnPropertyChanged(nameof(CanViewInventory));
         OnPropertyChanged(nameof(CanViewFixedAssets));
+        OnPropertyChanged(nameof(CanViewPeriodClose));
     }
 
     private void SetCulture(string? cultureName)

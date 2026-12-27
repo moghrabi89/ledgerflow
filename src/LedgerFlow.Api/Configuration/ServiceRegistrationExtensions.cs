@@ -8,6 +8,7 @@ using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
+using LedgerFlow.Application.Closing;
 using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Documents;
@@ -35,6 +36,7 @@ using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
+using LedgerFlow.Infrastructure.Closing;
 using LedgerFlow.Infrastructure.Currencies;
 using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.Documents;
@@ -252,6 +254,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IFixedAssetsStore>(_ =>
             new EfFixedAssetsStore(ledgerFlowConnectionString));
         services.AddScoped<IFixedAssetsService, FixedAssetsService>();
+
+        services.AddSingleton<IPeriodCloseStore>(_ =>
+            new EfPeriodCloseStore(ledgerFlowConnectionString));
+        services.AddScoped<IPeriodCloseService, PeriodCloseService>();
 
         return services;
     }

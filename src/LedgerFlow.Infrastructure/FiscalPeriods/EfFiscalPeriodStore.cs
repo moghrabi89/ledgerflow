@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using LedgerFlow.Application.FiscalPeriods;
+using LedgerFlow.Domain.Closing;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Infrastructure.Persistence;
@@ -287,6 +288,9 @@ public sealed class EfFiscalPeriodStore(string? connectionString) : IFiscalPerio
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
         await using var context = CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
 
         var entity = await context.AccountingPeriods.SingleOrDefaultAsync(
             period => period.CompanyId == companyId && period.Id == periodId,
@@ -295,6 +299,66 @@ public sealed class EfFiscalPeriodStore(string? connectionString) : IFiscalPerio
         if (entity is null)
         {
             return new PeriodStoreResult(FiscalPeriodStoreStatus.NotFound, null);
+        }
+
+        if (!entity.RowVersion.SequenceEqual(expectedRowVersion))
+        {
+            return new PeriodStoreResult(
+                FiscalPeriodStoreStatus.ConcurrencyConflict,
+                null);
+        }
+
+        if (!locked)
+        {
+            var fiscalYear = await context.FiscalYears
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    year => year.CompanyId == companyId && year.Id == entity.FiscalYearId,
+                    cancellationToken);
+
+            if (fiscalYear is not null &&
+                (fiscalYear.ClosedAtUtc.HasValue || fiscalYear.Status != (byte)FiscalYearStatus.Open))
+            {
+                return new PeriodStoreResult(
+                    FiscalPeriodStoreStatus.Conflict,
+                    null,
+                    "Cannot reopen an accounting period in a closed fiscal year.");
+            }
+
+            var hasActiveYearEndClose = await context.YearEndCloseRuns
+                .AsNoTracking()
+                .AnyAsync(
+                    run =>
+                        run.CompanyId == companyId &&
+                        run.FiscalYearId == entity.FiscalYearId &&
+                        run.Status == (byte)YearEndCloseStatus.Completed,
+                    cancellationToken);
+
+            if (hasActiveYearEndClose)
+            {
+                return new PeriodStoreResult(
+                    FiscalPeriodStoreStatus.Conflict,
+                    null,
+                    "Cannot reopen an accounting period while an active year-end close exists.");
+            }
+
+            var hasClosedLaterPeriod = await context.AccountingPeriods
+                .AsNoTracking()
+                .AnyAsync(
+                    period =>
+                        period.CompanyId == companyId &&
+                        period.FiscalYearId == entity.FiscalYearId &&
+                        period.PeriodNo > entity.PeriodNo &&
+                        period.Status != (byte)AccountingPeriodStatus.Open,
+                    cancellationToken);
+
+            if (hasClosedLaterPeriod)
+            {
+                return new PeriodStoreResult(
+                    FiscalPeriodStoreStatus.Conflict,
+                    null,
+                    $"Cannot reopen period {entity.PeriodNo} while a later period is still SoftClosed or Locked.");
+            }
         }
 
         var before = PeriodAuditState.From(entity);
@@ -324,6 +388,7 @@ public sealed class EfFiscalPeriodStore(string? connectionString) : IFiscalPerio
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
