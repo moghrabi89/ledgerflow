@@ -3,6 +3,7 @@ using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Integrations;
+using LedgerFlow.Domain.Inventory;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Sales;
@@ -101,6 +102,14 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<ChequeRegisterRecord> ChequeRegisters => Set<ChequeRegisterRecord>();
     public DbSet<TreasuryTransferRecord> TreasuryTransfers => Set<TreasuryTransferRecord>();
     public DbSet<TreasuryAdjustmentRecord> TreasuryAdjustments => Set<TreasuryAdjustmentRecord>();
+    public DbSet<InventoryItemRecord> InventoryItems => Set<InventoryItemRecord>();
+    public DbSet<InventoryUomConversionRecord> InventoryUomConversions => Set<InventoryUomConversionRecord>();
+    public DbSet<WarehouseRecord> Warehouses => Set<WarehouseRecord>();
+    public DbSet<InventoryValuationPolicyRecord> InventoryValuationPolicies => Set<InventoryValuationPolicyRecord>();
+    public DbSet<StockBalanceRecord> StockBalances => Set<StockBalanceRecord>();
+    public DbSet<StockCostLayerRecord> StockCostLayers => Set<StockCostLayerRecord>();
+    public DbSet<StockLedgerEntryRecord> StockLedgerEntries => Set<StockLedgerEntryRecord>();
+    public DbSet<PhysicalInventoryCountRecord> PhysicalInventoryCounts => Set<PhysicalInventoryCountRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

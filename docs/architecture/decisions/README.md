@@ -38,5 +38,6 @@
 | ADR-034 | [sales-source-lifecycle-and-receivables.md](sales-source-lifecycle-and-receivables.md) | Accepted |
 | ADR-035 | [jordan-national-einvoicing-jofotara.md](jordan-national-einvoicing-jofotara.md) | Accepted |
 | ADR-036 | [cash-banking-and-treasury.md](cash-banking-and-treasury.md) | Accepted |
+| ADR-037 | [inventory-valuation-and-warehousing.md](inventory-valuation-and-warehousing.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

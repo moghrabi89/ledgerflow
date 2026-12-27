@@ -92,6 +92,10 @@ public static class PermissionKeys
     public const string TreasuryManage = "Treasury.Manage";
     public const string TreasuryReconcile = "Treasury.Reconcile";
     public const string TreasuryPost = "Treasury.Post";
+    public const string InventoryView = "Inventory.View";
+    public const string InventoryManage = "Inventory.Manage";
+    public const string InventoryTransact = "Inventory.Transact";
+    public const string InventoryAdjust = "Inventory.Adjust";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -184,7 +188,11 @@ public static class PermissionKeys
         TreasuryView,
         TreasuryManage,
         TreasuryReconcile,
-        TreasuryPost
+        TreasuryPost,
+        InventoryView,
+        InventoryManage,
+        InventoryTransact,
+        InventoryAdjust
     ];
 }
 

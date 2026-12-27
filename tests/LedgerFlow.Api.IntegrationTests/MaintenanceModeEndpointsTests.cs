@@ -298,9 +298,50 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedInventoryEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateInventoryItem",
+            "AddInventoryUomConversion",
+            "CreateWarehouse",
+            "SetInventoryValuationPolicy",
+            "PostStockReceipt",
+            "PostStockIssue",
+            "PostStockTransfer",
+            "PostStockAdjustment",
+            "PostPartialStockReturn",
+            "ReverseStockMovement",
+            "RecordPhysicalCount"
+        };
+
+        var inventoryWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedInventoryEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedInventoryEndpointNames.Count, inventoryWriteEndpoints.Length);
+        Assert.True(
+            expectedInventoryEndpointNames.SetEquals(
+                inventoryWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            inventoryWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            33,
-            routeMatches.Length + fxWriteEndpoints.Length + taxWriteEndpoints.Length + treasuryWriteEndpoints.Length);
+            44,
+            routeMatches.Length +
+            fxWriteEndpoints.Length +
+            taxWriteEndpoints.Length +
+            treasuryWriteEndpoints.Length +
+            inventoryWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

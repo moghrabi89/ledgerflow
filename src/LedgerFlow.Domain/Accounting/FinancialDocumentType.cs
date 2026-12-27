@@ -11,5 +11,9 @@ public enum FinancialDocumentType : byte
     TaxDocument = 7,
     TreasuryTransfer = 8,
     TreasuryAdjustment = 9,
-    ChequeClearing = 10
+    ChequeClearing = 10,
+    InventoryReceipt = 11,
+    InventoryIssue = 12,
+    InventoryTransfer = 13,
+    InventoryAdjustment = 14
 }

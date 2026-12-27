@@ -116,6 +116,10 @@ public sealed class MainWindowViewModel : ObservableObject
         _authenticatedUser is null ||
         _authenticatedUser.Permissions.Contains(PermissionKeys.TreasuryView, StringComparer.Ordinal);
 
+    public bool CanViewInventory =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.InventoryView, StringComparer.Ordinal);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -165,7 +169,8 @@ public sealed class MainWindowViewModel : ObservableObject
         if ((string.Equals(normalized, "CustomerDocuments", StringComparison.Ordinal) && !CanViewCustomerDocuments) ||
             (string.Equals(normalized, "ReceivablesAging", StringComparison.Ordinal) && !CanViewReceivablesAging) ||
             (string.Equals(normalized, "EInvoicing", StringComparison.Ordinal) && !CanViewEInvoicing) ||
-            (string.Equals(normalized, "Treasury", StringComparison.Ordinal) && !CanViewTreasury))
+            (string.Equals(normalized, "Treasury", StringComparison.Ordinal) && !CanViewTreasury) ||
+            (string.Equals(normalized, "Inventory", StringComparison.Ordinal) && !CanViewInventory))
         {
             return;
         }
@@ -211,6 +216,7 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanViewReceivablesAging));
         OnPropertyChanged(nameof(CanViewEInvoicing));
         OnPropertyChanged(nameof(CanViewTreasury));
+        OnPropertyChanged(nameof(CanViewInventory));
     }
 
     private void SetCulture(string? cultureName)

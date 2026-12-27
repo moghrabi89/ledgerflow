@@ -1,8 +1,8 @@
-# LedgerFlow (`v0.5.0`)
+# LedgerFlow (`v0.6.0`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline (`v0.5.0`)
+## Current executable baseline (`v0.6.0`)
 
 The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
 
@@ -20,6 +20,7 @@ The repository implements the V1 accounting core and additive ERP expansion base
 - Sales & Accounts Receivable (customer profiles, quotations, sales orders, customer documents, credit-limit enforcement, receipt/advance allocations, AR aging);
 - Jordan National E-Invoicing / JoFotara integration (UBL 2.1 XML, SHA-256 hashing, TLV QR decoding, outbox submission & retry/reconciliation, fail-closed `JO-ISTD-EINV`/`PR-EINV` production activation boundary);
 - Cash & Treasury (treasury bank/cash/petty-cash accounts, bank statement import with SHA-256 fingerprint idempotency, bank reconciliation & matching with finalized immutability triggers, treasury transfers, adjustments, and cheque register);
+- Inventory & Warehousing (warehouses, stockable/non-stockable items, UoM conversions, FIFO and Weighted Average perpetual valuation policies, goods receipts, sales issues, inter-warehouse transfers, stock adjustments, physical inventory counts with posted immutability triggers, stock ledger, and inventory-to-GL valuation reconciliation);
 - durable financial `CommandId` idempotency, `rowversion` concurrency, and ambiguous-response recovery;
 - General Journal, General Ledger, Trial Balance, Party/account statements, and zero-difference AR/AP reconciliation;
 - deterministic FixedDocument printing, print preview, and off-UI-thread PDF delivery;

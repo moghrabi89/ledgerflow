@@ -1236,6 +1236,10 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             JournalType.TreasuryTransfer => "TreasuryTransfer",
             JournalType.TreasuryAdjustment => "TreasuryAdjustment",
             JournalType.ChequeClearing => "ChequeClearing",
+            JournalType.InventoryReceipt => "InventoryReceipt",
+            JournalType.InventoryIssue => "InventoryIssue",
+            JournalType.InventoryTransfer => "InventoryTransfer",
+            JournalType.InventoryAdjustment => "InventoryAdjustment",
             _ => throw new InvalidOperationException("Unknown Journal type in reporting projection.")
         };
 

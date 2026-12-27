@@ -97,7 +97,11 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.TreasuryView,
         PermissionKeys.TreasuryManage,
         PermissionKeys.TreasuryReconcile,
-        PermissionKeys.TreasuryPost
+        PermissionKeys.TreasuryPost,
+        PermissionKeys.InventoryView,
+        PermissionKeys.InventoryManage,
+        PermissionKeys.InventoryTransact,
+        PermissionKeys.InventoryAdjust
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

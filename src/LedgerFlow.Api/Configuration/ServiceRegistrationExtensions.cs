@@ -16,6 +16,7 @@ using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Integrations;
+using LedgerFlow.Application.Inventory;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Parties;
@@ -41,6 +42,7 @@ using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.Foundation;
 using LedgerFlow.Infrastructure.Integrations;
+using LedgerFlow.Infrastructure.Inventory;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Parties;
@@ -240,6 +242,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ITreasuryStore>(_ =>
             new EfTreasuryStore(ledgerFlowConnectionString));
         services.AddScoped<ITreasuryService, TreasuryService>();
+
+        services.AddSingleton<IInventoryStore>(_ =>
+            new EfInventoryStore(ledgerFlowConnectionString));
+        services.AddScoped<IInventoryService, InventoryService>();
 
         return services;
     }
