@@ -1,16 +1,16 @@
-# LedgerFlow 0.8.0 — Release Candidate Notes
+# LedgerFlow 0.9.0 — Release Candidate Notes
 
 ## Release status
 
-The LedgerFlow 0.8.0 integrated accounting core is **Release Candidate frozen**.
+The LedgerFlow 0.9.0 integrated accounting core is **Release Candidate frozen**.
 
 The frozen candidate identity is the immutable Git commit containing this manifest/notes state on PR #25. Its exact SHA is recorded by GitHub PR/CI evidence and the controlled Google Drive P14 closure checkpoint rather than self-embedded in this commit: embedding a commit's own SHA would necessarily create a different commit SHA.
 
 ## Version identity
 
-- Application version: `0.8.0`
+- Application version: `0.9.0`
 - API version: `1.0`
-- Minimum compatible Desktop version: `0.8.0`
+- Minimum compatible Desktop version: `0.9.0`
 - OpenAPI contract: `3.2.0`
 - .NET SDK: `11.0.100`
 - Runtime target: `net11.0`
@@ -23,7 +23,7 @@ The frozen candidate identity is the immutable Git commit containing this manife
 
 The expected current schema version is:
 
-`20261227115018_AddPeriodAndYearEndClosingPersistence` (26 committed migrations).
+`20261227133801_AddIfrsAccountingReadinessPersistence` (27 committed migrations).
 
 Committed migrations, in order:
 
@@ -39,8 +39,9 @@ Database text semantics remain:
 
 ## Functional release scope
 
-LedgerFlow 0.8.0 includes:
+LedgerFlow 0.9.0 includes:
 
+- IFRS Accounting Readiness (`ERP-015`: IFRS-readiness controls implemented for versioned accounting policy governance, report-mapping templates and account-to-statement line mappings, disclosure notes, immutable approved-state database triggers, and fail-closed `PR-IFRS` compliance-claim boundary — no blanket statutory or IFRS compliance claim is made);
 - Period & Year-End Closing (`ERP-006`: period-close runs with checklist evaluation, soft-close/reopen governance, year-end closing entries to Retained Earnings with finalized immutability triggers, append-only fiscal-year opening balance rollover snapshots, and close audit evidence);
 - Fixed Assets (`ERP-009`: asset categories, fixed asset register with sub-assets, acquisition/capitalization, Straight-Line and Declining Balance period depreciation runs, disposals/retirements, impairments, transfers, posted immutability triggers, and asset-register-to-GL reconciliation);
 - Inventory & Warehousing (`ERP-008`: warehouses, items, UoM conversions, FIFO and Weighted Average perpetual valuation policies, goods receipts, sales issues, inter-warehouse transfers, stock adjustments, physical inventory counts with posted immutability triggers, stock ledger, and inventory-to-GL valuation reconciliation);

@@ -109,7 +109,11 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.ClosingView,
         PermissionKeys.ClosingManage,
         PermissionKeys.ClosingReopen,
-        PermissionKeys.ClosingYearEnd
+        PermissionKeys.ClosingYearEnd,
+        PermissionKeys.IfrsView,
+        PermissionKeys.IfrsManagePolicies,
+        PermissionKeys.IfrsManageMappings,
+        PermissionKeys.IfrsActivate
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

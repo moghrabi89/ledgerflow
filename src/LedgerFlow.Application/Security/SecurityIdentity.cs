@@ -104,6 +104,10 @@ public static class PermissionKeys
     public const string ClosingManage = "Closing.Manage";
     public const string ClosingReopen = "Closing.Reopen";
     public const string ClosingYearEnd = "Closing.YearEnd";
+    public const string IfrsView = "Ifrs.View";
+    public const string IfrsManagePolicies = "Ifrs.ManagePolicies";
+    public const string IfrsManageMappings = "Ifrs.ManageMappings";
+    public const string IfrsActivate = "Ifrs.Activate";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -208,7 +212,11 @@ public static class PermissionKeys
         ClosingView,
         ClosingManage,
         ClosingReopen,
-        ClosingYearEnd
+        ClosingYearEnd,
+        IfrsView,
+        IfrsManagePolicies,
+        IfrsManageMappings,
+        IfrsActivate
     ];
 }
 

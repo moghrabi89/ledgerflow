@@ -4,6 +4,7 @@ using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.FixedAssets;
+using LedgerFlow.Domain.Ifrs;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Inventory;
 using LedgerFlow.Domain.Privacy;
@@ -124,6 +125,12 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<YearEndCloseRunRecord> YearEndCloseRuns => Set<YearEndCloseRunRecord>();
     public DbSet<FiscalYearOpeningBalanceSnapshotRecord> FiscalYearOpeningBalanceSnapshots => Set<FiscalYearOpeningBalanceSnapshotRecord>();
     public DbSet<PeriodCloseAuditEvidenceRecord> PeriodCloseAuditEvidences => Set<PeriodCloseAuditEvidenceRecord>();
+    public DbSet<AccountingPolicyVersionRecord> AccountingPolicyVersions => Set<AccountingPolicyVersionRecord>();
+    public DbSet<ReportMappingVersionRecord> ReportMappingVersions => Set<ReportMappingVersionRecord>();
+    public DbSet<ReportMappingLineRecord> ReportMappingLines => Set<ReportMappingLineRecord>();
+    public DbSet<ReportAccountMappingRecord> ReportAccountMappings => Set<ReportAccountMappingRecord>();
+    public DbSet<IfrsAuthorityVerificationRecord> IfrsAuthorityVerifications => Set<IfrsAuthorityVerificationRecord>();
+    public DbSet<Ifrs18ReadinessAssessmentRecord> Ifrs18ReadinessAssessments => Set<Ifrs18ReadinessAssessmentRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

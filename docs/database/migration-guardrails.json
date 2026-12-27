@@ -2,6 +2,16 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[AccountingPolicyVersion]",
+    "CREATE TABLE [acct].[ReportMappingVersion]",
+    "CREATE TABLE [acct].[ReportMappingLine]",
+    "CREATE TABLE [acct].[ReportAccountMapping]",
+    "CREATE TABLE [acct].[IfrsAuthorityVerification]",
+    "CREATE TABLE [acct].[Ifrs18ReadinessAssessment]",
+    "UX_ReportAccountMapping_Company_Version_Account",
+    "TR_AccountingPolicyVersion_ImmutableApproved",
+    "TR_ReportMappingVersion_ImmutableApproved",
+    "TR_IfrsAuthorityVerification_AppendOnly",
     "CREATE TABLE [acct].[PeriodCloseRun]",
     "CREATE TABLE [acct].[PeriodCloseChecklistItem]",
     "CREATE TABLE [acct].[YearEndCloseRun]",
@@ -98,6 +108,31 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261227133801_AddIfrsAccountingReadinessPersistence",
+      "rollbackTo": "20261227115018_AddPeriodAndYearEndClosingPersistence",
+      "outputFile": "ifrs-accounting-readiness-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_IfrsAuthorityVerification_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_ReportMappingVersion_ImmutableApproved]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_AccountingPolicyVersion_ImmutableApproved]"
+      ],
+      "mustDropTables": [
+        "acct.AccountingPolicyVersion",
+        "acct.Ifrs18ReadinessAssessment",
+        "acct.IfrsAuthorityVerification",
+        "acct.ReportAccountMapping",
+        "acct.ReportMappingLine",
+        "acct.ReportMappingVersion"
+      ],
+      "mustNotTouchMigrations": [
+        "20261227115018_AddPeriodAndYearEndClosingPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261227115018_AddPeriodAndYearEndClosingPersistence",
       "rollbackTo": "20261227073532_AddFixedAssetsPersistence",

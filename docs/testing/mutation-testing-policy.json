@@ -439,6 +439,33 @@
       "replace": "if (netIncome >= 0m)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~PeriodCloseRulesTests"
+    },
+    {
+      "id": "ifrs-policy-effective-date-overlap-guard",
+      "path": "src/LedgerFlow.Domain/Ifrs/IfrsReadinessRules.cs",
+      "occurrence": 1,
+      "search": "if (candidateStart <= existingEnd && existingStart <= candidateEnd)",
+      "replace": "if (candidateStart < existingEnd && existingStart < candidateEnd)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~IfrsReadinessRulesTests"
+    },
+    {
+      "id": "ifrs-mapping-unmapped-active-account-blocker",
+      "path": "src/LedgerFlow.Domain/Ifrs/IfrsReadinessRules.cs",
+      "occurrence": 1,
+      "search": "if (hasNonZeroActivity && !seenAccountIds.Contains(snapshot.AccountId))",
+      "replace": "if (hasNonZeroActivity && seenAccountIds.Contains(snapshot.AccountId))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~IfrsReadinessRulesTests"
+    },
+    {
+      "id": "ifrs-fail-closed-authority-staleness-gate",
+      "path": "src/LedgerFlow.Domain/Ifrs/IfrsReadinessRules.cs",
+      "occurrence": 1,
+      "search": "if (!authority.NextReviewDueDate.HasValue || evaluationDate > authority.NextReviewDueDate.Value)",
+      "replace": "if (!authority.NextReviewDueDate.HasValue || evaluationDate < authority.NextReviewDueDate.Value)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~IfrsReadinessRulesTests"
     }
   ]
 }

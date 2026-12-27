@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "product": "LedgerFlow",
-  "application_version": "0.8.0",
+  "application_version": "0.9.0",
   "api_version": "1.0",
-  "minimum_desktop_version": "0.8.0",
+  "minimum_desktop_version": "0.9.0",
   "openapi_version": "3.2.0",
   "release_status": "release_candidate_frozen",
   "release_candidate_commit_sha": null,
@@ -18,7 +18,7 @@
     "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
   },
   "database": {
-    "expected_schema_version": "20261227115018_AddPeriodAndYearEndClosingPersistence",
+    "expected_schema_version": "20261227133801_AddIfrsAccountingReadinessPersistence",
     "migrations": [
       "20261206102910_InitialLedgerSchema",
       "20261206110000_AddPersistenceIntegrityGuards",
@@ -45,7 +45,8 @@
       "20261226124156_AddCashAndTreasuryPersistence",
       "20261227062959_AddInventoryAndWarehousingPersistence",
       "20261227073532_AddFixedAssetsPersistence",
-      "20261227115018_AddPeriodAndYearEndClosingPersistence"
+      "20261227115018_AddPeriodAndYearEndClosingPersistence",
+      "20261227133801_AddIfrsAccountingReadinessPersistence"
     ],
     "database_collation": "Arabic_100_CI_AS_SC_UTF8",
     "invariant_code_collation": "Latin1_General_100_BIN2",
@@ -73,6 +74,10 @@
     "period_and_year_end_closing": {
       "enabled": true,
       "requirement_id": "ERP-006"
+    },
+    "ifrs_reporting_readiness": {
+      "enabled": true,
+      "requirement_id": "ERP-015"
     }
   },
   "acceptance": {
