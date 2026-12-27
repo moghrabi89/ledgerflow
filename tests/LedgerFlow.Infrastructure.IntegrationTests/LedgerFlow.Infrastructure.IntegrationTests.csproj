@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/LedgerFlow.Infrastructure/LedgerFlow.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/LedgerFlow.Reporting/LedgerFlow.Reporting.csproj" />
   </ItemGroup>
 
   <ItemGroup>

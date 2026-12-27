@@ -56,6 +56,7 @@ internal static class FinancialReversalPersistence
         bool rejectTreasuryLinkedSource = true,
         bool rejectInventoryLinkedSource = true,
         bool rejectFixedAssetLinkedSource = true,
+        bool rejectYearEndCloseLinkedSource = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -169,6 +170,15 @@ internal static class FinancialReversalPersistence
                 "Fixed asset-generated journals must be reversed through their owning Fixed Assets workflow.");
         }
 
+        if (rejectYearEndCloseLinkedSource &&
+            original.JournalType == (byte)JournalType.YearEndClose)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.YearEndCloseReversalRequired,
+                "Year-end closing journals must be reversed through the governed Year-End Close reversal workflow.");
+        }
+
         var hasActiveBankReconciliationMatch = await (
             from match in context.BankReconciliationMatches.AsNoTracking()
             join line in context.JournalEntryLines.AsNoTracking()
@@ -259,7 +269,11 @@ internal static class FinancialReversalPersistence
                 "Reversal posting period was not found in the authenticated company.");
         }
 
-        if (fiscalYear.Status != 0 ||
+        var isGovernedYearEndCloseReversal =
+            !rejectYearEndCloseLinkedSource &&
+            original.JournalType == (byte)JournalType.YearEndClose;
+
+        if ((!isGovernedYearEndCloseReversal && fiscalYear.Status != 0) ||
             postingDate < fiscalYear.StartDate ||
             postingDate > fiscalYear.EndDate ||
             postingDate < period.StartDate ||
@@ -271,7 +285,8 @@ internal static class FinancialReversalPersistence
                 "Reversal posting date does not resolve to the selected fiscal period.");
         }
 
-        if (period.Status != (byte)AccountingPeriodStatus.Open)
+        if (!isGovernedYearEndCloseReversal &&
+            period.Status != (byte)AccountingPeriodStatus.Open)
         {
             return Failure(
                 FinancialReversalPersistenceStatus.PeriodLocked,

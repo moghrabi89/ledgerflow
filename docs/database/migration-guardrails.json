@@ -2,6 +2,16 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[PeriodCloseRun]",
+    "CREATE TABLE [acct].[PeriodCloseChecklistItem]",
+    "CREATE TABLE [acct].[YearEndCloseRun]",
+    "CREATE TABLE [acct].[FiscalYearOpeningBalanceSnapshot]",
+    "CREATE TABLE [acct].[PeriodCloseAuditEvidence]",
+    "UX_YearEndCloseRun_Company_FiscalYear_Active",
+    "TR_YearEndCloseRun_ImmutableFinalized",
+    "TR_FiscalYearOpeningBalanceSnapshot_AppendOnly",
+    "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)",
+    "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)",
     "CREATE TABLE [acct].[FixedAssetCategory]",
     "CREATE TABLE [acct].[FixedAssetDepreciationRun]",
     "CREATE TABLE [acct].[FixedAsset]",
@@ -88,6 +98,31 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261227115018_AddPeriodAndYearEndClosingPersistence",
+      "rollbackTo": "20261227073532_AddFixedAssetsPersistence",
+      "outputFile": "period-and-year-end-closing-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_FiscalYearOpeningBalanceSnapshot_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_YearEndCloseRun_ImmutableFinalized]",
+        "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)",
+        "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)"
+      ],
+      "mustDropTables": [
+        "acct.FiscalYearOpeningBalanceSnapshot",
+        "acct.PeriodCloseAuditEvidence",
+        "acct.PeriodCloseChecklistItem",
+        "acct.YearEndCloseRun",
+        "acct.PeriodCloseRun"
+      ],
+      "mustNotTouchMigrations": [
+        "20261227073532_AddFixedAssetsPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261227073532_AddFixedAssetsPersistence",
       "rollbackTo": "20261227062959_AddInventoryAndWarehousingPersistence",

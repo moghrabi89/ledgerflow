@@ -1,8 +1,8 @@
-# LedgerFlow (`v0.7.0`)
+# LedgerFlow (`v0.8.0`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline (`v0.7.0`)
+## Current executable baseline (`v0.8.0`)
 
 The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
 
@@ -22,6 +22,7 @@ The repository implements the V1 accounting core and additive ERP expansion base
 - Cash & Treasury (treasury bank/cash/petty-cash accounts, bank statement import with SHA-256 fingerprint idempotency, bank reconciliation & matching with finalized immutability triggers, treasury transfers, adjustments, and cheque register);
 - Inventory & Warehousing (warehouses, stockable/non-stockable items, UoM conversions, FIFO and Weighted Average perpetual valuation policies, goods receipts, sales issues, inter-warehouse transfers, stock adjustments, physical inventory counts with posted immutability triggers, stock ledger, and inventory-to-GL valuation reconciliation);
 - Fixed Assets (asset categories, fixed asset register with sub-assets, acquisition/capitalization, Straight-Line and Declining Balance period depreciation runs, disposals/retirements, impairments, transfers, posted immutability triggers, and asset-register-to-GL reconciliation);
+- Period & Year-End Closing (period-close runs with checklist evaluation, soft-close and reopen governance, year-end closing entries to Retained Earnings with finalized immutability triggers, append-only fiscal-year opening balance rollover snapshots, and close audit evidence);
 - durable financial `CommandId` idempotency, `rowversion` concurrency, and ambiguous-response recovery;
 - General Journal, General Ledger, Trial Balance, Party/account statements, and zero-difference AR/AP reconciliation;
 - deterministic FixedDocument printing, print preview, and off-UI-thread PDF delivery;

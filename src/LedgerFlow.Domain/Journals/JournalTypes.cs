@@ -21,7 +21,8 @@ public enum JournalType : byte
     FixedAssetCapitalization = 15,
     FixedAssetDepreciation = 16,
     FixedAssetDisposal = 17,
-    FixedAssetAdjustment = 18
+    FixedAssetAdjustment = 18,
+    YearEndClose = 19
 }
 
 public enum JournalStatus : byte

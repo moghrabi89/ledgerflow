@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227073532_AddFixedAssetsPersistence";
+    public override string LastMigrationId => "20261227115018_AddPeriodAndYearEndClosingPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,377 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.FiscalYearOpeningBalanceSnapshotRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<byte>("AccountClass")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("AccountCode")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("AccountName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("OpeningCredit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("OpeningDebit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("YearEndCloseRunId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccountId");
+
+                b.HasIndex("CompanyId", "FiscalYearId", "AccountCode");
+
+                b.HasIndex("CompanyId", "YearEndCloseRunId", "AccountId")
+                    .IsUnique();
+
+                b.ToTable("FiscalYearOpeningBalanceSnapshot", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FiscalYearOpeningBalanceSnapshot_AppendOnly");
+
+                        t.HasCheckConstraint("CK_FiscalYearOpeningBalanceSnapshot_AccountClass", "[AccountClass] IN (1, 2, 3)");
+
+                        t.HasCheckConstraint("CK_FiscalYearOpeningBalanceSnapshot_Side", "[OpeningDebit] >= 0 AND [OpeningCredit] >= 0 AND ([OpeningDebit] = 0 OR [OpeningCredit] = 0) AND ([OpeningDebit] > 0 OR [OpeningCredit] > 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseAuditEvidenceRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset>("CapturedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CapturedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte>("EvidenceType")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<long?>("PeriodCloseRunId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long?>("YearEndCloseRunId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "PeriodCloseRunId", "CapturedAtUtc");
+
+                b.HasIndex("CompanyId", "YearEndCloseRunId", "CapturedAtUtc");
+
+                b.ToTable("PeriodCloseAuditEvidence", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PeriodCloseAuditEvidence_Owner", "([PeriodCloseRunId] IS NOT NULL OR [YearEndCloseRunId] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_PeriodCloseAuditEvidence_Type", "[EvidenceType] IN (1, 2, 3, 4, 5)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseChecklistItemRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<byte>("Category")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("EvaluatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<bool>("IsCompleted")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsMandatoryBlocker")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("OpenExceptionCount")
+                    .HasColumnType("int");
+
+                b.Property<long>("PeriodCloseRunId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<decimal>("VarianceAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "PeriodCloseRunId", "Code")
+                    .IsUnique();
+
+                b.ToTable("PeriodCloseChecklistItem", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Category", "[Category] BETWEEN 1 AND 10");
+
+                        t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Exceptions", "[OpenExceptionCount] >= 0");
+
+                        t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Status", "[Status] IN (1, 2, 3, 4, 5)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseRunRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccountingPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("BlockingCount")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("CompletedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("CompletedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("InitiatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("InitiatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("Mode")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("ReopenReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<long?>("ReopenWorkflowRequestId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("ReopenedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReopenedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<int>("WarningCount")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccountingPeriodId");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "FiscalYearId", "AccountingPeriodId", "InitiatedAtUtc");
+
+                b.ToTable("PeriodCloseRun", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PeriodCloseRun_Counts", "[BlockingCount] >= 0 AND [WarningCount] >= 0");
+
+                        t.HasCheckConstraint("CK_PeriodCloseRun_Mode", "[Mode] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_PeriodCloseRun_Status", "[Status] IN (1, 2, 3, 4)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.YearEndCloseRunRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset>("ClosedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("ClosedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ClosingJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NetIncome")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long>("RetainedEarningsAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ReversalReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("SnapshotSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("TotalCredit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("TotalDebit")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "ClosingJournalEntryId");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "FiscalYearId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_YearEndCloseRun_Company_FiscalYear_Active")
+                    .HasFilter("[Status] = 1");
+
+                b.HasIndex("CompanyId", "RetainedEarningsAccountId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.ToTable("YearEndCloseRun", "acct", t =>
+                    {
+                        t.HasTrigger("TR_YearEndCloseRun_ImmutableFinalized");
+
+                        t.HasCheckConstraint("CK_YearEndCloseRun_Status", "[Status] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_YearEndCloseRun_Totals", "[TotalDebit] >= 0 AND [TotalCredit] >= 0 AND [TotalDebit] = [TotalCredit]");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
 
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>
             {
@@ -1775,7 +2146,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
 
-                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)");
+                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)");
                     });
             });
 
@@ -1954,7 +2325,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
 
-                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)");
+                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -7861,6 +8232,131 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_TreasuryTransfer_DistinctAccounts", "[SourceTreasuryAccountId] <> [DestinationTreasuryAccountId]");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.FiscalYearOpeningBalanceSnapshotRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Closing.YearEndCloseRunRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "YearEndCloseRunId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseAuditEvidenceRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Closing.PeriodCloseRunRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PeriodCloseRunId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Closing.YearEndCloseRunRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "YearEndCloseRunId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseChecklistItemRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Closing.PeriodCloseRunRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PeriodCloseRunId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseRunRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountingPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Closing.YearEndCloseRunRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ClosingJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RetainedEarningsAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.CurrencyMaster", b =>

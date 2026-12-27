@@ -370,14 +370,46 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedClosingEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "SoftClosePeriod",
+            "HardClosePeriod",
+            "ReopenPeriod",
+            "ExecuteYearEndClose",
+            "ReverseYearEndClose"
+        };
+
+        var closingWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedClosingEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedClosingEndpointNames.Count, closingWriteEndpoints.Length);
+        Assert.True(
+            expectedClosingEndpointNames.SetEquals(
+                closingWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            closingWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            53,
+            58,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
             treasuryWriteEndpoints.Length +
             inventoryWriteEndpoints.Length +
-            fixedAssetsWriteEndpoints.Length);
+            fixedAssetsWriteEndpoints.Length +
+            closingWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

@@ -120,6 +120,13 @@ def main() -> None:
         or fixed_assets.get("requirement_id") != "ERP-009"
     ):
         fail("capabilities.fixed_assets must be enabled with requirement_id ERP-009")
+    period_closing = capabilities.get("period_and_year_end_closing")
+    if (
+        not isinstance(period_closing, dict)
+        or period_closing.get("enabled") is not True
+        or period_closing.get("requirement_id") != "ERP-006"
+    ):
+        fail("capabilities.period_and_year_end_closing must be enabled with requirement_id ERP-006")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

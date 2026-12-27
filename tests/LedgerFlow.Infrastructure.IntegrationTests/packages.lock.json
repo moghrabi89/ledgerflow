@@ -251,8 +251,8 @@
       "ledgerflow.application": {
         "type": "Project",
         "dependencies": {
-          "LedgerFlow.Contracts": "[0.1.0, )",
-          "LedgerFlow.Domain": "[0.1.0, )"
+          "LedgerFlow.Contracts": "[0.7.0, )",
+          "LedgerFlow.Domain": "[0.7.0, )"
         }
       },
       "ledgerflow.contracts": {
@@ -264,11 +264,19 @@
       "ledgerflow.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "LedgerFlow.Application": "[0.1.0, )",
-          "LedgerFlow.Contracts": "[0.1.0, )",
-          "LedgerFlow.Domain": "[0.1.0, )",
+          "LedgerFlow.Application": "[0.7.0, )",
+          "LedgerFlow.Contracts": "[0.7.0, )",
+          "LedgerFlow.Domain": "[0.7.0, )",
           "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, )"
+        }
+      },
+      "ledgerflow.reporting": {
+        "type": "Project",
+        "dependencies": {
+          "LedgerFlow.Application": "[0.7.0, )",
+          "LedgerFlow.Contracts": "[0.7.0, )",
+          "LedgerFlow.Domain": "[0.7.0, )"
         }
       },
       "Microsoft.Bcl.Cryptography": {
