@@ -3,6 +3,7 @@ using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.Purchasing;
 using LedgerFlow.Application.Taxes;
 using LedgerFlow.Domain.Currencies;
+using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Taxes;
@@ -491,6 +492,26 @@ public sealed class EfSupplierDocumentStore(
                         [new TaxDocumentIssue(
                             SupplierDocumentIssueCodes.LifecycleConflict,
                             "The supplier document is no longer the unchanged posted document that was requested for reversal.")]);
+                }
+
+                var lineIds = lines.Select(line => line.Id).ToArray();
+                if (lineIds.Length > 0 &&
+                    await context.FixedAssets
+                        .AsNoTracking()
+                        .AnyAsync(
+                            asset =>
+                                asset.CompanyId == actor.CompanyId &&
+                                asset.Status != (byte)FixedAssetStatus.Reversed &&
+                                asset.SupplierDocumentLineId.HasValue &&
+                                lineIds.Contains(asset.SupplierDocumentLineId.Value),
+                            token))
+                {
+                    return new TaxDocumentResult<long?>(
+                        TaxDocumentOperationStatus.LifecycleConflict,
+                        null,
+                        [new TaxDocumentIssue(
+                            SupplierDocumentIssueCodes.LifecycleConflict,
+                            "Cannot reverse a supplier document linked to an active capitalized fixed asset; reverse the fixed asset capitalization first.")]);
                 }
 
                 var reversalIssues = TaxDocumentService.ValidateReversal(journalEntryId, reversalCommand);

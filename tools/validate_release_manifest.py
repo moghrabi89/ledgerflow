@@ -37,6 +37,7 @@ EXPECTED_MIGRATIONS = [
     "20261217125928_AddJordanEInvoicingPersistence",
     "20261226124156_AddCashAndTreasuryPersistence",
     "20261227062959_AddInventoryAndWarehousingPersistence",
+    "20261227073532_AddFixedAssetsPersistence",
 ]
 EXPECTED_LIMITATIONS = {f"LIMIT-{i:03d}" for i in range(1, 9)}
 REQUIRED_REFERENCES = {
@@ -124,6 +125,13 @@ def main() -> None:
         or inventory_warehousing.get("requirement_id") != "ERP-008"
     ):
         fail("capabilities.inventory_and_warehousing must be enabled with requirement_id ERP-008")
+    fixed_assets = capabilities.get("fixed_assets")
+    if (
+        not isinstance(fixed_assets, dict)
+        or fixed_assets.get("enabled") is not True
+        or fixed_assets.get("requirement_id") != "ERP-009"
+    ):
+        fail("capabilities.fixed_assets must be enabled with requirement_id ERP-009")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

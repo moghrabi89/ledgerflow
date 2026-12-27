@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "product": "LedgerFlow",
-  "application_version": "0.6.0",
+  "application_version": "0.7.0",
   "api_version": "1.0",
-  "minimum_desktop_version": "0.6.0",
+  "minimum_desktop_version": "0.7.0",
   "openapi_version": "3.2.0",
   "release_status": "release_candidate_frozen",
   "release_candidate_commit_sha": null,
@@ -18,7 +18,7 @@
     "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
   },
   "database": {
-    "expected_schema_version": "20261227062959_AddInventoryAndWarehousingPersistence",
+    "expected_schema_version": "20261227073532_AddFixedAssetsPersistence",
     "migrations": [
       "20261206102910_InitialLedgerSchema",
       "20261206110000_AddPersistenceIntegrityGuards",
@@ -43,7 +43,8 @@
       "20261217072830_AddSalesSourcePersistence",
       "20261217125928_AddJordanEInvoicingPersistence",
       "20261226124156_AddCashAndTreasuryPersistence",
-      "20261227062959_AddInventoryAndWarehousingPersistence"
+      "20261227062959_AddInventoryAndWarehousingPersistence",
+      "20261227073532_AddFixedAssetsPersistence"
     ],
     "database_collation": "Arabic_100_CI_AS_SC_UTF8",
     "invariant_code_collation": "Latin1_General_100_BIN2",
@@ -63,6 +64,10 @@
     "inventory_and_warehousing": {
       "enabled": true,
       "requirement_id": "ERP-008"
+    },
+    "fixed_assets": {
+      "enabled": true,
+      "requirement_id": "ERP-009"
     }
   },
   "acceptance": {

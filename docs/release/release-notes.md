@@ -1,16 +1,16 @@
-# LedgerFlow 0.6.0 — Release Candidate Notes
+# LedgerFlow 0.7.0 — Release Candidate Notes
 
 ## Release status
 
-The LedgerFlow 0.6.0 integrated accounting core is **Release Candidate frozen**.
+The LedgerFlow 0.7.0 integrated accounting core is **Release Candidate frozen**.
 
 The frozen candidate identity is the immutable Git commit containing this manifest/notes state on PR #25. Its exact SHA is recorded by GitHub PR/CI evidence and the controlled Google Drive P14 closure checkpoint rather than self-embedded in this commit: embedding a commit's own SHA would necessarily create a different commit SHA.
 
 ## Version identity
 
-- Application version: `0.6.0`
+- Application version: `0.7.0`
 - API version: `1.0`
-- Minimum compatible Desktop version: `0.6.0`
+- Minimum compatible Desktop version: `0.7.0`
 - OpenAPI contract: `3.2.0`
 - .NET SDK: `11.0.100`
 - Runtime target: `net11.0`
@@ -23,7 +23,7 @@ The frozen candidate identity is the immutable Git commit containing this manife
 
 The expected current schema version is:
 
-`20261227062959_AddInventoryAndWarehousingPersistence` (24 committed migrations).
+`20261227073532_AddFixedAssetsPersistence` (25 committed migrations).
 
 Committed migrations, in order:
 
@@ -39,8 +39,9 @@ Database text semantics remain:
 
 ## Functional release scope
 
-LedgerFlow 0.6.0 includes:
+LedgerFlow 0.7.0 includes:
 
+- Fixed Assets (`ERP-009`: asset categories, fixed asset register with sub-assets, acquisition/capitalization, Straight-Line and Declining Balance period depreciation runs, disposals/retirements, impairments, transfers, posted immutability triggers, and asset-register-to-GL reconciliation);
 - Inventory & Warehousing (`ERP-008`: warehouses, items, UoM conversions, FIFO and Weighted Average perpetual valuation policies, goods receipts, sales issues, inter-warehouse transfers, stock adjustments, physical inventory counts with posted immutability triggers, stock ledger, and inventory-to-GL valuation reconciliation);
 - Cash & Treasury (`ERP-007`: treasury bank/cash/petty-cash accounts, bank statement import, bank reconciliation & matching with finalized immutability triggers, treasury transfers, adjustments, and cheque register);
 - Jordan National E-Invoicing / JoFotara integration (`ERP-004`, fail-closed production activation boundary pending `JO-ISTD-EINV` and `PR-EINV`);

@@ -777,6 +777,41 @@ public sealed class EfJournalStore(
                     }
                 }
             }
+
+            var fixedAssetControlRows = await context.FixedAssetCategories
+                .AsNoTracking()
+                .Where(category =>
+                    category.CompanyId == journal.CompanyId &&
+                    category.IsActive &&
+                    (accountIds.Contains(category.AssetCostAccountId) ||
+                     accountIds.Contains(category.AccumulatedDepreciationAccountId)))
+                .Select(category => new
+                {
+                    category.AssetCostAccountId,
+                    category.AccumulatedDepreciationAccountId
+                })
+                .ToArrayAsync(cancellationToken);
+
+            if (fixedAssetControlRows.Length > 0)
+            {
+                var fixedAssetControlAccountIds = new HashSet<long>();
+                foreach (var row in fixedAssetControlRows)
+                {
+                    fixedAssetControlAccountIds.Add(row.AssetCostAccountId);
+                    fixedAssetControlAccountIds.Add(row.AccumulatedDepreciationAccountId);
+                }
+
+                foreach (var line in lines)
+                {
+                    if (fixedAssetControlAccountIds.Contains(line.AccountId))
+                    {
+                        issues.Add(new JournalIssue(
+                            JournalIssueCodes.FixedAssetControlDirectPostingBlocked,
+                            "Direct manual journal postings to an active Fixed Asset cost or accumulated depreciation control account are blocked; use Fixed Assets workflows instead.",
+                            line.LineNo));
+                    }
+                }
+            }
         }
 
         var partyIds = lines

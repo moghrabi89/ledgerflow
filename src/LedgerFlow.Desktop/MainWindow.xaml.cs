@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         PaymentWorkspaceViewModel paymentWorkspaceViewModel,
         TreasuryWorkspaceViewModel treasuryWorkspaceViewModel,
         InventoryWorkspaceViewModel inventoryWorkspaceViewModel,
+        FixedAssetsWorkspaceViewModel fixedAssetsWorkspaceViewModel,
         EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
         FinancialOutputPreviewService financialOutputPreviewService)
     {
@@ -75,6 +76,8 @@ public partial class MainWindow : Window
             treasuryWorkspaceViewModel);
         InventoryHost.Content = new InventoryWorkspaceView(
             inventoryWorkspaceViewModel);
+        FixedAssetsHost.Content = new FixedAssetsWorkspaceView(
+            fixedAssetsWorkspaceViewModel);
         EInvoicingHost.Content = new EInvoicingDashboardView(
             eInvoicingDashboardViewModel);
 
@@ -86,6 +89,7 @@ public partial class MainWindow : Window
             ["Payments"] = (PaymentsHost, NavPaymentsButton),
             ["Treasury"] = (TreasuryHost, NavTreasuryButton),
             ["Inventory"] = (InventoryHost, NavInventoryButton),
+            ["FixedAssets"] = (FixedAssetsHost, NavFixedAssetsButton),
             ["SupplierDocuments"] = (SupplierDocumentsHost, NavSupplierDocumentsButton),
             ["PayablesAging"] = (PayablesAgingHost, NavPayablesAgingButton),
             ["CustomerDocuments"] = (CustomerDocumentsHost, NavCustomerDocumentsButton),

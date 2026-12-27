@@ -385,6 +385,33 @@
       "replace": "proposedPolicy.EffectiveFromDate < lastPostedMovementDate.Value)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~InventoryMasterAndPolicyRulesTests"
+    },
+    {
+      "id": "fixed-asset-salvage-floor-cap",
+      "path": "src/LedgerFlow.Domain/FixedAssets/DepreciationCalculationEngine.cs",
+      "occurrence": 1,
+      "search": "if (remainingDepreciable <= rounded || isFinalOrPastUsefulLife)",
+      "replace": "if (remainingDepreciable > rounded || isFinalOrPastUsefulLife)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~DepreciationCalculationEngineTests"
+    },
+    {
+      "id": "fixed-asset-pro-rata-boundary",
+      "path": "src/LedgerFlow.Domain/FixedAssets/DepreciationCalculationEngine.cs",
+      "occurrence": 1,
+      "search": "var wasProRata = input.InServiceDate > input.PeriodStartDate;",
+      "replace": "var wasProRata = input.InServiceDate >= input.PeriodStartDate;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~DepreciationCalculationEngineTests"
+    },
+    {
+      "id": "fixed-asset-disposal-gain-loss-sign",
+      "path": "src/LedgerFlow.Domain/FixedAssets/AssetDisposalAndImpairmentCalculator.cs",
+      "occurrence": 1,
+      "search": "var gainOrLoss = proceeds - netBookValue;",
+      "replace": "var gainOrLoss = netBookValue - proceeds;",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FixedAssetMasterAndDisposalTests"
     }
   ]
 }

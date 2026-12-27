@@ -14,6 +14,7 @@ using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.EInvoicing;
 using LedgerFlow.Application.FinancialCommands;
 using LedgerFlow.Application.FiscalPeriods;
+using LedgerFlow.Application.FixedAssets;
 using LedgerFlow.Application.Foundation;
 using LedgerFlow.Application.Integrations;
 using LedgerFlow.Application.Inventory;
@@ -40,6 +41,7 @@ using LedgerFlow.Infrastructure.Documents;
 using LedgerFlow.Infrastructure.EInvoicing;
 using LedgerFlow.Infrastructure.FinancialCommands;
 using LedgerFlow.Infrastructure.FiscalPeriods;
+using LedgerFlow.Infrastructure.FixedAssets;
 using LedgerFlow.Infrastructure.Foundation;
 using LedgerFlow.Infrastructure.Integrations;
 using LedgerFlow.Infrastructure.Inventory;
@@ -246,6 +248,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IInventoryStore>(_ =>
             new EfInventoryStore(ledgerFlowConnectionString));
         services.AddScoped<IInventoryService, InventoryService>();
+
+        services.AddSingleton<IFixedAssetsStore>(_ =>
+            new EfFixedAssetsStore(ledgerFlowConnectionString));
+        services.AddScoped<IFixedAssetsService, FixedAssetsService>();
 
         return services;
     }

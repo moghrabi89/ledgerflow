@@ -96,6 +96,10 @@ public static class PermissionKeys
     public const string InventoryManage = "Inventory.Manage";
     public const string InventoryTransact = "Inventory.Transact";
     public const string InventoryAdjust = "Inventory.Adjust";
+    public const string FixedAssetsView = "FixedAssets.View";
+    public const string FixedAssetsManage = "FixedAssets.Manage";
+    public const string FixedAssetsDepreciate = "FixedAssets.Depreciate";
+    public const string FixedAssetsDispose = "FixedAssets.Dispose";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -192,7 +196,11 @@ public static class PermissionKeys
         InventoryView,
         InventoryManage,
         InventoryTransact,
-        InventoryAdjust
+        InventoryAdjust,
+        FixedAssetsView,
+        FixedAssetsManage,
+        FixedAssetsDepreciate,
+        FixedAssetsDispose
     ];
 }
 
