@@ -358,6 +358,33 @@
       "replace": "request.SourceTreasuryAccountId != request.DestinationTreasuryAccountId)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~TreasuryAccountAndTransferRulesTests"
+    },
+    {
+      "id": "inventory-negative-stock-guard",
+      "path": "src/LedgerFlow.Domain/Inventory/InventoryCostingEngine.cs",
+      "occurrence": 1,
+      "search": "if (issueQtyBaseUom > currentQty && !allowNegativeStock)",
+      "replace": "if (issueQtyBaseUom > currentQty && allowNegativeStock)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~InventoryCostingEngineTests"
+    },
+    {
+      "id": "inventory-last-unit-residual-absorption",
+      "path": "src/LedgerFlow.Domain/Inventory/InventoryCostingEngine.cs",
+      "occurrence": 1,
+      "search": "if (issueQtyBaseUom == currentQty)",
+      "replace": "if (issueQtyBaseUom != currentQty)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~InventoryCostingEngineTests"
+    },
+    {
+      "id": "inventory-retroactive-policy-block",
+      "path": "src/LedgerFlow.Domain/Inventory/ValuationPolicyRules.cs",
+      "occurrence": 1,
+      "search": "proposedPolicy.EffectiveFromDate <= lastPostedMovementDate.Value)",
+      "replace": "proposedPolicy.EffectiveFromDate < lastPostedMovementDate.Value)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~InventoryMasterAndPolicyRulesTests"
     }
   ]
 }

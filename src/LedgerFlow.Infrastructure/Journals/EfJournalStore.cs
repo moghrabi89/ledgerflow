@@ -750,6 +750,35 @@ public sealed class EfJournalStore(
             .Where(account => account.CompanyId == journal.CompanyId && accountIds.Contains(account.Id))
             .ToDictionaryAsync(account => account.Id, cancellationToken);
 
+        if ((JournalType)journal.JournalType == JournalType.General && accountIds.Length > 0)
+        {
+            var inventoryAssetAccountIds = (await context.InventoryItems
+                .AsNoTracking()
+                .Where(item =>
+                    item.CompanyId == journal.CompanyId &&
+                    item.IsActive &&
+                    item.InventoryAssetAccountId.HasValue &&
+                    accountIds.Contains(item.InventoryAssetAccountId.Value))
+                .Select(item => item.InventoryAssetAccountId!.Value)
+                .Distinct()
+                .ToArrayAsync(cancellationToken))
+                .ToHashSet();
+
+            if (inventoryAssetAccountIds.Count > 0)
+            {
+                foreach (var line in lines)
+                {
+                    if (inventoryAssetAccountIds.Contains(line.AccountId))
+                    {
+                        issues.Add(new JournalIssue(
+                            JournalIssueCodes.InventoryControlDirectPostingBlocked,
+                            "Direct manual journal postings to an active Inventory Asset control account are blocked; use Inventory workflows instead.",
+                            line.LineNo));
+                    }
+                }
+            }
+        }
+
         var partyIds = lines
             .Where(line => line.PartyId.HasValue)
             .Select(line => line.PartyId.GetValueOrDefault())

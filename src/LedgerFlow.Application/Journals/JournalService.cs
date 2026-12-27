@@ -36,6 +36,8 @@ public static class JournalIssueCodes
     public const string JournalReversalSourceInvalid = "JOURNAL_REVERSAL_SOURCE_INVALID";
     public const string VoucherLinkedJournalRequiresVoucherReversal = "VOUCHER_LINKED_JOURNAL_REQUIRES_VOUCHER_REVERSAL";
     public const string JournalTreasuryLinked = "JOURNAL_TREASURY_LINKED";
+    public const string JournalInventoryLinked = "JOURNAL_INVENTORY_LINKED";
+    public const string InventoryControlDirectPostingBlocked = "JOURNAL_INVENTORY_CONTROL_DIRECT_POSTING_BLOCKED";
     public const string JournalBankReconciled = "JOURNAL_BANK_RECONCILED";
     public const string ReversalReasonRequired = "REVERSAL_REASON_REQUIRED";
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
