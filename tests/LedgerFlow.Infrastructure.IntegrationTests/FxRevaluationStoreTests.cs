@@ -657,6 +657,7 @@ public sealed class FxRevaluationStoreTests
                 await context.SaveChangesAsync(cancellationToken);
                 usdBankAccountId = usdBank.Id;
 
+                var bankJournalNow = DateTime.UtcNow;
                 var bankJournal = new JournalEntry
                 {
                     CompanyId = seed.CompanyId,
@@ -667,13 +668,11 @@ public sealed class FxRevaluationStoreTests
                     FiscalYearId = seed.FiscalYearId,
                     AccountingPeriodId = seed.PeriodId,
                     Description = "USD bank funding",
-                    Status = (byte)JournalStatus.Posted,
-                    TotalDebit = 70.000m,
-                    TotalCredit = 70.000m,
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
                     CreatedByUserId = seed.UserId,
-                    CreatedAtUtc = DateTime.UtcNow,
-                    PostedByUserId = seed.UserId,
-                    PostedAtUtc = DateTime.UtcNow
+                    CreatedAtUtc = bankJournalNow
                 };
                 context.JournalEntries.Add(bankJournal);
                 await context.SaveChangesAsync(cancellationToken);
@@ -688,7 +687,7 @@ public sealed class FxRevaluationStoreTests
                     Debit = 70.000m,
                     Credit = 0m,
                     Description = "USD bank balance",
-                    CreatedAtUtc = DateTime.UtcNow
+                    CreatedAtUtc = bankJournalNow
                 };
                 var equityCreditLine = new JournalEntryLine
                 {
@@ -700,9 +699,16 @@ public sealed class FxRevaluationStoreTests
                     Debit = 0m,
                     Credit = 70.000m,
                     Description = "USD funding",
-                    CreatedAtUtc = DateTime.UtcNow
+                    CreatedAtUtc = bankJournalNow
                 };
                 context.JournalEntryLines.AddRange(bankDebitLine, equityCreditLine);
+                await context.SaveChangesAsync(cancellationToken);
+
+                bankJournal.Status = (byte)JournalStatus.Posted;
+                bankJournal.TotalDebit = 70.000m;
+                bankJournal.TotalCredit = 70.000m;
+                bankJournal.PostedByUserId = seed.UserId;
+                bankJournal.PostedAtUtc = bankJournalNow;
                 await context.SaveChangesAsync(cancellationToken);
 
                 var bankFact = new JournalLineCurrencyFact
@@ -876,6 +882,7 @@ public sealed class FxRevaluationStoreTests
         context.Parties.Add(customer);
         await context.SaveChangesAsync(cancellationToken);
 
+        var sourceJournalNow = DateTime.UtcNow;
         var sourceJournal = new JournalEntry
         {
             CompanyId = company.Id,
@@ -886,13 +893,11 @@ public sealed class FxRevaluationStoreTests
             FiscalYearId = fiscalYear.Id,
             AccountingPeriodId = period.Id,
             Description = "USD receivable recognition",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = 70.000m,
-            TotalCredit = 70.000m,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = user.Id,
-            CreatedAtUtc = DateTime.UtcNow,
-            PostedByUserId = user.Id,
-            PostedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = sourceJournalNow
         };
         context.JournalEntries.Add(sourceJournal);
         await context.SaveChangesAsync(cancellationToken);
@@ -907,7 +912,7 @@ public sealed class FxRevaluationStoreTests
             Debit = 70.000m,
             Credit = 0m,
             Description = "USD receivable",
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = sourceJournalNow
         };
         var revenueLine = new JournalEntryLine
         {
@@ -918,9 +923,16 @@ public sealed class FxRevaluationStoreTests
             Debit = 0m,
             Credit = 70.000m,
             Description = "Revenue",
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = sourceJournalNow
         };
         context.JournalEntryLines.AddRange(receivableLine, revenueLine);
+        await context.SaveChangesAsync(cancellationToken);
+
+        sourceJournal.Status = (byte)JournalStatus.Posted;
+        sourceJournal.TotalDebit = 70.000m;
+        sourceJournal.TotalCredit = 70.000m;
+        sourceJournal.PostedByUserId = user.Id;
+        sourceJournal.PostedAtUtc = sourceJournalNow;
         await context.SaveChangesAsync(cancellationToken);
 
         var fact = new JournalLineCurrencyFact

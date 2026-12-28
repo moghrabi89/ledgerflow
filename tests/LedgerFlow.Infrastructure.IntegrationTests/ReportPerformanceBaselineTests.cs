@@ -1235,13 +1235,13 @@ public sealed class ReportPerformanceBaselineTests
                 @FiscalYearId,
                 @AccountingPeriodId,
                 N'Representative reporting performance workload',
-                1,
-                @MovementAmount,
-                @MovementAmount,
+                0,
+                0,
+                0,
                 @UserId,
                 SYSUTCDATETIME(),
-                @UserId,
-                SYSUTCDATETIME()
+                NULL,
+                NULL
             FROM Numbers;
 
             WITH PerformanceJournals AS
@@ -1391,6 +1391,16 @@ public sealed class ReportPerformanceBaselineTests
                 N'Payment bank'
             FROM PerformanceJournals AS journal
             WHERE journal.n % 2 = 0;
+
+            UPDATE acct.JournalEntry
+            SET Status = 1,
+                TotalDebit = @MovementAmount,
+                TotalCredit = @MovementAmount,
+                PostedByUserId = @UserId,
+                PostedAtUtc = SYSUTCDATETIME()
+            WHERE CompanyId = @CompanyId
+              AND JournalNo LIKE 'PERF-%'
+              AND Status = 0;
             """;
 
         await using var connection = new SqlConnection(connectionString);

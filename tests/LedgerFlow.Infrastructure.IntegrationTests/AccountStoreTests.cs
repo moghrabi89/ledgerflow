@@ -300,6 +300,7 @@ public sealed class AccountStoreTests
         context.AccountingPeriods.Add(period);
         await context.SaveChangesAsync(cancellationToken);
 
+        var now = DateTime.UtcNow;
         var journal = new JournalEntry
         {
             CompanyId = companyId,
@@ -310,13 +311,11 @@ public sealed class AccountStoreTests
             FiscalYearId = fiscalYear.Id,
             AccountingPeriodId = period.Id,
             Description = "Account history protection probe",
-            Status = 1,
-            TotalDebit = 1.000m,
-            TotalCredit = 1.000m,
+            Status = 0,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
-            CreatedAtUtc = DateTime.UtcNow,
-            PostedByUserId = userId,
-            PostedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = now
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -330,7 +329,7 @@ public sealed class AccountStoreTests
                 AccountId = accountId,
                 Debit = 1.000m,
                 Credit = 0m,
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAtUtc = now
             },
             new JournalEntryLine
             {
@@ -340,8 +339,15 @@ public sealed class AccountStoreTests
                 AccountId = accountId,
                 Debit = 0m,
                 Credit = 1.000m,
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAtUtc = now
             });
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = 1;
+        journal.TotalDebit = 1.000m;
+        journal.TotalCredit = 1.000m;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = now;
         await context.SaveChangesAsync(cancellationToken);
     }
 

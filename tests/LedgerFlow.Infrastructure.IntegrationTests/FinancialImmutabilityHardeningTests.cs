@@ -481,7 +481,8 @@ public sealed class FinancialImmutabilityHardeningTests
             .Options);
 
     private static string RequiredTestConnectionString() =>
-        Environment.GetEnvironmentVariable("LEDGERFLOW_TEST_SQLSERVER_CONNECTION")
+        Environment.GetEnvironmentVariable("LEDGERFLOW_TEST_CONNECTION")
+        ?? Environment.GetEnvironmentVariable("LEDGERFLOW_TEST_SQLSERVER_CONNECTION")
         ?? DefaultLocalDbConnectionString;
 
     private static string WithDatabase(string masterConnectionString, string databaseName)
@@ -503,6 +504,7 @@ public sealed class FinancialImmutabilityHardeningTests
 
     private static void DropDatabase(string masterConnectionString, string databaseName)
     {
+        SqlConnection.ClearAllPools();
         using var connection = new SqlConnection(masterConnectionString);
         connection.Open();
         using var command = new SqlCommand(

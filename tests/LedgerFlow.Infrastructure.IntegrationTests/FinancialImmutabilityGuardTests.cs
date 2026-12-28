@@ -253,13 +253,11 @@ public sealed class FinancialImmutabilityGuardTests
                     FiscalYearId = seed.FiscalYearId,
                     AccountingPeriodId = seed.PeriodId,
                     Description = "Fact test journal",
-                    Status = (byte)JournalStatus.Posted,
-                    TotalDebit = 100.000m,
-                    TotalCredit = 100.000m,
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
                     CreatedByUserId = seed.UserId,
-                    CreatedAtUtc = occurredAtUtc,
-                    PostedByUserId = seed.UserId,
-                    PostedAtUtc = occurredAtUtc
+                    CreatedAtUtc = occurredAtUtc
                 };
                 context.JournalEntries.Add(journal);
                 await context.SaveChangesAsync(cancellationToken);
@@ -285,6 +283,13 @@ public sealed class FinancialImmutabilityGuardTests
                     CreatedAtUtc = occurredAtUtc
                 };
                 context.JournalEntryLines.AddRange(debitLine, creditLine);
+                await context.SaveChangesAsync(cancellationToken);
+
+                journal.Status = (byte)JournalStatus.Posted;
+                journal.TotalDebit = 100.000m;
+                journal.TotalCredit = 100.000m;
+                journal.PostedByUserId = seed.UserId;
+                journal.PostedAtUtc = occurredAtUtc;
                 await context.SaveChangesAsync(cancellationToken);
 
                 var currencyFact = new JournalLineCurrencyFact
@@ -482,12 +487,31 @@ public sealed class FinancialImmutabilityGuardTests
                 547);
 
             // Direct SQL DELETE on a posted VoucherLine not referenced by a JournalEntryLine throws 51007 from the trigger.
+            long unreferencedPostedVoucherId;
             await using (var context = CreateContext(connectionString))
             {
+                var unreferencedVoucher = new Voucher
+                {
+                    CompanyId = seed.CompanyId,
+                    VoucherType = "R",
+                    VoucherNo = "RV-2026-999902",
+                    VoucherDate = PostingDate,
+                    PostingDate = PostingDate,
+                    CashBankAccountId = seed.CashAccountId,
+                    PaymentMethod = (byte)PaymentMethod.Cash,
+                    Description = "Posted voucher with unreferenced line for delete trigger test",
+                    Amount = 10.000m,
+                    Status = (byte)VoucherStatus.Draft,
+                    CreatedByUserId = seed.UserId,
+                    CreatedAtUtc = occurredAtUtc
+                };
+                context.Vouchers.Add(unreferencedVoucher);
+                await context.SaveChangesAsync(cancellationToken);
+
                 context.VoucherLines.Add(new VoucherLine
                 {
                     CompanyId = seed.CompanyId,
-                    VoucherId = linelessPostedVoucherId,
+                    VoucherId = unreferencedVoucher.Id,
                     LineNo = 1,
                     AccountId = seed.RevenueAccountId,
                     Amount = 10.000m,
@@ -495,12 +519,18 @@ public sealed class FinancialImmutabilityGuardTests
                     CreatedAtUtc = occurredAtUtc
                 });
                 await context.SaveChangesAsync(cancellationToken);
+
+                unreferencedVoucher.Status = (byte)VoucherStatus.Posted;
+                unreferencedVoucher.PostedByUserId = seed.UserId;
+                unreferencedVoucher.PostedAtUtc = occurredAtUtc;
+                await context.SaveChangesAsync(cancellationToken);
+                unreferencedPostedVoucherId = unreferencedVoucher.Id;
             }
 
             AssertSqlError(
                 connectionString,
                 "DELETE FROM [acct].[VoucherLine] WHERE [VoucherId] = @Id;",
-                linelessPostedVoucherId,
+                unreferencedPostedVoucherId,
                 51007);
 
             // Governed reversal (Posted -> Reversed) must succeed.
