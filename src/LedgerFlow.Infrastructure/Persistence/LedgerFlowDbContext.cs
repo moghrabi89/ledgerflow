@@ -3,6 +3,7 @@ using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
+using LedgerFlow.Domain.FinancialStatements;
 using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Ifrs;
 using LedgerFlow.Domain.Integrations;
@@ -131,6 +132,8 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<ReportAccountMappingRecord> ReportAccountMappings => Set<ReportAccountMappingRecord>();
     public DbSet<IfrsAuthorityVerificationRecord> IfrsAuthorityVerifications => Set<IfrsAuthorityVerificationRecord>();
     public DbSet<Ifrs18ReadinessAssessmentRecord> Ifrs18ReadinessAssessments => Set<Ifrs18ReadinessAssessmentRecord>();
+    public DbSet<FinancialStatementPackageRecord> FinancialStatementPackages => Set<FinancialStatementPackageRecord>();
+    public DbSet<FinancialStatementPackageLineRecord> FinancialStatementPackageLines => Set<FinancialStatementPackageLineRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

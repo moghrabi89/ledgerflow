@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[FinancialStatementPackage]",
+    "CREATE TABLE [acct].[FinancialStatementPackageLine]",
+    "UX_FinancialStatementPackage_Company_Code_Version",
+    "UX_FinancialStatementPackageLine_Company_Package_Stmt_Line",
+    "TR_FinancialStatementPackage_ImmutablePublished",
+    "TR_FinancialStatementPackageLine_AppendOnly",
     "CREATE TABLE [acct].[AccountingPolicyVersion]",
     "CREATE TABLE [acct].[ReportMappingVersion]",
     "CREATE TABLE [acct].[ReportMappingLine]",
@@ -108,6 +114,26 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261228063402_AddFinancialStatementsPersistence",
+      "rollbackTo": "20261227133801_AddIfrsAccountingReadinessPersistence",
+      "outputFile": "financial-statements-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_FinancialStatementPackageLine_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FinancialStatementPackage_ImmutablePublished]"
+      ],
+      "mustDropTables": [
+        "acct.FinancialStatementPackageLine",
+        "acct.FinancialStatementPackage"
+      ],
+      "mustNotTouchMigrations": [
+        "20261227133801_AddIfrsAccountingReadinessPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261227133801_AddIfrsAccountingReadinessPersistence",
       "rollbackTo": "20261227115018_AddPeriodAndYearEndClosingPersistence",

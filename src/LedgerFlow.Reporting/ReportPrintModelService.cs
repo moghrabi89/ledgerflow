@@ -25,6 +25,11 @@ public static class ReportPrintModelTypes
     public const string SupplierStatement = "SupplierStatement";
     public const string AccountsReceivableReconciliation = "AccountsReceivableReconciliation";
     public const string AccountsPayableReconciliation = "AccountsPayableReconciliation";
+    public const string FinancialStatementPackage = "FinancialStatementPackage";
+    public const string StatementOfFinancialPosition = "StatementOfFinancialPosition";
+    public const string StatementOfProfitOrLoss = "StatementOfProfitOrLoss";
+    public const string StatementOfChangesInEquity = "StatementOfChangesInEquity";
+    public const string StatementOfCashFlows = "StatementOfCashFlows";
 }
 
 public sealed record ReportPrintActor(

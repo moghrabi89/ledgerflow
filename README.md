@@ -1,8 +1,8 @@
-# LedgerFlow (`v0.9.0`)
+# LedgerFlow (`v0.10.0`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline (`v0.9.0`)
+## Current executable baseline (`v0.10.0`)
 
 The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
 
@@ -24,6 +24,7 @@ The repository implements the V1 accounting core and additive ERP expansion base
 - Fixed Assets (asset categories, fixed asset register with sub-assets, acquisition/capitalization, Straight-Line and Declining Balance period depreciation runs, disposals/retirements, impairments, transfers, posted immutability triggers, and asset-register-to-GL reconciliation);
 - Period & Year-End Closing (period-close runs with checklist evaluation, soft-close and reopen governance, year-end closing entries to Retained Earnings with finalized immutability triggers, append-only fiscal-year opening balance rollover snapshots, and close audit evidence);
 - IFRS Accounting Readiness (IFRS-readiness controls implemented for versioned accounting policy governance, report-mapping templates and account-to-statement line mappings, disclosure notes, approved-state immutability triggers, fail-closed `PR-IFRS` compliance-claim boundary, and append-only audit evidence);
+- Financial Statements (persisted Statement of Financial Position, Statement of Profit or Loss, Statement of Changes in Equity, and indirect-method Statement of Cash Flows derived strictly from posted/reversed GL lines and approved IFRS report-mapping templates, with comparative periods, line drill-down, immutable published snapshots with SHA-256 lineage and database immutability triggers, deterministic print/PDF output, and strict `PR-IFRS` / `PR-MARKET` compliance-claim boundaries — no blanket statutory or IFRS compliance claim is made);
 - durable financial `CommandId` idempotency, `rowversion` concurrency, and ambiguous-response recovery;
 - General Journal, General Ledger, Trial Balance, Party/account statements, and zero-difference AR/AP reconciliation;
 - deterministic FixedDocument printing, print preview, and off-UI-thread PDF delivery;

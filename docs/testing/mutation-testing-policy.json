@@ -466,6 +466,33 @@
       "replace": "if (!authority.NextReviewDueDate.HasValue || evaluationDate < authority.NextReviewDueDate.Value)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~IfrsReadinessRulesTests"
+    },
+    {
+      "id": "financial-statements-sofp-unclosed-earnings-equity-tieout",
+      "path": "src/LedgerFlow.Domain/FinancialStatements/FinancialStatementRules.cs",
+      "occurrence": 1,
+      "search": "mappedEquity + priorUnclosedEarnings + currentPeriodUnclosedEarnings,",
+      "replace": "mappedEquity + priorUnclosedEarnings,",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialStatementRulesTests"
+    },
+    {
+      "id": "financial-statements-cash-flow-zero-plug-reconciliation",
+      "path": "src/LedgerFlow.Domain/FinancialStatements/FinancialStatementRules.cs",
+      "occurrence": 1,
+      "search": "if (!isDimensionalSubset && cashFlowReconciliationDifference != 0m)",
+      "replace": "if (!isDimensionalSubset && cashFlowReconciliationDifference == 0m)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialStatementRulesTests"
+    },
+    {
+      "id": "financial-statements-comparative-zero-prior-variance-guard",
+      "path": "src/LedgerFlow.Domain/FinancialStatements/FinancialStatementRules.cs",
+      "occurrence": 1,
+      "search": "decimal? variancePercent = roundedPrior == 0m",
+      "replace": "decimal? variancePercent = roundedPrior != 0m",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~FinancialStatementRulesTests"
     }
   ]
 }
