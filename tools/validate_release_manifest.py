@@ -134,6 +134,13 @@ def main() -> None:
         or ifrs_readiness.get("requirement_id") != "ERP-015"
     ):
         fail("capabilities.ifrs_reporting_readiness must be enabled with requirement_id ERP-015")
+    financial_statements = capabilities.get("financial_statements")
+    if (
+        not isinstance(financial_statements, dict)
+        or financial_statements.get("enabled") is not True
+        or financial_statements.get("requirement_id") != "ERP-005"
+    ):
+        fail("capabilities.financial_statements must be enabled with requirement_id ERP-005")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

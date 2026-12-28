@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227133801_AddIfrsAccountingReadinessPersistence";
+    public override string LastMigrationId => "20261228063402_AddFinancialStatementsPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3376,6 +3376,240 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_WorkflowPolicy_EffectiveDates", "[EffectiveToUtc] IS NULL OR [EffectiveToUtc] > [EffectiveFromUtc]");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FinancialStatements.FinancialStatementPackageLineRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal?>("ComparativeAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("CurrentAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<int>("DisplayOrder")
+                    .HasColumnType("int");
+
+                b.Property<long>("FinancialStatementPackageId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("IsComputedTotal")
+                    .HasColumnType("bit");
+
+                b.Property<string>("LineCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("LinkedPolicyCode")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("NameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("SectionCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte>("StatementKind")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal?>("VarianceAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal?>("VariancePercent")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "FinancialStatementPackageId", "StatementKind", "LineCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_FinancialStatementPackageLine_Company_Package_Stmt_Line");
+
+                b.ToTable("FinancialStatementPackageLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FinancialStatementPackageLine_AppendOnly");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackageLine_DisplayOrder", "[DisplayOrder] >= 1");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackageLine_StatementKind", "[StatementKind] BETWEEN 1 AND 4");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FinancialStatements.FinancialStatementPackageRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("ClosingCash")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ComparativeFiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly?>("ComparativeFromDate")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("ComparativeToDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("ContentSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long?>("DimensionId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("DimensionKind")
+                    .HasColumnType("tinyint");
+
+                b.Property<byte>("EntityProfile")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("FromDate")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsYearClosed")
+                    .HasColumnType("bit");
+
+                b.Property<string>("LegalClaimDisclaimer")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("MappingCompletenessSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<decimal>("NetIncome")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("PackageCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTimeOffset>("PublishedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("PublishedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ReportMappingVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTimeOffset?>("SupersededAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateOnly>("ToDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("TotalAssets")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("TotalEquity")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("TotalLiabilities")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.Property<long?>("WorkflowApprovalRequestId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "ComparativeFiscalYearId");
+
+                b.HasIndex("CompanyId", "FiscalYearId");
+
+                b.HasIndex("CompanyId", "ReportMappingVersionId");
+
+                b.HasIndex("CompanyId", "PackageCode", "VersionNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_FinancialStatementPackage_Company_Code_Version");
+
+                b.ToTable("FinancialStatementPackage", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FinancialStatementPackage_ImmutablePublished");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackage_ComparativeDateRange", "([ComparativeToDate] IS NULL OR [ComparativeFromDate] IS NULL OR [ComparativeToDate] >= [ComparativeFromDate])");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackage_DateRange", "[ToDate] >= [FromDate]");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackage_DimensionKind", "[DimensionKind] BETWEEN 0 AND 5");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackage_EntityProfile", "[EntityProfile] BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackage_Status", "[Status] IN (1, 2, 3)");
+
+                        t.HasCheckConstraint("CK_FinancialStatementPackage_VersionNumber", "[VersionNumber] >= 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetCategoryRecord", b =>
@@ -9556,6 +9790,51 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompanyId", "UpdatedByUserId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FinancialStatements.FinancialStatementPackageLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FinancialStatements.FinancialStatementPackageRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FinancialStatementPackageId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.FinancialStatements.FinancialStatementPackageRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ComparativeFiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Ifrs.ReportMappingVersionRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReportMappingVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetCategoryRecord", b =>

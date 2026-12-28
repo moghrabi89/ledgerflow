@@ -506,6 +506,22 @@
                                            Text="{DynamicResource ShellNavIfrsReadiness}" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavFinancialStatementsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewFinancialStatements, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="FinancialStatements"
+                                     ToolTip="{DynamicResource ShellNavFinancialStatements}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavFinancialStatements}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconJournal}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavFinancialStatements}" />
+                            </StackPanel>
+                        </RadioButton>
                         <RadioButton x:Name="NavAuditButton"
                                      GroupName="ShellNav"
                                      Style="{StaticResource SidebarNavRadioButtonStyle}"
@@ -766,6 +782,7 @@
                 <ContentControl x:Name="FixedAssetsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="PeriodCloseHost" Visibility="Collapsed" />
                 <ContentControl x:Name="IfrsReadinessHost" Visibility="Collapsed" />
+                <ContentControl x:Name="FinancialStatementsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="EInvoicingHost" Visibility="Collapsed" />
             </Grid>
         </Grid>

@@ -434,8 +434,35 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedFinancialStatementsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "PublishFinancialStatementPackage"
+        };
+
+        var financialStatementsWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedFinancialStatementsEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedFinancialStatementsEndpointNames.Count, financialStatementsWriteEndpoints.Length);
+        Assert.True(
+            expectedFinancialStatementsEndpointNames.SetEquals(
+                financialStatementsWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            financialStatementsWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            65,
+            66,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
@@ -443,7 +470,8 @@ public sealed class MaintenanceModeEndpointsTests
             inventoryWriteEndpoints.Length +
             fixedAssetsWriteEndpoints.Length +
             closingWriteEndpoints.Length +
-            ifrsWriteEndpoints.Length);
+            ifrsWriteEndpoints.Length +
+            financialStatementsWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

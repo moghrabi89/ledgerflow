@@ -132,8 +132,8 @@
       "ledgerflow.application": {
         "type": "Project",
         "dependencies": {
-          "LedgerFlow.Contracts": "[0.1.0, )",
-          "LedgerFlow.Domain": "[0.1.0, )"
+          "LedgerFlow.Contracts": "[0.9.0, )",
+          "LedgerFlow.Domain": "[0.9.0, )"
         }
       },
       "ledgerflow.contracts": {
@@ -141,6 +141,14 @@
       },
       "ledgerflow.domain": {
         "type": "Project"
+      },
+      "ledgerflow.reporting": {
+        "type": "Project",
+        "dependencies": {
+          "LedgerFlow.Application": "[0.9.0, )",
+          "LedgerFlow.Contracts": "[0.9.0, )",
+          "LedgerFlow.Domain": "[0.9.0, )"
+        }
       }
     }
   }

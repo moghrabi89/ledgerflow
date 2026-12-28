@@ -14,6 +14,7 @@ using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Documents;
 using LedgerFlow.Application.EInvoicing;
 using LedgerFlow.Application.FinancialCommands;
+using LedgerFlow.Application.FinancialStatements;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Application.FixedAssets;
 using LedgerFlow.Application.Foundation;
@@ -43,6 +44,7 @@ using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.Documents;
 using LedgerFlow.Infrastructure.EInvoicing;
 using LedgerFlow.Infrastructure.FinancialCommands;
+using LedgerFlow.Infrastructure.FinancialStatements;
 using LedgerFlow.Infrastructure.FiscalPeriods;
 using LedgerFlow.Infrastructure.FixedAssets;
 using LedgerFlow.Infrastructure.Foundation;
@@ -264,6 +266,11 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IIfrsReadinessStore>(_ =>
             new EfIfrsReadinessStore(ledgerFlowConnectionString));
         services.AddScoped<IIfrsReadinessService, IfrsReadinessService>();
+
+        services.AddSingleton<IFinancialStatementStore>(_ =>
+            new EfFinancialStatementStore(ledgerFlowConnectionString));
+        services.AddScoped<IFinancialStatementService, FinancialStatementService>();
+        services.AddScoped<FinancialStatementPrintModelService>();
 
         return services;
     }

@@ -113,7 +113,8 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.IfrsView,
         PermissionKeys.IfrsManagePolicies,
         PermissionKeys.IfrsManageMappings,
-        PermissionKeys.IfrsActivate
+        PermissionKeys.IfrsActivate,
+        PermissionKeys.FinancialStatementsPublish
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

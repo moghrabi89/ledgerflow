@@ -108,6 +108,7 @@ public static class PermissionKeys
     public const string IfrsManagePolicies = "Ifrs.ManagePolicies";
     public const string IfrsManageMappings = "Ifrs.ManageMappings";
     public const string IfrsActivate = "Ifrs.Activate";
+    public const string FinancialStatementsPublish = "FinancialStatements.Publish";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -216,7 +217,8 @@ public static class PermissionKeys
         IfrsView,
         IfrsManagePolicies,
         IfrsManageMappings,
-        IfrsActivate
+        IfrsActivate,
+        FinancialStatementsPublish
     ];
 }
 
