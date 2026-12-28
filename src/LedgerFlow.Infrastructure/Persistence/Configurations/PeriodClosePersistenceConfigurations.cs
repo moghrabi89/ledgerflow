@@ -225,6 +225,7 @@ public sealed class PeriodCloseAuditEvidenceRecordConfiguration : IEntityTypeCon
             table.HasCheckConstraint(
                 "CK_PeriodCloseAuditEvidence_Owner",
                 "([PeriodCloseRunId] IS NOT NULL OR [YearEndCloseRunId] IS NOT NULL)");
+            table.HasTrigger("TR_PeriodCloseAuditEvidence_AppendOnly");
         });
 
         builder.HasKey(x => x.Id);

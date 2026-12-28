@@ -133,6 +133,33 @@
                                        Text="{Binding AuthenticatedDisplayName}" />
                         </StackPanel>
                     </Border>
+
+                    <Button Margin="8,0,0,0"
+                            MinHeight="26"
+                            Padding="10,3"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Visibility="{Binding CanSignIn, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Command="{Binding SignInCommand}"
+                            Content="{DynamicResource AuthSignInAction}"
+                            AutomationProperties.Name="{DynamicResource AuthSignInAction}" />
+
+                    <Button Margin="8,0,0,0"
+                            MinHeight="26"
+                            Padding="8,3"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Visibility="{Binding CanChangePassword, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Command="{Binding ChangePasswordCommand}"
+                            Content="{DynamicResource AuthChangePasswordShort}"
+                            AutomationProperties.Name="{DynamicResource AuthChangePasswordShort}" />
+
+                    <Button Margin="6,0,0,0"
+                            MinHeight="26"
+                            Padding="8,3"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Visibility="{Binding CanSignOut, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Command="{Binding SignOutCommand}"
+                            Content="{DynamicResource AuthSignOutAction}"
+                            AutomationProperties.Name="{DynamicResource AuthSignOutAction}" />
                 </StackPanel>
             </Grid>
         </Border>

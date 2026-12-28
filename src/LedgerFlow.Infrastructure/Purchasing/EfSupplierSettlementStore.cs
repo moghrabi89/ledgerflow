@@ -248,6 +248,66 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
             IsolationLevel.Serializable,
             cancellationToken);
 
+        CommandExecution? commandExecution = null;
+        if (command.CommandId is { } commandId && commandId != Guid.Empty)
+        {
+            var requestHash = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(
+                    $"RELEASE_SUPPLIER_SETTLEMENT:{allocationId}:{command.ReleasedOn:O}:{Convert.ToHexString(command.ExpectedRowVersion)}"));
+
+            var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+                context,
+                actor.CompanyId,
+                commandId,
+                cancellationToken);
+            if (existingCommand is not null)
+            {
+                if (!string.Equals(existingCommand.CommandType, "RELEASE_SUPPLIER_SETTLEMENT", StringComparison.Ordinal) ||
+                    existingCommand.TargetEntityId != allocationId ||
+                    !existingCommand.RequestHash.SequenceEqual(requestHash))
+                {
+                    return Failure(
+                        SupplierSettlementOperationStatus.CommandConflict,
+                        SupplierSettlementIssueCodes.CommandIdReuseMismatch,
+                        "CommandId was already used for a different supplier settlement release request.");
+                }
+
+                if (existingCommand.Status == FinancialCommandStates.Succeeded &&
+                    !string.IsNullOrWhiteSpace(existingCommand.ResultPayloadJson))
+                {
+                    var replaySnapshot = JsonSerializer.Deserialize<SupplierAllocationSnapshot>(
+                        existingCommand.ResultPayloadJson,
+                        CommandJsonOptions);
+                    if (replaySnapshot is not null)
+                    {
+                        return new SupplierSettlementResult<SupplierAllocationSnapshot>(
+                            SupplierSettlementOperationStatus.Success,
+                            replaySnapshot,
+                            []);
+                    }
+                }
+
+                return Failure(
+                    SupplierSettlementOperationStatus.CommandConflict,
+                    SupplierSettlementIssueCodes.LifecycleConflict,
+                    "CommandId is already in progress or did not complete cleanly.");
+            }
+
+            commandExecution = new CommandExecution
+            {
+                CompanyId = actor.CompanyId,
+                CommandId = commandId,
+                CommandType = "RELEASE_SUPPLIER_SETTLEMENT",
+                TargetEntityType = EntityType,
+                TargetEntityId = allocationId,
+                RequestHash = requestHash,
+                Status = FinancialCommandStates.Pending,
+                CreatedByUserId = actor.UserId,
+                CreatedAtUtc = actor.OccurredAtUtc
+            };
+            context.CommandExecutions.Add(commandExecution);
+        }
+
         var record = await context.SupplierSettlementAllocations
             .SingleOrDefaultAsync(item => item.CompanyId == actor.CompanyId && item.Id == allocationId, cancellationToken);
         if (record is null)
@@ -285,10 +345,19 @@ public sealed class EfSupplierSettlementStore(string? connectionString) : ISuppl
             return Failure(SupplierSettlementOperationStatus.ConcurrencyConflict, SupplierSettlementIssueCodes.ConcurrencyConflict, "Allocation rowversion is stale.");
         }
 
+        var snapshot = ToSnapshot(record);
+        if (commandExecution is not null)
+        {
+            commandExecution.Status = FinancialCommandStates.Succeeded;
+            commandExecution.ResultPayloadJson = JsonSerializer.Serialize(snapshot, CommandJsonOptions);
+            commandExecution.CompletedAtUtc = actor.OccurredAtUtc;
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return new SupplierSettlementResult<SupplierAllocationSnapshot>(
             SupplierSettlementOperationStatus.Success,
-            ToSnapshot(record),
+            snapshot,
             []);
     }
 

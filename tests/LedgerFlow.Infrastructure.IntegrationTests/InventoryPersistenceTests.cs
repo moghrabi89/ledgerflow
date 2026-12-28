@@ -1,8 +1,12 @@
 using System.Globalization;
+using LedgerFlow.Application.Inventory;
+using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Inventory;
 using LedgerFlow.Domain.Journals;
+using LedgerFlow.Infrastructure.Inventory;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -506,6 +510,221 @@ public sealed class InventoryPersistenceTests
         using var context = CreateContext(connectionString);
         context.Add(entity);
         Assert.Throws<DbUpdateException>(() => context.SaveChanges());
+    }
+
+    [Fact]
+    public async Task BackdatedInventoryIssueBeforeReceiptDateIsRejected()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowInvChrono_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            long companyId;
+            long userId;
+            long grniAccountId;
+            long warehouseId;
+            long itemId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                await context.Database.MigrateAsync(cancellationToken);
+
+                var company = new Company
+                {
+                    Code = "INVCHR",
+                    NameEn = "Inventory Chronological Co",
+                    BaseCurrencyCode = "JOD",
+                    CurrencyScale = 3,
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Companies.Add(company);
+                await context.SaveChangesAsync(cancellationToken);
+                companyId = company.Id;
+
+                var user = new ApplicationUser
+                {
+                    CompanyId = companyId,
+                    Username = "inv-chrono-user",
+                    DisplayName = "Inventory Chrono User",
+                    PasswordHash = "hash",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Users.Add(user);
+                context.CurrencyMasters.Add(new CurrencyMaster
+                {
+                    CompanyId = companyId,
+                    Code = "JOD",
+                    Scale = 3,
+                    IsActive = true
+                });
+                await context.SaveChangesAsync(cancellationToken);
+                userId = user.Id;
+
+                var fy = new FiscalYear
+                {
+                    CompanyId = companyId,
+                    Code = "FY2026",
+                    StartDate = new DateOnly(2026, 1, 1),
+                    EndDate = new DateOnly(2026, 12, 31),
+                    Status = 0,
+                    IsCurrent = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.FiscalYears.Add(fy);
+                await context.SaveChangesAsync(cancellationToken);
+
+                context.AccountingPeriods.Add(new AccountingPeriod
+                {
+                    CompanyId = companyId,
+                    FiscalYearId = fy.Id,
+                    PeriodNo = 3,
+                    Name = "March 2026",
+                    StartDate = new DateOnly(2026, 3, 1),
+                    EndDate = new DateOnly(2026, 3, 31),
+                    Status = 0
+                });
+
+                var assetGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "1301",
+                    NameEn = "Inventory Asset",
+                    AccountClass = (byte)AccountClass.Asset,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var cogsGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "5101",
+                    NameEn = "COGS",
+                    AccountClass = (byte)AccountClass.Expense,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var varianceGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "5102",
+                    NameEn = "Inventory Variance",
+                    AccountClass = (byte)AccountClass.Expense,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var grniGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "2105",
+                    NameEn = "GRNI Clearing",
+                    AccountClass = (byte)AccountClass.Liability,
+                    NormalBalance = "C",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Accounts.AddRange(assetGl, cogsGl, varianceGl, grniGl);
+                await context.SaveChangesAsync(cancellationToken);
+                grniAccountId = grniGl.Id;
+
+                var now = DateTimeOffset.UtcNow;
+                var warehouse = new WarehouseRecord
+                {
+                    CompanyId = companyId,
+                    Code = "WH-CHR",
+                    Name = "Chronological Warehouse",
+                    IsActive = true,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
+                };
+                var item = new InventoryItemRecord
+                {
+                    CompanyId = companyId,
+                    Sku = "SKU-CHR-01",
+                    Name = "Chronological Widget",
+                    BaseUomCode = "EA",
+                    IsStockable = true,
+                    TrackingMode = (int)InventoryItemTrackingMode.None,
+                    InventoryAssetAccountId = assetGl.Id,
+                    CogsAccountId = cogsGl.Id,
+                    AdjustmentVarianceAccountId = varianceGl.Id,
+                    GrniAccountId = grniGl.Id,
+                    ReorderPoint = 5m,
+                    ReorderQuantity = 10m,
+                    IsActive = true,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
+                };
+                context.Warehouses.Add(warehouse);
+                context.InventoryItems.Add(item);
+                await context.SaveChangesAsync(cancellationToken);
+                warehouseId = warehouse.Id;
+                itemId = item.Id;
+            }
+
+            var store = new EfInventoryStore(connectionString);
+            var service = new InventoryService(store);
+            var actor = new InventoryActor(
+                userId,
+                companyId,
+                new HashSet<string>(StringComparer.Ordinal) { PermissionKeys.InventoryTransact },
+                "LOCALDB-TEST");
+
+            await service.PostReceiptAsync(
+                actor,
+                new PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    warehouseId,
+                    itemId,
+                    new DateOnly(2026, 3, 10),
+                    Quantity: 10m,
+                    UomCode: "EA",
+                    UnitCost: 5.000m,
+                    CurrencyCode: "JOD",
+                    ExchangeRate: 1m,
+                    LandedCostBase: 0m,
+                    OffsetAccountId: grniAccountId,
+                    BatchOrSerialNumber: null,
+                    ExpiryDate: null,
+                    GoodsReceiptLineId: null,
+                    SupplierDocumentLineId: null,
+                    Description: "Receipt on March 10"),
+                cancellationToken);
+
+            var backdatedEx = await Assert.ThrowsAsync<InventoryDomainException>(() =>
+                service.PostIssueAsync(
+                    actor,
+                    new PostStockIssueCommand(
+                        Guid.NewGuid(),
+                        warehouseId,
+                        itemId,
+                        new DateOnly(2026, 3, 5),
+                        Quantity: 2m,
+                        UomCode: "EA",
+                        CustomerDocumentLineId: null,
+                        BatchOrSerialNumber: null,
+                        Description: "Backdated issue on March 5"),
+                    cancellationToken));
+            Assert.Equal(EfInventoryStore.BackdatedMovementNotAllowedErrorCode, backdatedEx.ErrorCode);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
     }
 
     private static void AssertSqlConstraintRejected(

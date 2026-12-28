@@ -3,7 +3,8 @@ namespace LedgerFlow.Domain.Currencies;
 public enum FxExposureKind : byte
 {
     Receivable = 1,
-    Payable = 2
+    Payable = 2,
+    MonetaryCashOrBank = 3
 }
 
 public enum FxGainLossKind : byte
@@ -109,7 +110,7 @@ public static class FxRealizationMath
                 }
 
                 var settlementBase = conversion.Result!.BaseAmount.Amount;
-                var realizedGainLoss = exposure.Kind == FxExposureKind.Receivable
+                var realizedGainLoss = exposure.Kind is FxExposureKind.Receivable or FxExposureKind.MonetaryCashOrBank
                     ? settlementBase - carryingBaseReleased
                     : carryingBaseReleased - settlementBase;
                 realizedGainLoss = CurrencyRules.RoundMonetary(

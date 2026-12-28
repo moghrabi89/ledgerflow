@@ -610,6 +610,175 @@ public sealed class FxRevaluationStoreTests
                     new CurrencyAmount("JOD", 70.000m))
             ]);
 
+    [Fact]
+    public async Task RevaluationSucceedsForForeignCurrencyBankAccountWithMonetaryCashOrBankExposure()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowFxBankReval_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            long usdBankAccountId;
+            long bankCurrencyFactId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                var usdBank = new Account
+                {
+                    CompanyId = seed.CompanyId,
+                    Code = "1113",
+                    NameEn = "USD Operating Bank",
+                    AccountClass = (byte)AccountClass.Asset,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    IsBankAccount = true,
+                    IsControlAccount = false,
+                    RequiresParty = false,
+                    CreatedByUserId = seed.UserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var fundingEquity = new Account
+                {
+                    CompanyId = seed.CompanyId,
+                    Code = "3101",
+                    NameEn = "USD Funding Equity",
+                    AccountClass = (byte)AccountClass.Equity,
+                    NormalBalance = "C",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = seed.UserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Accounts.AddRange(usdBank, fundingEquity);
+                await context.SaveChangesAsync(cancellationToken);
+                usdBankAccountId = usdBank.Id;
+
+                var bankJournalNow = DateTime.UtcNow;
+                var bankJournal = new JournalEntry
+                {
+                    CompanyId = seed.CompanyId,
+                    JournalNo = "JV-2026-BANK01",
+                    JournalType = (byte)JournalType.General,
+                    DocumentDate = new DateOnly(2026, 12, 11),
+                    PostingDate = new DateOnly(2026, 12, 11),
+                    FiscalYearId = seed.FiscalYearId,
+                    AccountingPeriodId = seed.PeriodId,
+                    Description = "USD bank funding",
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
+                    CreatedByUserId = seed.UserId,
+                    CreatedAtUtc = bankJournalNow
+                };
+                context.JournalEntries.Add(bankJournal);
+                await context.SaveChangesAsync(cancellationToken);
+
+                var bankDebitLine = new JournalEntryLine
+                {
+                    CompanyId = seed.CompanyId,
+                    JournalEntryId = bankJournal.Id,
+                    LineNo = 1,
+                    AccountId = usdBankAccountId,
+                    PartyId = null,
+                    Debit = 70.000m,
+                    Credit = 0m,
+                    Description = "USD bank balance",
+                    CreatedAtUtc = bankJournalNow
+                };
+                var equityCreditLine = new JournalEntryLine
+                {
+                    CompanyId = seed.CompanyId,
+                    JournalEntryId = bankJournal.Id,
+                    LineNo = 2,
+                    AccountId = fundingEquity.Id,
+                    PartyId = null,
+                    Debit = 0m,
+                    Credit = 70.000m,
+                    Description = "USD funding",
+                    CreatedAtUtc = bankJournalNow
+                };
+                context.JournalEntryLines.AddRange(bankDebitLine, equityCreditLine);
+                await context.SaveChangesAsync(cancellationToken);
+
+                bankJournal.Status = (byte)JournalStatus.Posted;
+                bankJournal.TotalDebit = 70.000m;
+                bankJournal.TotalCredit = 70.000m;
+                bankJournal.PostedByUserId = seed.UserId;
+                bankJournal.PostedAtUtc = bankJournalNow;
+                await context.SaveChangesAsync(cancellationToken);
+
+                var bankFact = new JournalLineCurrencyFact
+                {
+                    CompanyId = seed.CompanyId,
+                    JournalEntryLineId = bankDebitLine.Id,
+                    TransactionCurrencyCode = "USD",
+                    TransactionAmount = 100.000000m,
+                    BaseCurrencyCode = "JOD",
+                    Rate = 0.700000000000m,
+                    RateEffectiveDate = new DateOnly(2026, 12, 11),
+                    RateSource = "CBJ-DAILY",
+                    RateSourceReference = "CBJ-2026-12-11"
+                };
+                context.JournalLineCurrencyFacts.Add(bankFact);
+                await context.SaveChangesAsync(cancellationToken);
+                bankCurrencyFactId = bankFact.Id;
+            }
+
+            var service = CreateService(connectionString);
+            var actor = Actor(seed);
+            var command = new PostFxRevaluationCommand(
+                Guid.NewGuid(),
+                "FY2026-USD-BANK",
+                new DateOnly(2026, 12, 31),
+                new DateOnly(2026, 12, 31),
+                new ExchangeRateQuote(
+                    "USD",
+                    "JOD",
+                    0.720m,
+                    new DateOnly(2026, 12, 31),
+                    "CBJ-DAILY",
+                    "CBJ-2026-12-31"),
+                null,
+                seed.GainAccountId,
+                seed.LossAccountId,
+                [
+                    new FxRevaluationExposureCommand(
+                        bankCurrencyFactId,
+                        FxExposureKind.MonetaryCashOrBank,
+                        new CurrencyAmount("USD", 100.00m),
+                        new CurrencyAmount("JOD", 70.000m))
+                ]);
+
+            var result = await service.PostAsync(actor, command, cancellationToken);
+            Assert.Equal(FxRevaluationOperationStatus.Success, result.Status);
+            var outcome = Assert.IsType<FxRevaluationPostOutcomeSnapshot>(result.Value);
+            Assert.Equal(FxRevaluationRunStatus.Posted, outcome.Status);
+            Assert.Equal(2.000m, outcome.TotalDebit);
+            Assert.Equal(2.000m, outcome.TotalCredit);
+
+            await using var verification = CreateContext(connectionString);
+            var lines = await verification.JournalEntryLines
+                .AsNoTracking()
+                .Where(l => l.CompanyId == seed.CompanyId && l.JournalEntryId == outcome.JournalEntryId)
+                .OrderBy(l => l.LineNo)
+                .ToArrayAsync(cancellationToken);
+            Assert.Equal(2, lines.Length);
+            Assert.Equal(usdBankAccountId, lines[0].AccountId);
+            Assert.Null(lines[0].PartyId);
+            Assert.Equal(2.000m, lines[0].Debit);
+            Assert.Equal(seed.GainAccountId, lines[1].AccountId);
+            Assert.Equal(2.000m, lines[1].Credit);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static async Task<SeedState> SeedAsync(
         string connectionString,
         CancellationToken cancellationToken)
@@ -713,6 +882,7 @@ public sealed class FxRevaluationStoreTests
         context.Parties.Add(customer);
         await context.SaveChangesAsync(cancellationToken);
 
+        var sourceJournalNow = DateTime.UtcNow;
         var sourceJournal = new JournalEntry
         {
             CompanyId = company.Id,
@@ -723,13 +893,11 @@ public sealed class FxRevaluationStoreTests
             FiscalYearId = fiscalYear.Id,
             AccountingPeriodId = period.Id,
             Description = "USD receivable recognition",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = 70.000m,
-            TotalCredit = 70.000m,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = user.Id,
-            CreatedAtUtc = DateTime.UtcNow,
-            PostedByUserId = user.Id,
-            PostedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = sourceJournalNow
         };
         context.JournalEntries.Add(sourceJournal);
         await context.SaveChangesAsync(cancellationToken);
@@ -744,7 +912,7 @@ public sealed class FxRevaluationStoreTests
             Debit = 70.000m,
             Credit = 0m,
             Description = "USD receivable",
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = sourceJournalNow
         };
         var revenueLine = new JournalEntryLine
         {
@@ -755,9 +923,16 @@ public sealed class FxRevaluationStoreTests
             Debit = 0m,
             Credit = 70.000m,
             Description = "Revenue",
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = sourceJournalNow
         };
         context.JournalEntryLines.AddRange(receivableLine, revenueLine);
+        await context.SaveChangesAsync(cancellationToken);
+
+        sourceJournal.Status = (byte)JournalStatus.Posted;
+        sourceJournal.TotalDebit = 70.000m;
+        sourceJournal.TotalCredit = 70.000m;
+        sourceJournal.PostedByUserId = user.Id;
+        sourceJournal.PostedAtUtc = sourceJournalNow;
         await context.SaveChangesAsync(cancellationToken);
 
         var fact = new JournalLineCurrencyFact

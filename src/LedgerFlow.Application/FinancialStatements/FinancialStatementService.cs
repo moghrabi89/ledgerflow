@@ -13,6 +13,7 @@ public sealed class FinancialStatementService(
     public const string ResourceNotFoundErrorCode = "FS_RESOURCE_NOT_FOUND";
     public const string InvalidCommandErrorCode = "FS_INVALID_COMMAND";
     public const string WorkflowApprovalRequiredErrorCode = "FS_WORKFLOW_APPROVAL_REQUIRED";
+    public const string PublishContentDriftErrorCode = "FS_PUBLISH_CONTENT_DRIFT";
     public const string DimensionalPublishRejectedErrorCode = "FS_DIMENSIONAL_PUBLISH_REJECTED";
 
     public const string PublishWorkflowPolicyKey = "financial-statement-publish";
@@ -151,6 +152,7 @@ public sealed class FinancialStatementService(
 
         var occurredAtUtc = _timeProvider.GetUtcNow();
         long? resolvedWorkflowRequestId = command.WorkflowApprovalRequestId;
+        string? expectedContentSha256 = null;
 
         if (_workflowApprovalGate is not null)
         {
@@ -171,6 +173,8 @@ public sealed class FinancialStatementService(
                     DimensionalPublishRejectedErrorCode,
                     "Published statutory financial statement packages must be full-company balanced statements; dimensional subsets cannot be published.");
             }
+
+            expectedContentSha256 = preview.ContentSha256;
 
             var binding = BuildPackagePublishWorkflowBinding(preview.ContentSha256);
             var gateResult = await _workflowApprovalGate.CheckAsync(
@@ -201,7 +205,8 @@ public sealed class FinancialStatementService(
             actor.UserId,
             occurredAtUtc,
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            expectedContentSha256);
     }
 
     public Task<IReadOnlyList<PublishedFinancialStatementPackageSummaryDto>> ListPublishedPackagesAsync(

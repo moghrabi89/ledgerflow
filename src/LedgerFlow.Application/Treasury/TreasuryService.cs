@@ -1,5 +1,10 @@
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Treasury;
 
@@ -7,9 +12,14 @@ namespace LedgerFlow.Application.Treasury;
 
 public sealed class TreasuryService(
     ITreasuryStore store,
-    TimeProvider? timeProvider = null) : ITreasuryService
+    TimeProvider? timeProvider = null,
+    WorkflowApprovalGate? workflowApprovalGate = null) : ITreasuryService
 {
     public const string PermissionDeniedErrorCode = "TREASURY_PERMISSION_DENIED";
+    public const string WorkflowApprovalRequiredErrorCode = "TREASURY_WORKFLOW_APPROVAL_REQUIRED";
+    public const string AdjustmentWorkflowPolicyKey = "treasury-adjustment";
+    public const string TransferWorkflowPolicyKey = "treasury-transfer";
+    public const string AccountWorkflowSubjectType = "TreasuryAccount";
     public const string CompanyNotFoundErrorCode = "TREASURY_COMPANY_NOT_FOUND";
     public const string AccountNotFoundErrorCode = "TREASURY_ACCOUNT_NOT_FOUND";
     public const string GlAccountNotFoundErrorCode = "TREASURY_GL_ACCOUNT_NOT_FOUND";
@@ -27,9 +37,56 @@ public sealed class TreasuryService(
     public const string InvalidCommandErrorCode = "TREASURY_INVALID_COMMAND";
     public const string InvalidRowVersionErrorCode = "TREASURY_INVALID_ROW_VERSION";
     public const string InvalidAdjustmentErrorCode = "TREASURY_INVALID_ADJUSTMENT";
+    public const string BaseCurrencyRateMustBeOneErrorCode = "TREASURY_BASE_CURRENCY_RATE_MUST_BE_ONE";
+    public const string DestinationExchangeRateRequiredErrorCode = "TREASURY_DESTINATION_EXCHANGE_RATE_REQUIRED";
+    public const string ExchangeRateMismatchErrorCode = "TREASURY_EXCHANGE_RATE_MISMATCH";
+    public const string ControlAccountNotAllowedErrorCode = "TREASURY_CONTROL_ACCOUNT_NOT_ALLOWED";
+    public const string PartyRequiredForControlAccountErrorCode = "TREASURY_PARTY_REQUIRED_FOR_CONTROL_ACCOUNT";
+    public const string FxGainLossAccountRequiredErrorCode = "TREASURY_FX_GAIN_LOSS_ACCOUNT_REQUIRED";
 
     private readonly ITreasuryStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly WorkflowApprovalGate? _workflowApprovalGate = workflowApprovalGate;
+
+    public static WorkflowPayloadBinding BuildAdjustmentWorkflowBinding(
+        long treasuryAccountId,
+        long offsetAccountId,
+        TreasuryAdjustmentKind kind,
+        DateOnly adjustmentDate,
+        decimal amount)
+    {
+        var canonicalJson = JsonSerializer.Serialize(new[]
+        {
+            "adjustment",
+            treasuryAccountId.ToString(CultureInfo.InvariantCulture),
+            offsetAccountId.ToString(CultureInfo.InvariantCulture),
+            kind.ToString(),
+            adjustmentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            amount.ToString(CultureInfo.InvariantCulture)
+        });
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalJson));
+        return new WorkflowPayloadBinding(1L, Convert.ToHexString(hash).ToLowerInvariant());
+    }
+
+    public static WorkflowPayloadBinding BuildTransferWorkflowBinding(
+        long sourceTreasuryAccountId,
+        long destinationTreasuryAccountId,
+        DateOnly transferDate,
+        decimal sourceAmount,
+        decimal destinationAmount)
+    {
+        var canonicalJson = JsonSerializer.Serialize(new[]
+        {
+            "transfer",
+            sourceTreasuryAccountId.ToString(CultureInfo.InvariantCulture),
+            destinationTreasuryAccountId.ToString(CultureInfo.InvariantCulture),
+            transferDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            sourceAmount.ToString(CultureInfo.InvariantCulture),
+            destinationAmount.ToString(CultureInfo.InvariantCulture)
+        });
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalJson));
+        return new WorkflowPayloadBinding(1L, Convert.ToHexString(hash).ToLowerInvariant());
+    }
 
     public async Task<TreasuryAccountView> CreateAccountAsync(
         TreasuryActor actor,
@@ -758,6 +815,13 @@ public sealed class TreasuryService(
                     GlAccountNotFoundErrorCode,
                     $"Offset GL account {command.OffsetAccountId.Value} must be an active posting account.");
             }
+
+            if ((offsetAccount.IsControlAccount || offsetAccount.RequiresParty) && !cheque.PartyId.HasValue)
+            {
+                throw new TreasuryDomainException(
+                    PartyRequiredForControlAccountErrorCode,
+                    $"Cheque '{cheque.ChequeNumber}' requires a PartyId when clearing against control or party-required GL account '{offsetAccount.Code}'.");
+            }
         }
 
         var updated = await _store.TransitionChequeAsync(
@@ -826,9 +890,86 @@ public sealed class TreasuryService(
         var sourceCurrency = new CurrencyDefinition(sourceCurrencyInfo.Code, sourceCurrencyInfo.Scale);
         var destinationCurrency = new CurrencyDefinition(destinationCurrencyInfo.Code, destinationCurrencyInfo.Scale);
 
-        ExchangeRateQuote? sourceToBaseQuote = null;
-        if (!string.Equals(sourceCurrency.Code, baseCurrency.Code, StringComparison.Ordinal))
+        if (command.FxGainLossAccountId.HasValue)
         {
+            var fxAccount = await _store.GetGlAccountAsync(
+                actor.CompanyId,
+                command.FxGainLossAccountId.Value,
+                cancellationToken);
+            if (fxAccount is null || !fxAccount.IsActive || !fxAccount.IsPostingAccount)
+            {
+                throw new TreasuryDomainException(
+                    GlAccountNotFoundErrorCode,
+                    $"FX gain/loss GL account {command.FxGainLossAccountId.Value} must be an active posting account.");
+            }
+
+            if (fxAccount.IsControlAccount || fxAccount.RequiresParty)
+            {
+                throw new TreasuryDomainException(
+                    ControlAccountNotAllowedErrorCode,
+                    $"FX gain/loss GL account '{fxAccount.Code}' cannot be a control or party-required account.");
+            }
+        }
+
+        var sourceIsBase = string.Equals(sourceCurrency.Code, baseCurrency.Code, StringComparison.Ordinal);
+        var destinationIsBase = string.Equals(destinationCurrency.Code, baseCurrency.Code, StringComparison.Ordinal);
+        var sameCurrency = string.Equals(sourceCurrency.Code, destinationCurrency.Code, StringComparison.Ordinal);
+
+        ExchangeRateQuote? sourceToBaseQuote = null;
+        ExchangeRateQuote? destinationToBaseQuote = null;
+        decimal effectiveRate;
+        decimal? appliedDestinationRate = null;
+
+        if (sourceIsBase && destinationIsBase)
+        {
+            if (command.ExchangeRate != 1m ||
+                (command.DestinationExchangeRate.HasValue && command.DestinationExchangeRate.Value != 1m))
+            {
+                throw new TreasuryDomainException(
+                    BaseCurrencyRateMustBeOneErrorCode,
+                    "Exchange rate must be 1 for base-currency treasury transfers.");
+            }
+
+            effectiveRate = 1m;
+        }
+        else if (sourceIsBase && !destinationIsBase)
+        {
+            var destRate = command.DestinationExchangeRate ?? command.ExchangeRate;
+            await EnsureMatchesActiveExchangeRateAsync(
+                actor.CompanyId,
+                destinationCurrency.Code,
+                baseCurrency.Code,
+                command.TransferDate,
+                destRate,
+                cancellationToken);
+
+            destinationToBaseQuote = new ExchangeRateQuote(
+                destinationCurrency.Code,
+                baseCurrency.Code,
+                destRate,
+                command.TransferDate,
+                "TreasuryTransfer",
+                null);
+            effectiveRate = destRate;
+            appliedDestinationRate = destRate;
+        }
+        else if (!sourceIsBase && destinationIsBase)
+        {
+            if (command.DestinationExchangeRate.HasValue && command.DestinationExchangeRate.Value != 1m)
+            {
+                throw new TreasuryDomainException(
+                    BaseCurrencyRateMustBeOneErrorCode,
+                    "Destination exchange rate must be 1 when transferring into a base-currency account.");
+            }
+
+            await EnsureMatchesActiveExchangeRateAsync(
+                actor.CompanyId,
+                sourceCurrency.Code,
+                baseCurrency.Code,
+                command.TransferDate,
+                command.ExchangeRate,
+                cancellationToken);
+
             sourceToBaseQuote = new ExchangeRateQuote(
                 sourceCurrency.Code,
                 baseCurrency.Code,
@@ -836,19 +977,83 @@ public sealed class TreasuryService(
                 command.TransferDate,
                 "TreasuryTransfer",
                 null);
+            effectiveRate = command.ExchangeRate;
         }
-
-        ExchangeRateQuote? destinationToBaseQuote = null;
-        if (!string.Equals(destinationCurrency.Code, sourceCurrency.Code, StringComparison.Ordinal) &&
-            !string.Equals(destinationCurrency.Code, baseCurrency.Code, StringComparison.Ordinal))
+        else if (sameCurrency)
         {
-            destinationToBaseQuote = new ExchangeRateQuote(
-                destinationCurrency.Code,
+            await EnsureMatchesActiveExchangeRateAsync(
+                actor.CompanyId,
+                sourceCurrency.Code,
+                baseCurrency.Code,
+                command.TransferDate,
+                command.ExchangeRate,
+                cancellationToken);
+
+            sourceToBaseQuote = new ExchangeRateQuote(
+                sourceCurrency.Code,
                 baseCurrency.Code,
                 command.ExchangeRate,
                 command.TransferDate,
                 "TreasuryTransfer",
                 null);
+            effectiveRate = command.ExchangeRate;
+            appliedDestinationRate = command.ExchangeRate;
+        }
+        else
+        {
+            await EnsureMatchesActiveExchangeRateAsync(
+                actor.CompanyId,
+                sourceCurrency.Code,
+                baseCurrency.Code,
+                command.TransferDate,
+                command.ExchangeRate,
+                cancellationToken);
+
+            var activeDestRate = await _store.GetActiveExchangeRateAsync(
+                actor.CompanyId,
+                destinationCurrency.Code,
+                baseCurrency.Code,
+                command.TransferDate,
+                cancellationToken);
+
+            decimal destRate;
+            if (command.DestinationExchangeRate.HasValue)
+            {
+                destRate = command.DestinationExchangeRate.Value;
+                if (activeDestRate.HasValue && destRate != activeDestRate.Value)
+                {
+                    throw new TreasuryDomainException(
+                        ExchangeRateMismatchErrorCode,
+                        $"Destination exchange rate {destRate} for {destinationCurrency.Code}/{baseCurrency.Code} does not match the active registered rate {activeDestRate.Value} on or before {command.TransferDate:yyyy-MM-dd}.");
+                }
+            }
+            else if (activeDestRate.HasValue)
+            {
+                destRate = activeDestRate.Value;
+            }
+            else
+            {
+                throw new TreasuryDomainException(
+                    DestinationExchangeRateRequiredErrorCode,
+                    $"Destination exchange rate for {destinationCurrency.Code} to {baseCurrency.Code} is required for cross-foreign-currency transfers.");
+            }
+
+            sourceToBaseQuote = new ExchangeRateQuote(
+                sourceCurrency.Code,
+                baseCurrency.Code,
+                command.ExchangeRate,
+                command.TransferDate,
+                "TreasuryTransfer",
+                null);
+            destinationToBaseQuote = new ExchangeRateQuote(
+                destinationCurrency.Code,
+                baseCurrency.Code,
+                destRate,
+                command.TransferDate,
+                "TreasuryTransfer",
+                null);
+            effectiveRate = command.ExchangeRate;
+            appliedDestinationRate = destRate;
         }
 
         var legs = TreasuryTransferRules.EnsureValidTransfer(new TreasuryTransferRequest(
@@ -862,9 +1067,20 @@ public sealed class TreasuryService(
             sourceToBaseQuote,
             destinationToBaseQuote));
 
-        var effectiveRate = string.Equals(sourceCurrency.Code, baseCurrency.Code, StringComparison.Ordinal)
-            ? 1m
-            : command.ExchangeRate;
+        var occurredAtUtc = _timeProvider.GetUtcNow();
+        await EnsureWorkflowApprovedIfRequiredAsync(
+            actor.CompanyId,
+            TransferWorkflowPolicyKey,
+            AccountWorkflowSubjectType,
+            sourceAccount.Id,
+            BuildTransferWorkflowBinding(
+                sourceAccount.Id,
+                destinationAccount.Id,
+                legs.TransferDate,
+                legs.SourceAmount.Amount,
+                legs.DestinationAmount.Amount),
+            occurredAtUtc,
+            cancellationToken);
 
         var saved = await _store.PostTransferAsync(
             actor.CompanyId,
@@ -879,9 +1095,11 @@ public sealed class TreasuryService(
             baseCurrency.Code,
             command.Description.Trim(),
             actor.UserId,
-            _timeProvider.GetUtcNow(),
+            occurredAtUtc,
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            appliedDestinationRate,
+            command.FxGainLossAccountId);
 
         return MapTransferView(saved);
     }
@@ -979,6 +1197,13 @@ public sealed class TreasuryService(
                 $"Offset GL account {command.OffsetAccountId} must be an active posting account.");
         }
 
+        if (offsetAccount.IsControlAccount || offsetAccount.RequiresParty)
+        {
+            throw new TreasuryDomainException(
+                ControlAccountNotAllowedErrorCode,
+                $"Offset GL account '{offsetAccount.Code}' cannot be a control or party-required account.");
+        }
+
         if (offsetAccount.Id == account.GlAccountId)
         {
             throw new TreasuryDomainException(
@@ -1029,11 +1254,26 @@ public sealed class TreasuryService(
         decimal effectiveRate;
         if (string.Equals(currency.Code, baseCurrency.Code, StringComparison.Ordinal))
         {
+            if (command.ExchangeRate != 1m)
+            {
+                throw new TreasuryDomainException(
+                    BaseCurrencyRateMustBeOneErrorCode,
+                    "Exchange rate must be 1 for base-currency treasury adjustments.");
+            }
+
             baseAmount = CurrencyRules.RoundMonetary(command.Amount, baseCurrency.Scale);
             effectiveRate = 1m;
         }
         else
         {
+            await EnsureMatchesActiveExchangeRateAsync(
+                actor.CompanyId,
+                currency.Code,
+                baseCurrency.Code,
+                command.AdjustmentDate,
+                command.ExchangeRate,
+                cancellationToken);
+
             var quote = new ExchangeRateQuote(
                 currency.Code,
                 baseCurrency.Code,
@@ -1057,6 +1297,21 @@ public sealed class TreasuryService(
             effectiveRate = command.ExchangeRate;
         }
 
+        var occurredAtUtc = _timeProvider.GetUtcNow();
+        await EnsureWorkflowApprovedIfRequiredAsync(
+            actor.CompanyId,
+            AdjustmentWorkflowPolicyKey,
+            AccountWorkflowSubjectType,
+            account.Id,
+            BuildAdjustmentWorkflowBinding(
+                account.Id,
+                offsetAccount.Id,
+                command.Kind,
+                command.AdjustmentDate,
+                command.Amount),
+            occurredAtUtc,
+            cancellationToken);
+
         var saved = await _store.PostAdjustmentAsync(
             actor.CompanyId,
             command.CommandId,
@@ -1070,7 +1325,7 @@ public sealed class TreasuryService(
             baseCurrency.Code,
             command.Description.Trim(),
             actor.UserId,
-            _timeProvider.GetUtcNow(),
+            occurredAtUtc,
             actor.ClientMachine,
             cancellationToken);
 
@@ -1328,6 +1583,28 @@ public sealed class TreasuryService(
             $"Currency '{currencyCode}' is not configured for this company.");
     }
 
+    private async Task EnsureMatchesActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        decimal requestedRate,
+        CancellationToken cancellationToken)
+    {
+        var activeRate = await _store.GetActiveExchangeRateAsync(
+            companyId,
+            transactionCurrencyCode,
+            baseCurrencyCode,
+            effectiveDate,
+            cancellationToken);
+        if (activeRate.HasValue && requestedRate != activeRate.Value)
+        {
+            throw new TreasuryDomainException(
+                ExchangeRateMismatchErrorCode,
+                $"Exchange rate {requestedRate} for {transactionCurrencyCode}/{baseCurrencyCode} does not match the active registered rate {activeRate.Value} on or before {effectiveDate:yyyy-MM-dd}.");
+        }
+    }
+
     private static void EnsurePermission(TreasuryActor actor, string permission)
     {
         if (!actor.HasPermission(permission))
@@ -1568,4 +1845,43 @@ public sealed class TreasuryService(
             ((TreasuryTransferStatus)adjustment.Status).ToString(),
             adjustment.Description,
             EncodeRowVersion(adjustment.RowVersion));
+
+    private async Task EnsureWorkflowApprovedIfRequiredAsync(
+        long companyId,
+        string policyKey,
+        string subjectType,
+        long subjectId,
+        WorkflowPayloadBinding binding,
+        DateTimeOffset occurredAtUtc,
+        CancellationToken cancellationToken)
+    {
+        if (_workflowApprovalGate is null)
+        {
+            return;
+        }
+
+        var isPolicyRequired = await _workflowApprovalGate.IsPolicyRequiredAsync(
+            companyId,
+            policyKey,
+            occurredAtUtc.UtcDateTime,
+            cancellationToken);
+        if (!isPolicyRequired)
+        {
+            return;
+        }
+
+        var gateResult = await _workflowApprovalGate.CheckAsync(
+            companyId,
+            policyKey,
+            subjectType,
+            subjectId,
+            binding,
+            cancellationToken);
+        if (gateResult.Status != WorkflowApprovalGateStatus.Approved)
+        {
+            throw new TreasuryDomainException(
+                WorkflowApprovalRequiredErrorCode,
+                gateResult.Message ?? $"An approved '{policyKey}' workflow is required before posting this treasury operation.");
+        }
+    }
 }

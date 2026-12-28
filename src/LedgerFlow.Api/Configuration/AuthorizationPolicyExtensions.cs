@@ -138,6 +138,9 @@ public static class AuthorizationPolicyExtensions
         var authorization = services.AddAuthorizationBuilder()
             .SetFallbackPolicy(fallbackPolicy)
             .AddPolicy(
+                PermissionPolicyNames.AuthenticatedSelfService,
+                policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(
                 IntegrationWebhookAuthenticationDefaults.Policy,
                 policy =>
                 {

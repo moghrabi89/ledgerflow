@@ -109,6 +109,26 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<decimal?> GetActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken)
+    {
+        await using var context = _contextFactory();
+        return await context.ExchangeRateRecords
+            .AsNoTracking()
+            .Where(r => r.CompanyId == companyId &&
+                        r.TransactionCurrencyCode == transactionCurrencyCode &&
+                        r.BaseCurrencyCode == baseCurrencyCode &&
+                        r.EffectiveDate <= effectiveDate)
+            .OrderByDescending(r => r.EffectiveDate)
+            .ThenByDescending(r => r.Id)
+            .Select(r => (decimal?)r.Rate)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<FixedAssetGlAccountInfo?> GetGlAccountAsync(
         long companyId,
         long glAccountId,
@@ -389,13 +409,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             AccountingPeriodId = periodId,
             ReferenceNo = assetCode,
             Description = description,
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = acquisitionCostBase,
-            TotalCredit = acquisitionCostBase,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -433,6 +453,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             CreatedAtUtc = occurredUtc
         };
         context.JournalEntryLines.AddRange(debitLine, creditLine);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = acquisitionCostBase;
+        journal.TotalCredit = acquisitionCostBase;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
         await context.SaveChangesAsync(cancellationToken);
 
         if (!string.Equals(currencyCode, baseCurrencyCode, StringComparison.OrdinalIgnoreCase))
@@ -862,13 +889,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             AccountingPeriodId = period.Id,
             ReferenceNo = runNumber,
             Description = journalDescription,
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = totalDepreciation,
-            TotalCredit = totalDepreciation,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -915,6 +942,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             });
         }
         context.JournalEntryLines.AddRange(journalLines);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = totalDepreciation;
+        journal.TotalCredit = totalDepreciation;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
 
         var run = new FixedAssetDepreciationRunRecord
         {
@@ -922,14 +956,14 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             RunNumber = runNumber,
             AccountingPeriodId = period.Id,
             RunDate = runDate,
-            Status = (byte)DepreciationRunStatus.Posted,
+            Status = (byte)DepreciationRunStatus.Draft,
             AssetCount = computedItems.Count,
             TotalDepreciationBase = totalDepreciation,
             JournalEntryId = journal.Id,
             Notes = notes,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredAtUtc,
-            PostedAtUtc = occurredAtUtc
+            PostedAtUtc = null
         };
         context.FixedAssetDepreciationRuns.Add(run);
         await context.SaveChangesAsync(cancellationToken);
@@ -964,6 +998,10 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             }
             asset.UpdatedAtUtc = occurredAtUtc;
         }
+        await context.SaveChangesAsync(cancellationToken);
+
+        run.Status = (byte)DepreciationRunStatus.Posted;
+        run.PostedAtUtc = occurredAtUtc;
 
         commandExecution.TargetEntityId = run.Id;
         commandExecution.Status = FinancialCommandStates.Succeeded;
@@ -1468,13 +1506,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             AccountingPeriodId = periodId,
             ReferenceNo = asset.AssetCode,
             Description = $"Disposal ({disposalKind}) of {asset.AssetCode}: {reason}",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = calc.TotalDebitBase,
-            TotalCredit = calc.TotalCreditBase,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -1516,6 +1554,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             });
         }
         context.JournalEntryLines.AddRange(journalLines);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = calc.TotalDebitBase;
+        journal.TotalCredit = calc.TotalCreditBase;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
 
         var disposal = new FixedAssetDisposalRecord
         {
@@ -1856,13 +1901,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
             AccountingPeriodId = periodId,
             ReferenceNo = asset.AssetCode,
             Description = $"Impairment of {asset.AssetCode}: {reason}",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = calc.ImpairmentAmountBase,
-            TotalCredit = calc.ImpairmentAmountBase,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -1900,6 +1945,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
                 ReferenceNo = impairmentNumber,
                 CreatedAtUtc = occurredUtc
             });
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = calc.ImpairmentAmountBase;
+        journal.TotalCredit = calc.ImpairmentAmountBase;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
 
         var impairment = new FixedAssetImpairmentRecord
         {
@@ -2157,6 +2209,7 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
 
         if (fiscalYear is null ||
             fiscalYear.Status != 0 ||
+            fiscalYear.ClosedAtUtc.HasValue ||
             postingDate < fiscalYear.StartDate ||
             postingDate > fiscalYear.EndDate)
         {
@@ -2209,6 +2262,7 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
 
         if (fiscalYear is null ||
             fiscalYear.Status != 0 ||
+            fiscalYear.ClosedAtUtc.HasValue ||
             runDate < fiscalYear.StartDate ||
             runDate > fiscalYear.EndDate ||
             runDate < period.StartDate ||

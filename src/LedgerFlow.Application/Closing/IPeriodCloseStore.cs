@@ -68,7 +68,8 @@ public interface IPeriodCloseStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        byte[]? expectedRowVersion = null);
 
     Task<YearEndCloseRunSummary> ExecuteYearEndCloseAsync(
         long companyId,

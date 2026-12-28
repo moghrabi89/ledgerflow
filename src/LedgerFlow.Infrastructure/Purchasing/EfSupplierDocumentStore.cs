@@ -369,7 +369,7 @@ public sealed class EfSupplierDocumentStore(
                         [new TaxDocumentIssue(SupplierDocumentIssueCodes.ResourceNotFound, "The supplier document was not found.")]);
                 }
 
-                var (document, lines, originalInvoiceDate) = loaded.Value;
+                var (document, lines, originalInvoiceDate, originalStatus) = loaded.Value;
                 if (document.Status != (byte)SupplierDocumentStatus.Draft ||
                     !document.RowVersion.SequenceEqual(expectedRowVersion))
                 {
@@ -379,6 +379,17 @@ public sealed class EfSupplierDocumentStore(
                         [new TaxDocumentIssue(
                             SupplierDocumentIssueCodes.LifecycleConflict,
                             "The supplier document is no longer the unchanged draft that was requested for posting.")]);
+                }
+
+                if (document.OriginalSupplierDocumentId.HasValue &&
+                    originalStatus != (byte)SupplierDocumentStatus.Posted)
+                {
+                    return new TaxDocumentResult<PostTaxDocumentCommand>(
+                        TaxDocumentOperationStatus.LifecycleConflict,
+                        null,
+                        [new TaxDocumentIssue(
+                            SupplierDocumentIssueCodes.LifecycleConflict,
+                            "The referenced original supplier document must remain posted before posting an adjustment.")]);
                 }
 
                 var kind = (SupplierDocumentKind)document.Kind;
@@ -474,7 +485,7 @@ public sealed class EfSupplierDocumentStore(
                         [new TaxDocumentIssue(SupplierDocumentIssueCodes.ResourceNotFound, "The supplier document was not found.")]);
                 }
 
-                var (document, lines, _) = loaded.Value;
+                var (document, lines, _, _) = loaded.Value;
                 if (document.JournalEntryId is not { } journalEntryId ||
                     document.Status != (byte)SupplierDocumentStatus.Posted)
                 {
@@ -650,8 +661,23 @@ public sealed class EfSupplierDocumentStore(
         }
 
         var order = await context.PurchaseOrders
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[PurchaseOrder] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {orderId}
+                 """)
             .AsNoTracking()
-            .SingleAsync(item => item.CompanyId == companyId && item.Id == orderId, cancellationToken);
+            .SingleAsync(cancellationToken);
+        if (order.Status == (byte)PurchaseOrderStatus.Closed ||
+            order.Status == (byte)PurchaseOrderStatus.Cancelled)
+        {
+            return new TaxDocumentIssue(
+                SupplierDocumentIssueCodes.LifecycleConflict,
+                "Cannot update invoiced quantities on a closed or cancelled purchase order.");
+        }
+
         var tolerance = new PurchaseMatchTolerance(
             order.OverReceiptPercent,
             order.UnderReceiptPercent,
@@ -677,7 +703,7 @@ public sealed class EfSupplierDocumentStore(
                     line.LineNo);
             }
 
-            if (direction > 0 && delta > 0m)
+            if (delta > 0m)
             {
                 var match = PurchaseMatching.EvaluateInvoiceLine(
                     new InvoiceLineMatchRequest(
@@ -782,7 +808,7 @@ public sealed class EfSupplierDocumentStore(
         return issues;
     }
 
-    private static async Task<(SupplierDocumentRecord Document, SupplierDocumentLineRecord[] Lines, DateOnly? OriginalInvoiceDate)?> LockAndLoadAsync(
+    private static async Task<(SupplierDocumentRecord Document, SupplierDocumentLineRecord[] Lines, DateOnly? OriginalInvoiceDate, byte? OriginalStatus)?> LockAndLoadAsync(
         LedgerFlowDbContext context,
         long companyId,
         long documentId,
@@ -810,16 +836,27 @@ public sealed class EfSupplierDocumentStore(
             .ToArrayAsync(cancellationToken);
 
         DateOnly? originalInvoiceDate = null;
+        byte? originalStatus = null;
         if (document.OriginalSupplierDocumentId is { } originalId)
         {
-            originalInvoiceDate = await context.SupplierDocuments
+            var original = await context.SupplierDocuments
+                .FromSql(
+                    $"""
+                     SELECT *
+                     FROM [acct].[SupplierDocument] WITH (UPDLOCK, HOLDLOCK)
+                     WHERE [CompanyId] = {companyId}
+                       AND [Id] = {originalId}
+                     """)
                 .AsNoTracking()
-                .Where(item => item.CompanyId == companyId && item.Id == originalId)
-                .Select(item => (DateOnly?)item.InvoiceDate)
                 .SingleOrDefaultAsync(cancellationToken);
+            if (original is not null)
+            {
+                originalInvoiceDate = original.InvoiceDate;
+                originalStatus = original.Status;
+            }
         }
 
-        return (document, lines, originalInvoiceDate);
+        return (document, lines, originalInvoiceDate, originalStatus);
     }
 
     private static SupplierDocumentResult<T> Map<T>(TaxDocumentResult<T> result) =>

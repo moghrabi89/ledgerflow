@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228063402_AddFinancialStatementsPersistence";
+    public override string LastMigrationId => "20261228090841_AddComprehensiveFinancialImmutabilityHardening";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -143,10 +143,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("PeriodCloseAuditEvidence", "acct", t =>
                     {
+                        t.HasTrigger("TR_PeriodCloseAuditEvidence_AppendOnly");
+
                         t.HasCheckConstraint("CK_PeriodCloseAuditEvidence_Owner", "([PeriodCloseRunId] IS NOT NULL OR [YearEndCloseRunId] IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_PeriodCloseAuditEvidence_Type", "[EvidenceType] IN (1, 2, 3, 4, 5)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseChecklistItemRecord", b =>
@@ -579,7 +583,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_FxRevaluationLine_CarryingAmount", "[PriorBaseCarryingAmount] > 0");
 
-                        t.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2)");
+                        t.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2,3)");
 
                         t.HasCheckConstraint("CK_FxRevaluationLine_OpenAmount", "[OpenTransactionAmount] > 0");
 
@@ -3861,7 +3865,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasTrigger("TR_FixedAssetDepreciationRun_ImmutablePosted");
 
-                        t.HasCheckConstraint("CK_FixedAssetDepreciationRun_Status", "[Status] IN (1, 2)");
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationRun_Status", "[Status] IN (0, 1, 2)");
 
                         t.HasCheckConstraint("CK_FixedAssetDepreciationRun_Totals", "[AssetCount] >= 0 AND [TotalDepreciationBase] >= 0");
                     });
@@ -4081,10 +4085,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("FixedAssetImpairment", "acct", t =>
                     {
+                        t.HasTrigger("TR_FixedAssetImpairment_ImmutablePosted");
+
                         t.HasCheckConstraint("CK_FixedAssetImpairment_Amount", "[ImpairmentAmountBase] > 0");
 
                         t.HasCheckConstraint("CK_FixedAssetImpairment_Status", "[Status] IN (1, 2)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", b =>
@@ -4641,7 +4649,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_ReportAccountMapping_Company_Version_Account");
 
-                b.ToTable("ReportAccountMapping", "acct");
+                b.ToTable("ReportAccountMapping", "acct", t =>
+                    {
+                        t.HasTrigger("TR_ReportAccountMapping_ImmutableApproved");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportMappingLineRecord", b =>
@@ -4705,12 +4718,16 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ReportMappingLine", "acct", t =>
                     {
+                        t.HasTrigger("TR_ReportMappingLine_ImmutableApproved");
+
                         t.HasCheckConstraint("CK_ReportMappingLine_DisplayOrder", "[DisplayOrder] >= 1");
 
                         t.HasCheckConstraint("CK_ReportMappingLine_ExpectedAccountClass", "[ExpectedAccountClass] BETWEEN 1 AND 5");
 
                         t.HasCheckConstraint("CK_ReportMappingLine_StatementKind", "[StatementKind] BETWEEN 1 AND 4");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Ifrs.ReportMappingVersionRecord", b =>
@@ -8831,7 +8848,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "AdjustmentNumber")
                     .IsUnique();
 
-                b.ToTable("TreasuryAdjustment", "acct");
+                b.ToTable("TreasuryAdjustment", "acct", t =>
+                    {
+                        t.HasTrigger("TR_TreasuryAdjustment_ImmutablePosted");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Treasury.TreasuryTransferRecord", b =>
@@ -8912,8 +8934,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("TreasuryTransfer", "acct", t =>
                     {
+                        t.HasTrigger("TR_TreasuryTransfer_ImmutablePosted");
+
                         t.HasCheckConstraint("CK_TreasuryTransfer_DistinctAccounts", "[SourceTreasuryAccountId] <> [DestinationTreasuryAccountId]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Closing.FiscalYearOpeningBalanceSnapshotRecord", b =>

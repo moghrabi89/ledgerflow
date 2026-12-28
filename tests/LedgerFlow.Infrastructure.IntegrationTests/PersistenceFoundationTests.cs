@@ -38,6 +38,7 @@ public sealed class PersistenceFoundationTests
     private const string PeriodAndYearEndClosingMigrationId = "20261227115018_AddPeriodAndYearEndClosingPersistence";
     private const string IfrsAccountingReadinessMigrationId = "20261227133801_AddIfrsAccountingReadinessPersistence";
     private const string FinancialStatementsMigrationId = "20261228063402_AddFinancialStatementsPersistence";
+    private const string ComprehensiveFinancialImmutabilityHardeningMigrationId = "20261228090841_AddComprehensiveFinancialImmutabilityHardening";
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -55,7 +56,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 28);
+            VerifyMigrationHistory(connectionString, expectedCount: 29);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -99,7 +100,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 28);
+            VerifyMigrationHistory(connectionString, expectedCount: 29);
 
             using (var context = CreateContext(connectionString))
             {
@@ -117,7 +118,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 28);
+            VerifyMigrationHistory(connectionString, expectedCount: 29);
         }
         finally
         {
@@ -216,6 +217,9 @@ public sealed class PersistenceFoundationTests
 
         var expectedFinancialStatementsCount = expectedCount >= 28 ? 1 : 0;
         Assert.Equal(expectedFinancialStatementsCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{FinancialStatementsMigrationId}';"));
+
+        var expectedHardeningCount = expectedCount >= 29 ? 1 : 0;
+        Assert.Equal(expectedHardeningCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{ComprehensiveFinancialImmutabilityHardeningMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)

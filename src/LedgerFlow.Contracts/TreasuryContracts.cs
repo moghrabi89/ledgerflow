@@ -154,7 +154,9 @@ public sealed record PostTreasuryTransferRequest(
     DateOnly TransferDate,
     decimal SourceAmount,
     decimal ExchangeRate,
-    string Description);
+    string Description,
+    decimal? DestinationExchangeRate = null,
+    long? FxGainLossAccountId = null);
 
 public sealed record TreasuryTransferResponse(
     long Id,

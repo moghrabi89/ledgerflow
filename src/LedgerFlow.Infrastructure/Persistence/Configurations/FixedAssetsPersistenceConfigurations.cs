@@ -202,7 +202,7 @@ public sealed class FixedAssetDepreciationRunRecordConfiguration : IEntityTypeCo
         {
             table.HasCheckConstraint(
                 "CK_FixedAssetDepreciationRun_Status",
-                "[Status] IN (1, 2)");
+                "[Status] IN (0, 1, 2)");
             table.HasCheckConstraint(
                 "CK_FixedAssetDepreciationRun_Totals",
                 "[AssetCount] >= 0 AND [TotalDepreciationBase] >= 0");
@@ -435,6 +435,7 @@ public sealed class FixedAssetImpairmentRecordConfiguration : IEntityTypeConfigu
             table.HasCheckConstraint(
                 "CK_FixedAssetImpairment_Amount",
                 "[ImpairmentAmountBase] > 0");
+            table.HasTrigger("TR_FixedAssetImpairment_ImmutablePosted");
         });
 
         builder.HasKey(x => x.Id);

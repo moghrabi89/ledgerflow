@@ -25,7 +25,8 @@ public interface IFinancialStatementStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? expectedContentSha256 = null);
 
     Task<IReadOnlyList<PublishedFinancialStatementPackageSummaryDto>> ListPublishedPackagesAsync(
         long companyId,

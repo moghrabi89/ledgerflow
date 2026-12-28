@@ -96,7 +96,7 @@
     "ci_runs": "exact candidate and merged-main workflow run IDs are retained in GitHub and Google Drive closure evidence",
     "application_version": "0.10.0",
     "api_version": "1.0",
-    "schema_version": "20261228063402_AddFinancialStatementsPersistence",
+    "schema_version": "20261228090841_AddComprehensiveFinancialImmutabilityHardening",
     "artifact_sha256": "generated per exact SHA by CI and retained in release-candidate/deployment-rehearsal evidence; final merged-main value is retained externally",
     "backup_verification": "CI recovery rehearsal passed; production backup execution remains target-environment operational evidence",
     "migration_result": "repository schema is current and idempotent forward migration review passed; target deployment execution was not performed from the connected environment",

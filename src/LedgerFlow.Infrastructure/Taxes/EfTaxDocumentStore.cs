@@ -278,13 +278,13 @@ public sealed class EfTaxDocumentStore(
             AccountingPeriodId = postingPeriod.Id,
             ReferenceNo = referenceNo,
             Description = description,
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = composition.TotalDebit,
-            TotalCredit = composition.TotalCredit,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = actor.UserId,
             CreatedAtUtc = actor.OccurredAtUtc,
-            PostedByUserId = actor.UserId,
-            PostedAtUtc = actor.OccurredAtUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -305,6 +305,13 @@ public sealed class EfTaxDocumentStore(
             })
             .ToArray();
         context.JournalEntryLines.AddRange(journalLines);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = composition.TotalDebit;
+        journal.TotalCredit = composition.TotalCredit;
+        journal.PostedByUserId = actor.UserId;
+        journal.PostedAtUtc = actor.OccurredAtUtc;
         await context.SaveChangesAsync(cancellationToken);
 
         var lineIdByNumber = journalLines.ToDictionary(line => line.LineNo, line => line.Id);
@@ -896,6 +903,7 @@ public sealed class EfTaxDocumentStore(
                 cancellationToken);
         if (fiscalYear is null ||
             fiscalYear.Status != 0 ||
+            fiscalYear.ClosedAtUtc.HasValue ||
             postingDate < fiscalYear.StartDate ||
             postingDate > fiscalYear.EndDate)
         {

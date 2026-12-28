@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Markup;
@@ -23,6 +24,10 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly LocalizationService _localizationService;
     private readonly ServerHealthClient _serverHealthClient;
     private readonly HomeRoleProfileResolver _homeRoleProfileResolver;
+    private readonly IAuthSessionStore? _authSessionStore;
+    private readonly IAuthenticationApiClient? _authenticationApiClient;
+    private readonly RelayCommand _changePasswordCommand;
+    private readonly AsyncRelayCommand _signOutCommand;
     private HomeRoleProfile _homeRoleProfile = HomeRoleProfile.General;
     private AuthenticatedUserResponse? _authenticatedUser;
     private ServerConnectionState _connectionState = ServerConnectionState.NotChecked;
@@ -32,15 +37,32 @@ public sealed class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(
         ServerHealthClient serverHealthClient,
         LocalizationService localizationService,
-        HomeRoleProfileResolver? homeRoleProfileResolver = null)
+        HomeRoleProfileResolver? homeRoleProfileResolver = null,
+        IAuthSessionStore? authSessionStore = null,
+        IAuthenticationApiClient? authenticationApiClient = null)
     {
         _serverHealthClient = serverHealthClient;
         _localizationService = localizationService;
         _homeRoleProfileResolver = homeRoleProfileResolver ?? new HomeRoleProfileResolver();
+        _authSessionStore = authSessionStore;
+        _authenticationApiClient = authenticationApiClient;
         SetCultureCommand = new RelayCommand<string>(
             SetCulture,
             LocalizationService.IsSupportedCulture);
         NavigateCommand = new RelayCommand<string>(Navigate);
+        SignInCommand = new RelayCommand(RequestSignIn);
+        _changePasswordCommand = new RelayCommand(RequestChangePassword, () => CanChangePassword);
+        _signOutCommand = new AsyncRelayCommand(() => SignOutAsync(), () => CanSignOut);
+
+        if (_authSessionStore is not null)
+        {
+            _authSessionStore.SessionChanged += OnSessionChanged;
+            _authSessionStore.SessionExpired += OnSessionExpired;
+            if (_authSessionStore.CurrentUser is { } existingUser)
+            {
+                ApplyAuthenticatedUser(existingUser);
+            }
+        }
 
         _localizationService.CultureChanged += (_, _) =>
         {
@@ -53,6 +75,10 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 
     public event EventHandler<string>? DestinationChanged;
+
+    public event EventHandler<bool>? LoginRequested;
+
+    public event EventHandler? ChangePasswordRequested;
 
     public ServerConnectionState ConnectionState => _connectionState;
 
@@ -73,6 +99,23 @@ public sealed class MainWindowViewModel : ObservableObject
     public string SelectedDestination { get; private set; } = "Home";
 
     public ICommand NavigateCommand { get; }
+
+    public ICommand SignInCommand { get; }
+
+    public ICommand ChangePasswordCommand => _changePasswordCommand;
+
+    public IAsyncRelayCommand SignOutCommand => _signOutCommand;
+
+    public bool IsAuthenticated => _authenticatedUser is not null;
+
+    public bool CanSignIn => !IsAuthenticated;
+
+    public bool CanSignOut => IsAuthenticated;
+
+    public bool CanChangePassword
+    {
+        get => IsAuthenticated;
+    }
 
     public string HomeRoleName =>
         _localizationService.GetString(_homeRoleProfile.RoleResourceKey);
@@ -140,7 +183,13 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         _authenticatedUser = user;
         _homeRoleProfile = _homeRoleProfileResolver.Resolve(user);
+        OnPropertyChanged(nameof(IsAuthenticated));
+        OnPropertyChanged(nameof(CanSignIn));
+        OnPropertyChanged(nameof(CanSignOut));
+        OnPropertyChanged(nameof(CanChangePassword));
         OnPropertyChanged(nameof(AuthenticatedDisplayName));
+        _changePasswordCommand.NotifyCanExecuteChanged();
+        _signOutCommand.NotifyCanExecuteChanged();
         RaiseHomeProfileChanged();
     }
 
@@ -158,6 +207,10 @@ public sealed class MainWindowViewModel : ObservableObject
             SetConnectionStatus(
                 ServerConnectionState.AuthenticationRequired,
                 "ShellConnectionAuthenticationRequired");
+            if (!IsAuthenticated)
+            {
+                LoginRequested?.Invoke(this, false);
+            }
         }
         else if (result.IsReachable)
         {
@@ -172,6 +225,81 @@ public sealed class MainWindowViewModel : ObservableObject
                 ServerConnectionState.Unreachable,
                 "ShellConnectionUnavailable");
         }
+    }
+
+    public async Task CompleteLoginAsync(
+        AuthenticatedUserResponse user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ApplyAuthenticatedUser(user);
+        await InitializeAsync(cancellationToken);
+    }
+
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        if (_authenticationApiClient is not null)
+        {
+            try
+            {
+                await _authenticationApiClient.LogoutAsync(cancellationToken);
+            }
+            catch (AuthenticationApiException)
+            {
+                // Local session is already cleared in AuthenticationApiClient.
+            }
+            catch (HttpRequestException)
+            {
+                // Local session is already cleared in AuthenticationApiClient.
+            }
+        }
+        else
+        {
+            _authSessionStore?.ClearSession(expired: false);
+        }
+
+        ApplyAuthenticatedUser(null);
+        SetConnectionStatus(
+            ServerConnectionState.AuthenticationRequired,
+            "ShellConnectionSignedOut");
+    }
+
+    public void CompletePasswordChange()
+    {
+        ApplyAuthenticatedUser(null);
+        SetConnectionStatus(
+            ServerConnectionState.AuthenticationRequired,
+            "ShellConnectionPasswordChangedSignInRequired");
+        LoginRequested?.Invoke(this, false);
+    }
+
+    private void RequestSignIn() =>
+        LoginRequested?.Invoke(this, false);
+
+    private void RequestChangePassword()
+    {
+        if (CanChangePassword)
+        {
+            ChangePasswordRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs e)
+    {
+        var currentUser = _authSessionStore?.CurrentUser;
+        if (!Equals(_authenticatedUser, currentUser))
+        {
+            ApplyAuthenticatedUser(currentUser);
+        }
+    }
+
+    private void OnSessionExpired(object? sender, EventArgs e)
+    {
+        ApplyAuthenticatedUser(null);
+        SetConnectionStatus(
+            ServerConnectionState.AuthenticationRequired,
+            "ShellConnectionSessionExpired");
+        LoginRequested?.Invoke(this, true);
     }
 
     private void Navigate(string? destination)

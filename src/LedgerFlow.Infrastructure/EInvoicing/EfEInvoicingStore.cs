@@ -1,6 +1,7 @@
 using System.Data;
 using LedgerFlow.Application.EInvoicing;
 using LedgerFlow.Domain.EInvoicing;
+using LedgerFlow.Domain.Sales;
 using LedgerFlow.Domain.Taxes;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -322,14 +323,18 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
             .ToDictionary(g => g.Key, g => g.ToArray());
 
         string? originalDocumentNumber = null;
+        DateOnly? originalDocumentDate = null;
         Guid? originalInvoiceUuid = null;
         if (document.OriginalCustomerDocumentId is { } originalId)
         {
-            originalDocumentNumber = await context.CustomerDocuments
+            var originalDoc = await context.CustomerDocuments
                 .AsNoTracking()
                 .Where(d => d.CompanyId == companyId && d.Id == originalId)
-                .Select(d => d.DocumentNumber)
+                .Select(d => new { d.DocumentNumber, d.DocumentDate })
                 .SingleOrDefaultAsync(cancellationToken);
+
+            originalDocumentNumber = originalDoc?.DocumentNumber;
+            originalDocumentDate = originalDoc?.DocumentDate;
 
             originalInvoiceUuid = await context.EInvoiceSubmissions
                 .AsNoTracking()
@@ -364,6 +369,12 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
             partyFiscalProfile?.BuyerGovernorate,
             string.IsNullOrWhiteSpace(partyFiscalProfile?.BuyerCountryCode) ? "JO" : partyFiscalProfile.BuyerCountryCode);
 
+        var isCreditOrReturn = document.Kind == (byte)CustomerDocumentKind.CreditNote ||
+            document.Kind == (byte)CustomerDocumentKind.SalesReturn;
+        var effectiveTaxDate = isCreditOrReturn && originalDocumentDate.HasValue
+            ? originalDocumentDate.Value
+            : document.DocumentDate;
+
         var lineData = new List<EInvoiceDocumentLineData>(lines.Length);
         foreach (var line in lines)
         {
@@ -371,7 +382,7 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
             taxCodeMappings.TryGetValue(line.TaxCodeId, out var taxCodeMapping);
             var ratePercent = ResolveEffectiveRatePercent(
                 rateVersions.TryGetValue(line.TaxCodeId, out var versions) ? versions : [],
-                document.DocumentDate);
+                effectiveTaxDate);
 
             var category = ResolveTaxCategory(taxCode, taxCodeMapping, ratePercent);
             lineData.Add(new EInvoiceDocumentLineData(
@@ -410,8 +421,11 @@ public sealed class EfEInvoicingStore : IEInvoicingStore
         TaxRateVersionRecord[] versions,
         DateOnly documentDate)
     {
+        var activeStatus = (byte)TaxRuleVersionStatus.Active;
         var active = versions
-            .Where(v => v.EffectiveFrom <= documentDate &&
+            .Where(v =>
+                v.Status == activeStatus &&
+                v.EffectiveFrom <= documentDate &&
                 (!v.EffectiveTo.HasValue || v.EffectiveTo.Value >= documentDate))
             .OrderByDescending(v => v.Version)
             .FirstOrDefault();

@@ -214,9 +214,9 @@ public sealed class PostedJournalReadStoreTests
                     november.Id,
                     "OB-2026-000001",
                     4,
-                    1,
+                    0,
                     new DateOnly(2026, 11, 30),
-                    25.000m);
+                    0m);
                 var draft = Journal(
                     companyId,
                     user.Id,
@@ -234,9 +234,9 @@ public sealed class PostedJournalReadStoreTests
                     december.Id,
                     "RV-2026-000001",
                     2,
-                    1,
+                    0,
                     new DateOnly(2026, 12, 1),
-                    100.000m);
+                    0m);
                 var original = Journal(
                     companyId,
                     user.Id,
@@ -244,9 +244,9 @@ public sealed class PostedJournalReadStoreTests
                     december.Id,
                     "JV-2026-000002",
                     1,
-                    2,
+                    0,
                     new DateOnly(2026, 12, 2),
-                    40.000m);
+                    0m);
 
                 context.JournalEntries.AddRange(openingJournal, draft, receipt, original);
                 await context.SaveChangesAsync(cancellationToken);
@@ -258,9 +258,9 @@ public sealed class PostedJournalReadStoreTests
                     december.Id,
                     "RX-2026-000001",
                     5,
-                    1,
+                    0,
                     new DateOnly(2026, 12, 3),
-                    40.000m);
+                    0m);
                 reversal.ReversalOfJournalEntryId = original.Id;
                 reversal.ReferenceNo = original.JournalNo;
                 var supplierOpening = Journal(
@@ -270,9 +270,9 @@ public sealed class PostedJournalReadStoreTests
                     december.Id,
                     "OB-2026-000002",
                     4,
-                    1,
+                    0,
                     new DateOnly(2026, 12, 4),
-                    200.000m);
+                    0m);
                 var supplierPayment = Journal(
                     companyId,
                     user.Id,
@@ -280,9 +280,9 @@ public sealed class PostedJournalReadStoreTests
                     december.Id,
                     "PV-2026-000001",
                     3,
-                    1,
+                    0,
                     new DateOnly(2026, 12, 5),
-                    75.000m);
+                    0m);
 
                 context.JournalEntries.AddRange(reversal, supplierOpening, supplierPayment);
                 await context.SaveChangesAsync(cancellationToken);
@@ -302,6 +302,15 @@ public sealed class PostedJournalReadStoreTests
                     Line(companyId, supplierOpening.Id, 2, payable.Id, supplier.Id, 0m, 200.000m, "Supplier opening payable"),
                     Line(companyId, supplierPayment.Id, 1, payable.Id, supplier.Id, 75.000m, 0m, "Supplier payment"),
                     Line(companyId, supplierPayment.Id, 2, bank.Id, null, 0m, 75.000m, "Payment bank"));
+                await context.SaveChangesAsync(cancellationToken);
+
+                var postedAtUtc = DateTime.UtcNow;
+                PostJournal(openingJournal, 25.000m, user.Id, postedAtUtc);
+                PostJournal(receipt, 100.000m, user.Id, postedAtUtc);
+                PostJournal(original, 40.000m, user.Id, postedAtUtc, status: 2);
+                PostJournal(reversal, 40.000m, user.Id, postedAtUtc);
+                PostJournal(supplierOpening, 200.000m, user.Id, postedAtUtc);
+                PostJournal(supplierPayment, 75.000m, user.Id, postedAtUtc);
                 await context.SaveChangesAsync(cancellationToken);
             }
 
@@ -578,6 +587,20 @@ public sealed class PostedJournalReadStoreTests
             PostedByUserId = status == 0 ? null : userId,
             PostedAtUtc = status == 0 ? null : DateTime.UtcNow
         };
+
+    private static void PostJournal(
+        JournalEntry journal,
+        decimal total,
+        long userId,
+        DateTime postedAtUtc,
+        byte status = 1)
+    {
+        journal.Status = status;
+        journal.TotalDebit = total;
+        journal.TotalCredit = total;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = postedAtUtc;
+    }
 
     private static JournalEntryLine Line(
         long companyId,

@@ -3,7 +3,12 @@ namespace LedgerFlow.Contracts;
 public sealed record LoginRequest(
     string Username,
     string Password,
-    string? ClientMachine);
+    string? ClientMachine,
+    string? CompanyCode = null);
+
+public sealed record ChangePasswordRequest(
+    string CurrentPassword,
+    string NewPassword);
 
 public sealed record AuthenticatedUserResponse(
     long Id,

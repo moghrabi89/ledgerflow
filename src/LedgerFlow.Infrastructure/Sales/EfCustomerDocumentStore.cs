@@ -384,7 +384,7 @@ public sealed class EfCustomerDocumentStore(
                         [new TaxDocumentIssue(CustomerDocumentIssueCodes.ResourceNotFound, "The customer document was not found.")]);
                 }
 
-                var (document, lines, originalInvoiceDate) = loaded.Value;
+                var (document, lines, originalInvoiceDate, originalStatus) = loaded.Value;
                 if (document.Status != (byte)CustomerDocumentStatus.Draft ||
                     !document.RowVersion.SequenceEqual(expectedRowVersion))
                 {
@@ -394,6 +394,17 @@ public sealed class EfCustomerDocumentStore(
                         [new TaxDocumentIssue(
                             CustomerDocumentIssueCodes.LifecycleConflict,
                             "The customer document is no longer the unchanged draft that was requested for posting.")]);
+                }
+
+                if (document.OriginalCustomerDocumentId.HasValue &&
+                    originalStatus != (byte)CustomerDocumentStatus.Posted)
+                {
+                    return new TaxDocumentResult<PostTaxDocumentCommand>(
+                        TaxDocumentOperationStatus.LifecycleConflict,
+                        null,
+                        [new TaxDocumentIssue(
+                            CustomerDocumentIssueCodes.LifecycleConflict,
+                            "The referenced original customer document must remain posted before posting an adjustment.")]);
                 }
 
                 var kind = (CustomerDocumentKind)document.Kind;
@@ -501,7 +512,7 @@ public sealed class EfCustomerDocumentStore(
                         [new TaxDocumentIssue(CustomerDocumentIssueCodes.ResourceNotFound, "The customer document was not found.")]);
                 }
 
-                var (document, lines, _) = loaded.Value;
+                var (document, lines, _, _) = loaded.Value;
                 if (document.JournalEntryId is not { } journalEntryId ||
                     document.Status != (byte)CustomerDocumentStatus.Posted)
                 {
@@ -573,10 +584,16 @@ public sealed class EfCustomerDocumentStore(
         CancellationToken cancellationToken)
     {
         var profile = await context.CustomerSalesProfiles
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[CustomerSalesProfile] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [PartyId] = {document.CustomerPartyId}
+                   AND [IsActive] = 1
+                 """)
             .AsNoTracking()
-            .SingleOrDefaultAsync(
-                item => item.CompanyId == companyId && item.PartyId == document.CustomerPartyId && item.IsActive,
-                cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
         if (profile is null)
         {
             return new TaxDocumentIssue(
@@ -758,6 +775,24 @@ public sealed class EfCustomerDocumentStore(
             return null;
         }
 
+        var order = await context.SalesOrders
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[SalesOrder] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {actor.CompanyId}
+                   AND [Id] = {orderId}
+                 """)
+            .AsNoTracking()
+            .SingleAsync(cancellationToken);
+        if (order.Status == (byte)SalesOrderStatus.Closed ||
+            order.Status == (byte)SalesOrderStatus.Cancelled)
+        {
+            return new TaxDocumentIssue(
+                CustomerDocumentIssueCodes.LifecycleConflict,
+                "Cannot update invoiced quantities on a closed or cancelled sales order.");
+        }
+
         var kind = (CustomerDocumentKind)document.Kind;
         foreach (var line in matched)
         {
@@ -885,7 +920,7 @@ public sealed class EfCustomerDocumentStore(
         return issues;
     }
 
-    private static async Task<(CustomerDocument Document, CustomerDocumentLine[] Lines, DateOnly? OriginalInvoiceDate)?> LockAndLoadAsync(
+    private static async Task<(CustomerDocument Document, CustomerDocumentLine[] Lines, DateOnly? OriginalInvoiceDate, byte? OriginalStatus)?> LockAndLoadAsync(
         LedgerFlowDbContext context,
         long companyId,
         long documentId,
@@ -913,16 +948,27 @@ public sealed class EfCustomerDocumentStore(
             .ToArrayAsync(cancellationToken);
 
         DateOnly? originalInvoiceDate = null;
+        byte? originalStatus = null;
         if (document.OriginalCustomerDocumentId is { } originalId)
         {
-            originalInvoiceDate = await context.CustomerDocuments
+            var original = await context.CustomerDocuments
+                .FromSql(
+                    $"""
+                     SELECT *
+                     FROM [acct].[CustomerDocument] WITH (UPDLOCK, HOLDLOCK)
+                     WHERE [CompanyId] = {companyId}
+                       AND [Id] = {originalId}
+                     """)
                 .AsNoTracking()
-                .Where(item => item.CompanyId == companyId && item.Id == originalId)
-                .Select(item => (DateOnly?)item.DocumentDate)
                 .SingleOrDefaultAsync(cancellationToken);
+            if (original is not null)
+            {
+                originalInvoiceDate = original.DocumentDate;
+                originalStatus = original.Status;
+            }
         }
 
-        return (document, lines, originalInvoiceDate);
+        return (document, lines, originalInvoiceDate, originalStatus);
     }
 
     private static CustomerDocumentResult<T> Map<T>(TaxDocumentResult<T> result) =>

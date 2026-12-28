@@ -574,7 +574,9 @@ public static class TreasuryEndpoints
                         request.TransferDate,
                         request.SourceAmount,
                         request.ExchangeRate,
-                        request.Description ?? string.Empty),
+                        request.Description ?? string.Empty,
+                        request.DestinationExchangeRate,
+                        request.FxGainLossAccountId),
                     cancellationToken);
                 return Results.Ok(ToResponse(transfer));
             });

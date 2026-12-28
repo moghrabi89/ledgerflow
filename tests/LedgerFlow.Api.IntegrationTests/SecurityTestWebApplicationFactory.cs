@@ -103,14 +103,38 @@ public sealed class TestSecurityIdentityStore : IUserIdentityStore
         }
     }
 
-    public Task<SecurityUser?> FindByUsernameAsync(string username, CancellationToken cancellationToken)
+    private static readonly Dictionary<string, long> CompanyIdsByCode = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["COMP1"] = 1,
+        ["COMP2"] = 2
+    };
+
+    public Task<SecurityUser?> FindByUsernameAsync(string username, CancellationToken cancellationToken) =>
+        FindByUsernameAsync(username, companyCode: null, cancellationToken);
+
+    public Task<SecurityUser?> FindByUsernameAsync(
+        string username,
+        string? companyCode,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            var matches = _users.Values
-                .Where(user => string.Equals(user.Username, username, StringComparison.Ordinal))
+            IEnumerable<SecurityUser> query = _users.Values
+                .Where(user => string.Equals(user.Username, username, StringComparison.Ordinal));
+
+            if (!string.IsNullOrWhiteSpace(companyCode))
+            {
+                if (!CompanyIdsByCode.TryGetValue(companyCode.Trim(), out var companyId))
+                {
+                    return Task.FromResult<SecurityUser?>(null);
+                }
+
+                query = query.Where(user => user.CompanyId == companyId);
+            }
+
+            var matches = query
                 .OrderBy(user => user.Id)
                 .Take(2)
                 .ToArray();

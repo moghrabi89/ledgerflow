@@ -10,18 +10,40 @@ public sealed class EfSecurityIdentityStore(string? connectionString) : IUserIde
 {
     private readonly string? _connectionString = connectionString;
 
+    public Task<SecurityUser?> FindByUsernameAsync(
+        string username,
+        CancellationToken cancellationToken) =>
+        FindByUsernameAsync(username, companyCode: null, cancellationToken);
+
     public async Task<SecurityUser?> FindByUsernameAsync(
         string username,
+        string? companyCode,
         CancellationToken cancellationToken)
     {
         await using var context = CreateContext();
 
-        var users = await context.Users
-            .AsNoTracking()
-            .Where(user => user.Username == username)
-            .OrderBy(user => user.Id)
-            .Take(2)
-            .ToArrayAsync(cancellationToken);
+        ApplicationUser[] users;
+        if (!string.IsNullOrWhiteSpace(companyCode))
+        {
+            var normalizedCompanyCode = companyCode.Trim();
+            users = await (
+                    from user in context.Users.AsNoTracking()
+                    join company in context.Companies.AsNoTracking() on user.CompanyId equals company.Id
+                    where company.Code == normalizedCompanyCode && user.Username == username
+                    orderby user.Id
+                    select user)
+                .Take(2)
+                .ToArrayAsync(cancellationToken);
+        }
+        else
+        {
+            users = await context.Users
+                .AsNoTracking()
+                .Where(user => user.Username == username)
+                .OrderBy(user => user.Id)
+                .Take(2)
+                .ToArrayAsync(cancellationToken);
+        }
 
         if (users.Length != 1)
         {

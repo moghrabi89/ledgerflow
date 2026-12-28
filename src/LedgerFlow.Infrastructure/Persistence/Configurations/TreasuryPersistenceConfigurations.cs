@@ -239,6 +239,7 @@ public sealed class TreasuryTransferRecordConfiguration : IEntityTypeConfigurati
             table.HasCheckConstraint(
                 "CK_TreasuryTransfer_DistinctAccounts",
                 "[SourceTreasuryAccountId] <> [DestinationTreasuryAccountId]");
+            table.HasTrigger("TR_TreasuryTransfer_ImmutablePosted");
         });
 
         builder.HasKey(x => x.Id);
@@ -281,7 +282,10 @@ public sealed class TreasuryAdjustmentRecordConfiguration : IEntityTypeConfigura
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("TreasuryAdjustment", "acct");
+        builder.ToTable("TreasuryAdjustment", "acct", table =>
+        {
+            table.HasTrigger("TR_TreasuryAdjustment_ImmutablePosted");
+        });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.AdjustmentNumber }).IsUnique();
 

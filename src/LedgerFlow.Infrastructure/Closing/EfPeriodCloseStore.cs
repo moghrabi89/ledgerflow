@@ -12,6 +12,7 @@ using LedgerFlow.Domain.EInvoicing;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.FixedAssets;
+using LedgerFlow.Domain.Inventory;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Sales;
@@ -453,7 +454,8 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        byte[]? expectedRowVersion = null)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -486,6 +488,13 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                 ResourceNotFoundErrorCode,
                 $"Accounting period {command.AccountingPeriodId} was not found.");
 
+        if (expectedRowVersion is { Length: > 0 } && !period.RowVersion.SequenceEqual(expectedRowVersion))
+        {
+            throw new PeriodCloseDomainException(
+                ConcurrencyConflictErrorCode,
+                $"Accounting period {period.Id} was modified after reopen workflow verification; re-verify or re-approve the reopen workflow.");
+        }
+
         var fiscalYear = await LockFiscalYearAsync(context, companyId, period.FiscalYearId, cancellationToken)
             ?? throw new PeriodCloseDomainException(
                 ResourceNotFoundErrorCode,
@@ -507,23 +516,6 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
 
         var workflowApproved = hasApprovedReopenWorkflow;
         var effectiveWorkflowId = resolvedWorkflowRequestId;
-        if (!workflowApproved && command.WorkflowApprovalRequestId.HasValue)
-        {
-            var workflow = await context.WorkflowInstances
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    w => w.CompanyId == companyId &&
-                         w.Id == command.WorkflowApprovalRequestId.Value &&
-                         w.SubjectType == PeriodCloseService.PeriodReopenWorkflowSubjectType &&
-                         w.SubjectId == period.Id &&
-                         w.State == (byte)WorkflowState.Approved,
-                    cancellationToken);
-            if (workflow is not null)
-            {
-                workflowApproved = true;
-                effectiveWorkflowId = workflow.Id;
-            }
-        }
 
         var isYearClosed = fiscalYear.ClosedAtUtc.HasValue || fiscalYear.Status != (byte)FiscalYearStatus.Open;
         var sequenceSnapshots = allPeriods
@@ -742,6 +734,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             retainedEarningsAccount.IsActive);
 
         var postedStatus = (byte)JournalStatus.Posted;
+        var reversedStatus = (byte)JournalStatus.Reversed;
         var revenueClass = (byte)AccountClass.Revenue;
         var expenseClass = (byte)AccountClass.Expense;
 
@@ -754,7 +747,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                 on new { line.CompanyId, Id = line.AccountId }
                 equals new { account.CompanyId, account.Id }
             where line.CompanyId == companyId &&
-                  entry.Status == postedStatus &&
+                  (entry.Status == postedStatus || entry.Status == reversedStatus) &&
                   entry.PostingDate >= fiscalYear.StartDate &&
                   entry.PostingDate <= fiscalYear.EndDate &&
                   (account.AccountClass == revenueClass || account.AccountClass == expenseClass)
@@ -818,13 +811,13 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                 AccountingPeriodId = lastPeriod.Id,
                 ReferenceNo = fiscalYear.Code,
                 Description = normalizedNotes ?? $"Year-end closing journal for {fiscalYear.Code}",
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = closingPlan.TotalDebit,
-                TotalCredit = closingPlan.TotalCredit,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = userId,
                 CreatedAtUtc = occurredAtUtc.UtcDateTime,
-                PostedByUserId = userId,
-                PostedAtUtc = occurredAtUtc.UtcDateTime
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(closingJournal);
             await context.SaveChangesAsync(cancellationToken);
@@ -844,6 +837,13 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                 })
                 .ToArray();
             context.JournalEntryLines.AddRange(journalLines);
+            await context.SaveChangesAsync(cancellationToken);
+
+            closingJournal.Status = (byte)JournalStatus.Posted;
+            closingJournal.TotalDebit = closingPlan.TotalDebit;
+            closingJournal.TotalCredit = closingPlan.TotalCredit;
+            closingJournal.PostedByUserId = userId;
+            closingJournal.PostedAtUtc = occurredAtUtc.UtcDateTime;
             await context.SaveChangesAsync(cancellationToken);
 
             closingJournalEntryId = closingJournal.Id;
@@ -1510,13 +1510,14 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
         CancellationToken cancellationToken)
     {
         var postedStatus = (byte)JournalStatus.Posted;
+        var reversedStatus = (byte)JournalStatus.Reversed;
         var totals = await (
             from line in context.JournalEntryLines.AsNoTracking()
             join entry in context.JournalEntries.AsNoTracking()
                 on new { line.CompanyId, Id = line.JournalEntryId }
                 equals new { entry.CompanyId, entry.Id }
             where line.CompanyId == companyId &&
-                  entry.Status == postedStatus &&
+                  (entry.Status == postedStatus || entry.Status == reversedStatus) &&
                   entry.PostingDate <= asOfDate
             group line by 1 into g
             select new
@@ -1534,7 +1535,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             .AsNoTracking()
             .CountAsync(
                 e => e.CompanyId == companyId &&
-                     e.Status == postedStatus &&
+                     (e.Status == postedStatus || e.Status == reversedStatus) &&
                      e.PostingDate <= asOfDate &&
                      e.TotalDebit != e.TotalCredit,
                 cancellationToken);
@@ -1899,10 +1900,22 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             .Distinct()
             .ToArrayAsync(cancellationToken);
 
-        var subledgerValuation = await context.StockBalances
+        var postedInvStatus = (int)InventoryDocumentStatus.Posted;
+        var reversedInvStatus = (int)InventoryDocumentStatus.Reversed;
+        var ledgerEntries = await context.StockLedgerEntries
             .AsNoTracking()
-            .Where(b => b.CompanyId == companyId)
-            .SumAsync(b => (decimal?)b.TotalCostValue, cancellationToken) ?? 0m;
+            .Where(e =>
+                e.CompanyId == companyId &&
+                e.MovementDate <= asOfDate &&
+                (e.Status == postedInvStatus || e.Status == reversedInvStatus))
+            .Select(e => new { e.MovementType, e.TotalCostBase })
+            .ToArrayAsync(cancellationToken);
+
+        var subledgerValuation = CurrencyRules.RoundMonetary(
+            ledgerEntries.Sum(e => IsInboundStockMovement((StockMovementType)e.MovementType)
+                ? e.TotalCostBase
+                : -e.TotalCostBase),
+            currencyScale);
 
         if (inventoryAssetAccountIds.Length == 0 && subledgerValuation == 0m)
         {
@@ -1918,6 +1931,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
         }
 
         var postedStatus = (byte)JournalStatus.Posted;
+        var reversedStatus = (byte)JournalStatus.Reversed;
         var glInventoryBalance = inventoryAssetAccountIds.Length == 0
             ? 0m
             : await (
@@ -1927,7 +1941,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                     equals new { entry.CompanyId, entry.Id }
                 where line.CompanyId == companyId &&
                       inventoryAssetAccountIds.Contains(line.AccountId) &&
-                      entry.Status == postedStatus &&
+                      (entry.Status == postedStatus || entry.Status == reversedStatus) &&
                       entry.PostingDate <= asOfDate
                 select (decimal?)(line.Debit - line.Credit))
                 .SumAsync(cancellationToken) ?? 0m;
@@ -1951,6 +1965,12 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             Summary: summary);
     }
 
+    private static bool IsInboundStockMovement(StockMovementType movementType) =>
+        movementType is StockMovementType.Receipt
+            or StockMovementType.TransferIn
+            or StockMovementType.AdjustmentIncrease
+            or StockMovementType.SalesReturn;
+
     private static async Task<CloseReconciliationCheckInput> EvaluateFixedAssetsAsync(
         LedgerFlowDbContext context,
         long companyId,
@@ -1964,24 +1984,127 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             .Select(c => new { c.AssetCostAccountId, c.AccumulatedDepreciationAccountId })
             .ToArrayAsync(cancellationToken);
 
-        var activeStatus = (byte)FixedAssetStatus.Active;
-        var fullyDepreciatedStatus = (byte)FixedAssetStatus.FullyDepreciated;
-
-        var assetTotals = await context.FixedAssets
+        var draftAssetStatus = (byte)FixedAssetStatus.Draft;
+        var reversedAssetStatus = (byte)FixedAssetStatus.Reversed;
+        var candidateAssets = await context.FixedAssets
             .AsNoTracking()
             .Where(a => a.CompanyId == companyId &&
                         a.AcquisitionDate <= asOfDate &&
-                        (a.Status == activeStatus || a.Status == fullyDepreciatedStatus))
-            .GroupBy(_ => 1)
-            .Select(g => new
+                        a.Status != draftAssetStatus)
+            .Select(a => new
             {
-                TotalCost = g.Sum(x => x.AcquisitionCostBase),
-                TotalAccumDepr = g.Sum(x => x.AccumulatedDepreciationBase)
+                a.Id,
+                a.AcquisitionCostBase,
+                a.Status,
+                a.ReversalJournalEntryId
             })
-            .SingleOrDefaultAsync(cancellationToken);
+            .ToArrayAsync(cancellationToken);
 
-        var subledgerCost = assetTotals?.TotalCost ?? 0m;
-        var subledgerAccumDepr = assetTotals?.TotalAccumDepr ?? 0m;
+        var postedDisposalStatus = (byte)FixedAssetDisposalStatus.Posted;
+        var reversedDisposalStatus = (byte)FixedAssetDisposalStatus.Reversed;
+        var candidateDisposals = await context.FixedAssetDisposals
+            .AsNoTracking()
+            .Where(d => d.CompanyId == companyId &&
+                        d.DisposalDate <= asOfDate &&
+                        (d.Status == postedDisposalStatus || d.Status == reversedDisposalStatus))
+            .Select(d => new
+            {
+                d.FixedAssetId,
+                d.Status,
+                d.ReversalJournalEntryId
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var postedRunStatus = (byte)DepreciationRunStatus.Posted;
+        var reversedRunStatus = (byte)DepreciationRunStatus.Reversed;
+        var candidateDeprLines = await (
+            from line in context.FixedAssetDepreciationLines.AsNoTracking()
+            join run in context.FixedAssetDepreciationRuns.AsNoTracking()
+                on new { line.CompanyId, Id = line.DepreciationRunId }
+                equals new { run.CompanyId, run.Id }
+            where line.CompanyId == companyId &&
+                  run.RunDate <= asOfDate &&
+                  (run.Status == postedRunStatus || run.Status == reversedRunStatus)
+            select new
+            {
+                line.FixedAssetId,
+                line.DepreciationAmountBase,
+                RunStatus = run.Status,
+                run.ReversalJournalEntryId
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var postedImpairmentStatus = (byte)FixedAssetImpairmentStatus.Posted;
+        var reversedImpairmentStatus = (byte)FixedAssetImpairmentStatus.Reversed;
+        var candidateImpairments = await context.FixedAssetImpairments
+            .AsNoTracking()
+            .Where(i => i.CompanyId == companyId &&
+                        i.ImpairmentDate <= asOfDate &&
+                        (i.Status == postedImpairmentStatus || i.Status == reversedImpairmentStatus))
+            .Select(i => new
+            {
+                i.FixedAssetId,
+                i.ImpairmentAmountBase,
+                i.Status,
+                i.ReversalJournalEntryId
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var reversalJournalIds = candidateAssets
+            .Where(a => a.Status == reversedAssetStatus && a.ReversalJournalEntryId.HasValue)
+            .Select(a => a.ReversalJournalEntryId!.Value)
+            .Concat(candidateDisposals
+                .Where(d => d.Status == reversedDisposalStatus && d.ReversalJournalEntryId.HasValue)
+                .Select(d => d.ReversalJournalEntryId!.Value))
+            .Concat(candidateDeprLines
+                .Where(l => l.RunStatus == reversedRunStatus && l.ReversalJournalEntryId.HasValue)
+                .Select(l => l.ReversalJournalEntryId!.Value))
+            .Concat(candidateImpairments
+                .Where(i => i.Status == reversedImpairmentStatus && i.ReversalJournalEntryId.HasValue)
+                .Select(i => i.ReversalJournalEntryId!.Value))
+            .Distinct()
+            .ToArray();
+
+        var reversalPostingDates = reversalJournalIds.Length == 0
+            ? new Dictionary<long, DateOnly>()
+            : await context.JournalEntries
+                .AsNoTracking()
+                .Where(e => e.CompanyId == companyId && reversalJournalIds.Contains(e.Id))
+                .ToDictionaryAsync(e => e.Id, e => e.PostingDate, cancellationToken);
+
+        bool IsReversedOnOrBeforeAsOf(long? reversalJournalEntryId) =>
+            !reversalJournalEntryId.HasValue ||
+            (reversalPostingDates.TryGetValue(reversalJournalEntryId.Value, out var revDate) && revDate <= asOfDate);
+
+        var disposedAssetIds = candidateDisposals
+            .Where(d => d.Status == postedDisposalStatus || !IsReversedOnOrBeforeAsOf(d.ReversalJournalEntryId))
+            .Select(d => d.FixedAssetId)
+            .ToHashSet();
+
+        var activeAssets = candidateAssets
+            .Where(a =>
+                (a.Status != reversedAssetStatus || !IsReversedOnOrBeforeAsOf(a.ReversalJournalEntryId)) &&
+                !disposedAssetIds.Contains(a.Id))
+            .ToArray();
+
+        var activeAssetIds = activeAssets.Select(a => a.Id).ToHashSet();
+        var subledgerCost = CurrencyRules.RoundMonetary(
+            activeAssets.Sum(a => a.AcquisitionCostBase),
+            currencyScale);
+
+        var deprTotal = candidateDeprLines
+            .Where(l =>
+                activeAssetIds.Contains(l.FixedAssetId) &&
+                (l.RunStatus == postedRunStatus || !IsReversedOnOrBeforeAsOf(l.ReversalJournalEntryId)))
+            .Sum(l => l.DepreciationAmountBase);
+
+        var impairmentTotal = candidateImpairments
+            .Where(i =>
+                activeAssetIds.Contains(i.FixedAssetId) &&
+                (i.Status == postedImpairmentStatus || !IsReversedOnOrBeforeAsOf(i.ReversalJournalEntryId)))
+            .Sum(i => i.ImpairmentAmountBase);
+
+        var subledgerAccumDepr = CurrencyRules.RoundMonetary(deprTotal + impairmentTotal, currencyScale);
 
         if (categoryAccounts.Length == 0 && subledgerCost == 0m && subledgerAccumDepr == 0m)
         {
@@ -2006,6 +2129,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             .ToArray();
 
         var postedStatus = (byte)JournalStatus.Posted;
+        var reversedStatus = (byte)JournalStatus.Reversed;
         var glCost = costAccountIds.Length == 0
             ? 0m
             : await (
@@ -2015,7 +2139,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                     equals new { entry.CompanyId, entry.Id }
                 where line.CompanyId == companyId &&
                       costAccountIds.Contains(line.AccountId) &&
-                      entry.Status == postedStatus &&
+                      (entry.Status == postedStatus || entry.Status == reversedStatus) &&
                       entry.PostingDate <= asOfDate
                 select (decimal?)(line.Debit - line.Credit))
                 .SumAsync(cancellationToken) ?? 0m;
@@ -2029,7 +2153,7 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
                     equals new { entry.CompanyId, entry.Id }
                 where line.CompanyId == companyId &&
                       accumDeprAccountIds.Contains(line.AccountId) &&
-                      entry.Status == postedStatus &&
+                      (entry.Status == postedStatus || entry.Status == reversedStatus) &&
                       entry.PostingDate <= asOfDate
                 select (decimal?)(line.Credit - line.Debit))
                 .SumAsync(cancellationToken) ?? 0m;
@@ -2123,11 +2247,13 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             .Select(g => g.OrderByDescending(x => x.Id).First())
             .Count(latest =>
                 latest.Status == (int)EInvoiceSubmissionStatus.Rejected ||
-                latest.Status == (int)EInvoiceSubmissionStatus.ManualReview);
+                latest.Status == (int)EInvoiceSubmissionStatus.ManualReview ||
+                latest.Status == (int)EInvoiceSubmissionStatus.Pending ||
+                latest.Status == (int)EInvoiceSubmissionStatus.Retry);
 
         var summary = unresolvedCount == 0
             ? "No unresolved critical e-invoicing exceptions through period end."
-            : $"{unresolvedCount} posted customer document(s) have unresolved Rejected or ManualReview e-invoice submissions.";
+            : $"{unresolvedCount} posted customer document(s) have unresolved Rejected, ManualReview, Pending, or Retry e-invoice submissions.";
 
         return new CloseReconciliationCheckInput(
             CloseChecklistCategory.EInvoicing,

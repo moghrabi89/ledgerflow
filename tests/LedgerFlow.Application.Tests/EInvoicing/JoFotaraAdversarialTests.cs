@@ -579,6 +579,151 @@ public sealed class JoFotaraAdversarialTests
         Assert.Equal("PR-EINV-2026-01", activated.ProfessionalReviewReference);
     }
 
+    [Fact]
+    public async Task ProductionDispatchFailsClosedWhenNotProductionActivated()
+    {
+        var store = new InMemoryEInvoicingStore();
+        var gateway = new FakeJoFotaraGatewayClient();
+        var service = new EInvoicingService(store, gateway);
+
+        var config = await service.UpsertCompanyConfigAsync(
+            FullAccessActor,
+            new UpsertEInvoiceCompanyConfigCommand(
+                EnvironmentKey: "production",
+                EndpointUrl: "https://backend.jofotara.gov.jo/core/invoices/",
+                CredentialKey: "jofotara-prod-cred",
+                IsEnabled: true,
+                IsSandboxVerified: true,
+                IstdGuideReference: "ISTD-GUIDE-v2",
+                IstdGuideVerifiedOnUtc: new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
+                ProfessionalReviewReference: "PR-EINV-2026-01",
+                ProfessionalReviewValidUntilUtc: new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero)),
+            CancellationToken.None);
+
+        Assert.Equal(EInvoiceActivationState.SandboxReady, config.ActivationState);
+
+        store.SeedDocument(CreateInvoiceContext(7001, "INV-2026-7001"));
+
+        var ex = await Assert.ThrowsAsync<EInvoicingDomainException>(() =>
+            service.SubmitCustomerDocumentAsync(
+                FullAccessActor,
+                new SubmitCustomerDocumentEInvoiceCommand(7001),
+                CancellationToken.None));
+
+        Assert.Equal(EInvoicingService.ProductionGateBlockedErrorCode, ex.ErrorCode);
+        Assert.Empty(gateway.SubmittedRequests);
+    }
+
+    [Fact]
+    public async Task ProductionDispatchAndQueueDrainFailClosedWhenProfessionalReviewIsExpired()
+    {
+        var store = new InMemoryEInvoicingStore();
+        var gateway = new FakeJoFotaraGatewayClient();
+        var clock = new ControllableTimeProvider(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        var service = new EInvoicingService(store, gateway, clock);
+
+        await service.UpsertCompanyConfigAsync(
+            FullAccessActor,
+            new UpsertEInvoiceCompanyConfigCommand(
+                EnvironmentKey: "production",
+                EndpointUrl: "https://backend.jofotara.gov.jo/core/invoices/",
+                CredentialKey: "jofotara-prod-cred",
+                IsEnabled: true,
+                IsSandboxVerified: true,
+                IstdGuideReference: null,
+                IstdGuideVerifiedOnUtc: null,
+                ProfessionalReviewReference: null,
+                ProfessionalReviewValidUntilUtc: null),
+            CancellationToken.None);
+
+        await service.ActivateProductionAsync(
+            FullAccessActor,
+            new ActivateEInvoiceProductionCommand(
+                "ISTD-GUIDE-v2",
+                new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
+                "PR-EINV-2026-01",
+                new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero)),
+            CancellationToken.None);
+
+        store.SeedDocument(CreateInvoiceContext(7002, "INV-2026-7002"));
+
+        gateway.EnqueueSubmit(_ => new JoFotaraGatewayResponse(
+            HttpStatusCode: 503,
+            ReportedStatus: null,
+            ReturnedInvoiceUuid: null,
+            QrCode: null,
+            SignedInvoiceXmlBase64: null,
+            ErrorCode: "GATEWAY_UNAVAILABLE",
+            SafeMessage: "Temporary outage",
+            IsMalformedPayload: false));
+
+        var queued = await service.SubmitCustomerDocumentAsync(
+            FullAccessActor,
+            new SubmitCustomerDocumentEInvoiceCommand(7002),
+            CancellationToken.None);
+        Assert.Equal(EInvoiceSubmissionStatus.Retry, queued.Submission.Status);
+        Assert.Single(gateway.SubmittedRequests);
+
+        // Advance clock past ProfessionalReviewValidUntilUtc
+        clock.SetUtcNow(new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero));
+
+        store.SeedDocument(CreateInvoiceContext(7003, "INV-2026-7003"));
+        var ex = await Assert.ThrowsAsync<EInvoicingDomainException>(() =>
+            service.SubmitCustomerDocumentAsync(
+                FullAccessActor,
+                new SubmitCustomerDocumentEInvoiceCommand(7003),
+                CancellationToken.None));
+        Assert.Equal(EInvoicingService.ProductionGateBlockedErrorCode, ex.ErrorCode);
+
+        var drained = await service.DrainOfflineQueueAsync(10, CancellationToken.None);
+        Assert.Equal(0, drained);
+        Assert.Single(gateway.SubmittedRequests);
+    }
+
+    [Fact]
+    public async Task DisabledActivationStateBlocksSubmissionEvenWhenEnabled()
+    {
+        var store = new InMemoryEInvoicingStore();
+        var gateway = new FakeJoFotaraGatewayClient();
+        var service = new EInvoicingService(store, gateway);
+
+        var config = await service.UpsertCompanyConfigAsync(
+            FullAccessActor,
+            new UpsertEInvoiceCompanyConfigCommand(
+                EnvironmentKey: "sandbox",
+                EndpointUrl: "https://sandbox.jofotara.gov.jo/api/v1/invoices",
+                CredentialKey: "jofotara-sandbox-cred",
+                IsEnabled: true,
+                IsSandboxVerified: false,
+                IstdGuideReference: null,
+                IstdGuideVerifiedOnUtc: null,
+                ProfessionalReviewReference: null,
+                ProfessionalReviewValidUntilUtc: null),
+            CancellationToken.None);
+
+        Assert.Equal(EInvoiceActivationState.Disabled, config.ActivationState);
+
+        store.SeedDocument(CreateInvoiceContext(7004, "INV-2026-7004"));
+
+        var ex = await Assert.ThrowsAsync<EInvoicingDomainException>(() =>
+            service.SubmitCustomerDocumentAsync(
+                FullAccessActor,
+                new SubmitCustomerDocumentEInvoiceCommand(7004),
+                CancellationToken.None));
+
+        Assert.Equal(EInvoicingService.ConfigNotActivatedErrorCode, ex.ErrorCode);
+        Assert.Empty(gateway.SubmittedRequests);
+    }
+
+    private sealed class ControllableTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = initialUtcNow;
+
+        public void SetUtcNow(DateTimeOffset utcNow) => _utcNow = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+    }
+
     private static Task<EInvoiceCompanyConfigView> ConfigureSandboxAsync(
         EInvoicingService service,
         string credentialKey = "jofotara-sandbox-cred",

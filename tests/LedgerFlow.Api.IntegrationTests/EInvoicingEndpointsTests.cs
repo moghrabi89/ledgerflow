@@ -145,6 +145,59 @@ public sealed class EInvoicingEndpointsTests
     }
 
     [Fact]
+    public async Task ProductionSubmissionFailsClosedUntilProductionActivated()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new EInvoicingTestWebApplicationFactory();
+        using var admin = await AuthenticatedAsync(factory, "einv-admin", "EInv-Admin-2026!", cancellationToken);
+
+        using (var upserted = await admin.PutAsJsonAsync(
+                   "/api/v1/einvoicing/config",
+                   new UpsertEInvoiceCompanyConfigRequest(
+                       "Production",
+                       "https://backend.jofotara.gov.jo/core/invoices/",
+                       "jofotara-prod",
+                       IsEnabled: true,
+                       IsSandboxVerified: true),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, upserted.StatusCode);
+        }
+
+        using (var blocked = await admin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/submissions",
+                   new SubmitEInvoiceRequest(501, null, "Production"),
+                   cancellationToken))
+        {
+            await AssertProblemAsync(
+                blocked,
+                HttpStatusCode.UnprocessableEntity,
+                EInvoicingService.ProductionGateBlockedErrorCode,
+                cancellationToken);
+        }
+
+        using (var activated = await admin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/config/activate-production",
+                   new ActivateEInvoiceProductionRequest("Production", "ISTD-GUIDE-2026", "PR-EINV-2026-01"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
+        }
+
+        using (var submitted = await admin.PostAsJsonAsync(
+                   "/api/v1/einvoicing/submissions",
+                   new SubmitEInvoiceRequest(501, null, "Production"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
+            var payload = await submitted.Content.ReadFromJsonAsync<EInvoiceSubmissionResponse>(
+                cancellationToken: cancellationToken);
+            Assert.NotNull(payload);
+            Assert.Equal("Accepted", payload.Status);
+        }
+    }
+
+    [Fact]
     public async Task SubmitQueueAndGetSubmissionEndpointsWorkEndToEnd()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

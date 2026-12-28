@@ -14,13 +14,18 @@ public partial class MainWindow : Window
     private const double AutoCollapseWindowWidthThreshold = 1440;
 
     private readonly MainWindowViewModel _viewModel;
+    private readonly IAuthenticationApiClient _authenticationApiClient;
+    private readonly LocalizationService _localizationService;
     private readonly Dictionary<string, (UIElement Host, RadioButton NavButton)> _destinations;
     private UIElement _activeHost;
     private bool _isSidebarCollapsed;
     private bool _sidebarManualOverride;
+    private bool _isAuthDialogOpen;
 
     public MainWindow(
         MainWindowViewModel viewModel,
+        IAuthenticationApiClient authenticationApiClient,
+        LocalizationService localizationService,
         ChartOfAccountsViewModel chartOfAccountsViewModel,
         PartiesViewModel partiesViewModel,
         DimensionsViewModel dimensionsViewModel,
@@ -48,6 +53,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _authenticationApiClient = authenticationApiClient;
+        _localizationService = localizationService;
         DataContext = viewModel;
 
         AccountsHost.Content = new ChartOfAccountsView(chartOfAccountsViewModel);
@@ -121,11 +128,91 @@ public partial class MainWindow : Window
         _activeHost = HomePanel;
         ApplyDestination(_viewModel.SelectedDestination);
         _viewModel.DestinationChanged += OnDestinationChanged;
-        Closed += (_, _) => _viewModel.DestinationChanged -= OnDestinationChanged;
+        _viewModel.LoginRequested += OnLoginRequested;
+        _viewModel.ChangePasswordRequested += OnChangePasswordRequested;
+        Closed += (_, _) =>
+        {
+            _viewModel.DestinationChanged -= OnDestinationChanged;
+            _viewModel.LoginRequested -= OnLoginRequested;
+            _viewModel.ChangePasswordRequested -= OnChangePasswordRequested;
+        };
     }
 
     private void OnDestinationChanged(object? sender, string destination) =>
         ApplyDestination(destination);
+
+    private void OnLoginRequested(object? sender, bool sessionExpired)
+    {
+        _ = Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+            new Action(() => _ = ShowLoginDialogAsync(sessionExpired)));
+    }
+
+    private void OnChangePasswordRequested(object? sender, EventArgs e)
+    {
+        _ = Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Normal,
+            new Action(ShowChangePasswordDialog));
+    }
+
+    private async Task ShowLoginDialogAsync(bool sessionExpired)
+    {
+        if (_isAuthDialogOpen || !IsLoaded)
+        {
+            return;
+        }
+
+        _isAuthDialogOpen = true;
+        try
+        {
+            var dialogViewModel = new LoginDialogViewModel(
+                _authenticationApiClient,
+                _localizationService,
+                sessionExpired);
+            var dialog = new LoginDialog(dialogViewModel)
+            {
+                Owner = this
+            };
+
+            if (dialog.ShowDialog() == true && dialog.AuthenticatedSession is { } session)
+            {
+                await _viewModel.CompleteLoginAsync(session.User);
+            }
+        }
+        finally
+        {
+            _isAuthDialogOpen = false;
+        }
+    }
+
+    private void ShowChangePasswordDialog()
+    {
+        if (_isAuthDialogOpen || !IsLoaded)
+        {
+            return;
+        }
+
+        _isAuthDialogOpen = true;
+        try
+        {
+            var dialogViewModel = new ChangePasswordDialogViewModel(
+                _authenticationApiClient,
+                _localizationService);
+            var dialog = new ChangePasswordDialog(dialogViewModel)
+            {
+                Owner = this
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                _viewModel.CompletePasswordChange();
+            }
+        }
+        finally
+        {
+            _isAuthDialogOpen = false;
+        }
+    }
 
     private void ApplyDestination(string destination)
     {

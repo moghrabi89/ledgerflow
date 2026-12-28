@@ -7,6 +7,7 @@ using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Inventory;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Inventory;
 using Microsoft.AspNetCore.Hosting;
@@ -880,6 +881,8 @@ public sealed class InventoryEndpointsTests
                 services.AddSingleton<IUserIdentityStore>(IdentityStore);
                 services.RemoveAll<IInventoryStore>();
                 services.AddSingleton<IInventoryStore>(InventoryStore);
+                services.RemoveAll<IWorkflowStore>();
+                services.AddSingleton<IWorkflowStore>(new NoWorkflowPolicyStore());
 
                 if (_maintenanceModeEnabled)
                 {
@@ -1007,6 +1010,14 @@ public sealed class InventoryEndpointsTests
                 _ => Task.FromResult<InventoryCurrencyInfo?>(null)
             };
         }
+
+        public Task<decimal?> GetActiveExchangeRateAsync(
+            long companyId,
+            string transactionCurrencyCode,
+            string baseCurrencyCode,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<decimal?>(null);
 
         public Task<InventoryGlAccountInfo?> GetGlAccountAsync(
             long companyId,

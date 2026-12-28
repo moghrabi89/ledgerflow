@@ -360,13 +360,13 @@ public sealed class FixedAssetsPersistenceTests
                     RunNumber = "DEP-2026-000001",
                     AccountingPeriodId = periodId,
                     RunDate = new DateOnly(2026, 12, 31),
-                    Status = (byte)DepreciationRunStatus.Posted,
+                    Status = (byte)DepreciationRunStatus.Draft,
                     AssetCount = 1,
                     TotalDepreciationBase = 166.6670m,
                     Notes = "December depreciation run",
                     CreatedByUserId = 1,
                     CreatedAtUtc = now,
-                    PostedAtUtc = now
+                    PostedAtUtc = null
                 };
                 context.FixedAssetDepreciationRuns.Add(run1);
                 context.SaveChanges();
@@ -390,6 +390,10 @@ public sealed class FixedAssetsPersistenceTests
                 context.FixedAssetDepreciationLines.Add(line);
                 context.SaveChanges();
                 depreciationLineId = line.Id;
+
+                run1.Status = (byte)DepreciationRunStatus.Posted;
+                run1.PostedAtUtc = now;
+                context.SaveChanges();
             }
 
             // Duplicate Status = 1 run in the same period is rejected by the filtered unique index.

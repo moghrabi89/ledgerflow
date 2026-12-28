@@ -36,6 +36,7 @@ public sealed class RecoveryAssuranceTests
     private const string PeriodAndYearEndClosingMigrationId = "20261227115018_AddPeriodAndYearEndClosingPersistence";
     private const string IfrsAccountingReadinessMigrationId = "20261227133801_AddIfrsAccountingReadinessPersistence";
     private const string FinancialStatementsMigrationId = "20261228063402_AddFinancialStatementsPersistence";
+    private const string ComprehensiveFinancialImmutabilityHardeningMigrationId = "20261228090841_AddComprehensiveFinancialImmutabilityHardening";
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -174,15 +175,15 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 28,
-                expectedLatestMigration: FinancialStatementsMigrationId);
+                expectedCount: 29,
+                expectedLatestMigration: ComprehensiveFinancialImmutabilityHardeningMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(FinancialStatementsMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(ComprehensiveFinancialImmutabilityHardeningMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -214,7 +215,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(FinancialStatementsMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(ComprehensiveFinancialImmutabilityHardeningMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);
@@ -335,13 +336,11 @@ public sealed class RecoveryAssuranceTests
             FiscalYearId = fiscalYear.Id,
             AccountingPeriodId = period.Id,
             Description = "Migration rehearsal fixture",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = 50.000m,
-            TotalCredit = 50.000m,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = user.Id,
-            CreatedAtUtc = now,
-            PostedByUserId = user.Id,
-            PostedAtUtc = now
+            CreatedAtUtc = now
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -368,6 +367,12 @@ public sealed class RecoveryAssuranceTests
             "Migration rehearsal credit",
             now,
             cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = 50.000m;
+        journal.TotalCredit = 50.000m;
+        journal.PostedByUserId = user.Id;
+        journal.PostedAtUtc = now;
 
         var commandId = Guid.Parse("4d164f40-1350-4fe6-a97b-94fb770ec002");
         var commandHash = Enumerable.Range(33, 32).Select(value => (byte)value).ToArray();
@@ -542,13 +547,11 @@ public sealed class RecoveryAssuranceTests
             FiscalYearId = fiscalYear.Id,
             AccountingPeriodId = period.Id,
             Description = "Recovery assurance fixture",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = 175.000m,
-            TotalCredit = 175.000m,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = user.Id,
-            CreatedAtUtc = now,
-            PostedByUserId = user.Id,
-            PostedAtUtc = now
+            CreatedAtUtc = now
         };
 
         context.JournalEntries.Add(journal);
@@ -559,6 +562,13 @@ public sealed class RecoveryAssuranceTests
             NewLine(company.Id, journal.Id, 2, revenue.Id, null, 0m, 100.000m, "Revenue", now),
             NewLine(company.Id, journal.Id, 3, expense.Id, null, 75.000m, 0m, "Expense", now),
             NewLine(company.Id, journal.Id, 4, payable.Id, supplier.Id, 0m, 75.000m, "Supplier balance", now));
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = 175.000m;
+        journal.TotalCredit = 175.000m;
+        journal.PostedByUserId = user.Id;
+        journal.PostedAtUtc = now;
 
         var commandId = Guid.Parse("4d164f40-1350-4fe6-a97b-94fb770ec001");
         var commandHash = Enumerable.Range(1, 32).Select(value => (byte)value).ToArray();

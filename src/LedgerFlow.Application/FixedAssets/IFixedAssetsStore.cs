@@ -13,6 +13,13 @@ public interface IFixedAssetsStore
         string currencyCode,
         CancellationToken cancellationToken);
 
+    Task<decimal?> GetActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken);
+
     Task<FixedAssetGlAccountInfo?> GetGlAccountAsync(
         long companyId,
         long glAccountId,

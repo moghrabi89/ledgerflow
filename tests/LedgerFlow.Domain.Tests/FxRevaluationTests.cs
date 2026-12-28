@@ -176,6 +176,40 @@ public sealed class FxRevaluationTests
         }
     }
 
+    [Fact]
+    public void MonetaryCashOrBankExposureComputesGainAndLossAsMonetaryAsset()
+    {
+        var gainEvaluation = FxRevaluationMath.Evaluate(
+            new DateOnly(2026, 12, 31),
+            Usd,
+            Jod,
+            Quote(0.720m),
+            [Exposure(101, FxExposureKind.MonetaryCashOrBank, 100.00m, 70.000m)]);
+
+        Assert.True(gainEvaluation.IsValid);
+        var gainResult = Assert.IsType<FxRevaluationResult>(gainEvaluation.Result);
+        Assert.Equal(72.000m, gainResult.Lines[0].RevaluedBaseAmount.Amount);
+        Assert.Equal(2.000m, gainResult.Lines[0].SignedGainLossBaseAmount.Amount);
+        Assert.Equal(FxGainLossKind.Gain, gainResult.Lines[0].GainLossKind);
+        Assert.Equal(2.000m, gainResult.GrossGainBaseAmount.Amount);
+        Assert.Equal(0m, gainResult.GrossLossBaseAmount.Amount);
+
+        var lossEvaluation = FxRevaluationMath.Evaluate(
+            new DateOnly(2026, 12, 31),
+            Usd,
+            Jod,
+            Quote(0.680m),
+            [Exposure(102, FxExposureKind.MonetaryCashOrBank, 100.00m, 70.000m)]);
+
+        Assert.True(lossEvaluation.IsValid);
+        var lossResult = Assert.IsType<FxRevaluationResult>(lossEvaluation.Result);
+        Assert.Equal(68.000m, lossResult.Lines[0].RevaluedBaseAmount.Amount);
+        Assert.Equal(-2.000m, lossResult.Lines[0].SignedGainLossBaseAmount.Amount);
+        Assert.Equal(FxGainLossKind.Loss, lossResult.Lines[0].GainLossKind);
+        Assert.Equal(0m, lossResult.GrossGainBaseAmount.Amount);
+        Assert.Equal(2.000m, lossResult.GrossLossBaseAmount.Amount);
+    }
+
     private static FxRevaluationExposure Exposure(
         long sourceId,
         FxExposureKind kind,

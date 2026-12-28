@@ -13,6 +13,13 @@ public interface IInventoryStore
         string currencyCode,
         CancellationToken cancellationToken);
 
+    Task<decimal?> GetActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken);
+
     Task<InventoryGlAccountInfo?> GetGlAccountAsync(
         long companyId,
         long glAccountId,

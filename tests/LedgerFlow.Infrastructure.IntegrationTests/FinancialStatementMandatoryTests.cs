@@ -836,6 +836,277 @@ public sealed class FinancialStatementMandatoryTests
         }
     }
 
+    [Fact]
+    public async Task PublishPackageRejectsContentDriftBetweenPreviewAndCommit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowFsDrift_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, ct);
+            var ifrsService = new IfrsReadinessService(new EfIfrsReadinessStore(connectionString));
+            var fsStore = new EfFinancialStatementStore(connectionString);
+            var journalService = CreateJournalService(connectionString);
+
+            await SeedActivePoliciesAndMappingAsync(ifrsService, env, ct);
+            await PostManualJournalAsync(
+                journalService,
+                env.CompanyId,
+                env.AdminUserId,
+                new DateOnly(2026, 1, 15),
+                "Initial capital",
+                [(env.CashAccountId, 10000.000m, 0m), (env.ShareCapitalAccountId, 0m, 10000.000m)],
+                ct);
+
+            var driftEx = await Assert.ThrowsAsync<FinancialStatementDomainException>(() =>
+                fsStore.PublishPackageAsync(
+                    env.CompanyId,
+                    new PublishFinancialStatementPackageCommand(
+                        CommandId: Guid.NewGuid(),
+                        PackageCode: "STAT-2026-DRIFT",
+                        FiscalYearId: env.FiscalYear1Id),
+                    resolvedWorkflowRequestId: null,
+                    userId: env.AdminUserId,
+                    occurredAtUtc: DateTimeOffset.UtcNow,
+                    clientMachine: "integration-test-host",
+                    cancellationToken: ct,
+                    expectedContentSha256: new string('f', 64)));
+
+            Assert.Equal(EfFinancialStatementStore.PublishContentDriftErrorCode, driftEx.ErrorCode);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task HistoricalNotesReflectAsOfDatePpeAndInventoryExcludingFutureMovements()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowFsHistNotes_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, ct);
+            var fsService = new FinancialStatementService(new EfFinancialStatementStore(connectionString));
+            var fsActor = new FinancialStatementActor(env.AdminUserId, env.CompanyId, FullPermissions, "integration-test-host");
+
+            long invAssetId;
+            long cogsId;
+            long varianceId;
+            long grniId;
+            long faGainId;
+            long faLossId;
+            long faImpairId;
+
+            await using (var ctx = CreateContext(connectionString))
+            {
+                var invAsset = NewAccount(env.CompanyId, "1300-INV", "Inventory Asset", AccountClass.Asset, "D");
+                var cogs = NewAccount(env.CompanyId, "5010-COGS", "COGS", AccountClass.Expense, "D");
+                var variance = NewAccount(env.CompanyId, "5020-VAR", "Inventory Variance", AccountClass.Expense, "D");
+                var grni = NewAccount(env.CompanyId, "2150-GRNI", "GRNI", AccountClass.Liability, "C");
+                var faGain = NewAccount(env.CompanyId, "4900-FAG", "Disposal Gain", AccountClass.Revenue, "C");
+                var faLoss = NewAccount(env.CompanyId, "5900-FAL", "Disposal Loss", AccountClass.Expense, "D");
+                var faImpair = NewAccount(env.CompanyId, "5910-FAI", "Impairment Loss", AccountClass.Expense, "D");
+                ctx.Accounts.AddRange(invAsset, cogs, variance, grni, faGain, faLoss, faImpair);
+                await ctx.SaveChangesAsync(ct);
+
+                invAssetId = invAsset.Id;
+                cogsId = cogs.Id;
+                varianceId = variance.Id;
+                grniId = grni.Id;
+                faGainId = faGain.Id;
+                faLossId = faLoss.Id;
+                faImpairId = faImpair.Id;
+            }
+
+            var invService = new LedgerFlow.Application.Inventory.InventoryService(
+                new LedgerFlow.Infrastructure.Inventory.EfInventoryStore(connectionString));
+            var invActor = new LedgerFlow.Application.Inventory.InventoryActor(
+                env.AdminUserId,
+                env.CompanyId,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.InventoryView,
+                    PermissionKeys.InventoryManage,
+                    PermissionKeys.InventoryTransact,
+                    PermissionKeys.InventoryAdjust
+                },
+                "integration-test-host");
+
+            await invService.SetValuationPolicyAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.SetValuationPolicyCommand(
+                    new DateOnly(2026, 1, 1),
+                    LedgerFlow.Domain.Inventory.InventoryValuationMethod.WeightedAverage,
+                    false,
+                    "WA policy"),
+                ct);
+            var wh = await invService.CreateWarehouseAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.CreateWarehouseCommand("WH-01", "Main WH", null, null),
+                ct);
+            var item = await invService.CreateItemAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.CreateInventoryItemCommand(
+                    "SKU-01",
+                    "Widget",
+                    "GEN",
+                    "EA",
+                    true,
+                    LedgerFlow.Domain.Inventory.InventoryItemTrackingMode.None,
+                    invAssetId,
+                    cogsId,
+                    varianceId,
+                    grniId,
+                    1m,
+                    10m,
+                    90,
+                    180),
+                ct);
+
+            var faService = new LedgerFlow.Application.FixedAssets.FixedAssetsService(
+                new LedgerFlow.Infrastructure.FixedAssets.EfFixedAssetsStore(connectionString));
+            var faActor = new LedgerFlow.Application.FixedAssets.FixedAssetActor(
+                env.AdminUserId,
+                env.CompanyId,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.FixedAssetsView,
+                    PermissionKeys.FixedAssetsManage,
+                    PermissionKeys.FixedAssetsDepreciate,
+                    PermissionKeys.FixedAssetsDispose
+                },
+                "integration-test-host");
+
+            var cat = await faService.CreateCategoryAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.CreateAssetCategoryCommand(
+                    "EQUIP",
+                    "Equipment",
+                    12,
+                    LedgerFlow.Domain.FixedAssets.DepreciationMethod.StraightLine,
+                    null,
+                    env.EquipmentAccountId,
+                    env.AccumDeprAccountId,
+                    env.DepreciationExpenseAccountId,
+                    faGainId,
+                    faLossId,
+                    faImpairId),
+                ct);
+
+            // Period 1 (Jan 2026): Inventory 1,000 + PPE 12,000 - 1,000 depr = 11,000 NBV.
+            await invService.PostReceiptAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    wh.Id,
+                    item.Id,
+                    new DateOnly(2026, 1, 10),
+                    10m,
+                    "EA",
+                    100.000m,
+                    "JOD",
+                    1m,
+                    0m,
+                    env.CashAccountId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Jan receipt"),
+                ct);
+
+            await faService.CapitalizeAssetAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.CapitalizeFixedAssetCommand(
+                    Guid.NewGuid(),
+                    "FA-01",
+                    "Equipment",
+                    cat.Id,
+                    null,
+                    "SN-01",
+                    "HQ",
+                    "Ops",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new DateOnly(2026, 1, 1),
+                    new DateOnly(2026, 1, 1),
+                    "JOD",
+                    12000.000m,
+                    1m,
+                    0m,
+                    12,
+                    LedgerFlow.Domain.FixedAssets.DepreciationMethod.StraightLine,
+                    null,
+                    env.CashAccountId,
+                    "Jan capitalization"),
+                ct);
+
+            await faService.RunPeriodDepreciationAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.RunPeriodDepreciationCommand(
+                    Guid.NewGuid(),
+                    env.Year1Periods[0].Id,
+                    new DateOnly(2026, 1, 31),
+                    "Jan depreciation"),
+                ct);
+
+            // Period 2 (Feb 2026): Future inventory +500 and future depreciation +1,000!
+            await invService.PostReceiptAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    wh.Id,
+                    item.Id,
+                    new DateOnly(2026, 2, 10),
+                    5m,
+                    "EA",
+                    100.000m,
+                    "JOD",
+                    1m,
+                    0m,
+                    env.CashAccountId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Feb receipt"),
+                ct);
+
+            await faService.RunPeriodDepreciationAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.RunPeriodDepreciationCommand(
+                    Guid.NewGuid(),
+                    env.Year1Periods[1].Id,
+                    new DateOnly(2026, 2, 28),
+                    "Feb depreciation"),
+                ct);
+
+            // Historical notes as of 2026-01-31 must reflect ONLY Period 1 balances!
+            var janNotes = await fsService.GetNotesAsync(fsActor, env.FiscalYear1Id, new DateOnly(2026, 1, 31), ct);
+            Assert.Equal(1, janNotes.PropertyPlantAndEquipment.ActiveAssetCount);
+            Assert.Equal(12000.000m, janNotes.PropertyPlantAndEquipment.GrossCostBase);
+            Assert.Equal(1000.000m, janNotes.PropertyPlantAndEquipment.AccumulatedDepreciationBase);
+            Assert.Equal(11000.000m, janNotes.PropertyPlantAndEquipment.NetBookValueBase);
+            Assert.Equal(1, janNotes.Inventory.StockedItemCount);
+            Assert.Equal(1000.000m, janNotes.Inventory.TotalCarryingValueBase);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private sealed record SeededEnvironment(
         long CompanyId,
         long AdminUserId,

@@ -4,8 +4,10 @@ using System.Security.Cryptography;
 using System.Text;
 using LedgerFlow.Application.FixedAssets;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.FixedAssets;
+using LedgerFlow.Domain.Workflow;
 
 namespace LedgerFlow.Application.Tests.FixedAssets;
 
@@ -23,6 +25,7 @@ public sealed class FixedAssetsMandatoryScenariosTests
     private const long ImpairmentLossGlId = 5402;
     private const long CashBankGlId = 1101;
     private const long ApVendorGlId = 2101;
+    private const long ControlApGlId = 2199;
 
     private static readonly FixedAssetActor FullAccessActor = new(
         UserId,
@@ -1261,6 +1264,61 @@ public sealed class FixedAssetsMandatoryScenariosTests
                 Description: $"Capitalize {name}"),
             CancellationToken.None);
 
+    [Fact]
+    public async Task ForeignAssetCapitalizationRejectsExchangeRateMismatchAndControlAccounts()
+    {
+        var (store, service) = CreateHarness();
+        var category = await CreateStraightLineCategoryAsync(service, "CAT-FX-CTRL", "Equipment", 24);
+
+        store.SetActiveExchangeRate("USD", 0.709m);
+
+        var mismatchEx = await Assert.ThrowsAsync<FixedAssetDomainException>(() =>
+            service.CapitalizeAssetAsync(
+                FullAccessActor,
+                new CapitalizeFixedAssetCommand(
+                    Guid.NewGuid(),
+                    "FA-FX-BAD",
+                    "Foreign CNC",
+                    category.Id,
+                    null, null, "Amman", "Tariq", 10, 20, 30, null, null,
+                    new DateOnly(2026, 6, 15),
+                    new DateOnly(2026, 6, 15),
+                    "USD",
+                    1000.00m,
+                    0.750m,
+                    0m,
+                    24,
+                    DepreciationMethod.StraightLine,
+                    null,
+                    ApVendorGlId,
+                    "Mismatched USD rate"),
+                CancellationToken.None));
+        Assert.Equal(FixedAssetsService.ExchangeRateMismatchErrorCode, mismatchEx.ErrorCode);
+
+        var controlEx = await Assert.ThrowsAsync<FixedAssetDomainException>(() =>
+            service.CapitalizeAssetAsync(
+                FullAccessActor,
+                new CapitalizeFixedAssetCommand(
+                    Guid.NewGuid(),
+                    "FA-CTRL-BAD",
+                    "Control Offset Asset",
+                    category.Id,
+                    null, null, "Amman", "Tariq", 10, 20, 30, null, null,
+                    new DateOnly(2026, 6, 15),
+                    new DateOnly(2026, 6, 15),
+                    "JOD",
+                    1000.000m,
+                    1m,
+                    0m,
+                    24,
+                    DepreciationMethod.StraightLine,
+                    null,
+                    ControlApGlId,
+                    "Control account offset"),
+                CancellationToken.None));
+        Assert.Equal(FixedAssetsService.ControlAccountNotAllowedErrorCode, controlEx.ErrorCode);
+    }
+
     private sealed class MutableTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
     {
         private DateTimeOffset _utcNow = initialUtcNow;
@@ -1285,6 +1343,135 @@ public sealed class FixedAssetsMandatoryScenariosTests
     private sealed record AccountingPeriodInfo(long Id, DateOnly StartDate, DateOnly EndDate, bool IsOpen);
 
     private sealed record CommandExecutionRecord(byte[] RequestHash, long TargetEntityId);
+
+    [Fact]
+    public async Task ImpairAssetRequiresWorkflowApprovalWhenPolicyIsActive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryFixedAssetsStore(CompanyId);
+        var setupService = new FixedAssetsService(store, TimeProvider.System);
+
+        var category = await setupService.CreateCategoryAsync(
+            FullAccessActor,
+            new CreateAssetCategoryCommand(
+                "CAT-WF-01",
+                "Machinery",
+                60,
+                DepreciationMethod.StraightLine,
+                null,
+                AssetCostGlId,
+                AccumDeprGlId,
+                DeprExpenseGlId,
+                DisposalGainGlId,
+                DisposalLossGlId,
+                ImpairmentLossGlId),
+            ct);
+
+        var asset = await setupService.CapitalizeAssetAsync(
+            FullAccessActor,
+            new CapitalizeFixedAssetCommand(
+                Guid.NewGuid(),
+                "FA-WF-01",
+                "CNC Machine",
+                category.Id,
+                null,
+                "SN-WF-01",
+                "Plant A",
+                "Ops Manager",
+                null,
+                null,
+                null,
+                null,
+                null,
+                new DateOnly(2026, 1, 10),
+                new DateOnly(2026, 1, 10),
+                "JOD",
+                12000.000m,
+                1m,
+                0m,
+                60,
+                DepreciationMethod.StraightLine,
+                null,
+                CashBankGlId,
+                "Capitalize CNC machine"),
+            ct);
+
+        var policy = new WorkflowPolicyDefinition(
+            FixedAssetsService.ImpairmentWorkflowPolicyKey,
+            FixedAssetsService.AssetWorkflowSubjectType,
+            RequireMakerCheckerSeparation: true,
+            [new WorkflowThresholdRoute(0m, null, [new WorkflowApprovalStepDefinition(1, PermissionKeys.WorkflowApproveSupervisor)])]);
+
+        var impairmentDate = new DateOnly(2026, 2, 15);
+        var command = new ImpairFixedAssetCommand(
+            asset.Id,
+            Guid.NewGuid(),
+            impairmentDate,
+            1000.000m,
+            "Recoverable amount decline",
+            asset.RowVersion);
+
+        var blockedService = new FixedAssetsService(
+            store,
+            TimeProvider.System,
+            new WorkflowApprovalGate(new StubFixedAssetWorkflowStore(policy, null)));
+
+        var ex = await Assert.ThrowsAsync<FixedAssetDomainException>(() =>
+            blockedService.ImpairAssetAsync(FullAccessActor, command, ct));
+        Assert.Equal(FixedAssetsService.WorkflowApprovalRequiredErrorCode, ex.ErrorCode);
+
+        var binding = FixedAssetsService.BuildImpairmentWorkflowBinding(
+            Convert.FromBase64String(asset.RowVersion),
+            asset.Id,
+            impairmentDate,
+            1000.000m);
+        var approvedSnapshot = new WorkflowSnapshot(
+            Id: 701,
+            CompanyId: CompanyId,
+            PolicyKey: FixedAssetsService.ImpairmentWorkflowPolicyKey,
+            SubjectType: FixedAssetsService.AssetWorkflowSubjectType,
+            SubjectId: asset.Id,
+            State: WorkflowState.Approved,
+            Amount: 1000.000m,
+            MakerUserId: UserId,
+            PayloadVersion: binding.PayloadVersion,
+            PayloadHash: binding.PayloadHash,
+            CurrentStepSequence: 1,
+            RequireMakerCheckerSeparation: true,
+            Steps: [],
+            RowVersion: [0, 0, 0, 0, 0, 0, 0, 1]);
+
+        var approvedService = new FixedAssetsService(
+            store,
+            TimeProvider.System,
+            new WorkflowApprovalGate(new StubFixedAssetWorkflowStore(policy, approvedSnapshot)));
+
+        var impairment = await approvedService.ImpairAssetAsync(FullAccessActor, command, ct);
+        Assert.Equal("Posted", impairment.Status);
+        Assert.Equal(1000.000m, impairment.ImpairmentAmountBase);
+    }
+
+    private sealed class StubFixedAssetWorkflowStore(
+        WorkflowPolicyDefinition? policyDefinition,
+        WorkflowSnapshot? latestWorkflow) : IWorkflowStore
+    {
+        public Task<WorkflowPolicyDefinition?> GetEffectivePolicyAsync(long companyId, string policyKey, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(policyDefinition);
+        public Task<WorkflowSnapshot?> GetAsync(long companyId, long workflowId, CancellationToken cancellationToken) =>
+            Task.FromResult(latestWorkflow);
+        public Task<WorkflowSnapshot?> FindLatestBySubjectAsync(long companyId, string policyKey, string subjectType, long subjectId, CancellationToken cancellationToken) =>
+            Task.FromResult(latestWorkflow);
+        public Task<IReadOnlyList<WorkflowSnapshot>> ListSubmittedAsync(long companyId, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WorkflowSnapshot>>([]);
+        public Task<WorkflowDelegationSnapshot?> FindDelegationAsync(long companyId, long delegateUserId, string requiredPermission, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowDelegationSnapshot?>(null);
+        public Task<WorkflowStoreWriteResult> SubmitAsync(long companyId, Guid correlationId, DateTime occurredAtUtc, WorkflowSubmissionMutation mutation, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<WorkflowStoreWriteResult> DecideAsync(long companyId, long workflowId, Guid correlationId, WorkflowDecisionMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<WorkflowStoreWriteResult> OverrideAsync(long companyId, long workflowId, Guid correlationId, WorkflowOverrideMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
 
     private sealed class InMemoryFixedAssetsStore : IFixedAssetsStore
     {
@@ -1345,6 +1532,7 @@ public sealed class FixedAssetsMandatoryScenariosTests
             _accounts[ImpairmentLossGlId] = new FixedAssetGlAccountInfo(ImpairmentLossGlId, "5402", "Impairment Loss on Fixed Assets", true, true, false, false);
             _accounts[CashBankGlId] = new FixedAssetGlAccountInfo(CashBankGlId, "1101", "Cash and Bank", true, true, false, false);
             _accounts[ApVendorGlId] = new FixedAssetGlAccountInfo(ApVendorGlId, "2101", "Accounts Payable", true, true, false, false);
+            _accounts[ControlApGlId] = new FixedAssetGlAccountInfo(ControlApGlId, "2199", "AP Control", true, true, true, true);
 
             for (var month = 1; month <= 12; month++)
             {
@@ -1408,6 +1596,32 @@ public sealed class FixedAssetsMandatoryScenariosTests
                 return Task.FromResult(
                     companyId == _companyId && _currencies.TryGetValue(currencyCode, out var info)
                         ? info
+                        : null);
+            }
+        }
+
+        private readonly Dictionary<string, decimal> _activeExchangeRates = new(StringComparer.OrdinalIgnoreCase);
+
+        public void SetActiveExchangeRate(string currencyCode, decimal rate)
+        {
+            lock (_gate)
+            {
+                _activeExchangeRates[currencyCode.Trim().ToUpperInvariant()] = rate;
+            }
+        }
+
+        public Task<decimal?> GetActiveExchangeRateAsync(
+            long companyId,
+            string transactionCurrencyCode,
+            string baseCurrencyCode,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken)
+        {
+            lock (_gate)
+            {
+                return Task.FromResult(
+                    companyId == _companyId && _activeExchangeRates.TryGetValue(transactionCurrencyCode, out var rate)
+                        ? (decimal?)rate
                         : null);
             }
         }

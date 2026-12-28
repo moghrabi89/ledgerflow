@@ -7,6 +7,7 @@ using LedgerFlow.Api.Security;
 using LedgerFlow.Application.FixedAssets;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.FixedAssets;
@@ -995,6 +996,8 @@ public sealed class FixedAssetsEndpointsTests
                 services.AddSingleton<IUserIdentityStore>(IdentityStore);
                 services.RemoveAll<IFixedAssetsStore>();
                 services.AddSingleton<IFixedAssetsStore>(FixedAssetsStore);
+                services.RemoveAll<IWorkflowStore>();
+                services.AddSingleton<IWorkflowStore>(new NoWorkflowPolicyStore());
 
                 if (_maintenanceModeEnabled)
                 {
@@ -1126,6 +1129,14 @@ public sealed class FixedAssetsEndpointsTests
                 _ => Task.FromResult<FixedAssetCurrencyInfo?>(null)
             };
         }
+
+        public Task<decimal?> GetActiveExchangeRateAsync(
+            long companyId,
+            string transactionCurrencyCode,
+            string baseCurrencyCode,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<decimal?>(null);
 
         public Task<FixedAssetGlAccountInfo?> GetGlAccountAsync(
             long companyId,

@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "TR_ReportMappingLine_ImmutableApproved",
+    "TR_ReportAccountMapping_ImmutableApproved",
+    "TR_FixedAssetImpairment_ImmutablePosted",
+    "TR_TreasuryTransfer_ImmutablePosted",
+    "TR_TreasuryAdjustment_ImmutablePosted",
+    "TR_PeriodCloseAuditEvidence_AppendOnly",
     "CREATE TABLE [acct].[FinancialStatementPackage]",
     "CREATE TABLE [acct].[FinancialStatementPackageLine]",
     "UX_FinancialStatementPackage_Company_Code_Version",
@@ -114,6 +120,28 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261228090841_AddComprehensiveFinancialImmutabilityHardening",
+      "rollbackTo": "20261228063402_AddFinancialStatementsPersistence",
+      "outputFile": "comprehensive-financial-immutability-hardening-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_PeriodCloseAuditEvidence_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_TreasuryAdjustment_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_TreasuryTransfer_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetImpairment_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_ReportAccountMapping_ImmutableApproved]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_ReportMappingLine_ImmutableApproved]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261228063402_AddFinancialStatementsPersistence"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": false
+    },
     {
       "id": "20261228063402_AddFinancialStatementsPersistence",
       "rollbackTo": "20261227133801_AddIfrsAccountingReadinessPersistence",

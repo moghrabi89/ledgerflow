@@ -25,6 +25,7 @@ public sealed class EfInventoryStore : IInventoryStore
     public const string PeriodNotFoundErrorCode = "INV_PERIOD_NOT_FOUND";
     public const string PeriodLockedErrorCode = "INV_PERIOD_LOCKED";
     public const string EntryNotPostedErrorCode = "INV_ENTRY_NOT_POSTED";
+    public const string BackdatedMovementNotAllowedErrorCode = "INVENTORY_BACKDATED_MOVEMENT_NOT_ALLOWED";
 
     private const string CommandTypePostReceipt = "PostInventoryReceipt";
     private const string CommandTypePostIssue = "PostInventoryIssue";
@@ -94,6 +95,26 @@ public sealed class EfInventoryStore : IInventoryStore
             .Where(c => c.CompanyId == companyId && c.Code == currencyCode)
             .Select(c => new InventoryCurrencyInfo(c.Code, c.Scale, c.IsActive))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<decimal?> GetActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken)
+    {
+        await using var context = _contextFactory();
+        return await context.ExchangeRateRecords
+            .AsNoTracking()
+            .Where(r => r.CompanyId == companyId &&
+                        r.TransactionCurrencyCode == transactionCurrencyCode &&
+                        r.BaseCurrencyCode == baseCurrencyCode &&
+                        r.EffectiveDate <= effectiveDate)
+            .OrderByDescending(r => r.EffectiveDate)
+            .ThenByDescending(r => r.Id)
+            .Select(r => (decimal?)r.Rate)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<InventoryGlAccountInfo?> GetGlAccountAsync(
@@ -462,6 +483,14 @@ public sealed class EfInventoryStore : IInventoryStore
             occurredAtUtc,
             cancellationToken);
 
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            warehouse.Id,
+            item.Id,
+            movementDate,
+            cancellationToken);
+
         var receiptCalc = InventoryCostingEngine.ApplyReceipt(
             balance.QuantityOnHand,
             balance.TotalCostValue,
@@ -506,13 +535,13 @@ public sealed class EfInventoryStore : IInventoryStore
                 AccountingPeriodId = periodId,
                 ReferenceNo = docNo,
                 Description = description,
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = receiptCalc.TotalReceiptCostBase,
-                TotalCredit = receiptCalc.TotalReceiptCostBase,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = userId,
                 CreatedAtUtc = occurredUtc,
-                PostedByUserId = userId,
-                PostedAtUtc = occurredUtc
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(journal);
             await context.SaveChangesAsync(cancellationToken);
@@ -546,6 +575,13 @@ public sealed class EfInventoryStore : IInventoryStore
                 CreatedAtUtc = occurredUtc
             };
             context.JournalEntryLines.AddRange(debitLine, creditLine);
+            await context.SaveChangesAsync(cancellationToken);
+
+            journal.Status = (byte)JournalStatus.Posted;
+            journal.TotalDebit = receiptCalc.TotalReceiptCostBase;
+            journal.TotalCredit = receiptCalc.TotalReceiptCostBase;
+            journal.PostedByUserId = userId;
+            journal.PostedAtUtc = occurredUtc;
             await context.SaveChangesAsync(cancellationToken);
 
             if (!string.Equals(currencyCode, baseCurrencyCode, StringComparison.OrdinalIgnoreCase))
@@ -709,6 +745,14 @@ public sealed class EfInventoryStore : IInventoryStore
             occurredAtUtc,
             cancellationToken);
 
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            warehouse.Id,
+            item.Id,
+            movementDate,
+            cancellationToken);
+
         var (issueTotalCostBase, effectiveUnitCostBase) = await ApplyOutboundCostingAsync(
             context,
             companyId,
@@ -750,13 +794,13 @@ public sealed class EfInventoryStore : IInventoryStore
                 AccountingPeriodId = periodId,
                 ReferenceNo = docNo,
                 Description = description,
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = issueTotalCostBase,
-                TotalCredit = issueTotalCostBase,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = userId,
                 CreatedAtUtc = occurredUtc,
-                PostedByUserId = userId,
-                PostedAtUtc = occurredUtc
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(journal);
             await context.SaveChangesAsync(cancellationToken);
@@ -790,6 +834,13 @@ public sealed class EfInventoryStore : IInventoryStore
                     ReferenceNo = docNo,
                     CreatedAtUtc = occurredUtc
                 });
+            await context.SaveChangesAsync(cancellationToken);
+
+            journal.Status = (byte)JournalStatus.Posted;
+            journal.TotalDebit = issueTotalCostBase;
+            journal.TotalCredit = issueTotalCostBase;
+            journal.PostedByUserId = userId;
+            journal.PostedAtUtc = occurredUtc;
             await context.SaveChangesAsync(cancellationToken);
             journalEntryId = journal.Id;
         }
@@ -962,6 +1013,21 @@ public sealed class EfInventoryStore : IInventoryStore
                 cancellationToken);
         }
 
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            sourceWarehouse.Id,
+            item.Id,
+            transferDate,
+            cancellationToken);
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            destinationWarehouse.Id,
+            item.Id,
+            transferDate,
+            cancellationToken);
+
         var (transferCostBase, effectiveUnitCostBase) = await ApplyOutboundCostingAsync(
             context,
             companyId,
@@ -1016,13 +1082,13 @@ public sealed class EfInventoryStore : IInventoryStore
                 AccountingPeriodId = periodId,
                 ReferenceNo = transferNo,
                 Description = description,
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = transferCostBase,
-                TotalCredit = transferCostBase,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = userId,
                 CreatedAtUtc = occurredUtc,
-                PostedByUserId = userId,
-                PostedAtUtc = occurredUtc
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(journal);
             await context.SaveChangesAsync(cancellationToken);
@@ -1056,6 +1122,13 @@ public sealed class EfInventoryStore : IInventoryStore
                     ReferenceNo = transferNo,
                     CreatedAtUtc = occurredUtc
                 });
+            await context.SaveChangesAsync(cancellationToken);
+
+            journal.Status = (byte)JournalStatus.Posted;
+            journal.TotalDebit = transferCostBase;
+            journal.TotalCredit = transferCostBase;
+            journal.PostedByUserId = userId;
+            journal.PostedAtUtc = occurredUtc;
             await context.SaveChangesAsync(cancellationToken);
             journalEntryId = journal.Id;
         }
@@ -1219,6 +1292,14 @@ public sealed class EfInventoryStore : IInventoryStore
             occurredAtUtc,
             cancellationToken);
 
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            warehouse.Id,
+            item.Id,
+            adjustmentDate,
+            cancellationToken);
+
         var isIncrease = quantityDeltaBaseUom > 0m;
         var absQtyBaseUom = Math.Abs(quantityDeltaBaseUom);
         decimal totalCostBase;
@@ -1293,13 +1374,13 @@ public sealed class EfInventoryStore : IInventoryStore
                 AccountingPeriodId = periodId,
                 ReferenceNo = docNo,
                 Description = description,
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = totalCostBase,
-                TotalCredit = totalCostBase,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = userId,
                 CreatedAtUtc = occurredUtc,
-                PostedByUserId = userId,
-                PostedAtUtc = occurredUtc
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(journal);
             await context.SaveChangesAsync(cancellationToken);
@@ -1340,6 +1421,13 @@ public sealed class EfInventoryStore : IInventoryStore
                     ReferenceNo = docNo,
                     CreatedAtUtc = occurredUtc
                 });
+            await context.SaveChangesAsync(cancellationToken);
+
+            journal.Status = (byte)JournalStatus.Posted;
+            journal.TotalDebit = totalCostBase;
+            journal.TotalCredit = totalCostBase;
+            journal.PostedByUserId = userId;
+            journal.PostedAtUtc = occurredUtc;
             await context.SaveChangesAsync(cancellationToken);
             journalEntryId = journal.Id;
         }
@@ -1485,6 +1573,14 @@ public sealed class EfInventoryStore : IInventoryStore
             occurredAtUtc,
             cancellationToken);
 
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            warehouse.Id,
+            item.Id,
+            returnDate,
+            cancellationToken);
+
         decimal ledgerTotalCostBase;
         decimal ledgerUnitCostBase;
         string docNo;
@@ -1540,13 +1636,13 @@ public sealed class EfInventoryStore : IInventoryStore
                     AccountingPeriodId = periodId,
                     ReferenceNo = docNo,
                     Description = description,
-                    Status = (byte)JournalStatus.Posted,
-                    TotalDebit = ledgerTotalCostBase,
-                    TotalCredit = ledgerTotalCostBase,
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
                     CreatedByUserId = userId,
                     CreatedAtUtc = occurredUtc,
-                    PostedByUserId = userId,
-                    PostedAtUtc = occurredUtc
+                    PostedByUserId = null,
+                    PostedAtUtc = null
                 };
                 context.JournalEntries.Add(journal);
                 await context.SaveChangesAsync(cancellationToken);
@@ -1580,6 +1676,13 @@ public sealed class EfInventoryStore : IInventoryStore
                         ReferenceNo = docNo,
                         CreatedAtUtc = occurredUtc
                     });
+                await context.SaveChangesAsync(cancellationToken);
+
+                journal.Status = (byte)JournalStatus.Posted;
+                journal.TotalDebit = ledgerTotalCostBase;
+                journal.TotalCredit = ledgerTotalCostBase;
+                journal.PostedByUserId = userId;
+                journal.PostedAtUtc = occurredUtc;
                 await context.SaveChangesAsync(cancellationToken);
                 journalEntryId = journal.Id;
             }
@@ -1700,13 +1803,13 @@ public sealed class EfInventoryStore : IInventoryStore
                     AccountingPeriodId = periodId,
                     ReferenceNo = docNo,
                     Description = description,
-                    Status = (byte)JournalStatus.Posted,
-                    TotalDebit = totalDebit,
-                    TotalCredit = totalDebit,
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
                     CreatedByUserId = userId,
                     CreatedAtUtc = occurredUtc,
-                    PostedByUserId = userId,
-                    PostedAtUtc = occurredUtc
+                    PostedByUserId = null,
+                    PostedAtUtc = null
                 };
                 context.JournalEntries.Add(journal);
                 await context.SaveChangesAsync(cancellationToken);
@@ -1717,6 +1820,13 @@ public sealed class EfInventoryStore : IInventoryStore
                 }
 
                 context.JournalEntryLines.AddRange(journalLines);
+                await context.SaveChangesAsync(cancellationToken);
+
+                journal.Status = (byte)JournalStatus.Posted;
+                journal.TotalDebit = totalDebit;
+                journal.TotalCredit = totalDebit;
+                journal.PostedByUserId = userId;
+                journal.PostedAtUtc = occurredUtc;
                 await context.SaveChangesAsync(cancellationToken);
                 journalEntryId = journal.Id;
             }
@@ -1861,6 +1971,14 @@ public sealed class EfInventoryStore : IInventoryStore
             occurredAtUtc,
             cancellationToken);
 
+        await EnsureChronologicalMovementDateAsync(
+            context,
+            companyId,
+            warehouse.Id,
+            item.Id,
+            countDate,
+            cancellationToken);
+
         var variance = InventoryCostingEngine.EvaluateCountVariance(
             balance.QuantityOnHand,
             countedQuantity,
@@ -1927,13 +2045,13 @@ public sealed class EfInventoryStore : IInventoryStore
                     AccountingPeriodId = periodId,
                     ReferenceNo = docNo,
                     Description = description,
-                    Status = (byte)JournalStatus.Posted,
-                    TotalDebit = absVarianceVal,
-                    TotalCredit = absVarianceVal,
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
                     CreatedByUserId = userId,
                     CreatedAtUtc = occurredUtc,
-                    PostedByUserId = userId,
-                    PostedAtUtc = occurredUtc
+                    PostedByUserId = null,
+                    PostedAtUtc = null
                 };
                 context.JournalEntries.Add(journal);
                 await context.SaveChangesAsync(cancellationToken);
@@ -1974,6 +2092,13 @@ public sealed class EfInventoryStore : IInventoryStore
                         ReferenceNo = docNo,
                         CreatedAtUtc = occurredUtc
                     });
+                await context.SaveChangesAsync(cancellationToken);
+
+                journal.Status = (byte)JournalStatus.Posted;
+                journal.TotalDebit = absVarianceVal;
+                journal.TotalCredit = absVarianceVal;
+                journal.PostedByUserId = userId;
+                journal.PostedAtUtc = occurredUtc;
                 await context.SaveChangesAsync(cancellationToken);
                 journalEntryId = journal.Id;
             }
@@ -2643,48 +2768,58 @@ public sealed class EfInventoryStore : IInventoryStore
         DateOnly postingDate,
         CancellationToken cancellationToken)
     {
-        var candidates = await (
-            from period in context.AccountingPeriods.AsNoTracking()
-            join fiscalYear in context.FiscalYears.AsNoTracking()
-                on new { period.CompanyId, period.FiscalYearId }
-                equals new { fiscalYear.CompanyId, FiscalYearId = fiscalYear.Id }
-            where period.CompanyId == companyId &&
-                  period.StartDate <= postingDate &&
-                  period.EndDate >= postingDate
-            select new
-            {
-                FiscalYear = fiscalYear,
-                Period = period
-            })
+        var periods = await context.AccountingPeriods
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[AccountingPeriod] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [StartDate] <= {postingDate}
+                   AND [EndDate] >= {postingDate}
+                 """)
+            .AsNoTracking()
             .ToArrayAsync(cancellationToken);
 
-        if (candidates.Length != 1)
+        if (periods.Length != 1)
         {
             throw new InventoryDomainException(
                 PeriodNotFoundErrorCode,
                 $"Posting date {postingDate:yyyy-MM-dd} does not resolve to a unique accounting period.");
         }
 
-        var candidate = candidates[0];
-        if (candidate.FiscalYear.Status != 0 ||
-            postingDate < candidate.FiscalYear.StartDate ||
-            postingDate > candidate.FiscalYear.EndDate)
+        var period = periods[0];
+        var fiscalYear = await context.FiscalYears
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[FiscalYear] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {period.FiscalYearId}
+                 """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (fiscalYear is null ||
+            fiscalYear.Status != 0 ||
+            fiscalYear.ClosedAtUtc.HasValue ||
+            postingDate < fiscalYear.StartDate ||
+            postingDate > fiscalYear.EndDate)
         {
             throw new InventoryDomainException(
                 PeriodLockedErrorCode,
                 $"Posting date {postingDate:yyyy-MM-dd} does not belong to an open fiscal year.");
         }
 
-        if (candidate.Period.Status != (byte)AccountingPeriodStatus.Open)
+        if (period.Status != (byte)AccountingPeriodStatus.Open)
         {
             throw new InventoryDomainException(
                 PeriodLockedErrorCode,
-                candidate.Period.Status == (byte)AccountingPeriodStatus.SoftClosed
+                period.Status == (byte)AccountingPeriodStatus.SoftClosed
                     ? $"Accounting period for {postingDate:yyyy-MM-dd} is soft-closed."
                     : $"Accounting period for {postingDate:yyyy-MM-dd} is locked.");
         }
 
-        return (candidate.FiscalYear.Id, candidate.Period.Id);
+        return (fiscalYear.Id, period.Id);
     }
 
     private static JournalLineCurrencyFact BuildCurrencyFact(
@@ -2749,6 +2884,32 @@ public sealed class EfInventoryStore : IInventoryStore
             throw new InventoryDomainException(
                 ConcurrencyConflictErrorCode,
                 $"{entityName} has been modified by another user or process.");
+        }
+    }
+
+    private static async Task EnsureChronologicalMovementDateAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        long warehouseId,
+        long itemId,
+        DateOnly movementDate,
+        CancellationToken cancellationToken)
+    {
+        var postedStatus = (int)InventoryDocumentStatus.Posted;
+        var latestMovementDate = await context.StockLedgerEntries
+            .AsNoTracking()
+            .Where(e => e.CompanyId == companyId &&
+                        e.WarehouseId == warehouseId &&
+                        e.ItemId == itemId &&
+                        e.Status == postedStatus)
+            .Select(e => (DateOnly?)e.MovementDate)
+            .MaxAsync(cancellationToken);
+
+        if (latestMovementDate.HasValue && movementDate < latestMovementDate.Value)
+        {
+            throw new InventoryDomainException(
+                BackdatedMovementNotAllowedErrorCode,
+                $"Movement date {movementDate:yyyy-MM-dd} cannot precede the latest posted movement date {latestMovementDate.Value:yyyy-MM-dd} for item {itemId} in warehouse {warehouseId}.");
         }
     }
 
