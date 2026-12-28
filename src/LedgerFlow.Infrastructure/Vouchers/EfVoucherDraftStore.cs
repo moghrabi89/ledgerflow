@@ -520,13 +520,13 @@ public sealed class EfVoucherDraftStore(
             ReferenceNo = voucher.ReferenceNo,
             ExternalReference = voucherNo,
             Description = voucher.Description,
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = voucher.Amount,
-            TotalCredit = voucher.Amount,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredAtUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredAtUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -539,6 +539,13 @@ public sealed class EfVoucherDraftStore(
             behavior.VoucherType,
             occurredAtUtc);
         context.JournalEntryLines.AddRange(journalLines);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = voucher.Amount;
+        journal.TotalCredit = voucher.Amount;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredAtUtc;
 
         context.Entry(voucher).Property(entry => entry.RowVersion).OriginalValue = expectedRowVersion;
         voucher.VoucherNo = voucherNo;
@@ -1131,6 +1138,7 @@ public sealed class EfVoucherDraftStore(
             accountingPeriodId = candidate.Period.Id;
 
             if (candidate.FiscalYear.Status != 0 ||
+                candidate.FiscalYear.ClosedAtUtc.HasValue ||
                 voucher.PostingDate < candidate.FiscalYear.StartDate ||
                 voucher.PostingDate > candidate.FiscalYear.EndDate)
             {

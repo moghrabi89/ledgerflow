@@ -42,7 +42,8 @@ public sealed record AllocateSupplierSettlementCommand(
 
 public sealed record ReleaseSupplierAllocationCommand(
     DateOnly ReleasedOn,
-    byte[] ExpectedRowVersion);
+    byte[] ExpectedRowVersion,
+    Guid? CommandId = null);
 
 public sealed record SupplierAllocationSnapshot(
     long Id,

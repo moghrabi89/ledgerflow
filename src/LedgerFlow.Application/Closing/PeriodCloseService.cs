@@ -251,7 +251,8 @@ public sealed class PeriodCloseService(
             actor.UserId,
             _timeProvider.GetUtcNow(),
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            expectedRowVersion: hasApprovedWorkflow ? reopenContext?.RowVersion : null);
     }
 
     public Task<YearEndCloseRunSummary> ExecuteYearEndCloseAsync(

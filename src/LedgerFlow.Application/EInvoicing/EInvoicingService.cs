@@ -16,10 +16,13 @@ public sealed class EInvoicingService(
     public const string PermissionDeniedErrorCode = "EINV_PERMISSION_DENIED";
     public const string ConfigNotFoundErrorCode = "EINV_CONFIG_NOT_FOUND";
     public const string ConfigDisabledErrorCode = "EINV_CONFIG_DISABLED";
+    public const string ConfigNotActivatedErrorCode = "EINVOICE_NOT_ACTIVATED";
+    public const string ProductionGateBlockedErrorCode = "EINVOICE_PRODUCTION_GATE_BLOCKED";
     public const string InvalidEndpointErrorCode = "EINV_INVALID_ENDPOINT";
     public const string DocumentNotFoundErrorCode = "EINV_DOCUMENT_NOT_FOUND";
     public const string DocumentNotPostedErrorCode = "EINV_DOCUMENT_NOT_POSTED";
     public const string SubmissionNotFoundErrorCode = "EINV_SUBMISSION_NOT_FOUND";
+    public const string SubmissionAlreadyActiveErrorCode = "EINVOICE_SUBMISSION_ALREADY_ACTIVE";
     public const string TransientTransportErrorCode = "EINV_TRANSIENT_TRANSPORT";
 
     private readonly IEInvoicingStore _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -109,6 +112,14 @@ public sealed class EInvoicingService(
             command.ProfessionalReviewReference);
 
         var now = _timeProvider.GetUtcNow();
+        if (command.ProfessionalReviewValidUntilUtc.HasValue &&
+            command.ProfessionalReviewValidUntilUtc.Value < now)
+        {
+            throw new EInvoicingDomainException(
+                ProductionGateBlockedErrorCode,
+                "Production e-invoicing activation cannot proceed with an expired professional review reference.");
+        }
+
         config.IsEnabled = true;
         config.IstdGuideReference = command.IstdGuideReference.Trim();
         config.IstdGuideVerifiedOnUtc = command.IstdGuideVerifiedOnUtc ?? now;
@@ -141,6 +152,18 @@ public sealed class EInvoicingService(
                 MapSubmissionView(accepted),
                 WasIdempotentHit: true,
                 IsAccepted: true);
+        }
+
+        var latest = await _store.GetLatestSubmissionForDocumentAsync(
+            actor.CompanyId,
+            command.CustomerDocumentId,
+            cancellationToken);
+        if (latest is not null &&
+            (EInvoiceSubmissionStatus)latest.Status is EInvoiceSubmissionStatus.Pending or EInvoiceSubmissionStatus.Retry)
+        {
+            throw new EInvoicingDomainException(
+                SubmissionAlreadyActiveErrorCode,
+                $"Customer document {command.CustomerDocumentId} already has an active e-invoice submission ({latest.Id}) in status '{(EInvoiceSubmissionStatus)latest.Status}'.");
         }
 
         var config = await RequireEnabledConfigAsync(actor.CompanyId, cancellationToken);
@@ -285,7 +308,7 @@ public sealed class EInvoicingService(
             try
             {
                 var config = await _store.GetCompanyConfigAsync(submission.CompanyId, cancellationToken);
-                if (config is null || !config.IsEnabled)
+                if (config is null || !IsDispatchAllowed(config, _timeProvider.GetUtcNow()))
                 {
                     continue;
                 }
@@ -309,9 +332,14 @@ public sealed class EInvoicingService(
             {
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
                 // Individual queue item failures are isolated so the remaining batch can proceed.
+                System.Diagnostics.Trace.TraceWarning(
+                    "EInvoicing offline queue drain failed for submission {0} (CompanyId={1}): {2}",
+                    submission.Id,
+                    submission.CompanyId,
+                    ex.Message);
             }
         }
 
@@ -492,6 +520,30 @@ public sealed class EInvoicingService(
                 "E-invoicing is not configured for this company.");
         }
 
+        EnsureDispatchAllowed(config, _timeProvider.GetUtcNow());
+
+        return config;
+    }
+
+    private static bool IsDispatchAllowed(
+        EInvoiceCompanyConfigurationRecord config,
+        DateTimeOffset nowUtc)
+    {
+        try
+        {
+            EnsureDispatchAllowed(config, nowUtc);
+            return true;
+        }
+        catch (EInvoicingDomainException)
+        {
+            return false;
+        }
+    }
+
+    private static void EnsureDispatchAllowed(
+        EInvoiceCompanyConfigurationRecord config,
+        DateTimeOffset nowUtc)
+    {
         if (!config.IsEnabled)
         {
             throw new EInvoicingDomainException(
@@ -499,7 +551,40 @@ public sealed class EInvoicingService(
                 "E-invoicing is currently disabled for this company.");
         }
 
-        return config;
+        var activationState = (EInvoiceActivationState)config.ActivationState;
+        if (activationState == EInvoiceActivationState.Disabled)
+        {
+            throw new EInvoicingDomainException(
+                ConfigNotActivatedErrorCode,
+                "E-invoicing is not activated for this company.");
+        }
+
+        var environment = ParseEnvironment(config.EnvironmentKey);
+        if (environment == IntegrationEnvironment.Production)
+        {
+            var reviewExpired = config.ProfessionalReviewValidUntilUtc.HasValue &&
+                                config.ProfessionalReviewValidUntilUtc.Value < nowUtc;
+
+            if (activationState != EInvoiceActivationState.ProductionActivated ||
+                !config.IsSandboxVerified ||
+                string.IsNullOrWhiteSpace(config.IstdGuideReference) ||
+                string.IsNullOrWhiteSpace(config.ProfessionalReviewReference) ||
+                reviewExpired)
+            {
+                throw new EInvoicingDomainException(
+                    ProductionGateBlockedErrorCode,
+                    "Production e-invoicing dispatch is blocked until production activation and valid PR-EINV professional review prerequisites are satisfied.");
+            }
+
+            return;
+        }
+
+        if (activationState is not (EInvoiceActivationState.SandboxReady or EInvoiceActivationState.ProductionActivated))
+        {
+            throw new EInvoicingDomainException(
+                ConfigNotActivatedErrorCode,
+                "E-invoicing is not activated for this company.");
+        }
     }
 
     private async Task<EInvoiceDocumentContext> RequirePostedDocumentContextAsync(

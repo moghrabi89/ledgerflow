@@ -415,4 +415,194 @@ public sealed class EInvoicingPersistenceTests
         command.Parameters.AddWithValue("@DatabaseName", databaseName);
         command.ExecuteNonQuery();
     }
+
+    [Fact]
+    public async Task LoadCustomerDocumentContextIgnoresDraftAndWithdrawnTaxRatesAndUsesOriginalDateForCreditNotes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowEInvRate_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            long companyId;
+            long invoiceId;
+            long creditNoteId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                await context.Database.MigrateAsync(ct);
+
+                var now = DateTime.UtcNow;
+                var company = new Company
+                {
+                    Code = "EINV-RATE",
+                    NameEn = "Rate Test Co",
+                    BaseCurrencyCode = "JOD",
+                    CurrencyScale = 3,
+                    TaxRegistrationNo = "123456789",
+                    IsActive = true,
+                    CreatedAtUtc = now
+                };
+                context.Companies.Add(company);
+                await context.SaveChangesAsync(ct);
+                companyId = company.Id;
+
+                context.CurrencyMasters.Add(new CurrencyMaster
+                {
+                    CompanyId = companyId,
+                    Code = "JOD",
+                    Scale = 3,
+                    IsActive = true
+                });
+
+                var cashAccount = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "1110-CASH",
+                    NameEn = "Cash",
+                    AccountClass = 1,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = 1,
+                    CreatedAtUtc = now
+                };
+                context.Accounts.Add(cashAccount);
+
+                var customer = new Party
+                {
+                    CompanyId = companyId,
+                    PartyCode = "CUST-01",
+                    NameEn = "Customer One",
+                    PartyType = (byte)PartyType.Customer,
+                    IsActive = true,
+                    CreatedByUserId = 1,
+                    CreatedAtUtc = now
+                };
+                context.Parties.Add(customer);
+
+                var taxCode = new TaxCodeRecord
+                {
+                    CompanyId = companyId,
+                    Code = "GST-STD",
+                    NameEn = "General Sales Tax",
+                    Direction = (byte)TaxFlowDirection.Output,
+                    Treatment = (byte)TaxTreatment.Standard,
+                    SupplyLocation = (byte)TaxSupplyLocation.Domestic,
+                    IsActive = true
+                };
+                context.TaxCodes.Add(taxCode);
+                await context.SaveChangesAsync(ct);
+
+                context.TaxRateVersions.AddRange(
+                    new TaxRateVersionRecord
+                    {
+                        CompanyId = companyId,
+                        TaxCodeId = taxCode.Id,
+                        Version = 1,
+                        EffectiveFrom = new DateOnly(2026, 1, 1),
+                        EffectiveTo = new DateOnly(2026, 6, 30),
+                        RatePercent = 16m,
+                        RecoverablePercent = 100m,
+                        Status = (byte)TaxRuleVersionStatus.Active,
+                        Source = "ISTD",
+                        CreatedAtUtc = now
+                    },
+                    new TaxRateVersionRecord
+                    {
+                        CompanyId = companyId,
+                        TaxCodeId = taxCode.Id,
+                        Version = 2,
+                        EffectiveFrom = new DateOnly(2026, 7, 1),
+                        EffectiveTo = null,
+                        RatePercent = 10m,
+                        RecoverablePercent = 100m,
+                        Status = (byte)TaxRuleVersionStatus.Active,
+                        Source = "ISTD",
+                        CreatedAtUtc = now
+                    },
+                    new TaxRateVersionRecord
+                    {
+                        CompanyId = companyId,
+                        TaxCodeId = taxCode.Id,
+                        Version = 3,
+                        EffectiveFrom = new DateOnly(2026, 1, 1),
+                        EffectiveTo = null,
+                        RatePercent = 99m,
+                        RecoverablePercent = 100m,
+                        Status = (byte)TaxRuleVersionStatus.Draft,
+                        Source = "ISTD",
+                        CreatedAtUtc = now
+                    },
+                    new TaxRateVersionRecord
+                    {
+                        CompanyId = companyId,
+                        TaxCodeId = taxCode.Id,
+                        Version = 4,
+                        EffectiveFrom = new DateOnly(2026, 1, 1),
+                        EffectiveTo = null,
+                        RatePercent = 50m,
+                        RecoverablePercent = 100m,
+                        Status = (byte)TaxRuleVersionStatus.Withdrawn,
+                        Source = "ISTD",
+                        CreatedAtUtc = now
+                    });
+
+                var invoice = NewCustomerDocument(companyId, customer.Id, cashAccount.Id, "INV-2026-0001", new string('c', 64), (byte)CustomerDocumentKind.Invoice);
+                invoice.DocumentDate = new DateOnly(2026, 5, 15);
+                invoice.DueDate = new DateOnly(2026, 6, 15);
+                context.CustomerDocuments.Add(invoice);
+                await context.SaveChangesAsync(ct);
+                invoiceId = invoice.Id;
+
+                context.CustomerDocumentLines.Add(new CustomerDocumentLine
+                {
+                    CompanyId = companyId,
+                    CustomerDocumentId = invoiceId,
+                    LineNo = 1,
+                    RevenueAccountId = cashAccount.Id,
+                    Description = "Taxable item",
+                    Amount = 100.000m,
+                    TaxCodeId = taxCode.Id
+                });
+
+                var creditNote = NewCustomerDocument(companyId, customer.Id, cashAccount.Id, "CN-2026-0001", new string('d', 64), (byte)CustomerDocumentKind.CreditNote);
+                creditNote.OriginalCustomerDocumentId = invoiceId;
+                creditNote.DocumentDate = new DateOnly(2026, 8, 1);
+                creditNote.DueDate = new DateOnly(2026, 8, 1);
+                context.CustomerDocuments.Add(creditNote);
+                await context.SaveChangesAsync(ct);
+                creditNoteId = creditNote.Id;
+
+                context.CustomerDocumentLines.Add(new CustomerDocumentLine
+                {
+                    CompanyId = companyId,
+                    CustomerDocumentId = creditNoteId,
+                    LineNo = 1,
+                    RevenueAccountId = cashAccount.Id,
+                    Description = "Credit note line",
+                    Amount = 100.000m,
+                    TaxCodeId = taxCode.Id
+                });
+
+                await context.SaveChangesAsync(ct);
+            }
+
+            var store = new LedgerFlow.Infrastructure.EInvoicing.EfEInvoicingStore(connectionString);
+
+            var invoiceContext = await store.LoadCustomerDocumentContextAsync(companyId, invoiceId, ct);
+            Assert.NotNull(invoiceContext);
+            Assert.Equal(16m, Assert.Single(invoiceContext!.Lines).TaxRatePercent);
+
+            var creditNoteContext = await store.LoadCustomerDocumentContextAsync(companyId, creditNoteId, ct);
+            Assert.NotNull(creditNoteContext);
+            Assert.Equal(16m, Assert.Single(creditNoteContext!.Lines).TaxRatePercent);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
 }

@@ -713,7 +713,8 @@ public sealed class FinancialStatementEndpointsTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? expectedContentSha256 = null)
         {
             lock (_gate)
             {

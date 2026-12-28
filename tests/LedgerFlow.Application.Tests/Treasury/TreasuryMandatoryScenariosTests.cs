@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Text;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Treasury;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Treasury;
+using LedgerFlow.Domain.Workflow;
 
 namespace LedgerFlow.Application.Tests.Treasury;
 
@@ -21,6 +23,8 @@ public sealed class TreasuryMandatoryScenariosTests
     private const long BankChargesExpenseGlId = 5001;
     private const long BankInterestIncomeGlId = 4001;
     private const long ClearingOffsetGlId = 2001;
+    private const long BankEurGlId = 1006;
+    private const long ArControlGlId = 1201;
 
     private static readonly long[] ExpectedManyToOneBookLineIds = [20002L, 20003L, 20004L];
 
@@ -1131,6 +1135,208 @@ public sealed class TreasuryMandatoryScenariosTests
                 null),
             CancellationToken.None);
 
+    [Fact]
+    public async Task CrossForeignCurrencyTransferAppliesDistinctSourceAndDestinationExchangeRates()
+    {
+        var (store, service) = CreateHarness();
+        var usdBank = await service.CreateAccountAsync(
+            FullAccessActor,
+            new CreateTreasuryAccountCommand(
+                "BNK-USD-XFX",
+                "USD Bank",
+                TreasuryAccountKind.BankAccount,
+                BankUsdGlId,
+                "USD",
+                "Arab Bank",
+                "JO94CBJO0010000000000131999001",
+                "ARABJOAX",
+                0m,
+                0m,
+                null),
+            CancellationToken.None);
+        var eurBank = await service.CreateAccountAsync(
+            FullAccessActor,
+            new CreateTreasuryAccountCommand(
+                "BNK-EUR-XFX",
+                "EUR Bank",
+                TreasuryAccountKind.BankAccount,
+                BankEurGlId,
+                "EUR",
+                "Arab Bank",
+                "JO94CBJO0010000000000131999002",
+                "ARABJOAX",
+                0m,
+                0m,
+                null),
+            CancellationToken.None);
+
+        // Missing destination exchange rate with no registered ExchangeRateRecord must fail closed
+        var missingDestRateEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            service.PostTransferAsync(
+                FullAccessActor,
+                new PostTreasuryTransferCommand(
+                    Guid.NewGuid(),
+                    usdBank.Id,
+                    eurBank.Id,
+                    new DateOnly(2026, 6, 15),
+                    1000.00m,
+                    0.709m,
+                    "USD to EUR without destination rate"),
+                CancellationToken.None));
+        Assert.Equal(TreasuryService.DestinationExchangeRateRequiredErrorCode, missingDestRateEx.ErrorCode);
+
+        // 1,000 USD @ 0.709 = 709.000 JOD; 709.000 / 0.770 = 920.7792... => 920.78 EUR
+        var transfer = await service.PostTransferAsync(
+            FullAccessActor,
+            new PostTreasuryTransferCommand(
+                Guid.NewGuid(),
+                usdBank.Id,
+                eurBank.Id,
+                new DateOnly(2026, 6, 15),
+                1000.00m,
+                0.709m,
+                "USD to EUR cross-currency transfer",
+                DestinationExchangeRate: 0.770m),
+            CancellationToken.None);
+
+        Assert.Equal(709.000m, transfer.BaseAmount);
+        var metadata = Assert.Single(store.TransferMetadata, m => m.TransferId == transfer.Id);
+        Assert.Equal(920.78m, metadata.DestinationAmount);
+        Assert.Equal(0.770m, metadata.DestinationExchangeRate);
+    }
+
+    [Fact]
+    public async Task BaseCurrencyTransferAndAdjustmentRejectNonUnitExchangeRateAndForeignMismatch()
+    {
+        var (store, service) = CreateHarness();
+        var bank1 = await CreateJodBankAccountAsync(service, "BNK-FX1", BankJodGlId);
+        var bank2 = await CreateJodBankAccountAsync(service, "BNK-FX2", BankJod2GlId);
+        var usdBank = await service.CreateAccountAsync(
+            FullAccessActor,
+            new CreateTreasuryAccountCommand(
+                "BNK-USD-RATE",
+                "USD Bank",
+                TreasuryAccountKind.BankAccount,
+                BankUsdGlId,
+                "USD",
+                "Arab Bank",
+                "JO94CBJO0010000000000131999003",
+                "ARABJOAX",
+                0m,
+                0m,
+                null),
+            CancellationToken.None);
+
+        var baseTransferEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            service.PostTransferAsync(
+                FullAccessActor,
+                new PostTreasuryTransferCommand(
+                    Guid.NewGuid(),
+                    bank1.Id,
+                    bank2.Id,
+                    new DateOnly(2026, 6, 15),
+                    100.000m,
+                    2.0m,
+                    "Invalid base transfer rate"),
+                CancellationToken.None));
+        Assert.Equal(TreasuryService.BaseCurrencyRateMustBeOneErrorCode, baseTransferEx.ErrorCode);
+
+        var baseAdjEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            service.PostAdjustmentAsync(
+                FullAccessActor,
+                new PostTreasuryAdjustmentCommand(
+                    Guid.NewGuid(),
+                    bank1.Id,
+                    BankChargesExpenseGlId,
+                    TreasuryAdjustmentKind.BankCharge,
+                    new DateOnly(2026, 6, 15),
+                    10.000m,
+                    1.5m,
+                    "Invalid base adjustment rate"),
+                CancellationToken.None));
+        Assert.Equal(TreasuryService.BaseCurrencyRateMustBeOneErrorCode, baseAdjEx.ErrorCode);
+
+        store.SetExchangeRate("USD", 0.709m);
+
+        var foreignMismatchEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            service.PostTransferAsync(
+                FullAccessActor,
+                new PostTreasuryTransferCommand(
+                    Guid.NewGuid(),
+                    usdBank.Id,
+                    bank1.Id,
+                    new DateOnly(2026, 6, 15),
+                    100.00m,
+                    0.750m,
+                    "Mismatched USD rate"),
+                CancellationToken.None));
+        Assert.Equal(TreasuryService.ExchangeRateMismatchErrorCode, foreignMismatchEx.ErrorCode);
+    }
+
+    [Fact]
+    public async Task TreasuryAdjustmentAndChequeClearingRejectControlAccountsWithoutParty()
+    {
+        var (_, service) = CreateHarness();
+        var bank = await CreateJodBankAccountAsync(service, "BNK-CTRL", BankJodGlId);
+
+        var adjEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            service.PostAdjustmentAsync(
+                FullAccessActor,
+                new PostTreasuryAdjustmentCommand(
+                    Guid.NewGuid(),
+                    bank.Id,
+                    ArControlGlId,
+                    TreasuryAdjustmentKind.BankCharge,
+                    new DateOnly(2026, 6, 15),
+                    25.000m,
+                    1m,
+                    "Control account adjustment"),
+                CancellationToken.None));
+        Assert.Equal(TreasuryService.ControlAccountNotAllowedErrorCode, adjEx.ErrorCode);
+
+        var cheque = await service.RegisterChequeAsync(
+            FullAccessActor,
+            new RegisterChequeCommand(
+                bank.Id,
+                ChequeDirection.Received,
+                "CHQ-NOPARTY-01",
+                PartyId: null,
+                VoucherId: null,
+                IssueDate: new DateOnly(2026, 6, 1),
+                MaturityDate: new DateOnly(2026, 6, 10),
+                Amount: 100.000m,
+                CurrencyCode: "JOD"),
+            CancellationToken.None);
+
+        var deposited = await service.TransitionChequeAsync(
+            FullAccessActor,
+            new TransitionChequeCommand(
+                cheque.Id,
+                Guid.Empty,
+                ChequeStatus.Deposited,
+                new DateOnly(2026, 6, 5),
+                OffsetAccountId: null,
+                Reason: null,
+                ReplacementChequeNumber: null,
+                cheque.RowVersion),
+            CancellationToken.None);
+
+        var chequeEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            service.TransitionChequeAsync(
+                FullAccessActor,
+                new TransitionChequeCommand(
+                    deposited.Id,
+                    Guid.NewGuid(),
+                    ChequeStatus.Cleared,
+                    new DateOnly(2026, 6, 10),
+                    OffsetAccountId: ArControlGlId,
+                    Reason: null,
+                    ReplacementChequeNumber: null,
+                    deposited.RowVersion),
+                CancellationToken.None));
+        Assert.Equal(TreasuryService.PartyRequiredForControlAccountErrorCode, chequeEx.ErrorCode);
+    }
+
     private static string BuildCsv(
         params (string Date, string Description, string Reference, string Debit, string Credit, string Balance)[] rows)
     {
@@ -1155,6 +1361,109 @@ public sealed class TreasuryMandatoryScenariosTests
         decimal CreditBaseAmount,
         string Description);
 
+    [Fact]
+    public async Task PostAdjustmentRequiresWorkflowApprovalWhenPolicyIsActive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryTreasuryStore();
+        var setupService = new TreasuryService(store, TimeProvider.System);
+
+        var bank = await setupService.CreateAccountAsync(
+            FullAccessActor,
+            new CreateTreasuryAccountCommand(
+                "BNK-WF-01",
+                "Workflow Governed Bank",
+                TreasuryAccountKind.BankAccount,
+                BankJodGlId,
+                "JOD",
+                "Arab Bank",
+                "JO00ARAB0001",
+                null,
+                0m,
+                0m,
+                null),
+            ct);
+
+        var policy = new WorkflowPolicyDefinition(
+            TreasuryService.AdjustmentWorkflowPolicyKey,
+            TreasuryService.AccountWorkflowSubjectType,
+            RequireMakerCheckerSeparation: true,
+            [new WorkflowThresholdRoute(0m, null, [new WorkflowApprovalStepDefinition(1, PermissionKeys.WorkflowApproveSupervisor)])]);
+
+        var adjustmentDate = new DateOnly(2026, 2, 10);
+        var command = new PostTreasuryAdjustmentCommand(
+            Guid.NewGuid(),
+            bank.Id,
+            BankChargesExpenseGlId,
+            TreasuryAdjustmentKind.BankCharge,
+            adjustmentDate,
+            25.000m,
+            1m,
+            "Monthly bank fee requiring approval");
+
+        var blockedService = new TreasuryService(
+            store,
+            TimeProvider.System,
+            new WorkflowApprovalGate(new StubTreasuryWorkflowStore(policy, null)));
+
+        var ex = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+            blockedService.PostAdjustmentAsync(FullAccessActor, command, ct));
+        Assert.Equal(TreasuryService.WorkflowApprovalRequiredErrorCode, ex.ErrorCode);
+
+        var binding = TreasuryService.BuildAdjustmentWorkflowBinding(
+            bank.Id,
+            BankChargesExpenseGlId,
+            TreasuryAdjustmentKind.BankCharge,
+            adjustmentDate,
+            25.000m);
+        var approvedSnapshot = new WorkflowSnapshot(
+            Id: 501,
+            CompanyId: CompanyId,
+            PolicyKey: TreasuryService.AdjustmentWorkflowPolicyKey,
+            SubjectType: TreasuryService.AccountWorkflowSubjectType,
+            SubjectId: bank.Id,
+            State: WorkflowState.Approved,
+            Amount: 25.000m,
+            MakerUserId: UserId,
+            PayloadVersion: binding.PayloadVersion,
+            PayloadHash: binding.PayloadHash,
+            CurrentStepSequence: 1,
+            RequireMakerCheckerSeparation: true,
+            Steps: [],
+            RowVersion: [0, 0, 0, 0, 0, 0, 0, 1]);
+
+        var approvedService = new TreasuryService(
+            store,
+            TimeProvider.System,
+            new WorkflowApprovalGate(new StubTreasuryWorkflowStore(policy, approvedSnapshot)));
+
+        var posted = await approvedService.PostAdjustmentAsync(FullAccessActor, command, ct);
+        Assert.Equal("Posted", posted.Status);
+        Assert.Equal(25.000m, posted.Amount);
+    }
+
+    private sealed class StubTreasuryWorkflowStore(
+        WorkflowPolicyDefinition? policyDefinition,
+        WorkflowSnapshot? latestWorkflow) : IWorkflowStore
+    {
+        public Task<WorkflowPolicyDefinition?> GetEffectivePolicyAsync(long companyId, string policyKey, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(policyDefinition);
+        public Task<WorkflowSnapshot?> GetAsync(long companyId, long workflowId, CancellationToken cancellationToken) =>
+            Task.FromResult(latestWorkflow);
+        public Task<WorkflowSnapshot?> FindLatestBySubjectAsync(long companyId, string policyKey, string subjectType, long subjectId, CancellationToken cancellationToken) =>
+            Task.FromResult(latestWorkflow);
+        public Task<IReadOnlyList<WorkflowSnapshot>> ListSubmittedAsync(long companyId, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WorkflowSnapshot>>([]);
+        public Task<WorkflowDelegationSnapshot?> FindDelegationAsync(long companyId, long delegateUserId, string requiredPermission, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowDelegationSnapshot?>(null);
+        public Task<WorkflowStoreWriteResult> SubmitAsync(long companyId, Guid correlationId, DateTime occurredAtUtc, WorkflowSubmissionMutation mutation, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<WorkflowStoreWriteResult> DecideAsync(long companyId, long workflowId, Guid correlationId, WorkflowDecisionMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<WorkflowStoreWriteResult> OverrideAsync(long companyId, long workflowId, Guid correlationId, WorkflowOverrideMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class InMemoryTreasuryStore : ITreasuryStore
     {
         private long _nextId = 1;
@@ -1177,7 +1486,9 @@ public sealed class TreasuryMandatoryScenariosTests
             [PettyCashJodGlId] = new(PettyCashJodGlId, "1102", "HQ Petty Cash JOD", true, true, false, false, false, true),
             [BankChargesExpenseGlId] = new(BankChargesExpenseGlId, "5210", "Bank Charges Expense", true, true, false, false, false, false),
             [BankInterestIncomeGlId] = new(BankInterestIncomeGlId, "4210", "Bank Interest Income", true, true, false, false, false, false),
-            [ClearingOffsetGlId] = new(ClearingOffsetGlId, "2110", "Cheques Clearing Control", true, true, false, false, false, false)
+            [ClearingOffsetGlId] = new(ClearingOffsetGlId, "2110", "Cheques Clearing Control", true, true, false, false, false, false),
+            [BankEurGlId] = new(BankEurGlId, "1114", "Main Bank EUR", true, true, false, false, true, false),
+            [ArControlGlId] = new(ArControlGlId, "1201", "Accounts Receivable Control", true, true, true, true, false, false)
         };
 
         private readonly Dictionary<long, TreasuryAccountRecord> _accounts = [];
@@ -1231,6 +1542,14 @@ public sealed class TreasuryMandatoryScenariosTests
 
         public Task<TreasuryCurrencyInfo?> GetCurrencyAsync(long companyId, string currencyCode, CancellationToken cancellationToken) =>
             Task.FromResult(_currencies.TryGetValue(currencyCode, out var info) ? info : null);
+
+        public Task<decimal?> GetActiveExchangeRateAsync(
+            long companyId,
+            string transactionCurrencyCode,
+            string baseCurrencyCode,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(_latestRatesToBase.TryGetValue(transactionCurrencyCode, out var rate) ? (decimal?)rate : null);
 
         public Task<TreasuryGlAccountInfo?> GetGlAccountAsync(long companyId, long glAccountId, CancellationToken cancellationToken) =>
             Task.FromResult(_glAccounts.TryGetValue(glAccountId, out var info) ? info : null);
@@ -1599,6 +1918,8 @@ public sealed class TreasuryMandatoryScenariosTests
             return Task.FromResult(cheque);
         }
 
+        public List<(long TransferId, decimal DestinationAmount, decimal? DestinationExchangeRate, long? FxGainLossAccountId)> TransferMetadata { get; } = [];
+
         public Task<TreasuryTransferRecord> PostTransferAsync(
             long companyId,
             Guid commandId,
@@ -1614,7 +1935,9 @@ public sealed class TreasuryMandatoryScenariosTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            decimal? destinationExchangeRate = null,
+            long? fxGainLossAccountId = null)
         {
             if (_transferByCommandId.TryGetValue(commandId, out var existingId))
             {
@@ -1654,6 +1977,7 @@ public sealed class TreasuryMandatoryScenariosTests
 
             _transfers[id] = record;
             _transferByCommandId[commandId] = id;
+            TransferMetadata.Add((id, destinationAmount, destinationExchangeRate, fxGainLossAccountId));
             return Task.FromResult(record);
         }
 

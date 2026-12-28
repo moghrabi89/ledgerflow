@@ -17,6 +17,7 @@ public enum FixedAssetStatus : byte
 
 public enum DepreciationRunStatus : byte
 {
+    Draft = 0,
     Posted = 1,
     Reversed = 2
 }

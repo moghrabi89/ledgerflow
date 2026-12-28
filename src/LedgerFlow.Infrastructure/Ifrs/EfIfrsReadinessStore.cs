@@ -23,6 +23,7 @@ public sealed class EfIfrsReadinessStore : IIfrsReadinessStore
     public const string ConcurrencyConflictErrorCode = "IFRS_CONCURRENCY_CONFLICT";
     public const string InvalidStateTransitionErrorCode = "IFRS_INVALID_STATE_TRANSITION";
     public const string MappingIncompleteErrorCode = "IFRS_MAPPING_INCOMPLETE";
+    public const string MappingDateOverlapErrorCode = "IFRS_MAPPING_DATE_OVERLAP";
 
     private const string CommandTypeCreatePolicyDraft = "IfrsCreatePolicyVersionDraft";
     private const string CommandTypeUpdatePolicyDraft = "IfrsUpdatePolicyVersionDraft";
@@ -1073,13 +1074,30 @@ public sealed class EfIfrsReadinessStore : IIfrsReadinessStore
                 if (draft.EffectiveFrom <= prior.EffectiveFrom)
                 {
                     throw new IfrsDomainException(
-                        IfrsReadinessRules.OverlappingPolicyEffectiveRangeErrorCode,
+                        MappingDateOverlapErrorCode,
                         $"Report mapping '{draft.MappingCode}' v{draft.VersionNumber} effective-from date ({draft.EffectiveFrom:yyyy-MM-dd}) must be strictly after prior active v{prior.VersionNumber} effective-from date ({prior.EffectiveFrom:yyyy-MM-dd}) so historical periods are never mutated.");
                 }
 
                 prior.EffectiveTo = draft.EffectiveFrom.AddDays(-1);
                 prior.Status = (byte)ReportMappingVersionStatus.Superseded;
                 supersededIds.Add(prior.Id);
+            }
+        }
+
+        var draftStart = draft.EffectiveFrom;
+        var draftEnd = draft.EffectiveTo ?? DateOnly.MaxValue;
+        foreach (var existing in series.Where(m =>
+            m.Id != draft.Id &&
+            (m.Status == (byte)ReportMappingVersionStatus.Active ||
+             m.Status == (byte)ReportMappingVersionStatus.Superseded)))
+        {
+            var existingStart = existing.EffectiveFrom;
+            var existingEnd = existing.EffectiveTo ?? DateOnly.MaxValue;
+            if (draftStart <= existingEnd && existingStart <= draftEnd)
+            {
+                throw new IfrsDomainException(
+                    MappingDateOverlapErrorCode,
+                    $"Report mapping '{draft.MappingCode}' v{draft.VersionNumber} ({draftStart:yyyy-MM-dd}..{(draft.EffectiveTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "open")}) overlaps existing {(ReportMappingVersionStatus)existing.Status} v{existing.VersionNumber} ({existingStart:yyyy-MM-dd}..{(existing.EffectiveTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "open")}).");
             }
         }
 
@@ -1591,14 +1609,24 @@ public sealed class EfIfrsReadinessStore : IIfrsReadinessStore
         var postedStatus = (byte)JournalStatus.Posted;
         var reversedStatus = (byte)JournalStatus.Reversed;
         var yearEndCloseType = (byte)JournalType.YearEndClose;
+        var reversalType = (byte)JournalType.Reversal;
         var revenueClass = (byte)AccountClass.Revenue;
         var expenseClass = (byte)AccountClass.Expense;
         var assetClass = (byte)AccountClass.Asset;
         var liabilityClass = (byte)AccountClass.Liability;
         var equityClass = (byte)AccountClass.Equity;
 
-        // P&L accounts: fiscal year window, excluding YearEndClose so closed years retain active P&L accounts.
-        var pnlRawBalances = await (
+        var yearEndCloseEntryIds = await context.JournalEntries
+            .AsNoTracking()
+            .Where(e =>
+                e.CompanyId == companyId &&
+                e.JournalType == yearEndCloseType &&
+                (e.Status == postedStatus || e.Status == reversedStatus))
+            .Select(e => e.Id)
+            .ToArrayAsync(cancellationToken);
+
+        // P&L accounts: fiscal year window, excluding YearEndClose and any Reversal of YearEndClose so closed/reopened years retain exact 1x P&L.
+        var pnlLinesQuery =
             from line in context.JournalEntryLines.AsNoTracking()
             join entry in context.JournalEntries.AsNoTracking()
                 on new { line.CompanyId, Id = line.JournalEntryId }
@@ -1612,23 +1640,34 @@ public sealed class EfIfrsReadinessStore : IIfrsReadinessStore
                   entry.PostingDate >= fiscalYear.StartDate &&
                   entry.PostingDate <= fiscalYear.EndDate &&
                   (account.AccountClass == revenueClass || account.AccountClass == expenseClass)
-            group line by new
+            select new { line, entry, account };
+
+        if (yearEndCloseEntryIds.Length > 0)
+        {
+            pnlLinesQuery = pnlLinesQuery.Where(x =>
+                !(x.entry.JournalType == reversalType &&
+                  x.entry.ReversalOfJournalEntryId.HasValue &&
+                  yearEndCloseEntryIds.Contains(x.entry.ReversalOfJournalEntryId.Value)));
+        }
+
+        var pnlRawBalances = await pnlLinesQuery
+            .GroupBy(x => new
             {
-                account.Id,
-                account.Code,
-                account.NameEn,
-                account.AccountClass,
-                account.IsPostingAccount
-            } into g
-            select new
+                x.account.Id,
+                x.account.Code,
+                x.account.NameEn,
+                x.account.AccountClass,
+                x.account.IsPostingAccount
+            })
+            .Select(g => new
             {
                 g.Key.Id,
                 g.Key.Code,
                 g.Key.NameEn,
                 g.Key.AccountClass,
                 g.Key.IsPostingAccount,
-                TotalDebit = g.Sum(x => x.Debit),
-                TotalCredit = g.Sum(x => x.Credit)
+                TotalDebit = g.Sum(x => x.line.Debit),
+                TotalCredit = g.Sum(x => x.line.Credit)
             })
             .ToArrayAsync(cancellationToken);
 

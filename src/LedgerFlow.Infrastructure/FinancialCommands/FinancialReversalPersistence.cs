@@ -273,7 +273,7 @@ internal static class FinancialReversalPersistence
             !rejectYearEndCloseLinkedSource &&
             original.JournalType == (byte)JournalType.YearEndClose;
 
-        if ((!isGovernedYearEndCloseReversal && fiscalYear.Status != 0) ||
+        if ((!isGovernedYearEndCloseReversal && (fiscalYear.Status != 0 || fiscalYear.ClosedAtUtc.HasValue)) ||
             postingDate < fiscalYear.StartDate ||
             postingDate > fiscalYear.EndDate ||
             postingDate < period.StartDate ||
@@ -351,13 +351,13 @@ internal static class FinancialReversalPersistence
             AccountingPeriodId = accountingPeriodId,
             ReferenceNo = original.JournalNo,
             Description = $"Reversal of {original.JournalNo ?? original.Id.ToString(CultureInfo.InvariantCulture)}",
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = totalDebit,
-            TotalCredit = totalCredit,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredAtUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredAtUtc,
+            PostedByUserId = null,
+            PostedAtUtc = null,
             ReversalOfJournalEntryId = original.Id,
             ReversalReason = reason
         };
@@ -386,6 +386,14 @@ internal static class FinancialReversalPersistence
             })
             .ToArray();
         context.JournalEntryLines.AddRange(reversalLines);
+        await context.SaveChangesAsync(cancellationToken);
+
+        reversal.Status = (byte)JournalStatus.Posted;
+        reversal.TotalDebit = totalDebit;
+        reversal.TotalCredit = totalCredit;
+        reversal.PostedByUserId = userId;
+        reversal.PostedAtUtc = occurredAtUtc;
+        await context.SaveChangesAsync(cancellationToken);
 
         return new FinancialReversalPersistenceResult(
             FinancialReversalPersistenceStatus.Success,

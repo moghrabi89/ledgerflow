@@ -13,6 +13,13 @@ public interface ITreasuryStore
         string currencyCode,
         CancellationToken cancellationToken);
 
+    Task<decimal?> GetActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken);
+
     Task<TreasuryGlAccountInfo?> GetGlAccountAsync(
         long companyId,
         long glAccountId,
@@ -167,7 +174,9 @@ public interface ITreasuryStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        decimal? destinationExchangeRate = null,
+        long? fxGainLossAccountId = null);
 
     Task<TreasuryTransferRecord> ReverseTransferAsync(
         long companyId,

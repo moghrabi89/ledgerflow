@@ -861,7 +861,8 @@ public sealed class PeriodCloseEndpointsTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            byte[]? expectedRowVersion = null)
         {
             lock (_gate)
             {

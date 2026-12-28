@@ -133,6 +133,7 @@ public sealed class ReportMappingLineRecordConfiguration : IEntityTypeConfigurat
             table.HasCheckConstraint(
                 "CK_ReportMappingLine_ExpectedAccountClass",
                 "[ExpectedAccountClass] BETWEEN 1 AND 5");
+            table.HasTrigger("TR_ReportMappingLine_ImmutableApproved");
         });
 
         builder.HasKey(x => x.Id);
@@ -176,7 +177,10 @@ public sealed class ReportAccountMappingRecordConfiguration : IEntityTypeConfigu
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("ReportAccountMapping", "acct");
+        builder.ToTable("ReportAccountMapping", "acct", table =>
+        {
+            table.HasTrigger("TR_ReportAccountMapping_ImmutableApproved");
+        });
 
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.ReportMappingVersionId, x.AccountId })

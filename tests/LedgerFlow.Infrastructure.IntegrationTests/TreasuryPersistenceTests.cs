@@ -1,9 +1,13 @@
 using System.Globalization;
+using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Treasury;
 using LedgerFlow.Domain.Accounting;
+using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Journals;
 using LedgerFlow.Domain.Treasury;
 using LedgerFlow.Infrastructure.Persistence;
+using LedgerFlow.Infrastructure.Treasury;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -521,6 +525,330 @@ public sealed class TreasuryPersistenceTests
                 reconciliation.Status = (int)BankReconciliationStatus.Reversed;
                 reconciliation.UpdatedAtUtc = DateTimeOffset.UtcNow;
                 context.SaveChanges();
+            }
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ForeignCurrencyTransferAtDifferentRatePostsBalancedThreeLineJournalWithRealizedFxGainAndLoss()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowTrsFxGainLoss_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            long companyId;
+            long userId;
+            long usdBankGlId;
+            long jodBankGlId;
+            long fxGainLossGlId;
+            long usdTreasuryAccountId;
+            long jodTreasuryAccountId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                await context.Database.MigrateAsync(cancellationToken);
+
+                var company = new Company
+                {
+                    Code = "TRSFX",
+                    NameEn = "Treasury FX Realized Co",
+                    BaseCurrencyCode = "JOD",
+                    CurrencyScale = 3,
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Companies.Add(company);
+                await context.SaveChangesAsync(cancellationToken);
+                companyId = company.Id;
+
+                var user = new ApplicationUser
+                {
+                    CompanyId = companyId,
+                    Username = "trs-fx-user",
+                    DisplayName = "Treasury FX User",
+                    PasswordHash = "hash",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Users.Add(user);
+                context.CurrencyMasters.AddRange(
+                    new CurrencyMaster { CompanyId = companyId, Code = "JOD", Scale = 3, IsActive = true },
+                    new CurrencyMaster { CompanyId = companyId, Code = "USD", Scale = 2, IsActive = true });
+                await context.SaveChangesAsync(cancellationToken);
+                userId = user.Id;
+
+                var fy = new FiscalYear
+                {
+                    CompanyId = companyId,
+                    Code = "FY2026",
+                    StartDate = new DateOnly(2026, 1, 1),
+                    EndDate = new DateOnly(2026, 12, 31),
+                    Status = 0,
+                    IsCurrent = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.FiscalYears.Add(fy);
+                await context.SaveChangesAsync(cancellationToken);
+
+                var period = new AccountingPeriod
+                {
+                    CompanyId = companyId,
+                    FiscalYearId = fy.Id,
+                    PeriodNo = 6,
+                    Name = "June 2026",
+                    StartDate = new DateOnly(2026, 6, 1),
+                    EndDate = new DateOnly(2026, 6, 30),
+                    Status = 0
+                };
+                context.AccountingPeriods.Add(period);
+
+                var usdBankGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "1113",
+                    NameEn = "USD Bank",
+                    AccountClass = (byte)AccountClass.Asset,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsBankAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var jodBankGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "1111",
+                    NameEn = "JOD Bank",
+                    AccountClass = (byte)AccountClass.Asset,
+                    NormalBalance = "D",
+                    IsPostingAccount = true,
+                    IsBankAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var equityGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "3100",
+                    NameEn = "Opening Equity",
+                    AccountClass = (byte)AccountClass.Equity,
+                    NormalBalance = "C",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var fxGainLossGl = new Account
+                {
+                    CompanyId = companyId,
+                    Code = "4791",
+                    NameEn = "Realized FX Gain Loss",
+                    AccountClass = (byte)AccountClass.Revenue,
+                    NormalBalance = "C",
+                    IsPostingAccount = true,
+                    IsActive = true,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Accounts.AddRange(usdBankGl, jodBankGl, equityGl, fxGainLossGl);
+                await context.SaveChangesAsync(cancellationToken);
+
+                usdBankGlId = usdBankGl.Id;
+                jodBankGlId = jodBankGl.Id;
+                fxGainLossGlId = fxGainLossGl.Id;
+
+                var now = DateTimeOffset.UtcNow;
+                var usdTreasury = new TreasuryAccountRecord
+                {
+                    CompanyId = companyId,
+                    Code = "BNK-USD",
+                    Name = "USD Bank Account",
+                    Kind = (int)TreasuryAccountKind.BankAccount,
+                    GlAccountId = usdBankGlId,
+                    CurrencyCode = "USD",
+                    IsActive = true,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
+                };
+                var jodTreasury = new TreasuryAccountRecord
+                {
+                    CompanyId = companyId,
+                    Code = "BNK-JOD",
+                    Name = "JOD Bank Account",
+                    Kind = (int)TreasuryAccountKind.BankAccount,
+                    GlAccountId = jodBankGlId,
+                    CurrencyCode = "JOD",
+                    IsActive = true,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
+                };
+                context.TreasuryAccounts.AddRange(usdTreasury, jodTreasury);
+
+                var openingJournal = new JournalEntry
+                {
+                    CompanyId = companyId,
+                    JournalNo = "OPN-2026-000001",
+                    JournalType = (byte)JournalType.General,
+                    DocumentDate = new DateOnly(2026, 6, 1),
+                    PostingDate = new DateOnly(2026, 6, 1),
+                    FiscalYearId = fy.Id,
+                    AccountingPeriodId = period.Id,
+                    Description = "Opening USD bank funding",
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 0m,
+                    TotalCredit = 0m,
+                    CreatedByUserId = userId,
+                    CreatedAtUtc = DateTime.UtcNow,
+                    PostedByUserId = null,
+                    PostedAtUtc = null
+                };
+                context.JournalEntries.Add(openingJournal);
+                await context.SaveChangesAsync(cancellationToken);
+
+                var openingDebit = new JournalEntryLine
+                {
+                    CompanyId = companyId,
+                    JournalEntryId = openingJournal.Id,
+                    LineNo = 1,
+                    AccountId = usdBankGlId,
+                    Debit = 700.000m,
+                    Credit = 0m,
+                    Description = "Opening USD funding",
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var openingCredit = new JournalEntryLine
+                {
+                    CompanyId = companyId,
+                    JournalEntryId = openingJournal.Id,
+                    LineNo = 2,
+                    AccountId = equityGl.Id,
+                    Debit = 0m,
+                    Credit = 700.000m,
+                    Description = "Opening USD funding",
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.JournalEntryLines.AddRange(openingDebit, openingCredit);
+                await context.SaveChangesAsync(cancellationToken);
+
+                openingJournal.Status = (byte)JournalStatus.Posted;
+                openingJournal.TotalDebit = 700.000m;
+                openingJournal.TotalCredit = 700.000m;
+                openingJournal.PostedByUserId = userId;
+                openingJournal.PostedAtUtc = DateTime.UtcNow;
+                await context.SaveChangesAsync(cancellationToken);
+
+                context.JournalLineCurrencyFacts.Add(new JournalLineCurrencyFact
+                {
+                    CompanyId = companyId,
+                    JournalEntryLineId = openingDebit.Id,
+                    TransactionCurrencyCode = "USD",
+                    TransactionAmount = 1000.00m,
+                    BaseCurrencyCode = "JOD",
+                    Rate = 0.700m,
+                    RateEffectiveDate = new DateOnly(2026, 6, 1),
+                    RateSource = "Opening",
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+                await context.SaveChangesAsync(cancellationToken);
+
+                usdTreasuryAccountId = usdTreasury.Id;
+                jodTreasuryAccountId = jodTreasury.Id;
+            }
+
+            var store = new EfTreasuryStore(connectionString);
+            var service = new TreasuryService(store);
+            var actor = new TreasuryActor(
+                userId,
+                companyId,
+                new HashSet<string>(StringComparer.Ordinal) { PermissionKeys.TreasuryPost },
+                "LOCALDB-TEST");
+
+            // 1. Missing FxGainLossAccountId when rate differs from carrying book rate (0.720 vs 0.700) must fail closed
+            var missingFxAccountEx = await Assert.ThrowsAsync<TreasuryDomainException>(() =>
+                service.PostTransferAsync(
+                    actor,
+                    new PostTreasuryTransferCommand(
+                        Guid.NewGuid(),
+                        usdTreasuryAccountId,
+                        jodTreasuryAccountId,
+                        new DateOnly(2026, 6, 10),
+                        500.00m,
+                        0.720m,
+                        "USD to JOD without FX gain/loss account"),
+                    cancellationToken));
+            Assert.Equal(TreasuryService.FxGainLossAccountRequiredErrorCode, missingFxAccountEx.ErrorCode);
+
+            // 2. Transfer 500 USD @ 0.720 (carrying = 350.000, transfer = 360.000 => +10.000 Realized FX Gain)
+            var gainTransfer = await service.PostTransferAsync(
+                actor,
+                new PostTreasuryTransferCommand(
+                    Guid.NewGuid(),
+                    usdTreasuryAccountId,
+                    jodTreasuryAccountId,
+                    new DateOnly(2026, 6, 10),
+                    500.00m,
+                    0.720m,
+                    "USD to JOD realized gain transfer",
+                    FxGainLossAccountId: fxGainLossGlId),
+                cancellationToken);
+
+            await using (var verify = CreateContext(connectionString))
+            {
+                var gainLines = await verify.JournalEntryLines
+                    .AsNoTracking()
+                    .Where(l => l.CompanyId == companyId && l.JournalEntryId == gainTransfer.JournalEntryId)
+                    .OrderBy(l => l.LineNo)
+                    .ToArrayAsync(cancellationToken);
+
+                Assert.Equal(3, gainLines.Length);
+                Assert.Equal(gainLines.Sum(l => l.Debit), gainLines.Sum(l => l.Credit));
+                Assert.Equal(jodBankGlId, gainLines[0].AccountId);
+                Assert.Equal(360.000m, gainLines[0].Debit);
+                Assert.Equal(usdBankGlId, gainLines[1].AccountId);
+                Assert.Equal(350.000m, gainLines[1].Credit);
+                Assert.Equal(fxGainLossGlId, gainLines[2].AccountId);
+                Assert.Equal(10.000m, gainLines[2].Credit);
+            }
+
+            // 3. Transfer remaining 500 USD @ 0.680 (carrying = 350.000, transfer = 340.000 => -10.000 Realized FX Loss)
+            var lossTransfer = await service.PostTransferAsync(
+                actor,
+                new PostTreasuryTransferCommand(
+                    Guid.NewGuid(),
+                    usdTreasuryAccountId,
+                    jodTreasuryAccountId,
+                    new DateOnly(2026, 6, 12),
+                    500.00m,
+                    0.680m,
+                    "USD to JOD realized loss transfer",
+                    FxGainLossAccountId: fxGainLossGlId),
+                cancellationToken);
+
+            await using (var verify = CreateContext(connectionString))
+            {
+                var lossLines = await verify.JournalEntryLines
+                    .AsNoTracking()
+                    .Where(l => l.CompanyId == companyId && l.JournalEntryId == lossTransfer.JournalEntryId)
+                    .OrderBy(l => l.LineNo)
+                    .ToArrayAsync(cancellationToken);
+
+                Assert.Equal(3, lossLines.Length);
+                Assert.Equal(lossLines.Sum(l => l.Debit), lossLines.Sum(l => l.Credit));
+                Assert.Equal(jodBankGlId, lossLines[0].AccountId);
+                Assert.Equal(340.000m, lossLines[0].Debit);
+                Assert.Equal(usdBankGlId, lossLines[1].AccountId);
+                Assert.Equal(350.000m, lossLines[1].Credit);
+                Assert.Equal(fxGainLossGlId, lossLines[2].AccountId);
+                Assert.Equal(10.000m, lossLines[2].Debit);
             }
         }
         finally

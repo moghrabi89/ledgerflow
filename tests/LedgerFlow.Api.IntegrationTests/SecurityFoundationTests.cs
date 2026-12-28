@@ -124,6 +124,135 @@ public sealed class SecurityFoundationTests : IClassFixture<SecurityTestWebAppli
     }
 
     [Fact]
+    public async Task LockedAccountWithWrongPasswordReturnsGenericUnauthorizedWithoutEnumeration()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+
+        using var wrongCredentialResponse = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest("locked1", "Wrong-Password-2026!", "TEST-PC"),
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongCredentialResponse.StatusCode);
+        var body = await wrongCredentialResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("AUTH_INVALID_CREDENTIALS", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("AUTH_ACCOUNT_LOCKED", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CompanyCodeDisambiguatesSharedUsernameAcrossTenants()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+
+        using var ambiguous = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest("shared", "Secondary-2026!", "TEST-PC"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, ambiguous.StatusCode);
+
+        using var tenantOne = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest("shared", "Secondary-2026!", "TEST-PC", "COMP1"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tenantOne.StatusCode);
+        var loginOne = await tenantOne.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken);
+        Assert.NotNull(loginOne);
+        Assert.Equal(6, loginOne.User.Id);
+        Assert.Equal("Shared One", loginOne.User.DisplayName);
+
+        using var tenantTwo = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest("shared", "Secondary-2026!", "TEST-PC", "COMP2"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tenantTwo.StatusCode);
+        var loginTwo = await tenantTwo.Content.ReadFromJsonAsync<LoginResponse>(cancellationToken);
+        Assert.NotNull(loginTwo);
+        Assert.Equal(7, loginTwo.User.Id);
+        Assert.Equal("Shared Two", loginTwo.User.DisplayName);
+    }
+
+    [Fact]
+    public async Task ChangePasswordValidatesCurrentPasswordPolicyRevokesSessionsAndAudits()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var isolatedFactory = new SecurityTestWebApplicationFactory();
+        using var clientOne = isolatedFactory.CreateClient();
+        using var clientTwo = isolatedFactory.CreateClient();
+
+        var sessionOne = await LoginAsync(clientOne, "limited1", "Secondary-2026!", cancellationToken);
+        var sessionTwo = await LoginAsync(clientTwo, "limited1", "Secondary-2026!", cancellationToken);
+
+        clientOne.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", sessionOne.AccessToken);
+        clientTwo.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", sessionTwo.AccessToken);
+
+        using (var wrongCurrent = await clientOne.PostAsJsonAsync(
+                   "/api/v1/auth/change-password",
+                   new ChangePasswordRequest("Wrong-Current-2026!", "New-Strong-Password-2026!"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, wrongCurrent.StatusCode);
+            Assert.Contains(
+                "AUTH_INVALID_CURRENT_PASSWORD",
+                await wrongCurrent.Content.ReadAsStringAsync(cancellationToken),
+                StringComparison.Ordinal);
+        }
+
+        using (var weakNew = await clientOne.PostAsJsonAsync(
+                   "/api/v1/auth/change-password",
+                   new ChangePasswordRequest("Secondary-2026!", "short"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, weakNew.StatusCode);
+            Assert.Contains(
+                "AUTH_PASSWORD_POLICY_VIOLATION",
+                await weakNew.Content.ReadAsStringAsync(cancellationToken),
+                StringComparison.Ordinal);
+        }
+
+        using (var changed = await clientOne.PostAsJsonAsync(
+                   "/api/v1/auth/change-password",
+                   new ChangePasswordRequest("Secondary-2026!", "Rotated-Strong-Pass-2026!"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        }
+
+        using (var revokedOne = await clientOne.GetAsync("/api/v1/auth/me", cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, revokedOne.StatusCode);
+        }
+
+        using (var revokedTwo = await clientTwo.GetAsync("/api/v1/auth/me", cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, revokedTwo.StatusCode);
+        }
+
+        Assert.Contains(
+            isolatedFactory.Store.AuditEntries,
+            entry => entry.EventType == "AUTH_PASSWORD_CHANGED" && entry.UserId == 5);
+
+        using var freshClient = isolatedFactory.CreateClient();
+        using (var oldPasswordLogin = await freshClient.PostAsJsonAsync(
+                   "/api/v1/auth/login",
+                   new LoginRequest("limited1", "Secondary-2026!", "TEST-PC"),
+                   cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, oldPasswordLogin.StatusCode);
+        }
+
+        var newLogin = await LoginAsync(
+            freshClient,
+            "limited1",
+            "Rotated-Strong-Pass-2026!",
+            cancellationToken);
+        Assert.Equal("limited1", newLogin.User.Username);
+    }
+
+    [Fact]
     public async Task FailedAttemptsLockTheAccountWithoutLeakingThePassword()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

@@ -1010,6 +1010,232 @@ public sealed class IfrsReadinessMandatoryTests
         }
     }
 
+    [Fact]
+    public async Task ReportMappingCompletenessExcludesReversedYearEndCloseEntries()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowIfrsYecRev_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, ct);
+            var journalService = CreateJournalService(connectionString);
+            var closeService = CreateCloseService(connectionString);
+            var ifrsService = new IfrsReadinessService(new EfIfrsReadinessStore(connectionString));
+
+            var closeActor = new PeriodCloseActor(env.AdminUserId, env.CompanyId, FullIfrsPermissions, "integration-test-host");
+            var ifrsActor = IfrsActor(env.CompanyId, env.AdminUserId);
+
+            // Post 1,000 revenue and 400 expense in FY2026.
+            await PostManualJournalAsync(
+                journalService,
+                env.CompanyId,
+                env.AdminUserId,
+                new DateOnly(2026, 1, 15),
+                "Revenue recognition",
+                [(env.CashAccountId, 1000.000m, 0m), (env.RevenueAccountId, 0m, 1000.000m)],
+                ct);
+            await PostManualJournalAsync(
+                journalService,
+                env.CompanyId,
+                env.AdminUserId,
+                new DateOnly(2026, 2, 10),
+                "Operating expense",
+                [(env.ExpenseAccountId, 400.000m, 0m), (env.CashAccountId, 0m, 400.000m)],
+                ct);
+
+            var mappingDraft = await ifrsService.CreateReportMappingVersionDraftAsync(
+                ifrsActor,
+                new CreateReportMappingVersionDraftCommand(
+                    CommandId: Guid.NewGuid(),
+                    MappingCode: "IFRS-YEC-REV",
+                    NameEn: "YEC Reversal Completeness Mapping",
+                    NameAr: "ربط عكس إقفال السنة",
+                    EntityProfile: IfrsEntityReportingProfile.GeneralCommercialSme,
+                    EffectiveFrom: new DateOnly(2026, 1, 1),
+                    EffectiveTo: null,
+                    Lines:
+                    [
+                        new ReportMappingLineInput("BS-CASH", ReportStatementKind.StatementOfFinancialPosition, "CURRENT_ASSETS", 1, "Cash", "النقد", AccountClass.Asset, false, null),
+                        new ReportMappingLineInput("BS-RE", ReportStatementKind.StatementOfFinancialPosition, "EQUITY", 2, "Retained Earnings", "الأرباح المحتجزة", AccountClass.Equity, false, null),
+                        new ReportMappingLineInput("PL-REV", ReportStatementKind.StatementOfProfitOrLossAndOci, "REVENUE", 3, "Revenue", "الإيرادات", AccountClass.Revenue, false, null),
+                        new ReportMappingLineInput("PL-EXP", ReportStatementKind.StatementOfProfitOrLossAndOci, "OPERATING_EXPENSES", 4, "Operating Expenses", "المصاريف التشغيلية", AccountClass.Expense, false, null)
+                    ],
+                    AccountMappings:
+                    [
+                        new ReportAccountMappingInput(env.CashAccountId, "BS-CASH"),
+                        new ReportAccountMappingInput(env.RetainedEarningsAccountId, "BS-RE"),
+                        new ReportAccountMappingInput(env.RevenueAccountId, "PL-REV"),
+                        new ReportAccountMappingInput(env.ExpenseAccountId, "PL-EXP")
+                    ]),
+                ct);
+
+            var beforeClose = await ifrsService.EvaluateReportMappingCompletenessAsync(
+                ifrsActor,
+                mappingDraft.Id,
+                env.FiscalYear1Id,
+                ct);
+            Assert.True(beforeClose.IsComplete);
+
+            // Hard close all periods, execute YEC, then reverse YEC.
+            foreach (var period in env.Year1Periods.OrderBy(p => p.PeriodNo))
+            {
+                await closeService.HardClosePeriodAsync(
+                    closeActor,
+                    new HardClosePeriodCommand(period.Id, Guid.NewGuid(), $"Close P{period.PeriodNo}"),
+                    ct);
+            }
+
+            var yecRun = await closeService.ExecuteYearEndCloseAsync(
+                closeActor,
+                new ExecuteYearEndCloseCommand(
+                    env.FiscalYear1Id,
+                    env.RetainedEarningsAccountId,
+                    Guid.NewGuid(),
+                    "FY2026 year-end close"),
+                ct);
+
+            await closeService.ReverseYearEndCloseAsync(
+                closeActor,
+                new ReverseYearEndCloseCommand(
+                    yecRun.Id,
+                    Guid.NewGuid(),
+                    "External audit adjustment requires reversing year-end close"),
+                ct);
+
+            var afterReverseYec = await ifrsService.EvaluateReportMappingCompletenessAsync(
+                ifrsActor,
+                mappingDraft.Id,
+                env.FiscalYear1Id,
+                ct);
+
+            Assert.True(afterReverseYec.IsComplete);
+            // ContentSha256 is computed over active account balances — must match exact 1x P&L (not 2x).
+            Assert.Equal(beforeClose.ContentSha256, afterReverseYec.ContentSha256);
+            Assert.Equal(beforeClose.MappedAccountCount, afterReverseYec.MappedAccountCount);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ReportMappingActivationRejectsOverlappingEffectiveDateRange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowIfrsMapOverlap_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, ct);
+            var ifrsService = new IfrsReadinessService(new EfIfrsReadinessStore(connectionString));
+            var actor = IfrsActor(env.CompanyId, env.AdminUserId);
+
+            ReportMappingLineInput[] lines =
+            [
+                new ReportMappingLineInput("BS-CASH", ReportStatementKind.StatementOfFinancialPosition, "CURRENT_ASSETS", 1, "Cash", "النقد", AccountClass.Asset, false, null)
+            ];
+            ReportAccountMappingInput[] mappings =
+            [
+                new ReportAccountMappingInput(env.CashAccountId, "BS-CASH")
+            ];
+
+            // 1. Activate v1 (2026-01-01..open).
+            var v1 = await ifrsService.CreateReportMappingVersionDraftAsync(
+                actor,
+                new CreateReportMappingVersionDraftCommand(
+                    Guid.NewGuid(),
+                    "IFRS-OVERLAP",
+                    "Mapping v1",
+                    "ربط 1",
+                    IfrsEntityReportingProfile.GeneralCommercialSme,
+                    new DateOnly(2026, 1, 1),
+                    null,
+                    lines,
+                    mappings),
+                ct);
+            await ifrsService.ActivateReportMappingVersionAsync(
+                actor,
+                new ActivateReportMappingVersionCommand(v1.Id, env.FiscalYear1Id, Guid.NewGuid(), v1.RowVersion),
+                ct);
+
+            // 2. Draft v2 (2026-06-01..open) with SupersedePriorActiveVersion = false overlaps active v1 -> rejected!
+            var v2 = await ifrsService.CreateReportMappingVersionDraftAsync(
+                actor,
+                new CreateReportMappingVersionDraftCommand(
+                    Guid.NewGuid(),
+                    "IFRS-OVERLAP",
+                    "Mapping v2",
+                    "ربط 2",
+                    IfrsEntityReportingProfile.GeneralCommercialSme,
+                    new DateOnly(2026, 6, 1),
+                    null,
+                    lines,
+                    mappings),
+                ct);
+
+            var activeOverlapEx = await Assert.ThrowsAsync<IfrsDomainException>(() =>
+                ifrsService.ActivateReportMappingVersionAsync(
+                    actor,
+                    new ActivateReportMappingVersionCommand(
+                        v2.Id,
+                        env.FiscalYear1Id,
+                        Guid.NewGuid(),
+                        v2.RowVersion,
+                        SupersedePriorActiveVersion: false),
+                    ct));
+            Assert.Equal(EfIfrsReadinessStore.MappingDateOverlapErrorCode, activeOverlapEx.ErrorCode);
+
+            // 3. Activate v2 with SupersedePriorActiveVersion = true -> v1 becomes Superseded (2026-01-01..2026-05-31).
+            var v2Active = await ifrsService.ActivateReportMappingVersionAsync(
+                actor,
+                new ActivateReportMappingVersionCommand(
+                    v2.Id,
+                    env.FiscalYear1Id,
+                    Guid.NewGuid(),
+                    v2.RowVersion,
+                    SupersedePriorActiveVersion: true),
+                ct);
+            Assert.Equal(ReportMappingVersionStatus.Active, v2Active.Status);
+
+            // 4. Draft v3 (2026-03-01..2026-04-30) overlaps superseded v1 -> rejected with IFRS_MAPPING_DATE_OVERLAP!
+            var v3 = await ifrsService.CreateReportMappingVersionDraftAsync(
+                actor,
+                new CreateReportMappingVersionDraftCommand(
+                    Guid.NewGuid(),
+                    "IFRS-OVERLAP",
+                    "Mapping v3",
+                    "ربط 3",
+                    IfrsEntityReportingProfile.GeneralCommercialSme,
+                    new DateOnly(2026, 3, 1),
+                    new DateOnly(2026, 4, 30),
+                    lines,
+                    mappings),
+                ct);
+
+            var supersededOverlapEx = await Assert.ThrowsAsync<IfrsDomainException>(() =>
+                ifrsService.ActivateReportMappingVersionAsync(
+                    actor,
+                    new ActivateReportMappingVersionCommand(
+                        v3.Id,
+                        env.FiscalYear1Id,
+                        Guid.NewGuid(),
+                        v3.RowVersion,
+                        SupersedePriorActiveVersion: false),
+                    ct));
+            Assert.Equal(EfIfrsReadinessStore.MappingDateOverlapErrorCode, supersededOverlapEx.ErrorCode);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private sealed record SeededEnvironment(
         long CompanyId,
         long AdminUserId,

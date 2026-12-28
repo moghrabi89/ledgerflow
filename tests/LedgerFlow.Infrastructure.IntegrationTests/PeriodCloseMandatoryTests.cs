@@ -1060,6 +1060,347 @@ public sealed class PeriodCloseMandatoryTests
             expense.Id);
     }
 
+    [Fact]
+    public async Task HistoricalPeriodOneHardCloseReconcilesInventoryAndFixedAssetsDespitePeriodTwoMovements()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowCloseHistSubledger_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, allowSoftClose: true, ct);
+            var closeService = CreateCloseService(connectionString);
+            var closeActor = CloseActor(env.CompanyId, env.AdminUserId);
+
+            long invAssetId;
+            long cogsId;
+            long varianceId;
+            long grniId;
+            long faCostId;
+            long faAccumDeprId;
+            long faDeprExpId;
+            long faGainId;
+            long faLossId;
+            long faImpairId;
+
+            await using (var ctx = CreateContext(connectionString))
+            {
+                var invAsset = NewAccount(env.CompanyId, "1300-INV", "Inventory Asset", AccountClass.Asset, "D");
+                var cogs = NewAccount(env.CompanyId, "5010-COGS", "Cost of Goods Sold", AccountClass.Expense, "D");
+                var variance = NewAccount(env.CompanyId, "5020-VAR", "Inventory Variance", AccountClass.Expense, "D");
+                var grni = NewAccount(env.CompanyId, "2150-GRNI", "GRNI Clearing", AccountClass.Liability, "C");
+                var faCost = NewAccount(env.CompanyId, "1500-FA", "Equipment Cost", AccountClass.Asset, "D");
+                var faAccumDepr = NewAccount(env.CompanyId, "1510-FAAD", "Accumulated Depreciation", AccountClass.Asset, "C");
+                var faDeprExp = NewAccount(env.CompanyId, "5200-FADE", "Depreciation Expense", AccountClass.Expense, "D");
+                var faGain = NewAccount(env.CompanyId, "4900-FAG", "Disposal Gain", AccountClass.Revenue, "C");
+                var faLoss = NewAccount(env.CompanyId, "5900-FAL", "Disposal Loss", AccountClass.Expense, "D");
+                var faImpair = NewAccount(env.CompanyId, "5910-FAI", "Impairment Loss", AccountClass.Expense, "D");
+                ctx.Accounts.AddRange(invAsset, cogs, variance, grni, faCost, faAccumDepr, faDeprExp, faGain, faLoss, faImpair);
+                await ctx.SaveChangesAsync(ct);
+
+                invAssetId = invAsset.Id;
+                cogsId = cogs.Id;
+                varianceId = variance.Id;
+                grniId = grni.Id;
+                faCostId = faCost.Id;
+                faAccumDeprId = faAccumDepr.Id;
+                faDeprExpId = faDeprExp.Id;
+                faGainId = faGain.Id;
+                faLossId = faLoss.Id;
+                faImpairId = faImpair.Id;
+            }
+
+            var invService = new LedgerFlow.Application.Inventory.InventoryService(
+                new LedgerFlow.Infrastructure.Inventory.EfInventoryStore(connectionString));
+            var invActor = new LedgerFlow.Application.Inventory.InventoryActor(
+                env.AdminUserId,
+                env.CompanyId,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.InventoryView,
+                    PermissionKeys.InventoryManage,
+                    PermissionKeys.InventoryTransact,
+                    PermissionKeys.InventoryAdjust
+                },
+                "integration-test-host");
+
+            await invService.SetValuationPolicyAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.SetValuationPolicyCommand(
+                    new DateOnly(2026, 1, 1),
+                    LedgerFlow.Domain.Inventory.InventoryValuationMethod.WeightedAverage,
+                    false,
+                    "WA policy"),
+                ct);
+            var wh = await invService.CreateWarehouseAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.CreateWarehouseCommand("WH-01", "Main WH", null, null),
+                ct);
+            var item = await invService.CreateItemAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.CreateInventoryItemCommand(
+                    "SKU-01",
+                    "Widget",
+                    "GEN",
+                    "EA",
+                    true,
+                    LedgerFlow.Domain.Inventory.InventoryItemTrackingMode.None,
+                    invAssetId,
+                    cogsId,
+                    varianceId,
+                    grniId,
+                    1m,
+                    10m,
+                    90,
+                    180),
+                ct);
+
+            var faService = new LedgerFlow.Application.FixedAssets.FixedAssetsService(
+                new LedgerFlow.Infrastructure.FixedAssets.EfFixedAssetsStore(connectionString));
+            var faActor = new LedgerFlow.Application.FixedAssets.FixedAssetActor(
+                env.AdminUserId,
+                env.CompanyId,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.FixedAssetsView,
+                    PermissionKeys.FixedAssetsManage,
+                    PermissionKeys.FixedAssetsDepreciate,
+                    PermissionKeys.FixedAssetsDispose
+                },
+                "integration-test-host");
+
+            var cat = await faService.CreateCategoryAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.CreateAssetCategoryCommand(
+                    "EQUIP",
+                    "Equipment",
+                    12,
+                    LedgerFlow.Domain.FixedAssets.DepreciationMethod.StraightLine,
+                    null,
+                    faCostId,
+                    faAccumDeprId,
+                    faDeprExpId,
+                    faGainId,
+                    faLossId,
+                    faImpairId),
+                ct);
+
+            // Period 1 (Jan 2026): Inventory receipt (10 x 100 = 1000) + FA capitalize (12,000) + Period 1 depreciation.
+            await invService.PostReceiptAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    wh.Id,
+                    item.Id,
+                    new DateOnly(2026, 1, 10),
+                    10m,
+                    "EA",
+                    100.000m,
+                    "JOD",
+                    1m,
+                    0m,
+                    env.CashAccountId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Period 1 receipt"),
+                ct);
+
+            await faService.CapitalizeAssetAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.CapitalizeFixedAssetCommand(
+                    Guid.NewGuid(),
+                    "FA-01",
+                    "Server",
+                    cat.Id,
+                    null,
+                    "SN-01",
+                    "HQ",
+                    "IT",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new DateOnly(2026, 1, 1),
+                    new DateOnly(2026, 1, 1),
+                    "JOD",
+                    12000.000m,
+                    1m,
+                    0m,
+                    12,
+                    LedgerFlow.Domain.FixedAssets.DepreciationMethod.StraightLine,
+                    null,
+                    env.CashAccountId,
+                    "Capitalize server"),
+                ct);
+
+            await faService.RunPeriodDepreciationAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.RunPeriodDepreciationCommand(
+                    Guid.NewGuid(),
+                    env.Year1Periods[0].Id,
+                    new DateOnly(2026, 1, 31),
+                    "Period 1 depreciation"),
+                ct);
+
+            // Period 2 (Feb 2026): Future inventory receipt & issue + Period 2 fixed-asset depreciation!
+            await invService.PostReceiptAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    wh.Id,
+                    item.Id,
+                    new DateOnly(2026, 2, 5),
+                    5m,
+                    "EA",
+                    120.000m,
+                    "JOD",
+                    1m,
+                    0m,
+                    env.CashAccountId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Period 2 receipt"),
+                ct);
+
+            await invService.PostIssueAsync(
+                invActor,
+                new LedgerFlow.Application.Inventory.PostStockIssueCommand(
+                    Guid.NewGuid(),
+                    wh.Id,
+                    item.Id,
+                    new DateOnly(2026, 2, 12),
+                    3m,
+                    "EA",
+                    null,
+                    null,
+                    "Period 2 issue"),
+                ct);
+
+            await faService.RunPeriodDepreciationAsync(
+                faActor,
+                new LedgerFlow.Application.FixedAssets.RunPeriodDepreciationCommand(
+                    Guid.NewGuid(),
+                    env.Year1Periods[1].Id,
+                    new DateOnly(2026, 2, 28),
+                    "Period 2 depreciation"),
+                ct);
+
+            // Period 1 Hard Close MUST succeed despite Period 2 inventory and fixed-asset movements!
+            var p1Run = await closeService.HardClosePeriodAsync(
+                closeActor,
+                new HardClosePeriodCommand(env.Year1Periods[0].Id, Guid.NewGuid(), "Hard close Period 1 after Period 2 activity"),
+                ct);
+            Assert.Equal(PeriodCloseRunStatus.Completed, p1Run.Status);
+            Assert.Equal(0, p1Run.BlockingCount);
+
+            var checklist = await closeService.EvaluateChecklistAsync(
+                closeActor,
+                new EvaluatePeriodCloseChecklistQuery(env.Year1Periods[0].Id),
+                ct);
+            var invItem = Assert.Single(checklist.Items, i => i.Code == "INVENTORY_RECON");
+            var faItem = Assert.Single(checklist.Items, i => i.Code == "FIXED_ASSETS_RECON");
+            Assert.Equal(0m, invItem.VarianceAmount);
+            Assert.Equal(0m, faItem.VarianceAmount);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ReopenPeriodRejectsStaleApprovedWorkflowReplay()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowCloseReplay_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, allowSoftClose: true, ct);
+            var workflowStore = new EfWorkflowStore(connectionString);
+            var workflowAdmin = new WorkflowAdministrationService(workflowStore);
+            var workflowRuntime = new WorkflowService(workflowStore);
+            var closeStore = new EfPeriodCloseStore(connectionString);
+            var closeService = new PeriodCloseService(closeStore, new WorkflowApprovalGate(workflowStore));
+            var actor = CloseActor(env.CompanyId, env.AdminUserId);
+            var now = DateTime.UtcNow;
+
+            await workflowAdmin.CreatePolicyAsync(
+                new WorkflowActor(env.CompanyId, env.AdminUserId, FullClosingPermissions, Guid.NewGuid(), now),
+                new CreateWorkflowPolicyCommand(
+                    new WorkflowPolicyDefinition(
+                        PeriodCloseService.PeriodReopenWorkflowPolicyKey,
+                        PeriodCloseService.PeriodReopenWorkflowSubjectType,
+                        RequireMakerCheckerSeparation: true,
+                        [new WorkflowThresholdRoute(0m, null, [new WorkflowApprovalStepDefinition(1, PermissionKeys.WorkflowApproveSupervisor)])]),
+                    now.AddDays(-1),
+                    null),
+                ct);
+
+            var period1 = env.Year1Periods[0];
+            await closeService.HardClosePeriodAsync(
+                actor,
+                new HardClosePeriodCommand(period1.Id, Guid.NewGuid(), "Initial hard close"),
+                ct);
+
+            var reopenCtx = await closeStore.GetPeriodReopenContextAsync(env.CompanyId, period1.Id, ct);
+            Assert.NotNull(reopenCtx);
+            var binding = PeriodCloseService.BuildReopenWorkflowBinding(reopenCtx!);
+
+            var submit = await workflowRuntime.SubmitAsync(
+                new WorkflowActor(env.CompanyId, env.MakerUserId, FullClosingPermissions, Guid.NewGuid(), now.AddMinutes(1)),
+                new SubmitWorkflowCommand(
+                    PeriodCloseService.PeriodReopenWorkflowPolicyKey,
+                    PeriodCloseService.PeriodReopenWorkflowSubjectType,
+                    period1.Id,
+                    0m,
+                    binding.PayloadVersion,
+                    binding.PayloadHash),
+                ct);
+            var wf = submit.Workflow!;
+
+            await workflowRuntime.DecideAsync(
+                new WorkflowActor(env.CompanyId, env.CheckerUserId, FullClosingPermissions, Guid.NewGuid(), now.AddMinutes(2)),
+                wf.Id,
+                new DecideWorkflowCommand(WorkflowDecisionKind.Approve, wf.PayloadVersion, wf.PayloadHash, wf.RowVersion, "Approved"),
+                ct);
+
+            // First reopen succeeds using the approved workflow.
+            var reopened = await closeService.ReopenPeriodAsync(
+                actor,
+                new ReopenPeriodCommand(period1.Id, Guid.NewGuid(), "Legitimate audit adjustment"),
+                ct);
+            Assert.Equal(PeriodCloseRunStatus.Reopened, reopened.Status);
+
+            // Re-close Period 1 (advances RowVersion).
+            await closeService.HardClosePeriodAsync(
+                actor,
+                new HardClosePeriodCommand(period1.Id, Guid.NewGuid(), "Re-close period 1"),
+                ct);
+
+            // Attempting to replay the old approved WorkflowApprovalRequestId MUST fail!
+            var replayEx = await Assert.ThrowsAsync<PeriodCloseDomainException>(() =>
+                closeService.ReopenPeriodAsync(
+                    actor,
+                    new ReopenPeriodCommand(period1.Id, Guid.NewGuid(), "Attempt replay of prior workflow", wf.Id),
+                    ct));
+            Assert.Equal(PeriodCloseRules.ReopenApprovalRequiredErrorCode, replayEx.ErrorCode);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static async Task<long> PostManualJournalAsync(
         JournalService journalService,
         long companyId,

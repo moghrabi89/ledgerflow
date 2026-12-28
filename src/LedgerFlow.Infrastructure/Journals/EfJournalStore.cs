@@ -725,6 +725,7 @@ public sealed class EfJournalStore(
         else
         {
             if (fiscalYear.Status != 0 ||
+                fiscalYear.ClosedAtUtc.HasValue ||
                 journal.PostingDate < fiscalYear.StartDate ||
                 journal.PostingDate > fiscalYear.EndDate ||
                 journal.PostingDate < period.StartDate ||

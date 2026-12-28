@@ -28,6 +28,7 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
     public const string CommandInProgressErrorCode = "FS_COMMAND_IN_PROGRESS";
     public const string ConcurrencyConflictErrorCode = "FS_CONCURRENCY_CONFLICT";
     public const string DimensionalPublishRejectedErrorCode = "FS_DIMENSIONAL_PUBLISH_REJECTED";
+    public const string PublishContentDriftErrorCode = "FS_PUBLISH_CONTENT_DRIFT";
 
     private const string CommandTypePublishPackage = "PublishFinancialStatementPackage";
     private const string TargetTypePackage = "FinancialStatementPackage";
@@ -271,7 +272,8 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedContentSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -333,6 +335,14 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
                 "Published statutory financial statement packages must be full-company balanced statements; dimensional subsets cannot be published.");
         }
 
+        if (!string.IsNullOrWhiteSpace(expectedContentSha256) &&
+            !string.Equals(packageDto.ContentSha256, expectedContentSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new FinancialStatementDomainException(
+                PublishContentDriftErrorCode,
+                $"Financial statement package content drifted between preview/approval ({expectedContentSha256.Trim()}) and publication ({packageDto.ContentSha256}). Regenerate and re-approve before publishing.");
+        }
+
         var existingSeries = await LockPackageSeriesAsync(context, companyId, normalizedCode, cancellationToken);
         var nextVersionNumber = existingSeries.Length == 0
             ? 1
@@ -363,7 +373,7 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
             EntityProfile = (byte)packageDto.EntityProfile,
             DimensionKind = (byte)FinancialStatementDimensionKind.None,
             DimensionId = null,
-            Status = (byte)FinancialStatementPackageStatus.Published,
+            Status = (byte)FinancialStatementPackageStatus.Draft,
             IsYearClosed = packageDto.IsYearClosed,
             TotalAssets = packageDto.Sofp.TotalAssets,
             TotalLiabilities = packageDto.Sofp.TotalLiabilities,
@@ -385,6 +395,9 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
 
         var lineRecords = BuildPackageLineRecords(companyId, packageRecord.Id, packageDto);
         context.FinancialStatementPackageLines.AddRange(lineRecords);
+        await SaveWithConcurrencyGuardAsync(context, TargetTypePackage, cancellationToken);
+
+        packageRecord.Status = (byte)FinancialStatementPackageStatus.Published;
 
         var afterJson = JsonSerializer.Serialize(new
         {
@@ -850,35 +863,163 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
             hasActivePolicies: hasAnyActivePolicies,
             hasCompleteActiveMapping: hasCompleteActiveMapping);
 
-        // 3. PPE subledger disclosure
-        var activeAssetStatus = (byte)FixedAssetStatus.Active;
-        var fullyDepreciatedStatus = (byte)FixedAssetStatus.FullyDepreciated;
-        var ppeAssets = await context.FixedAssets
+        // 3. PPE subledger disclosure (historical as-of-date)
+        var draftAssetStatus = (byte)FixedAssetStatus.Draft;
+        var reversedAssetStatus = (byte)FixedAssetStatus.Reversed;
+        var candidateAssets = await context.FixedAssets
             .AsNoTracking()
             .Where(a =>
                 a.CompanyId == companyId &&
-                (a.Status == activeAssetStatus || a.Status == fullyDepreciatedStatus) &&
-                a.AcquisitionDate <= asOfDate)
+                a.AcquisitionDate <= asOfDate &&
+                a.Status != draftAssetStatus)
             .Select(a => new
             {
+                a.Id,
                 a.AcquisitionCostBase,
-                a.AccumulatedDepreciationBase,
-                a.NetBookValueBase
+                a.Status,
+                a.ReversalJournalEntryId
             })
             .ToArrayAsync(cancellationToken);
 
+        var postedDisposalStatus = (byte)FixedAssetDisposalStatus.Posted;
+        var reversedDisposalStatus = (byte)FixedAssetDisposalStatus.Reversed;
+        var candidateDisposals = await context.FixedAssetDisposals
+            .AsNoTracking()
+            .Where(d =>
+                d.CompanyId == companyId &&
+                d.DisposalDate <= asOfDate &&
+                (d.Status == postedDisposalStatus || d.Status == reversedDisposalStatus))
+            .Select(d => new
+            {
+                d.FixedAssetId,
+                d.Status,
+                d.ReversalJournalEntryId
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var postedRunStatus = (byte)DepreciationRunStatus.Posted;
+        var reversedRunStatus = (byte)DepreciationRunStatus.Reversed;
+        var candidateDeprLines = await (
+            from line in context.FixedAssetDepreciationLines.AsNoTracking()
+            join run in context.FixedAssetDepreciationRuns.AsNoTracking()
+                on new { line.CompanyId, Id = line.DepreciationRunId }
+                equals new { run.CompanyId, run.Id }
+            where line.CompanyId == companyId &&
+                  run.RunDate <= asOfDate &&
+                  (run.Status == postedRunStatus || run.Status == reversedRunStatus)
+            select new
+            {
+                line.FixedAssetId,
+                line.DepreciationAmountBase,
+                RunStatus = run.Status,
+                run.ReversalJournalEntryId
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var postedImpairmentStatus = (byte)FixedAssetImpairmentStatus.Posted;
+        var reversedImpairmentStatus = (byte)FixedAssetImpairmentStatus.Reversed;
+        var candidateImpairments = await context.FixedAssetImpairments
+            .AsNoTracking()
+            .Where(i =>
+                i.CompanyId == companyId &&
+                i.ImpairmentDate <= asOfDate &&
+                (i.Status == postedImpairmentStatus || i.Status == reversedImpairmentStatus))
+            .Select(i => new
+            {
+                i.FixedAssetId,
+                i.ImpairmentAmountBase,
+                i.Status,
+                i.ReversalJournalEntryId
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var faReversalJournalIds = candidateAssets
+            .Where(a => a.Status == reversedAssetStatus && a.ReversalJournalEntryId.HasValue)
+            .Select(a => a.ReversalJournalEntryId!.Value)
+            .Concat(candidateDisposals
+                .Where(d => d.Status == reversedDisposalStatus && d.ReversalJournalEntryId.HasValue)
+                .Select(d => d.ReversalJournalEntryId!.Value))
+            .Concat(candidateDeprLines
+                .Where(l => l.RunStatus == reversedRunStatus && l.ReversalJournalEntryId.HasValue)
+                .Select(l => l.ReversalJournalEntryId!.Value))
+            .Concat(candidateImpairments
+                .Where(i => i.Status == reversedImpairmentStatus && i.ReversalJournalEntryId.HasValue)
+                .Select(i => i.ReversalJournalEntryId!.Value))
+            .Distinct()
+            .ToArray();
+
+        var faReversalDates = faReversalJournalIds.Length == 0
+            ? new Dictionary<long, DateOnly>()
+            : await context.JournalEntries
+                .AsNoTracking()
+                .Where(e => e.CompanyId == companyId && faReversalJournalIds.Contains(e.Id))
+                .ToDictionaryAsync(e => e.Id, e => e.PostingDate, cancellationToken);
+
+        bool IsFaReversedOnOrBeforeAsOf(long? reversalJournalEntryId) =>
+            !reversalJournalEntryId.HasValue ||
+            (faReversalDates.TryGetValue(reversalJournalEntryId.Value, out var revDate) && revDate <= asOfDate);
+
+        var disposedAssetIds = candidateDisposals
+            .Where(d => d.Status == postedDisposalStatus || !IsFaReversedOnOrBeforeAsOf(d.ReversalJournalEntryId))
+            .Select(d => d.FixedAssetId)
+            .ToHashSet();
+
+        var ppeAssets = candidateAssets
+            .Where(a =>
+                (a.Status != reversedAssetStatus || !IsFaReversedOnOrBeforeAsOf(a.ReversalJournalEntryId)) &&
+                !disposedAssetIds.Contains(a.Id))
+            .ToArray();
+
+        var ppeAssetIds = ppeAssets.Select(a => a.Id).ToHashSet();
+        var ppeGrossCost = CurrencyRules.RoundMonetary(ppeAssets.Sum(a => a.AcquisitionCostBase), scale);
+        var ppeAccumDepr = CurrencyRules.RoundMonetary(
+            candidateDeprLines
+                .Where(l =>
+                    ppeAssetIds.Contains(l.FixedAssetId) &&
+                    (l.RunStatus == postedRunStatus || !IsFaReversedOnOrBeforeAsOf(l.ReversalJournalEntryId)))
+                .Sum(l => l.DepreciationAmountBase) +
+            candidateImpairments
+                .Where(i =>
+                    ppeAssetIds.Contains(i.FixedAssetId) &&
+                    (i.Status == postedImpairmentStatus || !IsFaReversedOnOrBeforeAsOf(i.ReversalJournalEntryId)))
+                .Sum(i => i.ImpairmentAmountBase),
+            scale);
+
         var ppeDisclosure = new FinancialStatementPpeDisclosureDto(
             ActiveAssetCount: ppeAssets.Length,
-            GrossCostBase: CurrencyRules.RoundMonetary(ppeAssets.Sum(a => a.AcquisitionCostBase), scale),
-            AccumulatedDepreciationBase: CurrencyRules.RoundMonetary(ppeAssets.Sum(a => a.AccumulatedDepreciationBase), scale),
-            NetBookValueBase: CurrencyRules.RoundMonetary(ppeAssets.Sum(a => a.NetBookValueBase), scale));
+            GrossCostBase: ppeGrossCost,
+            AccumulatedDepreciationBase: ppeAccumDepr,
+            NetBookValueBase: CurrencyRules.RoundMonetary(ppeGrossCost - ppeAccumDepr, scale));
 
-        // 4. Inventory subledger disclosure
-        var stockBalances = await context.StockBalances
+        // 4. Inventory subledger disclosure (historical as-of-date)
+        var postedInvStatus = (int)InventoryDocumentStatus.Posted;
+        var reversedInvStatus = (int)InventoryDocumentStatus.Reversed;
+        var stockMovements = await context.StockLedgerEntries
             .AsNoTracking()
-            .Where(s => s.CompanyId == companyId && s.QuantityOnHand != 0m)
-            .Select(s => new { s.ItemId, s.TotalCostValue })
+            .Where(e =>
+                e.CompanyId == companyId &&
+                e.MovementDate <= asOfDate &&
+                (e.Status == postedInvStatus || e.Status == reversedInvStatus))
+            .Select(e => new { e.ItemId, e.MovementType, e.QuantityBaseUom, e.TotalCostBase })
             .ToArrayAsync(cancellationToken);
+
+        static bool IsInboundMovement(StockMovementType movementType) =>
+            movementType is StockMovementType.Receipt
+                or StockMovementType.TransferIn
+                or StockMovementType.AdjustmentIncrease
+                or StockMovementType.SalesReturn;
+
+        var stockedItemCount = stockMovements
+            .GroupBy(e => e.ItemId)
+            .Count(g => g.Sum(e => IsInboundMovement((StockMovementType)e.MovementType)
+                ? e.QuantityBaseUom
+                : -e.QuantityBaseUom) != 0m);
+
+        var inventoryCarryingValue = CurrencyRules.RoundMonetary(
+            stockMovements.Sum(e => IsInboundMovement((StockMovementType)e.MovementType)
+                ? e.TotalCostBase
+                : -e.TotalCostBase),
+            scale);
 
         var activeInventoryPolicy = await context.InventoryValuationPolicies
             .AsNoTracking()
@@ -888,8 +1029,8 @@ public sealed class EfFinancialStatementStore : IFinancialStatementStore
             .FirstOrDefaultAsync(cancellationToken);
 
         var inventoryDisclosure = new FinancialStatementInventoryDisclosureDto(
-            StockedItemCount: stockBalances.Select(s => s.ItemId).Distinct().Count(),
-            TotalCarryingValueBase: CurrencyRules.RoundMonetary(stockBalances.Sum(s => s.TotalCostValue), scale),
+            StockedItemCount: stockedItemCount,
+            TotalCarryingValueBase: inventoryCarryingValue,
             ActiveValuationMethod: activeInventoryPolicy is not null
                 ? (InventoryValuationMethod)activeInventoryPolicy.ValuationMethod
                 : null,

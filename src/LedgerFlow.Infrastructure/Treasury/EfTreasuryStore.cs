@@ -96,6 +96,26 @@ public sealed class EfTreasuryStore : ITreasuryStore
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<decimal?> GetActiveExchangeRateAsync(
+        long companyId,
+        string transactionCurrencyCode,
+        string baseCurrencyCode,
+        DateOnly effectiveDate,
+        CancellationToken cancellationToken)
+    {
+        await using var context = _contextFactory();
+        return await context.ExchangeRateRecords
+            .AsNoTracking()
+            .Where(r => r.CompanyId == companyId &&
+                        r.TransactionCurrencyCode == transactionCurrencyCode &&
+                        r.BaseCurrencyCode == baseCurrencyCode &&
+                        r.EffectiveDate <= effectiveDate)
+            .OrderByDescending(r => r.EffectiveDate)
+            .ThenByDescending(r => r.Id)
+            .Select(r => (decimal?)r.Rate)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<TreasuryGlAccountInfo?> GetGlAccountAsync(
         long companyId,
         long glAccountId,
@@ -490,9 +510,14 @@ public sealed class EfTreasuryStore : ITreasuryStore
             cancellationToken);
 
         var reconciliation = await context.BankReconciliations
-            .SingleOrDefaultAsync(
-                r => r.CompanyId == companyId && r.Id == reconciliationId,
-                cancellationToken);
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[BankReconciliation] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {reconciliationId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
         if (reconciliation is null)
         {
             throw new TreasuryDomainException(
@@ -510,11 +535,108 @@ public sealed class EfTreasuryStore : ITreasuryStore
         EnsureRowVersionMatches(reconciliation.RowVersion, expectedRowVersion, "BankReconciliation");
         context.Entry(reconciliation).Property(r => r.RowVersion).OriginalValue = expectedRowVersion;
 
-        reconciliation.BookBalance = bookBalance;
-        reconciliation.StatementClosingBalance = statementClosingBalance;
-        reconciliation.OutstandingDepositsTotal = outstandingDepositsTotal;
-        reconciliation.UnpresentedChequesTotal = unpresentedChequesTotal;
-        reconciliation.Difference = difference;
+        var account = await context.TreasuryAccounts
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                a => a.CompanyId == companyId && a.Id == reconciliation.TreasuryAccountId,
+                cancellationToken)
+            ?? throw new TreasuryDomainException(
+                TreasuryService.AccountNotFoundErrorCode,
+                $"Treasury account {reconciliation.TreasuryAccountId} was not found.");
+
+        var statementImport = await context.BankStatementImports
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                s => s.CompanyId == companyId && s.Id == reconciliation.BankStatementImportId,
+                cancellationToken)
+            ?? throw new TreasuryDomainException(
+                TreasuryService.ReconciliationNotFoundErrorCode,
+                $"Bank statement import {reconciliation.BankStatementImportId} was not found.");
+
+        var company = await context.Companies
+            .AsNoTracking()
+            .SingleOrDefaultAsync(c => c.Id == companyId, cancellationToken)
+            ?? throw new TreasuryDomainException(
+                TreasuryService.AccountNotFoundErrorCode,
+                $"Company {companyId} was not found.");
+
+        var currencyScale = company.CurrencyScale;
+        if (!string.Equals(account.CurrencyCode, company.BaseCurrencyCode, StringComparison.OrdinalIgnoreCase))
+        {
+            var currencyRecord = await context.CurrencyMasters
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    c => c.CompanyId == companyId && c.Code == account.CurrencyCode,
+                    cancellationToken);
+            if (currencyRecord is not null)
+            {
+                currencyScale = currencyRecord.Scale;
+            }
+        }
+
+        var bookLines = await LoadBookLinesCoreAsync(
+            context,
+            companyId,
+            account.GlAccountId,
+            reconciliation.StatementDate,
+            account.CurrencyCode,
+            company.BaseCurrencyCode,
+            cancellationToken);
+
+        var computedBookBalance = CurrencyRules.RoundMonetary(
+            bookLines.Sum(line => line.SignedAmount),
+            currencyScale);
+
+        var outstandingDeposits = new List<ReconciliationCarryForwardItem>();
+        var unpresentedCheques = new List<ReconciliationCarryForwardItem>();
+
+        foreach (var line in bookLines.Where(l => !l.IsMatched && l.SignedAmount != 0m))
+        {
+            var deterministicId = new Guid(
+                unchecked((int)(line.JournalEntryLineId & 0xFFFFFFFFL)),
+                unchecked((short)((line.JournalEntryLineId >> 32) & 0xFFFFL)),
+                unchecked((short)((line.JournalEntryLineId >> 48) & 0xFFFFL)),
+                0, 0, 0, 0, 0, 0, 0, 0);
+
+            if (line.SignedAmount > 0m)
+            {
+                outstandingDeposits.Add(new ReconciliationCarryForwardItem(
+                    deterministicId,
+                    ReconciliationCarryForwardKind.OutstandingDeposit,
+                    line.PostingDate,
+                    line.ReferenceNo ?? string.Empty,
+                    line.Description,
+                    line.SignedAmount));
+            }
+            else
+            {
+                unpresentedCheques.Add(new ReconciliationCarryForwardItem(
+                    deterministicId,
+                    ReconciliationCarryForwardKind.UnpresentedCheque,
+                    line.PostingDate,
+                    line.ReferenceNo ?? string.Empty,
+                    line.Description,
+                    Math.Abs(line.SignedAmount)));
+            }
+        }
+
+        var proof = BankReconciliationEngine.EvaluateProof(
+            openingBookBalance: computedBookBalance,
+            periodBookMovements: 0m,
+            outstandingDeposits,
+            unpresentedCheques,
+            statementImport.ClosingBalance,
+            currencyScale);
+
+        BankReconciliationEngine.EnsureBalancedProof(proof);
+
+        _ = (bookBalance, statementClosingBalance, outstandingDepositsTotal, unpresentedChequesTotal, difference);
+
+        reconciliation.BookBalance = proof.AdjustedBookBalance;
+        reconciliation.StatementClosingBalance = proof.StatementClosingBalance;
+        reconciliation.OutstandingDepositsTotal = proof.TotalOutstandingDeposits;
+        reconciliation.UnpresentedChequesTotal = proof.TotalUnpresentedCheques;
+        reconciliation.Difference = proof.Difference;
         reconciliation.Status = (int)BankReconciliationStatus.Finalized;
         reconciliation.FinalizedAtUtc = finalizedAtUtc;
         reconciliation.FinalizedByUserId = userId;
@@ -821,13 +943,13 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 AccountingPeriodId = periodId,
                 ReferenceNo = cheque.ChequeNumber,
                 Description = $"Cheque {cheque.ChequeNumber} clearing ({direction})",
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = baseAmount,
-                TotalCredit = baseAmount,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = userId,
                 CreatedAtUtc = occurredUtc,
-                PostedByUserId = userId,
-                PostedAtUtc = occurredUtc
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(journal);
             await context.SaveChangesAsync(cancellationToken);
@@ -867,6 +989,13 @@ public sealed class EfTreasuryStore : ITreasuryStore
             };
 
             context.JournalEntryLines.AddRange(line1, line2);
+            await context.SaveChangesAsync(cancellationToken);
+
+            journal.Status = (byte)JournalStatus.Posted;
+            journal.TotalDebit = baseAmount;
+            journal.TotalCredit = baseAmount;
+            journal.PostedByUserId = userId;
+            journal.PostedAtUtc = occurredUtc;
             await context.SaveChangesAsync(cancellationToken);
 
             if (!string.Equals(cheque.CurrencyCode, company.BaseCurrencyCode, StringComparison.OrdinalIgnoreCase))
@@ -944,7 +1073,9 @@ public sealed class EfTreasuryStore : ITreasuryStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        decimal? destinationExchangeRate = null,
+        long? fxGainLossAccountId = null)
     {
         ArgumentNullException.ThrowIfNull(sourceAccount);
         ArgumentNullException.ThrowIfNull(destinationAccount);
@@ -955,7 +1086,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
             cancellationToken);
 
         var requestHash = ComputeRequestHash(
-            $"{CommandTypePostTransfer}|{companyId}|{sourceAccount.Id}|{destinationAccount.Id}|{transferDate:yyyy-MM-dd}|{sourceAmount.ToString(CultureInfo.InvariantCulture)}|{exchangeRate.ToString(CultureInfo.InvariantCulture)}|{description}");
+            $"{CommandTypePostTransfer}|{companyId}|{sourceAccount.Id}|{destinationAccount.Id}|{transferDate:yyyy-MM-dd}|{sourceAmount.ToString(CultureInfo.InvariantCulture)}|{exchangeRate.ToString(CultureInfo.InvariantCulture)}|{destinationExchangeRate?.ToString(CultureInfo.InvariantCulture)}|{fxGainLossAccountId}|{description}");
 
         var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
             context,
@@ -972,11 +1103,81 @@ public sealed class EfTreasuryStore : ITreasuryStore
                     cancellationToken);
         }
 
+        var company = await context.Companies
+            .AsNoTracking()
+            .SingleAsync(c => c.Id == companyId, cancellationToken);
+
         var (fiscalYearId, periodId) = await ResolveOpenPostingPeriodAsync(
             context,
             companyId,
             transferDate,
             cancellationToken);
+
+        var carryingBaseAmount = baseAmount;
+        var sourceCarryingRate = exchangeRate;
+        var realizedFxDiff = 0m;
+
+        if (!string.Equals(sourceAccount.CurrencyCode, baseCurrencyCode, StringComparison.OrdinalIgnoreCase))
+        {
+            var postedStatus = (byte)JournalStatus.Posted;
+            var sourceLines = await (
+                from line in context.JournalEntryLines.AsNoTracking()
+                join entry in context.JournalEntries.AsNoTracking()
+                    on new { line.CompanyId, Id = line.JournalEntryId }
+                    equals new { entry.CompanyId, entry.Id }
+                where line.CompanyId == companyId &&
+                      line.AccountId == sourceAccount.GlAccountId &&
+                      entry.Status == postedStatus
+                select new
+                {
+                    line.Id,
+                    line.Debit,
+                    line.Credit
+                })
+                .ToArrayAsync(cancellationToken);
+
+            if (sourceLines.Length > 0)
+            {
+                var sourceLineIds = sourceLines.Select(l => l.Id).ToArray();
+                var fxFacts = await context.JournalLineCurrencyFacts
+                    .AsNoTracking()
+                    .Where(f => f.CompanyId == companyId &&
+                                sourceLineIds.Contains(f.JournalEntryLineId) &&
+                                f.TransactionCurrencyCode == sourceAccount.CurrencyCode)
+                    .ToDictionaryAsync(
+                        f => f.JournalEntryLineId,
+                        f => f.TransactionAmount,
+                        cancellationToken);
+
+                var totalBaseNet = 0m;
+                var totalForeignNet = 0m;
+                foreach (var line in sourceLines)
+                {
+                    totalBaseNet += line.Debit - line.Credit;
+                    if (fxFacts.TryGetValue(line.Id, out var txAmt))
+                    {
+                        totalForeignNet += line.Debit >= line.Credit ? txAmt : -txAmt;
+                    }
+                }
+
+                if (totalForeignNet > 0m && totalBaseNet > 0m)
+                {
+                    var avgBookRate = totalBaseNet / totalForeignNet;
+                    carryingBaseAmount = sourceAmount == totalForeignNet
+                        ? CurrencyRules.RoundMonetary(totalBaseNet, company.CurrencyScale)
+                        : CurrencyRules.RoundMonetary(sourceAmount * avgBookRate, company.CurrencyScale);
+                    sourceCarryingRate = Math.Round(avgBookRate, CurrencyRules.ExchangeRateScale, CurrencyRules.MonetaryRounding);
+                    realizedFxDiff = CurrencyRules.RoundMonetary(baseAmount - carryingBaseAmount, company.CurrencyScale);
+                }
+            }
+        }
+
+        if (realizedFxDiff != 0m && !fxGainLossAccountId.HasValue)
+        {
+            throw new TreasuryDomainException(
+                TreasuryService.FxGainLossAccountRequiredErrorCode,
+                $"Realized FX difference of {realizedFxDiff} {baseCurrencyCode} occurred when transferring from foreign-currency account '{sourceAccount.Code}'. An FxGainLossAccountId is required.");
+        }
 
         var occurredUtc = occurredAtUtc.UtcDateTime;
         var commandExecution = new CommandExecution
@@ -1009,6 +1210,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
             FinancialTransactionCheckpoint.AfterSequenceAllocationBeforeFinancialWrite,
             cancellationToken);
 
+        var journalTotal = Math.Max(baseAmount, carryingBaseAmount);
         var journal = new JournalEntry
         {
             CompanyId = companyId,
@@ -1020,13 +1222,13 @@ public sealed class EfTreasuryStore : ITreasuryStore
             AccountingPeriodId = periodId,
             ReferenceNo = transferNo,
             Description = description,
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = baseAmount,
-            TotalCredit = baseAmount,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -1050,17 +1252,45 @@ public sealed class EfTreasuryStore : ITreasuryStore
             LineNo = 2,
             AccountId = sourceAccount.GlAccountId,
             Debit = 0m,
-            Credit = baseAmount,
+            Credit = carryingBaseAmount,
             Description = description,
             ReferenceNo = transferNo,
             CreatedAtUtc = occurredUtc
         };
-        context.JournalEntryLines.AddRange(debitLine, creditLine);
+
+        var journalLines = new List<JournalEntryLine>(3) { debitLine, creditLine };
+        if (realizedFxDiff != 0m)
+        {
+            journalLines.Add(new JournalEntryLine
+            {
+                CompanyId = companyId,
+                JournalEntryId = journal.Id,
+                LineNo = 3,
+                AccountId = fxGainLossAccountId!.Value,
+                Debit = realizedFxDiff < 0m ? Math.Abs(realizedFxDiff) : 0m,
+                Credit = realizedFxDiff > 0m ? realizedFxDiff : 0m,
+                Description = realizedFxDiff > 0m
+                    ? $"Realized FX gain on {transferNo}"
+                    : $"Realized FX loss on {transferNo}",
+                ReferenceNo = transferNo,
+                CreatedAtUtc = occurredUtc
+            });
+        }
+
+        context.JournalEntryLines.AddRange(journalLines);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = journalTotal;
+        journal.TotalCredit = journalTotal;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
         await context.SaveChangesAsync(cancellationToken);
 
         if (!string.Equals(destinationAccount.CurrencyCode, baseCurrencyCode, StringComparison.OrdinalIgnoreCase))
         {
-            var destRate = destinationAmount > 0m ? Math.Round(baseAmount / destinationAmount, CurrencyRules.ExchangeRateScale, MidpointRounding.ToEven) : exchangeRate;
+            var destRate = destinationExchangeRate
+                ?? (destinationAmount > 0m ? Math.Round(baseAmount / destinationAmount, CurrencyRules.ExchangeRateScale, MidpointRounding.ToEven) : exchangeRate);
             context.JournalLineCurrencyFacts.Add(BuildCurrencyFact(
                 companyId,
                 debitLine.Id,
@@ -1081,7 +1311,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 sourceAccount.CurrencyCode,
                 sourceAmount,
                 baseCurrencyCode,
-                exchangeRate,
+                sourceCarryingRate,
                 transferDate,
                 "TreasuryTransfer",
                 occurredUtc));
@@ -1224,7 +1454,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
             rejectFxRevaluationLinkedSource: true,
             requiredSourceType: JournalType.TreasuryTransfer,
             requiredSourceJournalNo: transfer.TransferNumber,
-            requiredSourceAmount: transfer.BaseAmount,
+            requiredSourceAmount: null,
             rejectTreasuryLinkedSource: false,
             cancellationToken: cancellationToken);
 
@@ -1350,13 +1580,13 @@ public sealed class EfTreasuryStore : ITreasuryStore
             AccountingPeriodId = periodId,
             ReferenceNo = adjustmentNo,
             Description = description,
-            Status = (byte)JournalStatus.Posted,
-            TotalDebit = baseAmount,
-            TotalCredit = baseAmount,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
             CreatedByUserId = userId,
             CreatedAtUtc = occurredUtc,
-            PostedByUserId = userId,
-            PostedAtUtc = occurredUtc
+            PostedByUserId = null,
+            PostedAtUtc = null
         };
         context.JournalEntries.Add(journal);
         await context.SaveChangesAsync(cancellationToken);
@@ -1396,6 +1626,13 @@ public sealed class EfTreasuryStore : ITreasuryStore
             CreatedAtUtc = occurredUtc
         };
         context.JournalEntryLines.AddRange(debitLine, creditLine);
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = baseAmount;
+        journal.TotalCredit = baseAmount;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
         await context.SaveChangesAsync(cancellationToken);
 
         if (!string.Equals(account.CurrencyCode, baseCurrencyCode, StringComparison.OrdinalIgnoreCase))
@@ -1885,48 +2122,58 @@ public sealed class EfTreasuryStore : ITreasuryStore
         DateOnly postingDate,
         CancellationToken cancellationToken)
     {
-        var candidates = await (
-            from period in context.AccountingPeriods.AsNoTracking()
-            join fiscalYear in context.FiscalYears.AsNoTracking()
-                on new { period.CompanyId, period.FiscalYearId }
-                equals new { fiscalYear.CompanyId, FiscalYearId = fiscalYear.Id }
-            where period.CompanyId == companyId &&
-                  period.StartDate <= postingDate &&
-                  period.EndDate >= postingDate
-            select new
-            {
-                FiscalYear = fiscalYear,
-                Period = period
-            })
+        var periods = await context.AccountingPeriods
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[AccountingPeriod] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [StartDate] <= {postingDate}
+                   AND [EndDate] >= {postingDate}
+                 """)
+            .AsNoTracking()
             .ToArrayAsync(cancellationToken);
 
-        if (candidates.Length != 1)
+        if (periods.Length != 1)
         {
             throw new TreasuryDomainException(
                 PeriodNotFoundErrorCode,
                 $"Posting date {postingDate:yyyy-MM-dd} does not resolve to a unique accounting period.");
         }
 
-        var candidate = candidates[0];
-        if (candidate.FiscalYear.Status != 0 ||
-            postingDate < candidate.FiscalYear.StartDate ||
-            postingDate > candidate.FiscalYear.EndDate)
+        var period = periods[0];
+        var fiscalYear = await context.FiscalYears
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[FiscalYear] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {period.FiscalYearId}
+                 """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (fiscalYear is null ||
+            fiscalYear.Status != 0 ||
+            fiscalYear.ClosedAtUtc.HasValue ||
+            postingDate < fiscalYear.StartDate ||
+            postingDate > fiscalYear.EndDate)
         {
             throw new TreasuryDomainException(
                 PeriodLockedErrorCode,
                 $"Posting date {postingDate:yyyy-MM-dd} does not belong to an open fiscal year.");
         }
 
-        if (candidate.Period.Status != (byte)AccountingPeriodStatus.Open)
+        if (period.Status != (byte)AccountingPeriodStatus.Open)
         {
             throw new TreasuryDomainException(
                 PeriodLockedErrorCode,
-                candidate.Period.Status == (byte)AccountingPeriodStatus.SoftClosed
+                period.Status == (byte)AccountingPeriodStatus.SoftClosed
                     ? $"Accounting period for {postingDate:yyyy-MM-dd} is soft-closed."
                     : $"Accounting period for {postingDate:yyyy-MM-dd} is locked.");
         }
 
-        return (candidate.FiscalYear.Id, candidate.Period.Id);
+        return (fiscalYear.Id, period.Id);
     }
 
     private static async Task<(decimal BaseAmount, decimal EffectiveRate)> ConvertToBaseForPostingAsync(

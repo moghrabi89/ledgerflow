@@ -439,7 +439,8 @@ public sealed class FinancialStatementServiceTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? expectedContentSha256 = null)
         {
             LastPublishWorkflowRequestId = resolvedWorkflowRequestId;
             var summary = new PublishedFinancialStatementPackageSummaryDto(

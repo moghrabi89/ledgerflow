@@ -334,7 +334,8 @@ public sealed class PeriodCloseServiceTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            byte[]? expectedRowVersion = null)
         {
             LastHasApprovedReopenWorkflow = hasApprovedReopenWorkflow;
             LastResolvedWorkflowRequestId = resolvedWorkflowRequestId;

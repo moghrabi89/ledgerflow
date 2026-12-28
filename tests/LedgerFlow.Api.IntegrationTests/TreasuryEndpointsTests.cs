@@ -7,6 +7,7 @@ using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Treasury;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Contracts;
 using LedgerFlow.Domain.Treasury;
 using Microsoft.AspNetCore.Hosting;
@@ -876,6 +877,8 @@ public sealed class TreasuryEndpointsTests
                 services.AddSingleton<IUserIdentityStore>(IdentityStore);
                 services.RemoveAll<ITreasuryStore>();
                 services.AddSingleton<ITreasuryStore>(TreasuryStore);
+                services.RemoveAll<IWorkflowStore>();
+                services.AddSingleton<IWorkflowStore>(new NoWorkflowPolicyStore());
 
                 if (_maintenanceModeEnabled)
                 {
@@ -1017,6 +1020,14 @@ public sealed class TreasuryEndpointsTests
                 _ => Task.FromResult<TreasuryCurrencyInfo?>(null)
             };
         }
+
+        public Task<decimal?> GetActiveExchangeRateAsync(
+            long companyId,
+            string transactionCurrencyCode,
+            string baseCurrencyCode,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<decimal?>(null);
 
         public Task<TreasuryGlAccountInfo?> GetGlAccountAsync(
             long companyId,
@@ -1407,7 +1418,9 @@ public sealed class TreasuryEndpointsTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            decimal? destinationExchangeRate = null,
+            long? fxGainLossAccountId = null)
         {
             lock (_gate)
             {

@@ -275,9 +275,40 @@ public sealed class EfIntegrationStateStore(string? connectionString)
                 null);
         }
 
-        if (status == IntegrationOutboxStatus.InProgress ||
-            (outbox.NextAttemptAtUtc is not null &&
-             outbox.NextAttemptAtUtc > startedAtUtc))
+        if (status == IntegrationOutboxStatus.InProgress)
+        {
+            var leaseAnchor = outbox.LastAttemptAtUtc ?? outbox.CreatedAtUtc;
+            if (startedAtUtc - leaseAnchor < TimeSpan.FromMinutes(5))
+            {
+                return new IntegrationOutboxStartResult(
+                    IntegrationOutboxStartStatus.NotReady,
+                    null);
+            }
+
+            var staleAttempts = await context.IntegrationDeliveryAttempts
+                .Where(attempt =>
+                    attempt.CompanyId == outbox.CompanyId &&
+                    attempt.OutboxMessageId == outbox.Id &&
+                    attempt.Outcome == (byte)IntegrationAttemptOutcome.InProgress)
+                .ToArrayAsync(cancellationToken);
+
+            foreach (var staleAttempt in staleAttempts)
+            {
+                staleAttempt.Outcome = (byte)IntegrationAttemptOutcome.RetryableFailure;
+                staleAttempt.FailureKind = (byte)IntegrationFailureKind.Timeout;
+                staleAttempt.CompletedAtUtc = startedAtUtc;
+                staleAttempt.FailureCode = "STALE_IN_PROGRESS_LEASE_RECLAIMED";
+            }
+
+            context.IntegrationAuditRecords.Add(
+                CreateAudit(
+                    outbox,
+                    "DELIVERY_LEASE_RECLAIMED",
+                    outbox.PayloadHashSha256,
+                    startedAtUtc));
+        }
+        else if (outbox.NextAttemptAtUtc is not null &&
+                 outbox.NextAttemptAtUtc > startedAtUtc)
         {
             return new IntegrationOutboxStartResult(
                 IntegrationOutboxStartStatus.NotReady,

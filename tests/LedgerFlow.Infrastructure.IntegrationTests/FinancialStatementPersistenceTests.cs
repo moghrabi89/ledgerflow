@@ -184,7 +184,7 @@ public sealed class FinancialStatementPersistenceTests
                     mappingVersionId,
                     "FS-FY2027-ANNUAL",
                     versionNumber: 1,
-                    status: (byte)FinancialStatementPackageStatus.Published,
+                    status: (byte)FinancialStatementPackageStatus.Draft,
                     now);
                 var childlessPublishedPackage = NewPackage(
                     companyId,
@@ -234,6 +234,9 @@ public sealed class FinancialStatementPersistenceTests
                 context.FinancialStatementPackageLines.Add(line);
                 context.SaveChanges();
                 lineId = line.Id;
+
+                publishedPackage.Status = (byte)FinancialStatementPackageStatus.Published;
+                context.SaveChanges();
             }
 
             // 1. Unique index UX_FinancialStatementPackage_Company_Code_Version rejects duplicate code+version.

@@ -92,7 +92,7 @@ public static class FxRevaluationMath
                 }
 
                 var revaluedBase = conversion.Result!.BaseAmount.Amount;
-                var signedGainLoss = exposure.Kind == FxExposureKind.Receivable
+                var signedGainLoss = exposure.Kind is FxExposureKind.Receivable or FxExposureKind.MonetaryCashOrBank
                     ? revaluedBase - exposure.BaseCarryingAmount.Amount
                     : exposure.BaseCarryingAmount.Amount - revaluedBase;
                 signedGainLoss = CurrencyRules.RoundMonetary(

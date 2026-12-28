@@ -18,7 +18,7 @@
     "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
   },
   "database": {
-    "expected_schema_version": "20261228063402_AddFinancialStatementsPersistence",
+    "expected_schema_version": "20261228090841_AddComprehensiveFinancialImmutabilityHardening",
     "migrations": [
       "20261206102910_InitialLedgerSchema",
       "20261206110000_AddPersistenceIntegrityGuards",
@@ -47,7 +47,8 @@
       "20261227073532_AddFixedAssetsPersistence",
       "20261227115018_AddPeriodAndYearEndClosingPersistence",
       "20261227133801_AddIfrsAccountingReadinessPersistence",
-      "20261228063402_AddFinancialStatementsPersistence"
+      "20261228063402_AddFinancialStatementsPersistence",
+      "20261228090841_AddComprehensiveFinancialImmutabilityHardening"
     ],
     "database_collation": "Arabic_100_CI_AS_SC_UTF8",
     "invariant_code_collation": "Latin1_General_100_BIN2",

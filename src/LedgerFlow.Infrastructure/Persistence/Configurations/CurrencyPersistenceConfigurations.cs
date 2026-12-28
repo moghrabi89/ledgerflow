@@ -151,7 +151,7 @@ public sealed class FxRevaluationLineConfiguration : IEntityTypeConfiguration<Fx
         ArgumentNullException.ThrowIfNull(builder);
         builder.ToTable("FxRevaluationLine", "acct", table =>
         {
-            table.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2)");
+            table.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2,3)");
             table.HasCheckConstraint("CK_FxRevaluationLine_OpenAmount", "[OpenTransactionAmount] > 0");
             table.HasCheckConstraint("CK_FxRevaluationLine_CarryingAmount", "[PriorBaseCarryingAmount] > 0");
             table.HasCheckConstraint("CK_FxRevaluationLine_RevaluedAmount", "[RevaluedBaseAmount] > 0");

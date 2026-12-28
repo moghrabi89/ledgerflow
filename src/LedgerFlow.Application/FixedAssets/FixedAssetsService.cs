@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.FixedAssets;
 
@@ -7,9 +9,14 @@ namespace LedgerFlow.Application.FixedAssets;
 
 public sealed class FixedAssetsService(
     IFixedAssetsStore store,
-    TimeProvider? timeProvider = null) : IFixedAssetsService
+    TimeProvider? timeProvider = null,
+    WorkflowApprovalGate? workflowApprovalGate = null) : IFixedAssetsService
 {
     public const string PermissionDeniedErrorCode = "FA_PERMISSION_DENIED";
+    public const string WorkflowApprovalRequiredErrorCode = "FA_WORKFLOW_APPROVAL_REQUIRED";
+    public const string ImpairmentWorkflowPolicyKey = "fixed-asset-impairment";
+    public const string DisposalWorkflowPolicyKey = "fixed-asset-disposal";
+    public const string AssetWorkflowSubjectType = "FixedAsset";
     public const string CompanyNotFoundErrorCode = "FA_COMPANY_NOT_FOUND";
     public const string CategoryNotFoundErrorCode = "FA_CATEGORY_NOT_FOUND";
     public const string CategoryInactiveErrorCode = "FA_CATEGORY_INACTIVE";
@@ -20,9 +27,42 @@ public sealed class FixedAssetsService(
     public const string InvalidCommandErrorCode = "FA_INVALID_COMMAND";
     public const string InvalidRowVersionErrorCode = "FA_INVALID_ROW_VERSION";
     public const string NoEligibleAssetsForPeriodErrorCode = "FA_NO_ELIGIBLE_ASSETS_FOR_PERIOD";
+    public const string ExchangeRateMismatchErrorCode = "FA_EXCHANGE_RATE_MISMATCH";
+    public const string ControlAccountNotAllowedErrorCode = "FIXED_ASSET_CONTROL_ACCOUNT_NOT_ALLOWED";
 
     private readonly IFixedAssetsStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly WorkflowApprovalGate? _workflowApprovalGate = workflowApprovalGate;
+
+    public static WorkflowPayloadBinding BuildImpairmentWorkflowBinding(
+        byte[] rowVersion,
+        long assetId,
+        DateOnly impairmentDate,
+        decimal impairmentAmountBase) =>
+        WorkflowPayloadBindingFactory.Create(
+            rowVersion,
+            [
+                "impairment",
+                assetId.ToString(CultureInfo.InvariantCulture),
+                impairmentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                impairmentAmountBase.ToString(CultureInfo.InvariantCulture)
+            ]);
+
+    public static WorkflowPayloadBinding BuildDisposalWorkflowBinding(
+        byte[] rowVersion,
+        long assetId,
+        DateOnly disposalDate,
+        AssetDisposalKind disposalKind,
+        decimal proceedsBase) =>
+        WorkflowPayloadBindingFactory.Create(
+            rowVersion,
+            [
+                "disposal",
+                assetId.ToString(CultureInfo.InvariantCulture),
+                disposalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                disposalKind.ToString(),
+                proceedsBase.ToString(CultureInfo.InvariantCulture)
+            ]);
 
     public async Task<AssetCategoryView> CreateCategoryAsync(
         FixedAssetActor actor,
@@ -152,6 +192,19 @@ public sealed class FixedAssetsService(
         }
         else
         {
+            var activeRate = await _store.GetActiveExchangeRateAsync(
+                actor.CompanyId,
+                txCurrencyDef.Code,
+                baseCurrencyDef.Code,
+                command.AcquisitionDate,
+                cancellationToken);
+            if (activeRate.HasValue && command.ExchangeRate != activeRate.Value)
+            {
+                throw new FixedAssetDomainException(
+                    ExchangeRateMismatchErrorCode,
+                    $"Exchange rate {command.ExchangeRate} for {txCurrencyDef.Code}/{baseCurrencyDef.Code} does not match the active registered rate {activeRate.Value} on or before {command.AcquisitionDate:yyyy-MM-dd}.");
+            }
+
             quote = new ExchangeRateQuote(
                 txCurrencyDef.Code,
                 baseCurrencyDef.Code,
@@ -450,6 +503,21 @@ public sealed class FixedAssetsService(
                 cancellationToken);
         }
 
+        var occurredAtUtc = _timeProvider.GetUtcNow();
+        await EnsureWorkflowApprovedIfRequiredAsync(
+            actor.CompanyId,
+            DisposalWorkflowPolicyKey,
+            AssetWorkflowSubjectType,
+            command.AssetId,
+            BuildDisposalWorkflowBinding(
+                expectedRowVersion,
+                command.AssetId,
+                command.DisposalDate,
+                command.DisposalKind,
+                command.ProceedsBase),
+            occurredAtUtc,
+            cancellationToken);
+
         var disposal = await _store.DisposeAssetAsync(
             actor.CompanyId,
             command.AssetId,
@@ -462,7 +530,7 @@ public sealed class FixedAssetsService(
             expectedRowVersion,
             company.BaseCurrencyScale,
             actor.UserId,
-            _timeProvider.GetUtcNow(),
+            occurredAtUtc,
             actor.ClientMachine,
             cancellationToken);
 
@@ -533,6 +601,20 @@ public sealed class FixedAssetsService(
         var expectedRowVersion = DecodeRowVersion(command.RowVersion);
         var company = await RequireCompanyAsync(actor.CompanyId, cancellationToken);
 
+        var occurredAtUtc = _timeProvider.GetUtcNow();
+        await EnsureWorkflowApprovedIfRequiredAsync(
+            actor.CompanyId,
+            ImpairmentWorkflowPolicyKey,
+            AssetWorkflowSubjectType,
+            command.AssetId,
+            BuildImpairmentWorkflowBinding(
+                expectedRowVersion,
+                command.AssetId,
+                command.ImpairmentDate,
+                command.ImpairmentAmountBase),
+            occurredAtUtc,
+            cancellationToken);
+
         var impairment = await _store.ImpairAssetAsync(
             actor.CompanyId,
             command.AssetId,
@@ -543,7 +625,7 @@ public sealed class FixedAssetsService(
             expectedRowVersion,
             company.BaseCurrencyScale,
             actor.UserId,
-            _timeProvider.GetUtcNow(),
+            occurredAtUtc,
             actor.ClientMachine,
             cancellationToken);
 
@@ -678,6 +760,13 @@ public sealed class FixedAssetsService(
                 $"{role} GL account {glAccountId} was not found.");
         }
 
+        if (account.IsControlAccount || account.RequiresParty)
+        {
+            throw new FixedAssetDomainException(
+                ControlAccountNotAllowedErrorCode,
+                $"{role} GL account '{account.Code}' cannot be a control or party-required account.");
+        }
+
         return new FixedAssetGlAccountBinding(
             ToDeterministicGuid(account.Id),
             account.IsActive,
@@ -703,6 +792,13 @@ public sealed class FixedAssetsService(
             throw new FixedAssetDomainException(
                 GlAccountInvalidErrorCode,
                 $"{role} GL account '{account.Code}' must be active and postable.");
+        }
+
+        if (account.IsControlAccount || account.RequiresParty)
+        {
+            throw new FixedAssetDomainException(
+                ControlAccountNotAllowedErrorCode,
+                $"{role} GL account '{account.Code}' cannot be a control or party-required account.");
         }
     }
 
@@ -937,4 +1033,43 @@ public sealed class FixedAssetsService(
             ((FixedAssetImpairmentStatus)record.Status).ToString(),
             record.Reason ?? string.Empty,
             EncodeRowVersion(record.RowVersion));
+
+    private async Task EnsureWorkflowApprovedIfRequiredAsync(
+        long companyId,
+        string policyKey,
+        string subjectType,
+        long subjectId,
+        WorkflowPayloadBinding binding,
+        DateTimeOffset occurredAtUtc,
+        CancellationToken cancellationToken)
+    {
+        if (_workflowApprovalGate is null)
+        {
+            return;
+        }
+
+        var isPolicyRequired = await _workflowApprovalGate.IsPolicyRequiredAsync(
+            companyId,
+            policyKey,
+            occurredAtUtc.UtcDateTime,
+            cancellationToken);
+        if (!isPolicyRequired)
+        {
+            return;
+        }
+
+        var gateResult = await _workflowApprovalGate.CheckAsync(
+            companyId,
+            policyKey,
+            subjectType,
+            subjectId,
+            binding,
+            cancellationToken);
+        if (gateResult.Status != WorkflowApprovalGateStatus.Approved)
+        {
+            throw new FixedAssetDomainException(
+                WorkflowApprovalRequiredErrorCode,
+                gateResult.Message ?? $"An approved '{policyKey}' workflow is required before posting this fixed asset operation.");
+        }
+    }
 }

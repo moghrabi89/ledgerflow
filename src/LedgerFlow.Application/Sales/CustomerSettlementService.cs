@@ -43,7 +43,8 @@ public sealed record AllocateCustomerSettlementCommand(
 
 public sealed record ReleaseCustomerSettlementCommand(
     string Reason,
-    byte[] ExpectedRowVersion);
+    byte[] ExpectedRowVersion,
+    Guid? CommandId = null);
 
 public sealed record CustomerAllocationSnapshot(
     long Id,

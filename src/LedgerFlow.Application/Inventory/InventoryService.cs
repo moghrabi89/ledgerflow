@@ -1,14 +1,23 @@
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Inventory;
 
 namespace LedgerFlow.Application.Inventory;
 
 public sealed class InventoryService(
     IInventoryStore store,
-    TimeProvider? timeProvider = null) : IInventoryService
+    TimeProvider? timeProvider = null,
+    WorkflowApprovalGate? workflowApprovalGate = null) : IInventoryService
 {
     public const string PermissionDeniedErrorCode = "INV_PERMISSION_DENIED";
+    public const string WorkflowApprovalRequiredErrorCode = "INV_WORKFLOW_APPROVAL_REQUIRED";
+    public const string AdjustmentWorkflowPolicyKey = "inventory-adjustment";
+    public const string AdjustmentWorkflowSubjectType = "InventoryItem";
     public const string CompanyNotFoundErrorCode = "INV_COMPANY_NOT_FOUND";
     public const string ItemNotFoundErrorCode = "INV_ITEM_NOT_FOUND";
     public const string ItemInactiveErrorCode = "INV_ITEM_INACTIVE";
@@ -25,12 +34,52 @@ public sealed class InventoryService(
     public const string SameWarehouseTransferErrorCode = "INV_SAME_WAREHOUSE_TRANSFER";
     public const string InvalidReturnKindErrorCode = "INV_INVALID_RETURN_KIND";
     public const string ReversalInsufficientOnHandErrorCode = "INV_REVERSAL_INSUFFICIENT_ON_HAND";
+    public const string BaseCurrencyRateMustBeOneErrorCode = "INVENTORY_BASE_CURRENCY_RATE_MUST_BE_ONE";
+    public const string ExchangeRateMismatchErrorCode = "INVENTORY_EXCHANGE_RATE_MISMATCH";
+    public const string ControlAccountNotAllowedErrorCode = "INVENTORY_CONTROL_ACCOUNT_NOT_ALLOWED";
 
     private const int DefaultSlowMovingDays = 90;
     private const int DefaultNonMovingDays = 180;
 
     private readonly IInventoryStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly WorkflowApprovalGate? _workflowApprovalGate = workflowApprovalGate;
+
+    public static WorkflowPayloadBinding BuildAdjustmentWorkflowBinding(
+        long warehouseId,
+        long itemId,
+        DateOnly adjustmentDate,
+        decimal quantityDelta)
+    {
+        var canonicalJson = JsonSerializer.Serialize(new[]
+        {
+            "adjustment",
+            warehouseId.ToString(CultureInfo.InvariantCulture),
+            itemId.ToString(CultureInfo.InvariantCulture),
+            adjustmentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            quantityDelta.ToString(CultureInfo.InvariantCulture)
+        });
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalJson));
+        return new WorkflowPayloadBinding(1L, Convert.ToHexString(hash).ToLowerInvariant());
+    }
+
+    public static WorkflowPayloadBinding BuildPhysicalCountWorkflowBinding(
+        long warehouseId,
+        long itemId,
+        DateOnly countDate,
+        decimal countedQuantity)
+    {
+        var canonicalJson = JsonSerializer.Serialize(new[]
+        {
+            "physical-count",
+            warehouseId.ToString(CultureInfo.InvariantCulture),
+            itemId.ToString(CultureInfo.InvariantCulture),
+            countDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            countedQuantity.ToString(CultureInfo.InvariantCulture)
+        });
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalJson));
+        return new WorkflowPayloadBinding(1L, Convert.ToHexString(hash).ToLowerInvariant());
+    }
 
     public async Task<InventoryItemView> CreateItemAsync(
         InventoryActor actor,
@@ -302,6 +351,31 @@ public sealed class InventoryService(
         var normalizedCurrency = NormalizeCurrencyCode(command.CurrencyCode);
         await ResolveCurrencyAsync(actor.CompanyId, normalizedCurrency, company, cancellationToken);
 
+        if (string.Equals(normalizedCurrency, company.BaseCurrencyCode, StringComparison.OrdinalIgnoreCase))
+        {
+            if (command.ExchangeRate != 1m)
+            {
+                throw new InventoryDomainException(
+                    BaseCurrencyRateMustBeOneErrorCode,
+                    "Exchange rate must be 1 for base-currency inventory receipts.");
+            }
+        }
+        else
+        {
+            var activeRate = await _store.GetActiveExchangeRateAsync(
+                actor.CompanyId,
+                normalizedCurrency,
+                company.BaseCurrencyCode,
+                command.MovementDate,
+                cancellationToken);
+            if (activeRate.HasValue && command.ExchangeRate != activeRate.Value)
+            {
+                throw new InventoryDomainException(
+                    ExchangeRateMismatchErrorCode,
+                    $"Exchange rate {command.ExchangeRate} for {normalizedCurrency}/{company.BaseCurrencyCode} does not match the active registered rate {activeRate.Value} on or before {command.MovementDate:yyyy-MM-dd}.");
+            }
+        }
+
         var (qtyBaseUom, enteredUom) = await ConvertEnteredQuantityToBaseAsync(
             actor.CompanyId,
             item,
@@ -522,6 +596,16 @@ public sealed class InventoryService(
             command.UomCode,
             cancellationToken);
         var signedBaseUom = command.QuantityDelta > 0m ? absBaseUom : -absBaseUom;
+        var occurredAtUtc = _timeProvider.GetUtcNow();
+
+        await EnsureWorkflowApprovedIfRequiredAsync(
+            actor.CompanyId,
+            AdjustmentWorkflowPolicyKey,
+            AdjustmentWorkflowSubjectType,
+            item.Id,
+            BuildAdjustmentWorkflowBinding(warehouse.Id, item.Id, command.AdjustmentDate, command.QuantityDelta),
+            occurredAtUtc,
+            cancellationToken);
 
         var entry = await _store.PostAdjustmentAsync(
             actor.CompanyId,
@@ -538,7 +622,7 @@ public sealed class InventoryService(
             company.BaseCurrencyScale,
             command.Description.Trim(),
             actor.UserId,
-            _timeProvider.GetUtcNow(),
+            occurredAtUtc,
             actor.ClientMachine,
             cancellationToken);
 
@@ -650,6 +734,16 @@ public sealed class InventoryService(
         var warehouse = await RequireActiveWarehouseAsync(actor.CompanyId, command.WarehouseId, cancellationToken);
         var item = await RequireActiveStockableItemAsync(actor.CompanyId, command.ItemId, cancellationToken);
         var effectivePolicy = await ResolveEffectivePolicyAsync(actor.CompanyId, command.CountDate, cancellationToken);
+        var occurredAtUtc = _timeProvider.GetUtcNow();
+
+        await EnsureWorkflowApprovedIfRequiredAsync(
+            actor.CompanyId,
+            AdjustmentWorkflowPolicyKey,
+            AdjustmentWorkflowSubjectType,
+            item.Id,
+            BuildPhysicalCountWorkflowBinding(warehouse.Id, item.Id, command.CountDate, command.CountedQuantity),
+            occurredAtUtc,
+            cancellationToken);
 
         var countRecord = await _store.RecordPhysicalCountAsync(
             actor.CompanyId,
@@ -663,7 +757,7 @@ public sealed class InventoryService(
             company.BaseCurrencyScale,
             NormalizeOptional(command.Notes),
             actor.UserId,
-            _timeProvider.GetUtcNow(),
+            occurredAtUtc,
             actor.ClientMachine,
             cancellationToken);
 
@@ -929,6 +1023,13 @@ public sealed class InventoryService(
                 $"{roleLabel} GL account {glAccountId} was not found.");
         }
 
+        if (account.IsControlAccount || account.RequiresParty)
+        {
+            throw new InventoryDomainException(
+                ControlAccountNotAllowedErrorCode,
+                $"{roleLabel} GL account '{account.Code}' cannot be a control or party-required account.");
+        }
+
         return new InventoryGlAccountBinding(
             ToDeterministicGuid(account.Id),
             account.IsActive,
@@ -954,6 +1055,13 @@ public sealed class InventoryService(
             throw new InventoryDomainException(
                 GlAccountInvalidErrorCode,
                 $"{roleLabel} GL account '{account.Code}' must be an active posting account.");
+        }
+
+        if (account.IsControlAccount || account.RequiresParty)
+        {
+            throw new InventoryDomainException(
+                ControlAccountNotAllowedErrorCode,
+                $"{roleLabel} GL account '{account.Code}' cannot be a control or party-required account.");
         }
     }
 
@@ -1190,4 +1298,43 @@ public sealed class InventoryService(
             ((PhysicalCountStatus)record.Status).ToString(),
             record.Notes,
             Convert.ToBase64String(record.RowVersion));
+
+    private async Task EnsureWorkflowApprovedIfRequiredAsync(
+        long companyId,
+        string policyKey,
+        string subjectType,
+        long subjectId,
+        WorkflowPayloadBinding binding,
+        DateTimeOffset occurredAtUtc,
+        CancellationToken cancellationToken)
+    {
+        if (_workflowApprovalGate is null)
+        {
+            return;
+        }
+
+        var isPolicyRequired = await _workflowApprovalGate.IsPolicyRequiredAsync(
+            companyId,
+            policyKey,
+            occurredAtUtc.UtcDateTime,
+            cancellationToken);
+        if (!isPolicyRequired)
+        {
+            return;
+        }
+
+        var gateResult = await _workflowApprovalGate.CheckAsync(
+            companyId,
+            policyKey,
+            subjectType,
+            subjectId,
+            binding,
+            cancellationToken);
+        if (gateResult.Status != WorkflowApprovalGateStatus.Approved)
+        {
+            throw new InventoryDomainException(
+                WorkflowApprovalRequiredErrorCode,
+                gateResult.Message ?? $"An approved '{policyKey}' workflow is required before posting this inventory operation.");
+        }
+    }
 }

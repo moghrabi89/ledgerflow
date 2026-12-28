@@ -5,8 +5,10 @@ using System.Security.Cryptography;
 using System.Text;
 using LedgerFlow.Application.Inventory;
 using LedgerFlow.Application.Security;
+using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Inventory;
+using LedgerFlow.Domain.Workflow;
 
 namespace LedgerFlow.Application.Tests.Inventory;
 
@@ -380,7 +382,7 @@ public sealed class InventoryMandatoryScenariosTests
                     Quantity: 7m,
                     UomCode: "PCS",
                     OriginalUnitCostBase: 20.000m,
-                    OffsetAccountId: ApVendorGlId,
+                    OffsetAccountId: GrniGlId,
                     ReferenceDocumentLineId: 501,
                     Description: "Over-return to vendor"),
                 CancellationToken.None));
@@ -398,7 +400,7 @@ public sealed class InventoryMandatoryScenariosTests
                 Quantity: 3m,
                 UomCode: "PCS",
                 OriginalUnitCostBase: 20.000m,
-                OffsetAccountId: ApVendorGlId,
+                OffsetAccountId: GrniGlId,
                 ReferenceDocumentLineId: 501,
                 Description: "Partial vendor return"),
             CancellationToken.None);
@@ -1082,6 +1084,112 @@ public sealed class InventoryMandatoryScenariosTests
                 ReorderQuantity: reorderQuantity),
             CancellationToken.None);
 
+    [Fact]
+    public async Task BaseCurrencyReceiptRejectsNonUnitExchangeRateAndForeignReceiptRejectsRateMismatch()
+    {
+        var (store, service) = CreateHarness();
+        var warehouse = await CreateWarehouseAsync(service, "WH-FX", "FX Validation Warehouse");
+        var item = await CreateItemAsync(service, "SKU-FX-01", "FX Controlled Part", "PCS");
+
+        var baseRateEx = await Assert.ThrowsAsync<InventoryDomainException>(() =>
+            service.PostReceiptAsync(
+                FullAccessActor,
+                new PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    warehouse.Id,
+                    item.Id,
+                    new DateOnly(2026, 6, 10),
+                    Quantity: 5m,
+                    UomCode: "PCS",
+                    UnitCost: 10.000m,
+                    CurrencyCode: "JOD",
+                    ExchangeRate: 2.0m,
+                    LandedCostBase: 0m,
+                    OffsetAccountId: GrniGlId,
+                    BatchOrSerialNumber: null,
+                    ExpiryDate: null,
+                    GoodsReceiptLineId: null,
+                    SupplierDocumentLineId: null,
+                    Description: "Invalid base-currency rate"),
+                CancellationToken.None));
+        Assert.Equal(InventoryService.BaseCurrencyRateMustBeOneErrorCode, baseRateEx.ErrorCode);
+
+        store.SetActiveExchangeRate("USD", 0.709m);
+
+        var mismatchEx = await Assert.ThrowsAsync<InventoryDomainException>(() =>
+            service.PostReceiptAsync(
+                FullAccessActor,
+                new PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    warehouse.Id,
+                    item.Id,
+                    new DateOnly(2026, 6, 10),
+                    Quantity: 5m,
+                    UomCode: "PCS",
+                    UnitCost: 10.00m,
+                    CurrencyCode: "USD",
+                    ExchangeRate: 0.750m,
+                    LandedCostBase: 0m,
+                    OffsetAccountId: GrniGlId,
+                    BatchOrSerialNumber: null,
+                    ExpiryDate: null,
+                    GoodsReceiptLineId: null,
+                    SupplierDocumentLineId: null,
+                    Description: "Mismatched foreign rate"),
+                CancellationToken.None));
+        Assert.Equal(InventoryService.ExchangeRateMismatchErrorCode, mismatchEx.ErrorCode);
+    }
+
+    [Fact]
+    public async Task InventoryItemBindingAndReceiptRejectControlAndPartyRequiredAccounts()
+    {
+        var (_, service) = CreateHarness();
+        var warehouse = await CreateWarehouseAsync(service, "WH-CTRL", "Control Guard Warehouse");
+        var item = await CreateItemAsync(service, "SKU-CTRL-01", "Guarded Item", "PCS");
+
+        var receiptEx = await Assert.ThrowsAsync<InventoryDomainException>(() =>
+            service.PostReceiptAsync(
+                FullAccessActor,
+                new PostStockReceiptCommand(
+                    Guid.NewGuid(),
+                    warehouse.Id,
+                    item.Id,
+                    new DateOnly(2026, 6, 10),
+                    Quantity: 2m,
+                    UomCode: "PCS",
+                    UnitCost: 10.000m,
+                    CurrencyCode: "JOD",
+                    ExchangeRate: 1m,
+                    LandedCostBase: 0m,
+                    OffsetAccountId: ApVendorGlId,
+                    BatchOrSerialNumber: null,
+                    ExpiryDate: null,
+                    GoodsReceiptLineId: null,
+                    SupplierDocumentLineId: null,
+                    Description: "Control account receipt attempt"),
+                CancellationToken.None));
+        Assert.Equal(InventoryService.ControlAccountNotAllowedErrorCode, receiptEx.ErrorCode);
+
+        var itemEx = await Assert.ThrowsAsync<InventoryDomainException>(() =>
+            service.CreateItemAsync(
+                FullAccessActor,
+                new CreateInventoryItemCommand(
+                    Sku: "SKU-CTRL-BAD",
+                    Name: "Invalid Control Binding",
+                    CategoryCode: "CAT",
+                    BaseUomCode: "PCS",
+                    IsStockable: true,
+                    TrackingMode: InventoryItemTrackingMode.None,
+                    InventoryAssetAccountId: InventoryAssetGlId,
+                    CogsAccountId: CogsGlId,
+                    VarianceAccountId: VarianceGlId,
+                    GrniAccountId: ApVendorGlId,
+                    ReorderPoint: 5m,
+                    ReorderQuantity: 10m),
+                CancellationToken.None));
+        Assert.Equal(InventoryService.ControlAccountNotAllowedErrorCode, itemEx.ErrorCode);
+    }
+
     private sealed class MutableTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
     {
         private DateTimeOffset _utcNow = initialUtcNow;
@@ -1108,6 +1216,119 @@ public sealed class InventoryMandatoryScenariosTests
         public decimal TotalCredit => Lines.Sum(l => l.Credit);
     }
 
+    [Fact]
+    public async Task PostAdjustmentRequiresWorkflowApprovalWhenPolicyIsActive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new InMemoryInventoryStore();
+        var setupService = new InventoryService(store, TimeProvider.System);
+
+        await setupService.SetValuationPolicyAsync(
+            FullAccessActor,
+            new SetValuationPolicyCommand(new DateOnly(2026, 1, 1), InventoryValuationMethod.WeightedAverage, false, "Policy"),
+            ct);
+        var warehouse = await setupService.CreateWarehouseAsync(
+            FullAccessActor,
+            new CreateWarehouseCommand("WH-WF-01", "Main Warehouse", null, null),
+            ct);
+        var item = await setupService.CreateItemAsync(
+            FullAccessActor,
+            new CreateInventoryItemCommand(
+                "SKU-WF-01",
+                "Workflow Governed Item",
+                "CAT-A",
+                "EA",
+                true,
+                InventoryItemTrackingMode.None,
+                InventoryAssetGlId,
+                CogsGlId,
+                VarianceGlId,
+                GrniGlId,
+                10m,
+                50m,
+                90,
+                180),
+            ct);
+
+        var policy = new WorkflowPolicyDefinition(
+            InventoryService.AdjustmentWorkflowPolicyKey,
+            InventoryService.AdjustmentWorkflowSubjectType,
+            RequireMakerCheckerSeparation: true,
+            [new WorkflowThresholdRoute(0m, null, [new WorkflowApprovalStepDefinition(1, PermissionKeys.WorkflowApproveSupervisor)])]);
+
+        var adjustmentDate = new DateOnly(2026, 2, 12);
+        var command = new PostStockAdjustmentCommand(
+            Guid.NewGuid(),
+            warehouse.Id,
+            item.Id,
+            adjustmentDate,
+            5m,
+            "EA",
+            10.000m,
+            "Positive stock adjustment requiring approval");
+
+        var blockedService = new InventoryService(
+            store,
+            TimeProvider.System,
+            new WorkflowApprovalGate(new StubInventoryWorkflowStore(policy, null)));
+
+        var ex = await Assert.ThrowsAsync<InventoryDomainException>(() =>
+            blockedService.PostAdjustmentAsync(FullAccessActor, command, ct));
+        Assert.Equal(InventoryService.WorkflowApprovalRequiredErrorCode, ex.ErrorCode);
+
+        var binding = InventoryService.BuildAdjustmentWorkflowBinding(
+            warehouse.Id,
+            item.Id,
+            adjustmentDate,
+            5m);
+        var approvedSnapshot = new WorkflowSnapshot(
+            Id: 601,
+            CompanyId: CompanyId,
+            PolicyKey: InventoryService.AdjustmentWorkflowPolicyKey,
+            SubjectType: InventoryService.AdjustmentWorkflowSubjectType,
+            SubjectId: item.Id,
+            State: WorkflowState.Approved,
+            Amount: 50.000m,
+            MakerUserId: UserId,
+            PayloadVersion: binding.PayloadVersion,
+            PayloadHash: binding.PayloadHash,
+            CurrentStepSequence: 1,
+            RequireMakerCheckerSeparation: true,
+            Steps: [],
+            RowVersion: [0, 0, 0, 0, 0, 0, 0, 1]);
+
+        var approvedService = new InventoryService(
+            store,
+            TimeProvider.System,
+            new WorkflowApprovalGate(new StubInventoryWorkflowStore(policy, approvedSnapshot)));
+
+        var entry = await approvedService.PostAdjustmentAsync(FullAccessActor, command, ct);
+        Assert.Equal("Posted", entry.Status);
+        Assert.Equal(5m, entry.QuantityBaseUom);
+    }
+
+    private sealed class StubInventoryWorkflowStore(
+        WorkflowPolicyDefinition? policyDefinition,
+        WorkflowSnapshot? latestWorkflow) : IWorkflowStore
+    {
+        public Task<WorkflowPolicyDefinition?> GetEffectivePolicyAsync(long companyId, string policyKey, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult(policyDefinition);
+        public Task<WorkflowSnapshot?> GetAsync(long companyId, long workflowId, CancellationToken cancellationToken) =>
+            Task.FromResult(latestWorkflow);
+        public Task<WorkflowSnapshot?> FindLatestBySubjectAsync(long companyId, string policyKey, string subjectType, long subjectId, CancellationToken cancellationToken) =>
+            Task.FromResult(latestWorkflow);
+        public Task<IReadOnlyList<WorkflowSnapshot>> ListSubmittedAsync(long companyId, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WorkflowSnapshot>>([]);
+        public Task<WorkflowDelegationSnapshot?> FindDelegationAsync(long companyId, long delegateUserId, string requiredPermission, DateTime occurredAtUtc, CancellationToken cancellationToken) =>
+            Task.FromResult<WorkflowDelegationSnapshot?>(null);
+        public Task<WorkflowStoreWriteResult> SubmitAsync(long companyId, Guid correlationId, DateTime occurredAtUtc, WorkflowSubmissionMutation mutation, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<WorkflowStoreWriteResult> DecideAsync(long companyId, long workflowId, Guid correlationId, WorkflowDecisionMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<WorkflowStoreWriteResult> OverrideAsync(long companyId, long workflowId, Guid correlationId, WorkflowOverrideMutation mutation, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class InMemoryInventoryStore : IInventoryStore
     {
         private readonly Lock _gate = new();
@@ -1125,7 +1346,7 @@ public sealed class InventoryMandatoryScenariosTests
 
         private readonly Dictionary<long, InventoryGlAccountInfo> _glAccounts = new()
         {
-            [InventoryAssetGlId] = new(InventoryAssetGlId, "1301", "Inventory Asset", true, true, true, false),
+            [InventoryAssetGlId] = new(InventoryAssetGlId, "1301", "Inventory Asset", true, true, false, false),
             [CogsGlId] = new(CogsGlId, "5101", "Cost of Goods Sold", true, true, false, false),
             [VarianceGlId] = new(VarianceGlId, "5102", "Inventory Adjustment Variance", true, true, false, false),
             [GrniGlId] = new(GrniGlId, "2105", "Goods Received Not Invoiced", true, true, false, false),
@@ -1264,6 +1485,19 @@ public sealed class InventoryMandatoryScenariosTests
 
         public Task<InventoryCurrencyInfo?> GetCurrencyAsync(long companyId, string currencyCode, CancellationToken cancellationToken) =>
             Task.FromResult(_currencies.GetValueOrDefault(currencyCode));
+
+        private readonly Dictionary<string, decimal> _activeExchangeRates = new(StringComparer.OrdinalIgnoreCase);
+
+        public void SetActiveExchangeRate(string currencyCode, decimal rate) =>
+            _activeExchangeRates[currencyCode.Trim().ToUpperInvariant()] = rate;
+
+        public Task<decimal?> GetActiveExchangeRateAsync(
+            long companyId,
+            string transactionCurrencyCode,
+            string baseCurrencyCode,
+            DateOnly effectiveDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(_activeExchangeRates.TryGetValue(transactionCurrencyCode, out var rate) ? (decimal?)rate : null);
 
         public Task<InventoryGlAccountInfo?> GetGlAccountAsync(long companyId, long glAccountId, CancellationToken cancellationToken) =>
             Task.FromResult(_glAccounts.GetValueOrDefault(glAccountId));

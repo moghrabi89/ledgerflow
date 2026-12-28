@@ -210,13 +210,13 @@ public sealed class IfrsPersistenceTests
                     VersionNumber = 1,
                     EffectiveFrom = new DateOnly(2027, 1, 1),
                     EffectiveTo = null,
-                    Status = (byte)ReportMappingVersionStatus.Active,
+                    Status = (byte)ReportMappingVersionStatus.Draft,
                     CompletenessSha256 = new string('a', 64),
                     ReviewerReference = "PR-IFRS-2027-002",
                     CreatedByUserId = 1,
                     CreatedAtUtc = now,
-                    ActivatedByUserId = 1,
-                    ActivatedAtUtc = now
+                    ActivatedByUserId = null,
+                    ActivatedAtUtc = null
                 };
                 var draftMappingVersion = new ReportMappingVersionRecord
                 {
@@ -302,6 +302,12 @@ public sealed class IfrsPersistenceTests
                     MappedByUserId = 1,
                     MappedAtUtc = now
                 });
+                context.SaveChanges();
+
+                activeMappingVersion.Status = (byte)ReportMappingVersionStatus.Active;
+                activeMappingVersion.ActivatedByUserId = 1;
+                activeMappingVersion.ActivatedAtUtc = now;
+                context.SaveChanges();
 
                 var verification = new IfrsAuthorityVerificationRecord
                 {

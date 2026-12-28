@@ -262,13 +262,13 @@ public sealed class EfFxRevaluationStore(
                 AccountingPeriodId = period.Id,
                 ReferenceNo = normalizedRunKey,
                 Description = $"FX revaluation {normalizedRunKey}",
-                Status = (byte)JournalStatus.Posted,
-                TotalDebit = calculation.BalancedJournalTotal,
-                TotalCredit = calculation.BalancedJournalTotal,
+                Status = (byte)JournalStatus.Draft,
+                TotalDebit = 0m,
+                TotalCredit = 0m,
                 CreatedByUserId = actor.UserId,
                 CreatedAtUtc = actor.OccurredAtUtc,
-                PostedByUserId = actor.UserId,
-                PostedAtUtc = actor.OccurredAtUtc
+                PostedByUserId = null,
+                PostedAtUtc = null
             };
             context.JournalEntries.Add(journal);
             await context.SaveChangesAsync(cancellationToken);
@@ -283,6 +283,14 @@ public sealed class EfFxRevaluationStore(
                 command.UnrealizedGainAccountId,
                 command.UnrealizedLossAccountId);
             context.JournalEntryLines.AddRange(journalLines);
+            await context.SaveChangesAsync(cancellationToken);
+
+            journal.Status = (byte)JournalStatus.Posted;
+            journal.TotalDebit = calculation.BalancedJournalTotal;
+            journal.TotalCredit = calculation.BalancedJournalTotal;
+            journal.PostedByUserId = actor.UserId;
+            journal.PostedAtUtc = actor.OccurredAtUtc;
+            await context.SaveChangesAsync(cancellationToken);
         }
 
         var run = new FxRevaluationRun
@@ -773,34 +781,63 @@ public sealed class EfFxRevaluationStore(
                     item.CompanyId == companyId &&
                     item.Id == sourceLine.AccountId,
                 cancellationToken);
-        if (account is null || sourceLine.PartyId is null)
+        if (account is null)
         {
-            return ExposureFailure(fact.Id, "FX revaluation source must reference a Party-tracked AR/AP control account.");
+            return ExposureFailure(fact.Id, "FX revaluation source account was not found.");
         }
 
-        var sourceBaseAmount = exposure.Kind == FxExposureKind.Receivable
-            ? sourceLine.Debit
-            : sourceLine.Credit;
-        if (exposure.BaseCarryingAmount.Amount > sourceBaseAmount)
+        if (exposure.Kind == FxExposureKind.MonetaryCashOrBank)
         {
-            return ExposureFailure(
-                fact.Id,
-                "FX revaluation carrying amount cannot exceed the original source-line base amount.");
-        }
+            if ((!account.IsBankAccount && !account.IsCashAccount) ||
+                account.IsControlAccount ||
+                account.RequiresParty ||
+                sourceLine.PartyId is not null ||
+                sourceLine.Debit <= 0m ||
+                sourceLine.Credit != 0m)
+            {
+                return ExposureFailure(
+                    fact.Id,
+                    "MonetaryCashOrBank FX revaluation source must reference a non-control Bank or Cashbox account debit line without a Party.");
+            }
 
-        var expectedControl = exposure.Kind == FxExposureKind.Receivable
-            ? ControlAccountType.AccountsReceivable
-            : ControlAccountType.AccountsPayable;
-        var expectedDebitSide = exposure.Kind == FxExposureKind.Receivable;
-        if (!account.IsControlAccount ||
-            (ControlAccountType)account.ControlAccountType != expectedControl ||
-            !account.RequiresParty ||
-            (expectedDebitSide && (sourceLine.Debit <= 0m || sourceLine.Credit != 0m)) ||
-            (!expectedDebitSide && (sourceLine.Credit <= 0m || sourceLine.Debit != 0m)))
+            if (exposure.BaseCarryingAmount.Amount > sourceLine.Debit)
+            {
+                return ExposureFailure(
+                    fact.Id,
+                    "FX revaluation carrying amount cannot exceed the original source-line base amount.");
+            }
+        }
+        else
         {
-            return ExposureFailure(
-                fact.Id,
-                "FX exposure kind must match the source AR/AP control account and original Journal side.");
+            if (sourceLine.PartyId is null)
+            {
+                return ExposureFailure(fact.Id, "FX revaluation source must reference a Party-tracked AR/AP control account.");
+            }
+
+            var sourceBaseAmount = exposure.Kind == FxExposureKind.Receivable
+                ? sourceLine.Debit
+                : sourceLine.Credit;
+            if (exposure.BaseCarryingAmount.Amount > sourceBaseAmount)
+            {
+                return ExposureFailure(
+                    fact.Id,
+                    "FX revaluation carrying amount cannot exceed the original source-line base amount.");
+            }
+
+            var expectedControl = exposure.Kind == FxExposureKind.Receivable
+                ? ControlAccountType.AccountsReceivable
+                : ControlAccountType.AccountsPayable;
+            var expectedDebitSide = exposure.Kind == FxExposureKind.Receivable;
+            if (!account.IsControlAccount ||
+                (ControlAccountType)account.ControlAccountType != expectedControl ||
+                !account.RequiresParty ||
+                (expectedDebitSide && (sourceLine.Debit <= 0m || sourceLine.Credit != 0m)) ||
+                (!expectedDebitSide && (sourceLine.Credit <= 0m || sourceLine.Debit != 0m)))
+            {
+                return ExposureFailure(
+                    fact.Id,
+                    "FX exposure kind must match the source AR/AP control account and original Journal side.");
+            }
         }
 
         return new ExposureValidation(
@@ -961,6 +998,7 @@ public sealed class EfFxRevaluationStore(
                 cancellationToken);
         if (fiscalYear is null ||
             fiscalYear.Status != 0 ||
+            fiscalYear.ClosedAtUtc.HasValue ||
             postingDate < fiscalYear.StartDate ||
             postingDate > fiscalYear.EndDate)
         {

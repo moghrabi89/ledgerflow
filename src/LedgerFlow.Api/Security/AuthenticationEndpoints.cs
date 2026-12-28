@@ -8,6 +8,9 @@ namespace LedgerFlow.Api.Security;
 
 public static class AuthenticationEndpoints
 {
+    private static readonly string[] PasswordPolicyErrors =
+        ["Password must contain between 12 and 256 non-blank characters."];
+
     public static void MapAuthenticationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -33,6 +36,13 @@ public static class AuthenticationEndpoints
             .WithName("Logout")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        group.MapPost("/change-password", ChangePasswordAsync)
+            .RequireAuthorization(PermissionPolicyNames.AuthenticatedSelfService)
+            .WithName("ChangePassword")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 
     private static async Task<IResult> LoginAsync(
@@ -52,6 +62,7 @@ public static class AuthenticationEndpoints
         var username = request.Username?.Trim() ?? string.Empty;
         var providedSecret = request.Password ?? string.Empty;
         var clientMachine = NormalizeClientMachine(request.ClientMachine);
+        var companyCode = NormalizeOptional(request.CompanyCode);
 
         if (username.Length is < 1 or > 100 || providedSecret.Length is < 1 or > 1024)
         {
@@ -63,7 +74,7 @@ public static class AuthenticationEndpoints
                 "The authentication request is malformed.");
         }
 
-        if (request.ClientMachine is { Length: > 128 })
+        if (request.ClientMachine is { Length: > 128 } || companyCode is { Length: > 64 })
         {
             return SecurityProblem(
                 context,
@@ -74,12 +85,41 @@ public static class AuthenticationEndpoints
         }
 
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var user = await identityStore.FindByUsernameAsync(username, cancellationToken);
+        var user = await identityStore.FindByUsernameAsync(username, companyCode, cancellationToken);
 
         if (user is null)
         {
             passwordHashService.VerifyHashedPassword(passwordHashService.DummyHash, providedSecret);
             AuthenticationLog.UnknownOrAmbiguousIdentity(logger);
+            return InvalidCredentials(context);
+        }
+
+        var verification = passwordHashService.VerifyHashedPassword(user.PasswordHash, providedSecret);
+        if (verification == PasswordVerificationOutcome.Failed)
+        {
+            if (user.LockoutEndUtc is null || user.LockoutEndUtc <= nowUtc)
+            {
+                var failureState = await identityStore.RecordFailedLoginAsync(
+                    user.Id,
+                    options.MaxFailedAccessAttempts,
+                    options.LockoutDuration,
+                    nowUtc,
+                    cancellationToken);
+
+                if (failureState.BecameLocked)
+                {
+                    await identityStore.WriteSecurityAuditAsync(
+                        NewAudit(
+                            user,
+                            "LOGIN_LOCKOUT",
+                            nowUtc,
+                            clientMachine,
+                            "Failed-access threshold reached."),
+                        cancellationToken);
+                }
+            }
+
+            AuthenticationLog.Failed(logger, user.Id);
             return InvalidCredentials(context);
         }
 
@@ -97,32 +137,6 @@ public static class AuthenticationEndpoints
                 "Authentication temporarily blocked",
                 "The account is temporarily locked.",
                 retrySeconds);
-        }
-
-        var verification = passwordHashService.VerifyHashedPassword(user.PasswordHash, providedSecret);
-        if (verification == PasswordVerificationOutcome.Failed)
-        {
-            var failureState = await identityStore.RecordFailedLoginAsync(
-                user.Id,
-                options.MaxFailedAccessAttempts,
-                options.LockoutDuration,
-                nowUtc,
-                cancellationToken);
-
-            if (failureState.BecameLocked)
-            {
-                await identityStore.WriteSecurityAuditAsync(
-                    NewAudit(
-                        user,
-                        "LOGIN_LOCKOUT",
-                        nowUtc,
-                        clientMachine,
-                        "Failed-access threshold reached."),
-                    cancellationToken);
-            }
-
-            AuthenticationLog.Failed(logger, user.Id);
-            return InvalidCredentials(context);
         }
 
         if (!user.IsActive)
@@ -214,6 +228,77 @@ public static class AuthenticationEndpoints
         return Results.NoContent();
     }
 
+    private static async Task<IResult> ChangePasswordAsync(
+        ChangePasswordRequest request,
+        HttpContext context,
+        ClaimsPrincipal principal,
+        IUserIdentityStore identityStore,
+        IPasswordHashService passwordHashService,
+        IOpaqueSessionStore sessions,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!TryGetUserId(principal, out var userId) ||
+            !TryGetCompanyId(principal, out _))
+        {
+            return ApiProblemResults.AuthenticationRequired(context);
+        }
+
+        var existingSecret = request.CurrentPassword ?? string.Empty;
+        var replacementSecret = request.NewPassword ?? string.Empty;
+
+        if (existingSecret.Length is < 1 or > 1024)
+        {
+            return SecurityProblem(
+                context,
+                StatusCodes.Status400BadRequest,
+                "AUTH_INVALID_CURRENT_PASSWORD",
+                "Invalid current password",
+                "The current password is incorrect.");
+        }
+
+        var user = await identityStore.FindByIdAsync(userId, cancellationToken);
+        if (user is null || !user.IsActive)
+        {
+            return ApiProblemResults.AuthenticationRequired(context);
+        }
+
+        var verification = passwordHashService.VerifyHashedPassword(user.PasswordHash, existingSecret);
+        if (verification == PasswordVerificationOutcome.Failed)
+        {
+            return SecurityProblem(
+                context,
+                StatusCodes.Status400BadRequest,
+                "AUTH_INVALID_CURRENT_PASSWORD",
+                "Invalid current password",
+                "The current password is incorrect.");
+        }
+
+        if (string.IsNullOrWhiteSpace(replacementSecret) || replacementSecret.Length is < 12 or > 256)
+        {
+            return ApiProblemResults.Create(
+                context,
+                StatusCodes.Status400BadRequest,
+                "AUTH_PASSWORD_POLICY_VIOLATION",
+                "Password policy violation",
+                "Password must contain between 12 and 256 non-blank characters.",
+                PasswordPolicyErrors);
+        }
+
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var newHash = passwordHashService.HashPassword(replacementSecret);
+
+        await identityStore.UpdatePasswordHashAsync(user.Id, newHash, cancellationToken);
+        sessions.RevokeAllForUser(user.Id);
+        await identityStore.WriteSecurityAuditAsync(
+            NewAudit(user, "AUTH_PASSWORD_CHANGED", nowUtc, null, "Self-service password change."),
+            cancellationToken);
+
+        return Results.NoContent();
+    }
+
     private static SecurityAuditEntry NewAudit(
         SecurityUser user,
         string eventType,
@@ -280,9 +365,12 @@ public static class AuthenticationEndpoints
             CultureInfo.InvariantCulture,
             out companyId);
 
-    private static string? NormalizeClientMachine(string? clientMachine)
+    private static string? NormalizeClientMachine(string? clientMachine) =>
+        NormalizeOptional(clientMachine);
+
+    private static string? NormalizeOptional(string? value)
     {
-        var normalized = clientMachine?.Trim();
+        var normalized = value?.Trim();
         return string.IsNullOrEmpty(normalized) ? null : normalized;
     }
 }

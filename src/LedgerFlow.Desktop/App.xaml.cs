@@ -33,10 +33,19 @@ public partial class App : System.Windows.Application
             ApplyLocalizationResources(localizationService);
 
         builder.Services.AddSingleton(localizationService);
-        builder.Services.AddSingleton(new HttpClient
+        builder.Services.AddSingleton<IAuthSessionStore, AuthSessionStore>();
+        builder.Services.AddSingleton(sp =>
         {
-            BaseAddress = baseUri
+            var sessionStore = sp.GetRequiredService<IAuthSessionStore>();
+            var handler = new BearerSessionDelegatingHandler(
+                sessionStore,
+                new HttpClientHandler());
+            return new HttpClient(handler, disposeHandler: true)
+            {
+                BaseAddress = baseUri
+            };
         });
+        builder.Services.AddSingleton<IAuthenticationApiClient, AuthenticationApiClient>();
         builder.Services.AddSingleton<ServerHealthClient>();
         builder.Services.AddSingleton<NavigationService>();
         builder.Services.AddSingleton<HomeRoleProfileResolver>();

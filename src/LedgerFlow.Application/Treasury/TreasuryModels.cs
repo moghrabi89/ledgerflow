@@ -169,7 +169,9 @@ public sealed record PostTreasuryTransferCommand(
     DateOnly TransferDate,
     decimal SourceAmount,
     decimal ExchangeRate,
-    string Description);
+    string Description,
+    decimal? DestinationExchangeRate = null,
+    long? FxGainLossAccountId = null);
 
 public sealed record ReverseTreasuryTransferCommand(
     long TransferId,

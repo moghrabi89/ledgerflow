@@ -253,6 +253,12 @@ public interface IUserIdentityStore
 {
     Task<SecurityUser?> FindByUsernameAsync(string username, CancellationToken cancellationToken);
 
+    Task<SecurityUser?> FindByUsernameAsync(
+        string username,
+        string? companyCode,
+        CancellationToken cancellationToken) =>
+        FindByUsernameAsync(username, cancellationToken);
+
     Task<SecurityUser?> FindByIdAsync(long userId, CancellationToken cancellationToken);
 
     Task<AuthenticationFailureState> RecordFailedLoginAsync(
