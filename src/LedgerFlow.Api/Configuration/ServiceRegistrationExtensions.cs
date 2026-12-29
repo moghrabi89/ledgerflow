@@ -10,6 +10,7 @@ using LedgerFlow.Application.Administration;
 using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.Budgeting;
 using LedgerFlow.Application.Closing;
+using LedgerFlow.Application.Compliance;
 using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Dimensions;
 using LedgerFlow.Application.Documents;
@@ -42,6 +43,7 @@ using LedgerFlow.Infrastructure.Administration;
 using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.Budgeting;
 using LedgerFlow.Infrastructure.Closing;
+using LedgerFlow.Infrastructure.Compliance;
 using LedgerFlow.Infrastructure.Currencies;
 using LedgerFlow.Infrastructure.Dimensions;
 using LedgerFlow.Infrastructure.Documents;
@@ -285,6 +287,11 @@ public static class ServiceRegistrationExtensions
             new EfPayrollStore(ledgerFlowConnectionString));
         services.AddScoped<IPayrollService, PayrollService>();
         services.AddScoped<PayrollPrintModelService>();
+
+        services.AddSingleton<IAuditComplianceStore>(_ =>
+            new EfAuditComplianceStore(ledgerFlowConnectionString));
+        services.AddScoped<IAuditComplianceService, AuditComplianceService>();
+        services.AddScoped<CompliancePrintModelService>();
 
         return services;
     }

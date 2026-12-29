@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [audit].[AuditChainSeal]",
+    "CREATE TABLE [audit].[AuditEvidencePack]",
+    "CREATE TABLE [acct].[ComplianceFinding]",
+    "CREATE TABLE [acct].[ComplianceAttestation]",
+    "UX_AuditChainSeal_Company_SequenceNo",
+    "UX_AuditChainSeal_Company_CommandId",
+    "UX_AuditEvidencePack_Company_PackCode",
+    "UX_AuditEvidencePack_Company_CommandId",
+    "UX_ComplianceFinding_Company_FindingCode",
+    "UX_ComplianceAttestation_Company_AttestationCode",
+    "TR_AuditChainSeal_AppendOnly",
+    "TR_AuditEvidencePack_AppendOnly",
+    "TR_ComplianceFinding_ImmutableResolved",
+    "TR_ComplianceAttestation_ImmutableRevoked",
     "CREATE TABLE [acct].[PayrollEmployee]",
     "CREATE TABLE [acct].[PayrollStatutoryRuleVersion]",
     "CREATE TABLE [acct].[PayrollStatutoryTaxBracket]",
@@ -152,6 +166,30 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261229132323_AddAdvancedAuditAndCompliancePersistence",
+      "rollbackTo": "20261229104337_AddPayrollAndEmployeeAccountingPersistence",
+      "outputFile": "advanced-audit-and-compliance-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_ComplianceAttestation_ImmutableRevoked]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_ComplianceFinding_ImmutableResolved]",
+        "DROP TRIGGER IF EXISTS [audit].[TR_AuditEvidencePack_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [audit].[TR_AuditChainSeal_AppendOnly]"
+      ],
+      "mustDropTables": [
+        "audit.AuditChainSeal",
+        "audit.AuditEvidencePack",
+        "acct.ComplianceFinding",
+        "acct.ComplianceAttestation"
+      ],
+      "mustNotTouchMigrations": [
+        "20261229104337_AddPayrollAndEmployeeAccountingPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261229104337_AddPayrollAndEmployeeAccountingPersistence",
       "rollbackTo": "20261229064635_AddBudgetingAndForecastingPersistence",

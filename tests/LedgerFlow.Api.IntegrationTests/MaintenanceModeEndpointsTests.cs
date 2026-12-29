@@ -528,8 +528,41 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedComplianceEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "SealAuditChain",
+            "RunComplianceScan",
+            "AcknowledgeComplianceFinding",
+            "ResolveComplianceFinding",
+            "RecordComplianceAttestation",
+            "RevokeComplianceAttestation",
+            "GenerateAuditEvidencePack"
+        };
+
+        var complianceWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedComplianceEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedComplianceEndpointNames.Count, complianceWriteEndpoints.Length);
+        Assert.True(
+            expectedComplianceEndpointNames.SetEquals(
+                complianceWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            complianceWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            81,
+            88,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
@@ -540,7 +573,8 @@ public sealed class MaintenanceModeEndpointsTests
             ifrsWriteEndpoints.Length +
             financialStatementsWriteEndpoints.Length +
             budgetingWriteEndpoints.Length +
-            payrollWriteEndpoints.Length);
+            payrollWriteEndpoints.Length +
+            complianceWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

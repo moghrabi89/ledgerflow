@@ -45,5 +45,6 @@
 | ADR-041 | [financial-statements-derivation-and-output-lineage.md](financial-statements-derivation-and-output-lineage.md) | Accepted |
 | ADR-042 | [budgeting-and-forecasting-governance.md](budgeting-and-forecasting-governance.md) | Accepted |
 | ADR-043 | [payroll-and-employee-accounting.md](payroll-and-employee-accounting.md) | Accepted |
+| ADR-044 | [advanced-audit-and-compliance.md](advanced-audit-and-compliance.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

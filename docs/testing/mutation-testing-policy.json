@@ -547,6 +547,33 @@
       "replace": "var totalSscPayable = RoundCurrency(totalEmployeeSsc);",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~PayrollDomainTests"
+    },
+    {
+      "id": "compliance-chain-previous-hash-link-check",
+      "path": "src/LedgerFlow.Domain/Compliance/ComplianceRules.cs",
+      "occurrence": 1,
+      "search": "!seal.PreviousSealHashSha256.AsSpan().SequenceEqual(expectedPreviousHash))",
+      "replace": "seal.PreviousSealHashSha256.AsSpan().SequenceEqual(expectedPreviousHash))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~ComplianceDomainTests"
+    },
+    {
+      "id": "compliance-attestation-366-day-validity-cap",
+      "path": "src/LedgerFlow.Domain/Compliance/ComplianceRules.cs",
+      "occurrence": 1,
+      "search": "if (input.ValidUntil > input.AttestedOn.AddDays(MaxAttestationValidityDays))",
+      "replace": "if (input.ValidUntil > input.AttestedOn.AddDays(MaxAttestationValidityDays + 1))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~ComplianceDomainTests"
+    },
+    {
+      "id": "compliance-recursive-pii-redaction-guard",
+      "path": "src/LedgerFlow.Domain/Compliance/ComplianceRules.cs",
+      "occurrence": 1,
+      "search": "if (IsSensitiveKey(property.Name))",
+      "replace": "if (!IsSensitiveKey(property.Name))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~ComplianceDomainTests"
     }
   ]
 }

@@ -1,5 +1,6 @@
 using LedgerFlow.Domain.Budgeting;
 using LedgerFlow.Domain.Closing;
+using LedgerFlow.Domain.Compliance;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
 using LedgerFlow.Domain.EInvoicing;
@@ -146,6 +147,10 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<PayrollRegimeActivation> PayrollRegimeActivations => Set<PayrollRegimeActivation>();
     public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
     public DbSet<PayrollRunLine> PayrollRunLines => Set<PayrollRunLine>();
+    public DbSet<AuditChainSeal> AuditChainSeals => Set<AuditChainSeal>();
+    public DbSet<AuditEvidencePack> AuditEvidencePacks => Set<AuditEvidencePack>();
+    public DbSet<ComplianceFinding> ComplianceFindings => Set<ComplianceFinding>();
+    public DbSet<ComplianceAttestation> ComplianceAttestations => Set<ComplianceAttestation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
