@@ -148,6 +148,18 @@ def main() -> None:
         or budgeting_and_forecasting.get("requirement_id") != "ERP-012"
     ):
         fail("capabilities.budgeting_and_forecasting must be enabled with requirement_id ERP-012")
+    payroll_and_employee_accounting = capabilities.get("payroll_and_employee_accounting")
+    if (
+        not isinstance(payroll_and_employee_accounting, dict)
+        or payroll_and_employee_accounting.get("enabled") is not True
+        or payroll_and_employee_accounting.get("requirement_id") != "ERP-016"
+        or payroll_and_employee_accounting.get("production_activation_boundary")
+        != "fail_closed_pending_PR-PAYROLL_and_PR-PRIVACY"
+    ):
+        fail(
+            "capabilities.payroll_and_employee_accounting must be enabled with requirement_id ERP-016 "
+            "and fail_closed_pending_PR-PAYROLL_and_PR-PRIVACY production_activation_boundary"
+        )
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

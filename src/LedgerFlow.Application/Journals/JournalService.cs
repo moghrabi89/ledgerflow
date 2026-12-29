@@ -41,6 +41,7 @@ public static class JournalIssueCodes
     public const string JournalFixedAssetLinked = "JOURNAL_FIXED_ASSET_LINKED";
     public const string FixedAssetControlDirectPostingBlocked = "JOURNAL_FIXED_ASSET_CONTROL_DIRECT_POSTING_BLOCKED";
     public const string YearEndCloseReversalRequired = "YEAR_END_CLOSE_REVERSAL_REQUIRED";
+    public const string JournalPayrollLinked = "JOURNAL_PAYROLL_LINKED";
     public const string JournalBankReconciled = "JOURNAL_BANK_RECONCILED";
     public const string ReversalReasonRequired = "REVERSAL_REASON_REQUIRED";
     public const string CommandIdReuseMismatch = "COMMAND_ID_REUSE_MISMATCH";
@@ -784,6 +785,14 @@ public sealed class JournalService(
                 Issue(
                     JournalIssueCodes.YearEndCloseReversalRequired,
                     "Year-end closing journals must be reversed through the governed Year-End Close reversal workflow."));
+        }
+
+        if (original.JournalType == JournalType.PayrollRun)
+        {
+            return Conflict<JournalReversalOutcomeSnapshot>(
+                Issue(
+                    JournalIssueCodes.JournalPayrollLinked,
+                    "Payroll-generated journals must be reversed through the governed Payroll reversal workflow."));
         }
 
         var period = await fiscalPeriodService.ResolvePostingPeriodAsync(

@@ -118,7 +118,15 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.BudgetingView,
         PermissionKeys.BudgetingManage,
         PermissionKeys.BudgetingApprove,
-        PermissionKeys.BudgetingLock
+        PermissionKeys.BudgetingLock,
+        PermissionKeys.PayrollView,
+        PermissionKeys.PayrollEmployeesManage,
+        PermissionKeys.PayrollRulesManage,
+        PermissionKeys.PayrollActivationManage,
+        PermissionKeys.PayrollRunsManage,
+        PermissionKeys.PayrollRunsApprove,
+        PermissionKeys.PayrollRunsPost,
+        PermissionKeys.PayrollRunsReverse
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

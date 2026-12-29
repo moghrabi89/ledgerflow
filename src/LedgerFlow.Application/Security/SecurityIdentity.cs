@@ -113,6 +113,14 @@ public static class PermissionKeys
     public const string BudgetingManage = "Budgeting.Manage";
     public const string BudgetingApprove = "Budgeting.Approve";
     public const string BudgetingLock = "Budgeting.Lock";
+    public const string PayrollView = "Payroll.View";
+    public const string PayrollEmployeesManage = "Payroll.Employees.Manage";
+    public const string PayrollRulesManage = "Payroll.Rules.Manage";
+    public const string PayrollActivationManage = "Payroll.Activation.Manage";
+    public const string PayrollRunsManage = "Payroll.Runs.Manage";
+    public const string PayrollRunsApprove = "Payroll.Runs.Approve";
+    public const string PayrollRunsPost = "Payroll.Runs.Post";
+    public const string PayrollRunsReverse = "Payroll.Runs.Reverse";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -226,7 +234,15 @@ public static class PermissionKeys
         BudgetingView,
         BudgetingManage,
         BudgetingApprove,
-        BudgetingLock
+        BudgetingLock,
+        PayrollView,
+        PayrollEmployeesManage,
+        PayrollRulesManage,
+        PayrollActivationManage,
+        PayrollRunsManage,
+        PayrollRunsApprove,
+        PayrollRunsPost,
+        PayrollRunsReverse
     ];
 }
 

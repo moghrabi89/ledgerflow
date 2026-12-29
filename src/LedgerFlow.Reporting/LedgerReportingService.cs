@@ -1245,6 +1245,7 @@ public sealed class LedgerReportingService(IPostedJournalReadStore store)
             JournalType.FixedAssetDisposal => "FixedAssetDisposal",
             JournalType.FixedAssetAdjustment => "FixedAssetAdjustment",
             JournalType.YearEndClose => "YearEndClose",
+            JournalType.PayrollRun => "PayrollRun",
             _ => throw new InvalidOperationException("Unknown Journal type in reporting projection.")
         };
 
