@@ -160,6 +160,19 @@ def main() -> None:
             "capabilities.payroll_and_employee_accounting must be enabled with requirement_id ERP-016 "
             "and fail_closed_pending_PR-PAYROLL_and_PR-PRIVACY production_activation_boundary"
         )
+    advanced_audit_and_compliance = capabilities.get("advanced_audit_and_compliance")
+    if (
+        not isinstance(advanced_audit_and_compliance, dict)
+        or advanced_audit_and_compliance.get("enabled") is not True
+        or advanced_audit_and_compliance.get("requirement_id") != "ERP-017"
+        or advanced_audit_and_compliance.get("compliance_claim_boundary")
+        != "technical_assurance_only_professional_review_checkpoints_remain_required"
+    ):
+        fail(
+            "capabilities.advanced_audit_and_compliance must be enabled with requirement_id ERP-017 "
+            "and technical_assurance_only_professional_review_checkpoints_remain_required "
+            "compliance_claim_boundary"
+        )
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

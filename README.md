@@ -1,8 +1,8 @@
-# LedgerFlow (`v0.12.0`)
+# LedgerFlow (`v0.13.0`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline (`v0.12.0`)
+## Current executable baseline (`v0.13.0`)
 
 The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
 
@@ -27,6 +27,7 @@ The repository implements the V1 accounting core and additive ERP expansion base
 - Financial Statements (persisted Statement of Financial Position, Statement of Profit or Loss, Statement of Changes in Equity, and indirect-method Statement of Cash Flows derived strictly from posted/reversed GL lines and approved IFRS report-mapping templates, with comparative periods, line drill-down, immutable published snapshots with SHA-256 lineage and database immutability triggers, deterministic print/PDF output, and strict `PR-IFRS` / `PR-MARKET` compliance-claim boundaries — no blanket statutory or IFRS compliance claim is made);
 - Budgeting & Forecasting (fiscal-year budget versions, rolling forecasts, monthly period allocations across accounts and organizational dimensions, budget revisions with Maker/Checker approval workflow and database immutability triggers, live Budget-vs-Actual variance analysis derived strictly from posted/reversed GL lines without mutating accounting history, deterministic print/PDF output, and strict separation between planning data and statutory accounting);
 - Payroll & Employee Accounting (employee payroll master records with PDPL PII isolation and non-plaintext audit enforcement, effective-dated statutory rule versions and progressive tax brackets with zero hardcoded rates, fail-closed `PR-PAYROLL` regime activation with `<= 366`-day review validity, 3-step `Draft -> Lines -> Posted` payroll runs gated by centralized Maker/Checker workflow approval and database immutability triggers, balanced double-entry GL posting and governed reversal, deterministic bilingual payslip and payroll register print/PDF output, and strict fail-closed `PR-PAYROLL` / `PR-PRIVACY` / `PR-MARKET` statutory production activation boundaries — no statutory payroll or PDPL compliance claim is made prior to signed professional review);
+- Advanced Audit & Compliance (`ERP-017`: tamper-evident SHA-256 audit chain sealing and cryptographic verification, automated compliance control scans and findings remediation lifecycle, compliance attestations tracking external professional review checkpoints, immutable audit evidence packs with SHA-256 manifest verification and database immutability triggers, deterministic bilingual compliance dashboard and evidence-pack print/PDF output, and strict technical-assurance-only non-claim boundaries — all six external `PR-*` professional review checkpoints (`PR-TAX`, `PR-EINV`, `PR-PRIVACY`, `PR-IFRS`, `PR-PAYROLL`, `PR-MARKET`) remain required for legal, statutory, or market compliance sign-off);
 - durable financial `CommandId` idempotency, `rowversion` concurrency, and ambiguous-response recovery;
 - General Journal, General Ledger, Trial Balance, Party/account statements, and zero-difference AR/AP reconciliation;
 - deterministic FixedDocument printing, print preview, and off-UI-thread PDF delivery;

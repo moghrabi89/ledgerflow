@@ -39,6 +39,7 @@ public sealed class RecoveryAssuranceTests
     private const string ComprehensiveFinancialImmutabilityHardeningMigrationId = "20261228090841_AddComprehensiveFinancialImmutabilityHardening";
     private const string BudgetingAndForecastingMigrationId = "20261229064635_AddBudgetingAndForecastingPersistence";
     private const string PayrollAndEmployeeAccountingMigrationId = "20261229104337_AddPayrollAndEmployeeAccountingPersistence";
+    private const string AdvancedAuditAndComplianceMigrationId = "20261229132323_AddAdvancedAuditAndCompliancePersistence";
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -177,15 +178,15 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 31,
-                expectedLatestMigration: PayrollAndEmployeeAccountingMigrationId);
+                expectedCount: 32,
+                expectedLatestMigration: AdvancedAuditAndComplianceMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(PayrollAndEmployeeAccountingMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(AdvancedAuditAndComplianceMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -217,7 +218,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(PayrollAndEmployeeAccountingMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(AdvancedAuditAndComplianceMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);

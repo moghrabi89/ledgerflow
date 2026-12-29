@@ -98,7 +98,7 @@ These high-level requirements register the 23 approved ERP additions. Detailed o
 | ERP-014 | Document Management | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P20 |
 | ERP-015 | IFRS Accounting Readiness | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P33 |
 | ERP-016 | Payroll & Employee Accounting | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P36 (technical implementation complete; statutory production activation fail-closed pending signed PR-PAYROLL & PR-PRIVACY professional review) |
-| ERP-017 | Advanced Audit & Compliance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-017 | Advanced Audit & Compliance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P37 (technical assurance and compliance controls complete; external PR-* professional review checkpoints remain required for legal/market sign-off) |
 | ERP-018 | Privacy & Data Governance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P21 |
 | ERP-019 | Reporting & BI | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
 | ERP-020 | Quality Engineering & Global Gates | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P17 CLOSED |
