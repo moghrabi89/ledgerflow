@@ -4,6 +4,7 @@ using System.Security.Authentication;
 using LedgerFlow.Api.Accounting;
 using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.Audit;
+using LedgerFlow.Api.Budgeting;
 using LedgerFlow.Api.Closing;
 using LedgerFlow.Api.Configuration;
 using LedgerFlow.Api.Currencies;
@@ -166,13 +167,13 @@ app.MapGet(
             CancellationToken cancellationToken) =>
         {
             var readiness = await readinessProbe.CheckAsync(cancellationToken);
-            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.10.0.0";
+            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.11.0.0";
 
             return Results.Ok(new SystemVersionResponse(
                 "LedgerFlow",
                 "1.0",
                 assemblyVersion,
-                "0.10.0",
+                "0.11.0",
                 readiness.ExpectedSchemaVersion,
                 readiness.AppliedSchemaVersion,
                 readiness.SchemaCompatible,
@@ -213,6 +214,7 @@ app.MapFixedAssetsEndpoints();
 app.MapPeriodCloseEndpoints();
 app.MapIfrsReadinessEndpoints();
 app.MapFinancialStatementEndpoints();
+app.MapBudgetingEndpoints();
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {

@@ -30,6 +30,8 @@ public static class ReportPrintModelTypes
     public const string StatementOfProfitOrLoss = "StatementOfProfitOrLoss";
     public const string StatementOfChangesInEquity = "StatementOfChangesInEquity";
     public const string StatementOfCashFlows = "StatementOfCashFlows";
+    public const string BudgetVarianceReport = "BudgetVarianceReport";
+    public const string RollingForecastReport = "RollingForecastReport";
 }
 
 public sealed record ReportPrintActor(

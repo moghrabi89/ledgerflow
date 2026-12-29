@@ -461,8 +461,40 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedBudgetingEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreateBudgetVersionDraft",
+            "ReplaceBudgetVersionLines",
+            "ApproveBudgetVersion",
+            "LockBudgetVersion",
+            "CreateBudgetRevisionDraft",
+            "ApproveBudgetRevision"
+        };
+
+        var budgetingWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedBudgetingEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedBudgetingEndpointNames.Count, budgetingWriteEndpoints.Length);
+        Assert.True(
+            expectedBudgetingEndpointNames.SetEquals(
+                budgetingWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            budgetingWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            66,
+            72,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
@@ -471,7 +503,8 @@ public sealed class MaintenanceModeEndpointsTests
             fixedAssetsWriteEndpoints.Length +
             closingWriteEndpoints.Length +
             ifrsWriteEndpoints.Length +
-            financialStatementsWriteEndpoints.Length);
+            financialStatementsWriteEndpoints.Length +
+            budgetingWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

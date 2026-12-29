@@ -141,6 +141,13 @@ def main() -> None:
         or financial_statements.get("requirement_id") != "ERP-005"
     ):
         fail("capabilities.financial_statements must be enabled with requirement_id ERP-005")
+    budgeting_and_forecasting = capabilities.get("budgeting_and_forecasting")
+    if (
+        not isinstance(budgeting_and_forecasting, dict)
+        or budgeting_and_forecasting.get("enabled") is not True
+        or budgeting_and_forecasting.get("requirement_id") != "ERP-012"
+    ):
+        fail("capabilities.budgeting_and_forecasting must be enabled with requirement_id ERP-012")
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":
