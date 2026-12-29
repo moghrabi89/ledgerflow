@@ -493,6 +493,33 @@
       "replace": "decimal? variancePercent = roundedPrior != 0m",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~FinancialStatementRulesTests"
+    },
+    {
+      "id": "budgeting-revenue-vs-expense-variance-polarity",
+      "path": "src/LedgerFlow.Domain/Budgeting/BudgetingRules.cs",
+      "occurrence": 1,
+      "search": "AccountClass.Revenue => CurrencyRules.RoundMonetary(actualAmount - budgetAmount, baseCurrencyScale),",
+      "replace": "AccountClass.Revenue => CurrencyRules.RoundMonetary(budgetAmount - actualAmount, baseCurrencyScale),",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~BudgetingRulesTests"
+    },
+    {
+      "id": "budgeting-transfer-zero-sum-conservation-law",
+      "path": "src/LedgerFlow.Domain/Budgeting/BudgetingRules.cs",
+      "occurrence": 1,
+      "search": "if (kind == BudgetRevisionKind.Transfer && netDelta != 0m)",
+      "replace": "if (kind == BudgetRevisionKind.Transfer && netDelta == 0m)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~BudgetingRulesTests"
+    },
+    {
+      "id": "budgeting-zero-budget-utilization-guard",
+      "path": "src/LedgerFlow.Domain/Budgeting/BudgetingRules.cs",
+      "occurrence": 1,
+      "search": "decimal? utilizationPercent = budgetAmount == 0m",
+      "replace": "decimal? utilizationPercent = budgetAmount != 0m",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~BudgetingRulesTests"
     }
   ]
 }

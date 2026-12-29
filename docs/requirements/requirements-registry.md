@@ -93,7 +93,7 @@ These high-level requirements register the 23 approved ERP additions. Detailed o
 | ERP-009 | Fixed Assets | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P31 |
 | ERP-010 | Multi-Currency & FX | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P24 |
 | ERP-011 | Cost Centers / Projects / Branches | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P18 |
-| ERP-012 | Budgeting & Forecasting | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-012 | Budgeting & Forecasting | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P35 |
 | ERP-013 | Maker/Checker Workflow | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P19 |
 | ERP-014 | Document Management | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P20 |
 | ERP-015 | IFRS Accounting Readiness | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P33 |

@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         PeriodCloseWorkspaceViewModel periodCloseWorkspaceViewModel,
         IfrsReadinessWorkspaceViewModel ifrsReadinessWorkspaceViewModel,
         FinancialStatementsWorkspaceViewModel financialStatementsWorkspaceViewModel,
+        BudgetingWorkspaceViewModel budgetingWorkspaceViewModel,
         EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
         FinancialOutputPreviewService financialOutputPreviewService)
     {
@@ -94,6 +95,8 @@ public partial class MainWindow : Window
             ifrsReadinessWorkspaceViewModel);
         FinancialStatementsHost.Content = new FinancialStatementsWorkspaceView(
             financialStatementsWorkspaceViewModel);
+        BudgetingHost.Content = new BudgetingWorkspaceView(
+            budgetingWorkspaceViewModel);
         EInvoicingHost.Content = new EInvoicingDashboardView(
             eInvoicingDashboardViewModel);
 
@@ -121,6 +124,7 @@ public partial class MainWindow : Window
             ["PeriodClose"] = (PeriodCloseHost, NavPeriodCloseButton),
             ["IfrsReadiness"] = (IfrsReadinessHost, NavIfrsReadinessButton),
             ["FinancialStatements"] = (FinancialStatementsHost, NavFinancialStatementsButton),
+            ["Budgeting"] = (BudgetingHost, NavBudgetingButton),
             ["Audit"] = (AuditHost, NavAuditButton),
             ["CompanySettings"] = (CompanySettingsHost, NavCompanySettingsButton)
         };

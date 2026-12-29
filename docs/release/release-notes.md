@@ -1,16 +1,16 @@
-# LedgerFlow 0.10.0 — Release Candidate Notes
+# LedgerFlow 0.11.0 — Release Candidate Notes
 
 ## Release status
 
-The LedgerFlow 0.10.0 integrated accounting core is **Release Candidate frozen**.
+The LedgerFlow 0.11.0 integrated accounting core is **Release Candidate frozen**.
 
 The frozen candidate identity is the immutable Git commit containing this manifest/notes state on PR #25. Its exact SHA is recorded by GitHub PR/CI evidence and the controlled Google Drive P14 closure checkpoint rather than self-embedded in this commit: embedding a commit's own SHA would necessarily create a different commit SHA.
 
 ## Version identity
 
-- Application version: `0.10.0`
+- Application version: `0.11.0`
 - API version: `1.0`
-- Minimum compatible Desktop version: `0.10.0`
+- Minimum compatible Desktop version: `0.11.0`
 - OpenAPI contract: `3.2.0`
 - .NET SDK: `11.0.100`
 - Runtime target: `net11.0`
@@ -23,7 +23,7 @@ The frozen candidate identity is the immutable Git commit containing this manife
 
 The expected current schema version is:
 
-`20261228063402_AddFinancialStatementsPersistence` (28 committed migrations).
+`20261229064635_AddBudgetingAndForecastingPersistence` (30 committed migrations).
 
 Committed migrations, in order:
 
@@ -39,7 +39,9 @@ Database text semantics remain:
 
 ## Functional release scope
 
-LedgerFlow 0.10.0 includes:
+LedgerFlow 0.11.0 includes:
+
+- Budgeting & Forecasting (`ERP-012`: fiscal-year budget versions, rolling forecasts, monthly period allocations across accounts and organizational dimensions, budget revisions with Maker/Checker approval workflow and database immutability triggers, live Budget-vs-Actual variance analysis derived strictly from posted/reversed GL lines without mutating accounting history, deterministic print/PDF output, and strict separation between planning data and statutory accounting);
 
 - Financial Statements (`ERP-005`: persisted Statement of Financial Position, Statement of Profit or Loss, Statement of Changes in Equity, and indirect-method Statement of Cash Flows derived strictly from posted/reversed GL lines and approved IFRS report-mapping templates, with comparative periods, line drill-down, immutable published snapshots with SHA-256 lineage and database immutability triggers, deterministic print/PDF output, and strict `PR-IFRS` / `PR-MARKET` compliance-claim boundaries — no blanket statutory or IFRS compliance claim is made);
 - IFRS Accounting Readiness (`ERP-015`: IFRS-readiness controls implemented for versioned accounting policy governance, report-mapping templates and account-to-statement line mappings, disclosure notes, immutable approved-state database triggers, and fail-closed `PR-IFRS` compliance-claim boundary — no blanket statutory or IFRS compliance claim is made);

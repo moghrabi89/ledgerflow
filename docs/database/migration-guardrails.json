@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[BudgetVersion]",
+    "CREATE TABLE [acct].[BudgetLine]",
+    "CREATE TABLE [acct].[BudgetRevision]",
+    "CREATE TABLE [acct].[BudgetRevisionLine]",
+    "UX_BudgetVersion_Company_Code_Version",
+    "UX_BudgetLine_Company_Version_Account_Period_DimKey",
+    "UX_BudgetRevision_Company_Version_RevNo",
+    "UX_BudgetRevisionLine_Company_Revision_Account_Period_DimKey",
+    "TR_BudgetVersion_ImmutableApproved",
+    "TR_BudgetLine_ImmutableApproved",
+    "TR_BudgetRevision_ImmutableApproved",
+    "TR_BudgetRevisionLine_ImmutableApproved",
     "TR_ReportMappingLine_ImmutableApproved",
     "TR_ReportAccountMapping_ImmutableApproved",
     "TR_FixedAssetImpairment_ImmutablePosted",
@@ -120,6 +132,30 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261229064635_AddBudgetingAndForecastingPersistence",
+      "rollbackTo": "20261228090841_AddComprehensiveFinancialImmutabilityHardening",
+      "outputFile": "budgeting-and-forecasting-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_BudgetRevisionLine_ImmutableApproved]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_BudgetRevision_ImmutableApproved]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_BudgetLine_ImmutableApproved]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_BudgetVersion_ImmutableApproved]"
+      ],
+      "mustDropTables": [
+        "acct.BudgetLine",
+        "acct.BudgetRevisionLine",
+        "acct.BudgetRevision",
+        "acct.BudgetVersion"
+      ],
+      "mustNotTouchMigrations": [
+        "20261228090841_AddComprehensiveFinancialImmutabilityHardening"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261228090841_AddComprehensiveFinancialImmutabilityHardening",
       "rollbackTo": "20261228063402_AddFinancialStatementsPersistence",

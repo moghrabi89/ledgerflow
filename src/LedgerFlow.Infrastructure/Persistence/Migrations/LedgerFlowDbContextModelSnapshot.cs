@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228090841_AddComprehensiveFinancialImmutabilityHardening";
+    public override string LastMigrationId => "20261229064635_AddBudgetingAndForecastingPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,369 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetLineRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("AccountingPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("BranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("BudgetVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("DepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("DimensionKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<decimal>("PlannedAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long?>("ProfitCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccountId");
+
+                b.HasIndex("CompanyId", "AccountingPeriodId");
+
+                b.HasIndex("CompanyId", "BranchId");
+
+                b.HasIndex("CompanyId", "CostCenterId");
+
+                b.HasIndex("CompanyId", "DepartmentId");
+
+                b.HasIndex("CompanyId", "ProfitCenterId");
+
+                b.HasIndex("CompanyId", "ProjectId");
+
+                b.HasIndex("CompanyId", "BudgetVersionId", "AccountId", "AccountingPeriodId", "DimensionKey")
+                    .IsUnique()
+                    .HasDatabaseName("UX_BudgetLine_Company_Version_Account_Period_DimKey");
+
+                b.ToTable("BudgetLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BudgetLine_ImmutableApproved");
+
+                        t.HasCheckConstraint("CK_BudgetLine_PlannedAmount", "[PlannedAmount] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetRevisionLineRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("AccountingPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("BranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("BudgetRevisionId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("DeltaAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long?>("DepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("DimensionKey")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<decimal>("NewAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<decimal>("PreviousAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<long?>("ProfitCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "AccountId");
+
+                b.HasIndex("CompanyId", "AccountingPeriodId");
+
+                b.HasIndex("CompanyId", "BranchId");
+
+                b.HasIndex("CompanyId", "CostCenterId");
+
+                b.HasIndex("CompanyId", "DepartmentId");
+
+                b.HasIndex("CompanyId", "ProfitCenterId");
+
+                b.HasIndex("CompanyId", "ProjectId");
+
+                b.HasIndex("CompanyId", "BudgetRevisionId", "AccountId", "AccountingPeriodId", "DimensionKey")
+                    .IsUnique()
+                    .HasDatabaseName("UX_BudgetRevisionLine_Company_Revision_Account_Period_DimKey");
+
+                b.ToTable("BudgetRevisionLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BudgetRevisionLine_ImmutableApproved");
+
+                        t.HasCheckConstraint("CK_BudgetRevisionLine_Amounts", "[DeltaAmount] <> 0 AND [NewAmount] >= 0 AND [PreviousAmount] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetRevisionRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ApprovedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("BudgetVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("NetDeltaAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<int>("RevisionNo")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<long?>("WorkflowApprovalRequestId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "BudgetVersionId", "RevisionNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_BudgetRevision_Company_Version_RevNo");
+
+                b.ToTable("BudgetRevision", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BudgetRevision_ImmutableApproved");
+
+                        t.HasCheckConstraint("CK_BudgetRevision_Kind", "[Kind] BETWEEN 1 AND 3");
+
+                        t.HasCheckConstraint("CK_BudgetRevision_RevisionNo", "[RevisionNo] >= 1");
+
+                        t.HasCheckConstraint("CK_BudgetRevision_Status", "[Status] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_BudgetRevision_TransferZeroNet", "([Kind] <> 1 OR [NetDeltaAmount] = 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetVersionRecord", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ApprovedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("BudgetCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ContentSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("ExceededThresholdPercent")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)")
+                    .HasDefaultValue(100.00m);
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTimeOffset?>("LockedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("LockedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("NameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTimeOffset?>("SupersededAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<decimal>("TotalPlannedAmount")
+                    .HasPrecision(19, 4)
+                    .HasColumnType("decimal(19,4)");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("WarningThresholdPercent")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(5, 2)
+                    .HasColumnType("decimal(5,2)")
+                    .HasDefaultValue(85.00m);
+
+                b.Property<long?>("WorkflowApprovalRequestId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "FiscalYearId");
+
+                b.HasIndex("CompanyId", "BudgetCode", "VersionNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_BudgetVersion_Company_Code_Version");
+
+                b.ToTable("BudgetVersion", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BudgetVersion_ImmutableApproved");
+
+                        t.HasCheckConstraint("CK_BudgetVersion_Kind", "[Kind] BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("CK_BudgetVersion_Status", "[Status] BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("CK_BudgetVersion_Thresholds", "[WarningThresholdPercent] > 0 AND [ExceededThresholdPercent] >= [WarningThresholdPercent]");
+
+                        t.HasCheckConstraint("CK_BudgetVersion_TotalPlannedAmount", "[TotalPlannedAmount] >= 0");
+
+                        t.HasCheckConstraint("CK_BudgetVersion_VersionNumber", "[VersionNumber] >= 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
 
         modelBuilder.Entity("LedgerFlow.Domain.Closing.FiscalYearOpeningBalanceSnapshotRecord", b =>
             {
@@ -8940,6 +9303,140 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountingPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Budgeting.BudgetVersionRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BudgetVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProfitCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProfitCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetRevisionLineRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountingPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Budgeting.BudgetRevisionRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BudgetRevisionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProfitCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProfitCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetRevisionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Budgeting.BudgetVersionRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BudgetVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetVersionRecord", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Closing.FiscalYearOpeningBalanceSnapshotRecord", b =>

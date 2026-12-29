@@ -97,6 +97,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<IfrsReadinessWorkspaceViewModel>();
         builder.Services.AddSingleton<IFinancialStatementsApiClient, FinancialStatementsApiClient>();
         builder.Services.AddSingleton<FinancialStatementsWorkspaceViewModel>();
+        builder.Services.AddSingleton<IBudgetingApiClient, BudgetingApiClient>();
+        builder.Services.AddSingleton<BudgetingWorkspaceViewModel>();
         builder.Services.AddSingleton<IEInvoicingApiClient, EInvoicingApiClient>();
         builder.Services.AddSingleton<EInvoicingDashboardViewModel>();
         builder.Services.AddSingleton<FinancialOutputPreviewService>();

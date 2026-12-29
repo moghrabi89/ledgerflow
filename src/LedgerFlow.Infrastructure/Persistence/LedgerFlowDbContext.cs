@@ -1,3 +1,4 @@
+using LedgerFlow.Domain.Budgeting;
 using LedgerFlow.Domain.Closing;
 using LedgerFlow.Domain.Currencies;
 using LedgerFlow.Domain.Documents;
@@ -134,6 +135,10 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<Ifrs18ReadinessAssessmentRecord> Ifrs18ReadinessAssessments => Set<Ifrs18ReadinessAssessmentRecord>();
     public DbSet<FinancialStatementPackageRecord> FinancialStatementPackages => Set<FinancialStatementPackageRecord>();
     public DbSet<FinancialStatementPackageLineRecord> FinancialStatementPackageLines => Set<FinancialStatementPackageLineRecord>();
+    public DbSet<BudgetVersionRecord> BudgetVersions => Set<BudgetVersionRecord>();
+    public DbSet<BudgetLineRecord> BudgetLines => Set<BudgetLineRecord>();
+    public DbSet<BudgetRevisionRecord> BudgetRevisions => Set<BudgetRevisionRecord>();
+    public DbSet<BudgetRevisionLineRecord> BudgetRevisionLines => Set<BudgetRevisionLineRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
