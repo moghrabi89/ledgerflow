@@ -20,5 +20,6 @@ public enum FinancialDocumentType : byte
     FixedAssetDepreciation = 16,
     FixedAssetDisposal = 17,
     FixedAssetAdjustment = 18,
-    YearEndClose = 19
+    YearEndClose = 19,
+    PayrollRun = 20
 }

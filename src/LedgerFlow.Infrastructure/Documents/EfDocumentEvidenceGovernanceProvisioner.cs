@@ -4,6 +4,7 @@ using LedgerFlow.Application.Documents;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Journals;
+using LedgerFlow.Domain.Payroll;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Vouchers;
 using LedgerFlow.Infrastructure.Persistence;
@@ -30,7 +31,7 @@ public sealed class EfDocumentEvidenceGovernanceProvisioner(
         ArgumentNullException.ThrowIfNull(actor);
 
         var normalizedType = recordType.Trim();
-        if (normalizedType is not "JournalEntry" and not "Voucher" and not "FixedAsset")
+        if (normalizedType is not "JournalEntry" and not "Voucher" and not "FixedAsset" and not "PayrollRun")
         {
             return Result(
                 DocumentEvidenceGovernanceProvisionStatus.UnsupportedRecordType,
@@ -292,6 +293,28 @@ public sealed class EfDocumentEvidenceGovernanceProvisioner(
                 asset.AcquisitionDate,
                 (FixedAssetStatus)asset.Status is not FixedAssetStatus.Draft,
                 PartyLinked: false);
+        }
+
+        if (recordType == "PayrollRun")
+        {
+            var payrollRun = await context.PayrollRuns
+                .AsNoTracking()
+                .Where(row => row.CompanyId == companyId && row.Id == recordId)
+                .Select(row => new
+                {
+                    row.PayDate,
+                    row.Status
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (payrollRun is null)
+            {
+                return null;
+            }
+
+            return new(
+                payrollRun.PayDate,
+                (PayrollRunStatus)payrollRun.Status is PayrollRunStatus.Posted or PayrollRunStatus.Reversed,
+                PartyLinked: true);
         }
 
         var voucher = await context.Vouchers

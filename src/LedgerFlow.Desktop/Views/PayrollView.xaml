@@ -1,0 +1,560 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.PayrollView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="760"
+             MinHeight="520">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+
+        <!-- Header & Primary Actions -->
+        <DockPanel Grid.Row="1" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding LoadReconciliationCommand}"
+                        Content="{DynamicResource PayrollLoadReconciliationButton}" />
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding PrintPayslipCommand}"
+                        Content="{DynamicResource PayrollPrintPayslipButton}" />
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding ExportPayslipPdfCommand}"
+                        Content="{DynamicResource PayrollExportPayslipPdfButton}" />
+                <Button Style="{StaticResource PrimaryButtonStyle}"
+                        VerticalAlignment="Center"
+                        Command="{Binding LoadWorkspaceCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconRefresh}"
+                              Margin="0,0,6,0" />
+                        <TextBlock Text="{DynamicResource PayrollRefreshWorkspaceButton}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock VerticalAlignment="Center"
+                       Style="{StaticResource PageTitleTextStyle}"
+                       Text="{DynamicResource PayrollWorkspaceTitle}" />
+        </DockPanel>
+
+        <!-- Main Scrollable Workspace Content -->
+        <ScrollViewer Grid.Row="3"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <!-- 1. PR-PAYROLL Regime Activation Status Banner -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                VerticalAlignment="Center"
+                                Command="{Binding LoadActivationsCommand}"
+                                Content="{DynamicResource PayrollRefreshActivationButton}" />
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0"
+                                           Text="{DynamicResource PayrollActivationBannerTitle}" />
+                                <Border VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource StatusPillBorderStyle}">
+                                            <Setter Property="Background" Value="{DynamicResource ThemeWarningSurfaceBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource ThemeWarningBorderBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPayrollActivationActive}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+                                                <Setter Property="Foreground" Value="{DynamicResource ThemeWarningBrush}" />
+                                                <Setter Property="Text" Value="{DynamicResource PayrollActivationRequiredBadge}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPayrollActivationActive}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                                        <Setter Property="Text" Value="{DynamicResource PayrollActivationActiveBadge}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+                            </StackPanel>
+                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollActivationStateLabel}" />
+                                <TextBlock Margin="0,0,16,0" FontWeight="SemiBold" Text="{Binding ActivationStateDisplay}" />
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollActivationAuthorityLabel}" />
+                                <TextBlock Margin="0,0,16,0" FontWeight="SemiBold" Text="{Binding ActivationAuthorityDisplay}" />
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollActivationValidUntilLabel}" />
+                                <TextBlock FontWeight="SemiBold" Text="{Binding ActivationReviewValidUntilDisplay}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- 2. Employees Directory & Onboarding -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource PayrollEmployeesSectionTitle}" />
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollStatusFilterLabel}" />
+                                <ComboBox Width="130"
+                                          ItemsSource="{Binding EmployeeStatusFilterOptions}"
+                                          SelectedItem="{Binding FilterEmployeeStatusInput, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding LoadEmployeesCommand}"
+                                        Content="{DynamicResource PayrollLoadEmployeesButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <DataGrid ItemsSource="{Binding Employees}"
+                                  SelectedItem="{Binding SelectedEmployee, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="180"
+                                  Margin="0,0,0,10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployeeCode}" Binding="{Binding EmployeeCode}" Width="105" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnFullNameEn}" Binding="{Binding FullNameEn}" Width="165" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnFullNameAr}" Binding="{Binding FullNameAr}" Width="155" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnNationalId}" Binding="{Binding NationalIdMasked}" Width="115" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnStatus}" Binding="{Binding Status}" Width="90" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnBaseSalary}" Binding="{Binding BaseSalary, StringFormat={}{0:N3}}" Width="110" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnHousingAllowance}" Binding="{Binding HousingAllowance, StringFormat={}{0:N3}}" Width="105" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource PayrollColumnSscEligible}" Binding="{Binding IsSocialSecurityEligible, Mode=OneWay}" Width="80" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnIban}" Binding="{Binding IbanMasked}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6"
+                                   Text="{DynamicResource PayrollCreateEmployeeSubTitle}" />
+                        <WrapPanel Orientation="Horizontal">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnEmployeeCode}" />
+                                <TextBox Width="100" Text="{Binding EmployeeCodeInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnFullNameEn}" />
+                                <TextBox Width="145" Text="{Binding EmployeeNameEnInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnFullNameAr}" />
+                                <TextBox Width="145" Text="{Binding EmployeeNameArInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnNationalId}" />
+                                <TextBox Width="115" FlowDirection="LeftToRight" Text="{Binding EmployeeNationalIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollHireDateLabel}" />
+                                <TextBox Width="105" FlowDirection="LeftToRight" Text="{Binding EmployeeHireDateInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnBaseSalary}" />
+                                <TextBox Width="95" FlowDirection="LeftToRight" Text="{Binding EmployeeBaseSalaryInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollExpenseAccountIdLabel}" />
+                                <TextBox Width="90" FlowDirection="LeftToRight" Text="{Binding EmployeeExpenseAccountIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <CheckBox Margin="0,16,10,6"
+                                      VerticalAlignment="Center"
+                                      IsChecked="{Binding EmployeeIsSscEligible, Mode=TwoWay}"
+                                      Content="{DynamicResource PayrollColumnSscEligible}" />
+                            <CheckBox Margin="0,16,10,6"
+                                      VerticalAlignment="Center"
+                                      IsChecked="{Binding EmployeeIsTaxExempt, Mode=TwoWay}"
+                                      Content="{DynamicResource PayrollTaxExemptCheck}" />
+                            <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding CreateEmployeeCommand}"
+                                        Content="{DynamicResource PayrollCreateEmployeeButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Statutory Rules (SSC & Income Tax Brackets) -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource PayrollStatutoryRulesSectionTitle}" />
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollRuleCodeLabel}" />
+                                <TextBox Width="130" Text="{Binding FilterRuleCodeInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollStatusFilterLabel}" />
+                                <ComboBox Width="125"
+                                          ItemsSource="{Binding RuleStatusFilterOptions}"
+                                          SelectedItem="{Binding FilterRuleStatusInput, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding LoadStatutoryRulesCommand}"
+                                        Content="{DynamicResource PayrollLoadRulesButton}" />
+                                <Button Style="{StaticResource FinancialCommitButtonStyle}"
+                                        Command="{Binding ActivateStatutoryRuleCommand}"
+                                        Content="{DynamicResource PayrollActivateRuleButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <DataGrid ItemsSource="{Binding StatutoryRules}"
+                                  SelectedItem="{Binding SelectedStatutoryRule, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="160">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource PayrollRuleCodeLabel}" Binding="{Binding RuleCode}" Width="120" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnVersion}" Binding="{Binding VersionNumber}" Width="65" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnStatus}" Binding="{Binding Status}" Width="90" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEffectiveFrom}" Binding="{Binding EffectiveFrom, StringFormat={}{0:d}}" Width="105" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployeeSscRate}" Binding="{Binding EmployeeSscRate, StringFormat={}{0:P2}}" Width="105" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployerSscRate}" Binding="{Binding EmployerSscRate, StringFormat={}{0:P2}}" Width="105" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnSscCeiling}" Binding="{Binding SscMonthlySalaryCeiling, StringFormat={}{0:N3}}" Width="115" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnStandardExemption}" Binding="{Binding StandardAnnualExemption, StringFormat={}{0:N3}}" Width="120" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollActivationAuthorityLabel}" Binding="{Binding AuthorityReference}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. Payroll Runs List, Calculate, Post & Reverse -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource PayrollRunsSectionTitle}" />
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollFiscalYearIdLabel}" />
+                                <TextBox Width="85" FlowDirection="LeftToRight" Text="{Binding FilterRunFiscalYearIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollStatusFilterLabel}" />
+                                <ComboBox Width="125"
+                                          ItemsSource="{Binding RunStatusFilterOptions}"
+                                          SelectedItem="{Binding FilterRunStatusInput, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollWorkflowRequestIdLabel}" />
+                                <TextBox Width="105" FlowDirection="LeftToRight" Text="{Binding WorkflowApprovalRequestIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollReversalDateLabel}" />
+                                <TextBox Width="105" FlowDirection="LeftToRight" Text="{Binding ReversalPostingDateInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollReversalReasonLabel}" />
+                                <TextBox Width="160" Text="{Binding ReversalReasonInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding LoadRunsCommand}"
+                                        Content="{DynamicResource PayrollLoadRunsButton}" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding LoadRunDetailCommand}"
+                                        Content="{DynamicResource PayrollLoadRunDetailButton}" />
+                                <Button Style="{StaticResource FinancialCommitButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding PostRunCommand}"
+                                        Content="{DynamicResource PayrollPostRunButton}" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding ReverseRunCommand}"
+                                        Content="{DynamicResource PayrollReverseRunButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <DataGrid ItemsSource="{Binding Runs}"
+                                  SelectedItem="{Binding SelectedRun, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="170"
+                                  Margin="0,0,0,10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnRunNo}" Binding="{Binding RunNo}" Width="125" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnRunKind}" Binding="{Binding RunKind}" Width="105" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnStatus}" Binding="{Binding Status}" Width="90" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnPayDate}" Binding="{Binding PayDate, StringFormat={}{0:d}}" Width="100" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployeeCount}" Binding="{Binding EmployeeCount}" Width="75" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnGross}" Binding="{Binding TotalGrossSalary, StringFormat={}{0:N3}}" Width="110" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployeeSsc}" Binding="{Binding TotalEmployeeSsc, StringFormat={}{0:N3}}" Width="105" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnIncomeTax}" Binding="{Binding TotalIncomeTax, StringFormat={}{0:N3}}" Width="105" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnNetPay}" Binding="{Binding TotalNetPay, StringFormat={}{0:N3}}" Width="*" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Calculate New Payroll Run -->
+                        <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6"
+                                   Text="{DynamicResource PayrollCalculateRunSubTitle}" />
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollFiscalYearIdLabel}" />
+                                <TextBox Width="75" FlowDirection="LeftToRight" Text="{Binding NewRunFiscalYearIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollPeriodIdLabel}" />
+                                <TextBox Width="75" FlowDirection="LeftToRight" Text="{Binding NewRunPeriodIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnRunKind}" />
+                                <ComboBox Width="125"
+                                          ItemsSource="{Binding RunKindOptions}"
+                                          SelectedItem="{Binding NewRunKindInput, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollColumnPayDate}" />
+                                <TextBox Width="105" FlowDirection="LeftToRight" Text="{Binding NewRunPayDateInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollEmployerSscAccountLabel}" />
+                                <TextBox Width="85" FlowDirection="LeftToRight" Text="{Binding EmployerSscExpenseAccountIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollNetPayableAccountLabel}" />
+                                <TextBox Width="85" FlowDirection="LeftToRight" Text="{Binding NetPayrollPayableAccountIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollSscPayableAccountLabel}" />
+                                <TextBox Width="85" FlowDirection="LeftToRight" Text="{Binding SscPayableAccountIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollTaxPayableAccountLabel}" />
+                                <TextBox Width="85" FlowDirection="LeftToRight" Text="{Binding IncomeTaxPayableAccountIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollOtherDeductionsAccountLabel}" />
+                                <TextBox Width="85" FlowDirection="LeftToRight" Text="{Binding OtherDeductionsPayableAccountIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding CalculateRunCommand}"
+                                        Content="{DynamicResource PayrollCalculateRunButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <!-- Selected Run Detail & Lines -->
+                        <Border Style="{StaticResource BannerBorderStyle}" Margin="0,0,0,8">
+                            <WrapPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollColumnRunNo}" />
+                                <TextBlock Margin="0,0,14,0" FontWeight="SemiBold" Text="{Binding SelectedRunNo}" />
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollColumnStatus}" />
+                                <TextBlock Margin="0,0,14,0" FontWeight="SemiBold" Text="{Binding SelectedRunStatus}" />
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollColumnGross}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}" Margin="0,0,14,0" FontWeight="SemiBold" Text="{Binding SelectedRunTotalGross, StringFormat={}{0:N3}}" />
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollColumnEmployerSsc}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}" Margin="0,0,14,0" FontWeight="SemiBold" Text="{Binding SelectedRunTotalEmployerSsc, StringFormat={}{0:N3}}" />
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource PayrollColumnNetPay}" />
+                                <TextBlock Style="{StaticResource NumericTextStyle}" FontWeight="SemiBold" Text="{Binding SelectedRunTotalNetPay, StringFormat={}{0:N3}}" />
+                            </WrapPanel>
+                        </Border>
+
+                        <DataGrid ItemsSource="{Binding RunLines}"
+                                  SelectedItem="{Binding SelectedRunLine, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="190">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployeeCode}" Binding="{Binding EmployeeCode}" Width="100" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnFullNameEn}" Binding="{Binding EmployeeFullNameEn}" Width="155" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnFullNameAr}" Binding="{Binding EmployeeFullNameAr}" Width="145" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnGross}" Binding="{Binding GrossSalary, StringFormat={}{0:N3}}" Width="105" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployeeSsc}" Binding="{Binding EmployeeSscAmount, StringFormat={}{0:N3}}" Width="100" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnEmployerSsc}" Binding="{Binding EmployerSscAmount, StringFormat={}{0:N3}}" Width="100" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnIncomeTax}" Binding="{Binding IncomeTaxAmount, StringFormat={}{0:N3}}" Width="100" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnOtherDeductions}" Binding="{Binding OtherDeductionsAmount, StringFormat={}{0:N3}}" Width="100" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnNetPay}" Binding="{Binding NetPay, StringFormat={}{0:N3}}" Width="*" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. Liability Reconciliation & Payslip Delivery -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource PayrollReconciliationSectionTitle}" />
+
+                        <UniformGrid Columns="4" Margin="0,0,0,10">
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource PayrollReconciliationStatusCardTitle}" />
+                                    <Border Margin="0,6,0,0" HorizontalAlignment="Left">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource StatusPillBorderStyle}">
+                                                <Setter Property="Background" Value="{DynamicResource ThemeDangerSurfaceBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeDangerBorderBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ReconciliationIsReconciled}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeDangerBrush}" />
+                                                    <Setter Property="Text" Value="{DynamicResource PayrollUnreconciledBadge}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ReconciliationIsReconciled}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                                            <Setter Property="Text" Value="{DynamicResource PayrollReconciledBadge}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource PayrollSubledgerLiabilityCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeBrandPrimaryBrush}"
+                                               Style="{StaticResource NumericTextStyle}"
+                                               Text="{Binding ReconciliationTotalSubledger, StringFormat={}{0:N3}}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource PayrollPostedGlCreditCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                               Style="{StaticResource NumericTextStyle}"
+                                               Text="{Binding ReconciliationTotalGlCredit, StringFormat={}{0:N3}}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource PayrollReconciliationDiffCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Style="{StaticResource NumericTextStyle}"
+                                               Text="{Binding ReconciliationTotalDifference, StringFormat={}{0:N3}}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <DataGrid ItemsSource="{Binding ReconciliationBuckets}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="160"
+                                  Margin="0,0,0,10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnBucketName}" Binding="{Binding BucketName}" Width="200" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollColumnAccountId}" Binding="{Binding AccountId}" Width="110" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollSubledgerLiabilityCardTitle}" Binding="{Binding SubledgerLiability, StringFormat={}{0:N3}}" Width="150" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollPostedGlCreditCardTitle}" Binding="{Binding PostedGlCredit, StringFormat={}{0:N3}}" Width="150" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource PayrollReconciliationDiffCardTitle}" Binding="{Binding Difference, StringFormat={}{0:N3}}" Width="*" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Payslip Delivery Actions -->
+                        <WrapPanel Orientation="Horizontal">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource PayrollPayslipPdfPathLabel}" />
+                                <TextBox Width="280" FlowDirection="LeftToRight" Text="{Binding PayslipExportPathInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding LoadPayslipCommand}"
+                                        Content="{DynamicResource PayrollLoadPayslipButton}" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding PrintPayslipCommand}"
+                                        Content="{DynamicResource PayrollPrintPayslipButton}" />
+                                <Button Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding ExportPayslipPdfCommand}"
+                                        Content="{DynamicResource PayrollExportPayslipPdfButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Status Banner -->
+        <Border Grid.Row="5" Style="{StaticResource BannerBorderStyle}">
+            <DockPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                           Text="{DynamicResource UiStatus}" />
+                <TextBlock Margin="8,0,0,0"
+                           Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                           TextWrapping="Wrap"
+                           Text="{Binding StatusMessage}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

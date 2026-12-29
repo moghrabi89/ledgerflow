@@ -9,6 +9,7 @@ using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Ifrs;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Inventory;
+using LedgerFlow.Domain.Payroll;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Sales;
@@ -139,6 +140,12 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<BudgetLineRecord> BudgetLines => Set<BudgetLineRecord>();
     public DbSet<BudgetRevisionRecord> BudgetRevisions => Set<BudgetRevisionRecord>();
     public DbSet<BudgetRevisionLineRecord> BudgetRevisionLines => Set<BudgetRevisionLineRecord>();
+    public DbSet<PayrollEmployee> PayrollEmployees => Set<PayrollEmployee>();
+    public DbSet<PayrollStatutoryRuleVersion> PayrollStatutoryRuleVersions => Set<PayrollStatutoryRuleVersion>();
+    public DbSet<PayrollStatutoryTaxBracket> PayrollStatutoryTaxBrackets => Set<PayrollStatutoryTaxBracket>();
+    public DbSet<PayrollRegimeActivation> PayrollRegimeActivations => Set<PayrollRegimeActivation>();
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<PayrollRunLine> PayrollRunLines => Set<PayrollRunLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

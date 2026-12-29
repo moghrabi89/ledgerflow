@@ -57,6 +57,7 @@ internal static class FinancialReversalPersistence
         bool rejectInventoryLinkedSource = true,
         bool rejectFixedAssetLinkedSource = true,
         bool rejectYearEndCloseLinkedSource = true,
+        bool rejectPayrollLinkedSource = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -177,6 +178,15 @@ internal static class FinancialReversalPersistence
                 FinancialReversalPersistenceStatus.LifecycleConflict,
                 JournalIssueCodes.YearEndCloseReversalRequired,
                 "Year-end closing journals must be reversed through the governed Year-End Close reversal workflow.");
+        }
+
+        if (rejectPayrollLinkedSource &&
+            original.JournalType == (byte)JournalType.PayrollRun)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalPayrollLinked,
+                "Payroll-generated journals must be reversed through the governed Payroll reversal workflow.");
         }
 
         var hasActiveBankReconciliationMatch = await (

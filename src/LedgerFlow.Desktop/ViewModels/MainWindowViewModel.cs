@@ -183,6 +183,10 @@ public sealed class MainWindowViewModel : ObservableObject
         _authenticatedUser is null ||
         _authenticatedUser.Permissions.Contains(PermissionKeys.BudgetingView, StringComparer.Ordinal);
 
+    public bool CanViewPayroll =>
+        _authenticatedUser is null ||
+        _authenticatedUser.Permissions.Contains(PermissionKeys.PayrollView, StringComparer.Ordinal);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         _authenticatedUser = user;
@@ -323,7 +327,8 @@ public sealed class MainWindowViewModel : ObservableObject
             (string.Equals(normalized, "PeriodClose", StringComparison.Ordinal) && !CanViewPeriodClose) ||
             (string.Equals(normalized, "IfrsReadiness", StringComparison.Ordinal) && !CanViewIfrsReadiness) ||
             (string.Equals(normalized, "FinancialStatements", StringComparison.Ordinal) && !CanViewFinancialStatements) ||
-            (string.Equals(normalized, "Budgeting", StringComparison.Ordinal) && !CanViewBudgeting))
+            (string.Equals(normalized, "Budgeting", StringComparison.Ordinal) && !CanViewBudgeting) ||
+            (string.Equals(normalized, "Payroll", StringComparison.Ordinal) && !CanViewPayroll))
         {
             return;
         }
@@ -375,6 +380,7 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanViewIfrsReadiness));
         OnPropertyChanged(nameof(CanViewFinancialStatements));
         OnPropertyChanged(nameof(CanViewBudgeting));
+        OnPropertyChanged(nameof(CanViewPayroll));
     }
 
     private void SetCulture(string? cultureName)

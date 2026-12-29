@@ -25,6 +25,7 @@ using LedgerFlow.Application.Inventory;
 using LedgerFlow.Application.Journals;
 using LedgerFlow.Application.Operations;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Application.Payroll;
 using LedgerFlow.Application.Printing;
 using LedgerFlow.Application.Privacy;
 using LedgerFlow.Application.Purchasing;
@@ -56,6 +57,7 @@ using LedgerFlow.Infrastructure.Inventory;
 using LedgerFlow.Infrastructure.Journals;
 using LedgerFlow.Infrastructure.Operations;
 using LedgerFlow.Infrastructure.Parties;
+using LedgerFlow.Infrastructure.Payroll;
 using LedgerFlow.Infrastructure.Printing;
 using LedgerFlow.Infrastructure.Privacy;
 using LedgerFlow.Infrastructure.Purchasing;
@@ -278,6 +280,11 @@ public static class ServiceRegistrationExtensions
             new EfBudgetingStore(ledgerFlowConnectionString));
         services.AddScoped<IBudgetingService, BudgetingService>();
         services.AddScoped<BudgetingPrintModelService>();
+
+        services.AddSingleton<IPayrollStore>(_ =>
+            new EfPayrollStore(ledgerFlowConnectionString));
+        services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<PayrollPrintModelService>();
 
         return services;
     }

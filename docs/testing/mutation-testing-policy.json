@@ -520,6 +520,33 @@
       "replace": "decimal? utilizationPercent = budgetAmount != 0m",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~BudgetingRulesTests"
+    },
+    {
+      "id": "payroll-negative-net-pay-guard",
+      "path": "src/LedgerFlow.Domain/Payroll/PayrollRules.cs",
+      "occurrence": 1,
+      "search": "if (netPay < 0m)",
+      "replace": "if (netPay > 0m)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PayrollDomainTests"
+    },
+    {
+      "id": "payroll-activation-expiry-boundary",
+      "path": "src/LedgerFlow.Domain/Payroll/PayrollRules.cs",
+      "occurrence": 1,
+      "search": "else if (evaluationDate > input.ReviewValidUntil)",
+      "replace": "else if (evaluationDate > input.ReviewValidUntil.AddDays(1))",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PayrollDomainTests"
+    },
+    {
+      "id": "payroll-ssc-payable-includes-employer-share",
+      "path": "src/LedgerFlow.Domain/Payroll/PayrollRules.cs",
+      "occurrence": 1,
+      "search": "var totalSscPayable = RoundCurrency(totalEmployeeSsc + totalEmployerSsc);",
+      "replace": "var totalSscPayable = RoundCurrency(totalEmployeeSsc);",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~PayrollDomainTests"
     }
   ]
 }

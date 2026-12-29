@@ -2,6 +2,26 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[PayrollEmployee]",
+    "CREATE TABLE [acct].[PayrollStatutoryRuleVersion]",
+    "CREATE TABLE [acct].[PayrollStatutoryTaxBracket]",
+    "CREATE TABLE [acct].[PayrollRegimeActivation]",
+    "CREATE TABLE [acct].[PayrollRun]",
+    "CREATE TABLE [acct].[PayrollRunLine]",
+    "UX_PayrollEmployee_Company_EmployeeCode",
+    "UX_PayrollEmployee_Company_NationalIdHash",
+    "UX_PayrollStatutoryRuleVersion_Company_Code_Version",
+    "UX_PayrollStatutoryTaxBracket_Company_Rule_Order",
+    "UX_PayrollRun_Company_RunNo",
+    "UX_PayrollRun_Company_Period_Kind_Active",
+    "UX_PayrollRunLine_Company_Run_Employee",
+    "TR_PayrollStatutoryRuleVersion_ImmutableActive",
+    "TR_PayrollStatutoryTaxBracket_ImmutableActive",
+    "TR_PayrollRegimeActivation_ImmutableRevoked",
+    "TR_PayrollRun_ImmutablePosted",
+    "TR_PayrollRunLine_ImmutableFinalized",
+    "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)",
+    "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)",
     "CREATE TABLE [acct].[BudgetVersion]",
     "CREATE TABLE [acct].[BudgetLine]",
     "CREATE TABLE [acct].[BudgetRevision]",
@@ -132,6 +152,35 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261229104337_AddPayrollAndEmployeeAccountingPersistence",
+      "rollbackTo": "20261229064635_AddBudgetingAndForecastingPersistence",
+      "outputFile": "payroll-and-employee-accounting-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_PayrollRunLine_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_PayrollRun_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_PayrollRegimeActivation_ImmutableRevoked]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_PayrollStatutoryTaxBracket_ImmutableActive]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_PayrollStatutoryRuleVersion_ImmutableActive]",
+        "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)",
+        "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)"
+      ],
+      "mustDropTables": [
+        "acct.PayrollRunLine",
+        "acct.PayrollStatutoryTaxBracket",
+        "acct.PayrollEmployee",
+        "acct.PayrollRun",
+        "acct.PayrollRegimeActivation",
+        "acct.PayrollStatutoryRuleVersion"
+      ],
+      "mustNotTouchMigrations": [
+        "20261229064635_AddBudgetingAndForecastingPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261229064635_AddBudgetingAndForecastingPersistence",
       "rollbackTo": "20261228090841_AddComprehensiveFinancialImmutabilityHardening",

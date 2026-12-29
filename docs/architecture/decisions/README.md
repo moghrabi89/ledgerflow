@@ -44,5 +44,6 @@
 | ADR-040 | [ifrs-accounting-readiness-and-report-mapping-governance.md](ifrs-accounting-readiness-and-report-mapping-governance.md) | Accepted |
 | ADR-041 | [financial-statements-derivation-and-output-lineage.md](financial-statements-derivation-and-output-lineage.md) | Accepted |
 | ADR-042 | [budgeting-and-forecasting-governance.md](budgeting-and-forecasting-governance.md) | Accepted |
+| ADR-043 | [payroll-and-employee-accounting.md](payroll-and-employee-accounting.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

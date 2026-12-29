@@ -493,8 +493,43 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedPayrollEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "CreatePayrollEmployee",
+            "UpdatePayrollEmployee",
+            "CreatePayrollStatutoryRule",
+            "ActivatePayrollStatutoryRule",
+            "RecordPayrollRegimeActivation",
+            "RevokePayrollRegimeActivation",
+            "CreatePayrollRun",
+            "PostPayrollRun",
+            "ReversePayrollRun"
+        };
+
+        var payrollWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedPayrollEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedPayrollEndpointNames.Count, payrollWriteEndpoints.Length);
+        Assert.True(
+            expectedPayrollEndpointNames.SetEquals(
+                payrollWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            payrollWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            72,
+            81,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
@@ -504,7 +539,8 @@ public sealed class MaintenanceModeEndpointsTests
             closingWriteEndpoints.Length +
             ifrsWriteEndpoints.Length +
             financialStatementsWriteEndpoints.Length +
-            budgetingWriteEndpoints.Length);
+            budgetingWriteEndpoints.Length +
+            payrollWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(

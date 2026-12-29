@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229064635_AddBudgetingAndForecastingPersistence";
+    public override string LastMigrationId => "20261229104337_AddPayrollAndEmployeeAccountingPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2513,7 +2513,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
 
-                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)");
+                        t.HasCheckConstraint("CK_DocumentSequence_Type", "[DocumentType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)");
                     });
             });
 
@@ -2692,7 +2692,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_JournalEntry_TotalsNonNegative", "[TotalDebit] >= 0 AND [TotalCredit] >= 0");
 
-                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)");
+                        t.HasCheckConstraint("CK_JournalEntry_Type", "[JournalType] IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -6129,6 +6129,694 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Warehouse", "acct");
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollEmployee", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AnnualPersonalExemption")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<string>("BankName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal>("BaseSalary")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long?>("BranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("DepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("EmployeeCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("ExpenseAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("FullNameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("FullNameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("HireDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("HousingAllowance")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<string>("IbanMasked")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<bool>("IsIncomeTaxExempt")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsSocialSecurityEligible")
+                    .HasColumnType("bit");
+
+                b.Property<byte[]>("NationalIdHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("NationalIdMasked")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<decimal>("OtherFixedAllowance")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<string>("PrivacySubjectReference")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long?>("ProfitCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateOnly?>("TerminationDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("TransportAllowance")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "BranchId");
+
+                b.HasIndex("CompanyId", "CostCenterId");
+
+                b.HasIndex("CompanyId", "DepartmentId");
+
+                b.HasIndex("CompanyId", "EmployeeCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollEmployee_Company_EmployeeCode");
+
+                b.HasIndex("CompanyId", "ExpenseAccountId");
+
+                b.HasIndex("CompanyId", "NationalIdHash")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollEmployee_Company_NationalIdHash")
+                    .HasFilter("[NationalIdHash] IS NOT NULL");
+
+                b.HasIndex("CompanyId", "ProfitCenterId");
+
+                b.HasIndex("CompanyId", "ProjectId");
+
+                b.ToTable("PayrollEmployee", "acct", t =>
+                    {
+                        t.HasCheckConstraint("CK_PayrollEmployee_Amounts", "[BaseSalary] >= 0 AND [HousingAllowance] >= 0 AND [TransportAllowance] >= 0 AND [OtherFixedAllowance] >= 0 AND [AnnualPersonalExemption] >= 0");
+
+                        t.HasCheckConstraint("CK_PayrollEmployee_Dates", "[TerminationDate] IS NULL OR [TerminationDate] >= [HireDate]");
+
+                        t.HasCheckConstraint("CK_PayrollEmployee_Status", "[Status] IN (1,2,3)");
+                    });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollRegimeActivation", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<byte>("ActivationState")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("AuthorityReference")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("AuthorityVerifiedOn")
+                    .HasColumnType("date");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("PrivacyAssessmentReference")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("ProfessionalReviewReference")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("ReviewValidUntil")
+                    .HasColumnType("date");
+
+                b.Property<string>("ReviewedBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("RevocationReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("RevokedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("RevokedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "ActivationState");
+
+                b.ToTable("PayrollRegimeActivation", "acct", t =>
+                    {
+                        t.HasTrigger("TR_PayrollRegimeActivation_ImmutableRevoked");
+
+                        t.HasCheckConstraint("CK_PayrollRegimeActivation_State", "[ActivationState] IN (0,1,2)");
+
+                        t.HasCheckConstraint("CK_PayrollRegimeActivation_Validity", "[ReviewValidUntil] >= [AuthorityVerifiedOn]");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollRun", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long>("AccountingPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ActivationId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ApprovedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("CalculatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("CalculatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasColumnType("char(3)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("EmployeeCount")
+                    .HasColumnType("int");
+
+                b.Property<long>("EmployerSscExpenseAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("IncomeTaxPayableAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("NetPayrollPayableAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<long>("OtherDeductionsPayableAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("PayDate")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("PostedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("PostedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ReversalReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<long>("RuleVersionId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("RunKind")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("RunNo")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("SscPayableAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("TotalEmployeeSsc")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("TotalEmployerSsc")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("TotalGrossSalary")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("TotalIncomeTax")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("TotalNetPay")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("TotalOtherDeductions")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long?>("WorkflowApprovalId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "ActivationId");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "EmployerSscExpenseAccountId");
+
+                b.HasIndex("CompanyId", "FiscalYearId");
+
+                b.HasIndex("CompanyId", "IncomeTaxPayableAccountId");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "NetPayrollPayableAccountId");
+
+                b.HasIndex("CompanyId", "OtherDeductionsPayableAccountId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "RuleVersionId");
+
+                b.HasIndex("CompanyId", "RunNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollRun_Company_RunNo");
+
+                b.HasIndex("CompanyId", "SscPayableAccountId");
+
+                b.HasIndex("CompanyId", "AccountingPeriodId", "RunKind")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollRun_Company_Period_Kind_Active")
+                    .HasFilter("[Status] <> 5 AND [Status] <> 6");
+
+                b.ToTable("PayrollRun", "acct", t =>
+                    {
+                        t.HasTrigger("TR_PayrollRun_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_PayrollRun_Kind", "[RunKind] IN (1,2)");
+
+                        t.HasCheckConstraint("CK_PayrollRun_Status", "[Status] IN (0,1,2,3,4,5,6)");
+
+                        t.HasCheckConstraint("CK_PayrollRun_Totals", "[EmployeeCount] >= 0 AND [TotalGrossSalary] >= 0 AND [TotalEmployeeSsc] >= 0 AND [TotalEmployerSsc] >= 0 AND [TotalIncomeTax] >= 0 AND [TotalOtherDeductions] >= 0 AND [TotalNetPay] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollRunLine", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AnnualizedTaxableIncome")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("BaseSalary")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long?>("BranchId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CostCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("DepartmentId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("EmployeeId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("EmployeeSscAmount")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("EmployerSscAmount")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long>("ExpenseAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("GrossSalary")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("HousingAllowance")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("IncomeTaxAmount")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("InsurableSalary")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("NetPay")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("OtherDeductionsAmount")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("OtherFixedAllowance")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<long>("PayrollRunId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProfitCenterId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("TransportAllowance")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "BranchId");
+
+                b.HasIndex("CompanyId", "CostCenterId");
+
+                b.HasIndex("CompanyId", "DepartmentId");
+
+                b.HasIndex("CompanyId", "EmployeeId");
+
+                b.HasIndex("CompanyId", "ExpenseAccountId");
+
+                b.HasIndex("CompanyId", "ProfitCenterId");
+
+                b.HasIndex("CompanyId", "ProjectId");
+
+                b.HasIndex("CompanyId", "PayrollRunId", "EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollRunLine_Company_Run_Employee");
+
+                b.ToTable("PayrollRunLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_PayrollRunLine_ImmutableFinalized");
+
+                        t.HasCheckConstraint("CK_PayrollRunLine_Amounts", "[BaseSalary] >= 0 AND [HousingAllowance] >= 0 AND [TransportAllowance] >= 0 AND [OtherFixedAllowance] >= 0 AND [GrossSalary] > 0 AND [InsurableSalary] >= 0 AND [EmployeeSscAmount] >= 0 AND [EmployerSscAmount] >= 0 AND [AnnualizedTaxableIncome] >= 0 AND [IncomeTaxAmount] >= 0 AND [OtherDeductionsAmount] >= 0 AND [NetPay] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollStatutoryRuleVersion", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("ActivatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ActivatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("AuthorityReference")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("AuthorityVerifiedOn")
+                    .HasColumnType("date");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("EmployeeSscRate")
+                    .HasPrecision(9, 6)
+                    .HasColumnType("decimal(9,6)");
+
+                b.Property<decimal>("EmployerSscRate")
+                    .HasPrecision(9, 6)
+                    .HasColumnType("decimal(9,6)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("RuleCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<decimal?>("SscMonthlySalaryCeiling")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal>("StandardAnnualExemption")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTimeOffset?>("SupersededAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "RuleCode", "VersionNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollStatutoryRuleVersion_Company_Code_Version");
+
+                b.ToTable("PayrollStatutoryRuleVersion", "acct", t =>
+                    {
+                        t.HasTrigger("TR_PayrollStatutoryRuleVersion_ImmutableActive");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryRuleVersion_Amounts", "([SscMonthlySalaryCeiling] IS NULL OR [SscMonthlySalaryCeiling] >= 0) AND [StandardAnnualExemption] >= 0");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryRuleVersion_Dates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryRuleVersion_Rates", "[EmployeeSscRate] >= 0 AND [EmployeeSscRate] <= 1 AND [EmployerSscRate] >= 0 AND [EmployerSscRate] <= 1");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryRuleVersion_Status", "[Status] IN (0,1,2)");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryRuleVersion_VersionNumber", "[VersionNumber] >= 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollStatutoryTaxBracket", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AnnualLowerBound")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<decimal?>("AnnualUpperBound")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<int>("BracketOrder")
+                    .HasColumnType("int");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("MarginalRate")
+                    .HasPrecision(9, 6)
+                    .HasColumnType("decimal(9,6)");
+
+                b.Property<long>("RuleVersionId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "RuleVersionId", "BracketOrder")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PayrollStatutoryTaxBracket_Company_Rule_Order");
+
+                b.ToTable("PayrollStatutoryTaxBracket", "acct", t =>
+                    {
+                        t.HasTrigger("TR_PayrollStatutoryTaxBracket_ImmutableActive");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryTaxBracket_Bounds", "[AnnualLowerBound] >= 0 AND ([AnnualUpperBound] IS NULL OR [AnnualUpperBound] > [AnnualLowerBound])");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryTaxBracket_Order", "[BracketOrder] >= 1");
+
+                        t.HasCheckConstraint("CK_PayrollStatutoryTaxBracket_Rate", "[MarginalRate] >= 0 AND [MarginalRate] <= 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyConsentRecord", b =>
@@ -10990,6 +11678,230 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("CostCenterId")
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollEmployee", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ExpenseAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProfitCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProfitCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollRegimeActivation", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollRun", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountingPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Payroll.PayrollRegimeActivation", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ActivationId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "EmployerSscExpenseAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "IncomeTaxPayableAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "NetPayrollPayableAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "OtherDeductionsPayableAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Payroll.PayrollStatutoryRuleVersion", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RuleVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "SscPayableAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollRunLine", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "BranchId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.CostCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CostCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Department", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DepartmentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Payroll.PayrollEmployee", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "EmployeeId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ExpenseAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Payroll.PayrollRun", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PayrollRunId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProfitCenter", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProfitCenterId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ProjectDimension", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ProjectId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollStatutoryRuleVersion", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollStatutoryTaxBracket", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Payroll.PayrollStatutoryRuleVersion", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RuleVersionId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyConsentRecord", b =>

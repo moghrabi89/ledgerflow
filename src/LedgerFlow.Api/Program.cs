@@ -23,6 +23,7 @@ using LedgerFlow.Api.Journals;
 using LedgerFlow.Api.Middleware;
 using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Parties;
+using LedgerFlow.Api.Payroll;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Privacy;
 using LedgerFlow.Api.Purchasing;
@@ -167,13 +168,13 @@ app.MapGet(
             CancellationToken cancellationToken) =>
         {
             var readiness = await readinessProbe.CheckAsync(cancellationToken);
-            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.11.0.0";
+            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.12.0.0";
 
             return Results.Ok(new SystemVersionResponse(
                 "LedgerFlow",
                 "1.0",
                 assemblyVersion,
-                "0.11.0",
+                "0.12.0",
                 readiness.ExpectedSchemaVersion,
                 readiness.AppliedSchemaVersion,
                 readiness.SchemaCompatible,
@@ -215,6 +216,7 @@ app.MapPeriodCloseEndpoints();
 app.MapIfrsReadinessEndpoints();
 app.MapFinancialStatementEndpoints();
 app.MapBudgetingEndpoints();
+app.MapPayrollEndpoints();
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {
