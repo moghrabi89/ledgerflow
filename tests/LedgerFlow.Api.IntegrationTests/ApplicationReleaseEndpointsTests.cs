@@ -134,7 +134,7 @@ public sealed class ApplicationReleaseEndpointsTests
 
     private static RecordApplicationReleaseRequest ValidRequest() =>
         new(
-            typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.15.2",
+            typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.0.0",
             "1.0",
             TestSystemReadinessProbe.SchemaVersion,
             "0123456789abcdef0123456789abcdef01234567",

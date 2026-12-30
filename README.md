@@ -1,21 +1,22 @@
-# LedgerFlow (`v0.15.1` / `v1.0.0-rc1`)
+# LedgerFlow (`v1.0.0`)
 
-LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
+LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture (`48` ADRs).
 
-## Current executable baseline (`v0.15.1` / `v1.0.0-rc1`)
+## Current executable baseline (`v1.0.0`)
 
-The repository implements the V1 accounting core, additive ERP expansion baseline, and `v1.0.0-rc1` post-roadmap hardening (`0.15.1`) on .NET 11 / C# 15:
+The repository implements the V1 accounting core, additive ERP expansion baseline, and `v1.0.0` release on .NET 11 / C# 15:
 
-- WPF Desktop / MVVM client with bilingual Arabic/English (`ar-JO` / `en-US`) UX and Soft Light Fluent Financial design system;
+- WPF Desktop / MVVM client (`32` ViewModels, `39` theme-disciplined views, `2,238` bilingual keys) with Arabic/English (`ar-JO` / `en-US`) UX, fail-closed authentication UX, and Soft Light Fluent Financial design system;
 - ASP.NET Core 11 API with Windows Service hosting support, HTTPS/TLS 1.2+ transport hardening, and structured JSON rolling file logging;
-- SQL Server 2025 Express / EF Core 11 persistence (35 committed migrations) with 65 database-level financial immutability triggers (`ADR-032`, error codes `51001`–`51065`) and append-only audit enforcement;
-- local authentication, roles, server-side permissions, user-wide session revocation, lockout, and rate limiting;
+- SQL Server 2025 Express / EF Core 11 persistence (`38` committed migrations) with `88` database-level financial and governance immutability triggers (`ADR-032`, error codes `51001`–`51088`) and append-only audit enforcement;
+- local authentication, roles, server-side permissions, user-wide session revocation, lockout, rate limiting, fresh-database initial tenant/admin bootstrap (`InitialTenantBootstrapper` / `--bootstrap-initial-tenant`), fail-closed WPF authentication UX, and PDPL write-time redaction;
 - Company settings, Chart of Accounts, Parties, Organizational Dimensions, and fiscal periods (`Open` / `SoftClosed` / `Locked`);
 - Manual Journal, Receipt Voucher, and Payment Voucher draft/post/reversal;
 - reusable Maker/Checker approval workflow engine, Document Management & Evidence with quarantine malware scanning, and Privacy & Data Governance;
 - Integration & Import Platform with constant-time HMAC-SHA256 webhooks and Windows DPAPI secret support;
 - Multi-Currency & FX engine with period-end revaluation and realized gain/loss arithmetic;
 - Jordan Tax / VAT-GST rules engine and tax document posting/reconciliation;
+- Jordan ISTD Supplier Withholding Tax (`WHT`) and Corporate Income Tax (`CIT`) (`ADR-048`, zero hardcoded rates per `ADR-021`, fail-closed `PR-TAX` gate);
 - Purchasing & Accounts Payable (supplier profiles, requisitions, purchase orders, goods receipts, supplier documents, settlements, AP aging);
 - Sales & Accounts Receivable (customer profiles, quotations, sales orders, customer documents, credit-limit enforcement, receipt/advance allocations, AR aging);
 - Jordan National E-Invoicing / JoFotara integration (UBL 2.1 XML, SHA-256 hashing, TLV QR decoding, outbox submission & retry/reconciliation, fail-closed `JO-ISTD-EINV`/`PR-EINV` production activation boundary);
@@ -24,6 +25,7 @@ The repository implements the V1 accounting core, additive ERP expansion baselin
 - Fixed Assets (asset categories, fixed asset register with sub-assets, acquisition/capitalization, Straight-Line and Declining Balance period depreciation runs, disposals/retirements, impairments, transfers, posted immutability triggers, and asset-register-to-GL reconciliation);
 - Period & Year-End Closing (period-close runs with checklist evaluation, soft-close and reopen governance, year-end closing entries to Retained Earnings with finalized immutability triggers, append-only fiscal-year opening balance rollover snapshots, and close audit evidence);
 - IFRS Accounting Readiness (IFRS-readiness controls implemented for versioned accounting policy governance, report-mapping templates and account-to-statement line mappings, disclosure notes, approved-state immutability triggers, fail-closed `PR-IFRS` compliance-claim boundary, and append-only audit evidence);
+- Advanced IFRS Extensions (`ADR-047`: IAS 2 NRV/LCM & IAS 2.33 capped reversal, IAS 16 Revaluation Model with real OCI & IAS 36 capped impairment reversal, IAS 21 overdrawn foreign bank & `GeneralMonetary` FX, IFRS 15 deferred revenue schedules);
 - Financial Statements (persisted Statement of Financial Position, Statement of Profit or Loss, Statement of Changes in Equity, and indirect-method Statement of Cash Flows derived strictly from posted/reversed GL lines and approved IFRS report-mapping templates, with comparative periods, line drill-down, immutable published snapshots with SHA-256 lineage and database immutability triggers, deterministic print/PDF output, and strict `PR-IFRS` / `PR-MARKET` compliance-claim boundaries — no blanket statutory or IFRS compliance claim is made);
 - Budgeting & Forecasting (fiscal-year budget versions, rolling forecasts, monthly period allocations across accounts and organizational dimensions, budget revisions with Maker/Checker approval workflow and database immutability triggers, live Budget-vs-Actual variance analysis derived strictly from posted/reversed GL lines without mutating accounting history, deterministic print/PDF output, and strict separation between planning data and statutory accounting);
 - Payroll & Employee Accounting (employee payroll master records with PDPL PII isolation and non-plaintext audit enforcement, effective-dated statutory rule versions and progressive tax brackets with zero hardcoded rates, fail-closed `PR-PAYROLL` regime activation with `<= 366`-day review validity, 3-step `Draft -> Lines -> Posted` payroll runs gated by centralized Maker/Checker workflow approval and database immutability triggers, balanced double-entry GL posting and governed reversal, deterministic bilingual payslip and payroll register print/PDF output, and strict fail-closed `PR-PAYROLL` / `PR-PRIVACY` / `PR-MARKET` statutory production activation boundaries — no statutory payroll or PDPL compliance claim is made prior to signed professional review);
