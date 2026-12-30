@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230150207_AddAdvancedIfrsExtensionsPersistence";
+    public override string LastMigrationId => "20261230215031_AddWithholdingAndCorporateTaxPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2923,6 +2923,262 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CompanySettings", "core");
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.CorporateTaxProvision", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AccountingProfitBeforeTax")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("AdvanceTaxPayments")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<DateOnly>("AssessmentDate")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("CorporateTaxAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("CorporateTaxRuleId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("FiledAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("FilingReference")
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NationalContributionAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("NetTaxPayable")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("NonDeductibleExpenses")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTimeOffset?>("PostedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("PostedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("PriorLossCarryforwardApplied")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<string>("ProvisionNo")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("TaxExemptIncome")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("TaxableIncome")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("TotalTaxProvision")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("WithholdingTaxCredits")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_CorporateTaxProvision_Company_CommandId");
+
+                b.HasIndex("CompanyId", "CorporateTaxRuleId");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "PostedByUserId");
+
+                b.HasIndex("CompanyId", "ProvisionNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_CorporateTaxProvision_Company_ProvisionNo");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversedByUserId");
+
+                b.HasIndex("CompanyId", "FiscalYearId", "AssessmentDate");
+
+                b.ToTable("CorporateTaxProvision", "acct", t =>
+                    {
+                        t.HasTrigger("TR_CorporateTaxProvision_ImmutableFinalized");
+
+                        t.HasCheckConstraint("CK_CorporateTaxProvision_Amounts", "[NonDeductibleExpenses] >= 0 AND [TaxExemptIncome] >= 0 AND [PriorLossCarryforwardApplied] >= 0 AND [TaxableIncome] >= 0 AND [CorporateTaxAmount] >= 0 AND [NationalContributionAmount] >= 0 AND [TotalTaxProvision] >= 0 AND [AdvanceTaxPayments] >= 0 AND [WithholdingTaxCredits] >= 0 AND [TotalTaxProvision] = [CorporateTaxAmount] + [NationalContributionAmount]");
+
+                        t.HasCheckConstraint("CK_CorporateTaxProvision_Lifecycle", "([Status] = 1 AND [JournalEntryId] IS NULL AND [ReversalJournalEntryId] IS NULL AND [PostedByUserId] IS NULL AND [PostedAtUtc] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL AND [FilingReference] IS NULL AND [FiledAtUtc] IS NULL) OR ([Status] = 2 AND [PostedByUserId] IS NOT NULL AND [PostedAtUtc] IS NOT NULL AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL AND [FilingReference] IS NULL AND [FiledAtUtc] IS NULL AND ([TotalTaxProvision] = 0 OR [JournalEntryId] IS NOT NULL)) OR ([Status] = 3 AND [PostedByUserId] IS NOT NULL AND [PostedAtUtc] IS NOT NULL AND [ReversedByUserId] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL AND [FilingReference] IS NULL AND [FiledAtUtc] IS NULL AND ([JournalEntryId] IS NULL OR ([ReversalJournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] <> [JournalEntryId]))) OR ([Status] = 4 AND [PostedByUserId] IS NOT NULL AND [PostedAtUtc] IS NOT NULL AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL AND [FilingReference] IS NOT NULL AND [FiledAtUtc] IS NOT NULL AND ([TotalTaxProvision] = 0 OR [JournalEntryId] IS NOT NULL))");
+
+                        t.HasCheckConstraint("CK_CorporateTaxProvision_Status", "[Status] IN (1, 2, 3, 4)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.CorporateTaxRule", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AuthorityReference")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<int>("LossCarryforwardLimitYears")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("NationalContributionRatePercent")
+                    .HasPrecision(9, 4)
+                    .HasColumnType("decimal(9,4)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("SectorName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<long>("TaxExpenseAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("TaxPayableAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("TaxRatePercent")
+                    .HasPrecision(9, 4)
+                    .HasColumnType("decimal(9,4)");
+
+                b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "TaxExpenseAccountId");
+
+                b.HasIndex("CompanyId", "TaxPayableAccountId");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.HasIndex("CompanyId", "Code", "EffectiveFrom")
+                    .IsUnique()
+                    .HasDatabaseName("UX_CorporateTaxRule_Company_Code_EffectiveFrom");
+
+                b.ToTable("CorporateTaxRule", "acct", t =>
+                    {
+                        t.HasTrigger("TR_CorporateTaxRule_ImmutableDeactivated");
+
+                        t.HasCheckConstraint("CK_CorporateTaxRule_Dates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+
+                        t.HasCheckConstraint("CK_CorporateTaxRule_LossCarryforward", "[LossCarryforwardLimitYears] >= 0");
+
+                        t.HasCheckConstraint("CK_CorporateTaxRule_Rates", "[TaxRatePercent] >= 0 AND [TaxRatePercent] <= 100 AND [NationalContributionRatePercent] >= 0 AND [NationalContributionRatePercent] <= 100");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.CostCenter", b =>
             {
                 var id = b.Property<long>("Id")
@@ -4509,6 +4765,232 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                         t.HasTrigger("TR_VoucherLine_ImmutablePosted");
 
                         t.HasCheckConstraint("CK_VoucherLine_Amount", "[Amount] > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WithholdingTaxRule", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AuthorityReference")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("NameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal>("RatePercent")
+                    .HasPrecision(9, 4)
+                    .HasColumnType("decimal(9,4)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<long>("TaxLiabilityAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "TaxLiabilityAccountId");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.HasIndex("CompanyId", "Code", "EffectiveFrom")
+                    .IsUnique()
+                    .HasDatabaseName("UX_WithholdingTaxRule_Company_Code_EffectiveFrom");
+
+                b.ToTable("WithholdingTaxRule", "acct", t =>
+                    {
+                        t.HasTrigger("TR_WithholdingTaxRule_ImmutableDeactivated");
+
+                        t.HasCheckConstraint("CK_WithholdingTaxRule_Dates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+
+                        t.HasCheckConstraint("CK_WithholdingTaxRule_Rate", "[RatePercent] > 0 AND [RatePercent] <= 100");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WithholdingTaxTransaction", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ExpenseOrPayableAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("GrossAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NetPayableAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<decimal>("RatePercent")
+                    .HasPrecision(9, 4)
+                    .HasColumnType("decimal(9,4)");
+
+                b.Property<string>("RemittanceReference")
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<DateTimeOffset?>("RemittedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<long?>("SupplierDocumentId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("SupplierPartyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("TaxLiabilityAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("TransactionDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("TransactionNo")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<decimal>("WithheldAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("WithholdingTaxRuleId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_WithholdingTaxTransaction_Company_CommandId");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "ExpenseOrPayableAccountId");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversedByUserId");
+
+                b.HasIndex("CompanyId", "SupplierDocumentId");
+
+                b.HasIndex("CompanyId", "TaxLiabilityAccountId");
+
+                b.HasIndex("CompanyId", "TransactionNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_WithholdingTaxTransaction_Company_TransactionNo");
+
+                b.HasIndex("CompanyId", "WithholdingTaxRuleId");
+
+                b.HasIndex("CompanyId", "SupplierPartyId", "TransactionDate");
+
+                b.ToTable("WithholdingTaxTransaction", "acct", t =>
+                    {
+                        t.HasTrigger("TR_WithholdingTaxTransaction_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_WithholdingTaxTransaction_Amounts", "[GrossAmount] > 0 AND [RatePercent] > 0 AND [RatePercent] <= 100 AND [WithheldAmount] >= 0 AND [NetPayableAmount] >= 0 AND [WithheldAmount] + [NetPayableAmount] = [GrossAmount]");
+
+                        t.HasCheckConstraint("CK_WithholdingTaxTransaction_Lifecycle", "([Status] = 1 AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL AND [RemittanceReference] IS NULL AND [RemittedAtUtc] IS NULL) OR ([Status] = 2 AND [ReversalJournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] <> [JournalEntryId] AND [ReversedByUserId] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL AND [RemittanceReference] IS NULL AND [RemittedAtUtc] IS NULL) OR ([Status] = 3 AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL AND [RemittanceReference] IS NOT NULL AND [RemittedAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_WithholdingTaxTransaction_Status", "[Status] IN (1, 2, 3)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -12322,6 +12804,96 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.CorporateTaxProvision", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.CorporateTaxRule", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CorporateTaxRuleId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "PostedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.CorporateTaxRule", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "TaxExpenseAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "TaxPayableAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.CostCenter", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -12807,6 +13379,104 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("LedgerFlow.Domain.Entities.Voucher", null)
                     .WithMany()
                     .HasForeignKey("CompanyId", "VoucherId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WithholdingTaxRule", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "TaxLiabilityAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.WithholdingTaxTransaction", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ExpenseOrPayableAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Purchasing.SupplierDocumentRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "SupplierDocumentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "SupplierPartyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "TaxLiabilityAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.WithholdingTaxRule", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "WithholdingTaxRuleId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();

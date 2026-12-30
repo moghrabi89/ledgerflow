@@ -49,5 +49,6 @@
 | ADR-045 | [reporting-and-business-intelligence.md](reporting-and-business-intelligence.md) | Accepted |
 | ADR-046 | [enterprise-operations.md](enterprise-operations.md) | Accepted |
 | ADR-047 | [advanced-ifrs-accounting-extensions.md](advanced-ifrs-accounting-extensions.md) | Accepted |
+| ADR-048 | [jordan-withholding-and-corporate-income-tax.md](jordan-withholding-and-corporate-income-tax.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

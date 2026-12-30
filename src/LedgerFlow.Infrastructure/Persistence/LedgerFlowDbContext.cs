@@ -163,6 +163,10 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<FixedAssetRevaluation> FixedAssetRevaluations => Set<FixedAssetRevaluation>();
     public DbSet<DeferredRevenueContract> DeferredRevenueContracts => Set<DeferredRevenueContract>();
     public DbSet<DeferredRevenueScheduleLine> DeferredRevenueScheduleLines => Set<DeferredRevenueScheduleLine>();
+    public DbSet<WithholdingTaxRule> WithholdingTaxRules => Set<WithholdingTaxRule>();
+    public DbSet<WithholdingTaxTransaction> WithholdingTaxTransactions => Set<WithholdingTaxTransaction>();
+    public DbSet<CorporateTaxRule> CorporateTaxRules => Set<CorporateTaxRule>();
+    public DbSet<CorporateTaxProvision> CorporateTaxProvisions => Set<CorporateTaxProvision>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
