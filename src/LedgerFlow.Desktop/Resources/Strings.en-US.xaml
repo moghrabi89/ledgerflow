@@ -1213,6 +1213,7 @@ The original Receipt and Journal remain immutable. A separate RX reversal Journa
     <sys:String x:Key="FinancialStatementsWorkspaceTitle">Financial Statements &amp; Statutory Package</sys:String>
     <sys:String x:Key="FinancialStatementsLoadPublishedButton">Published Packages</sys:String>
     <sys:String x:Key="FinancialStatementsPreparePrintButton">Prepare Print / PDF</sys:String>
+    <sys:String x:Key="FinancialStatementsExportPdfButton">Export PDF</sys:String>
     <sys:String x:Key="FinancialStatementsLoadPackageButton">Load Statements</sys:String>
     <sys:String x:Key="FinancialStatementsFiscalYearIdLabel">Fiscal Year ID</sys:String>
     <sys:String x:Key="FinancialStatementsFromDateLabel">From Date</sys:String>
@@ -1306,6 +1307,9 @@ The original Receipt and Journal remain immutable. A separate RX reversal Journa
     <sys:String x:Key="FinancialStatementsSelectPublishedFirst">Select a published financial statement package first.</sys:String>
     <sys:String x:Key="FinancialStatementsPublishedDetailLoaded">Loaded immutable snapshot {0} (v{1}).</sys:String>
     <sys:String x:Key="FinancialStatementsPrintReady">Print/PDF layout prepared for {0} ({1}).</sys:String>
+    <sys:String x:Key="FinancialStatementsPrinted">Financial statements package printed for {0}.</sys:String>
+    <sys:String x:Key="FinancialStatementsPrintCancelled">Financial statements print cancelled for {0}.</sys:String>
+    <sys:String x:Key="FinancialStatementsPdfExported">Financial statements PDF exported for {0}: {1}.</sys:String>
     <sys:String x:Key="FinancialStatementsDateInvalid">Dates must be valid calendar dates in YYYY-MM-DD format.</sys:String>
     <sys:String x:Key="FinancialStatementsComparativeFiscalYearIdInvalid">Comparative Fiscal Year ID must be a positive number when provided.</sys:String>
     <sys:String x:Key="FinancialStatementsMappingVersionIdInvalid">Report Mapping Version ID must be a positive number when provided.</sys:String>

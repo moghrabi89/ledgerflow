@@ -47,6 +47,11 @@
                         <TextBlock Text="{DynamicResource FinancialStatementsPreparePrintButton}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding ExportPdfCommand}"
+                        Content="{DynamicResource FinancialStatementsExportPdfButton}" />
                 <Button Style="{StaticResource PrimaryButtonStyle}"
                         VerticalAlignment="Center"
                         Command="{Binding LoadPackageCommand}">

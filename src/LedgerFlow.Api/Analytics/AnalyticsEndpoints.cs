@@ -303,7 +303,7 @@ public static class AnalyticsEndpoints
                 StatusCodes.Status400BadRequest,
                 AnalyticsIssueCodes.InvalidDimension,
                 "Invalid dimension type",
-                $"DimensionType '{dimensionType}' is required and must be one of Branch, CostCenter, Project, Department, or Salesperson.");
+                $"DimensionType '{dimensionType}' is required and must be one of CostCenter, Department, Branch, Project, or ProfitCenter.");
         }
 
         var query = new AnalyticsDimensionalBreakdownQuery(

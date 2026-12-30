@@ -57,6 +57,47 @@ public sealed class PrivacyAuditRedactionTests
         Assert.Equal("", PrivacyAuditRedaction.RedactJson(""));
     }
 
+    [Fact]
+    public void RedactionScrubsPartyIdentifiersSecretsAndPayrollCompensationFields()
+    {
+        var entry = Event(
+            "PARTY_UPDATED",
+            "Updated party profile",
+            """
+            {
+              "PartyCode": "CUST-001",
+              "NationalOrCompanyNo": "9981023456",
+              "TaxRegistrationNo": "178945612",
+              "BuyerIdentifierValue": "NIN-9981023456",
+              "ApiKey": "live-api-key-value",
+              "PrivateKey": "pem-private-key",
+              "ConnectionString": "Server=db;Database=lf",
+              "Cookie": "sid=abc123",
+              "DpapiPayload": "dpapi:xyz",
+              "AuthorizationHeader": "Bearer tok-123",
+              "BaseSalary": 1500.000,
+              "GrossSalary": 1850.000,
+              "NetPay": 1625.500
+            }
+            """);
+
+        var redacted = PrivacyAuditRedaction.Redact(entry);
+
+        Assert.NotNull(redacted.AfterJson);
+        Assert.Contains("CUST-001", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("9981023456", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("178945612", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("live-api-key-value", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("pem-private-key", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("Server=db", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("sid=abc123", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("dpapi:xyz", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bearer tok-123", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("1500", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("1850", redacted.AfterJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("1625", redacted.AfterJson, StringComparison.Ordinal);
+    }
+
     private static AuditEventSnapshot Event(
         string eventType,
         string reason,

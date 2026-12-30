@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Printing;
@@ -10,6 +11,7 @@ namespace LedgerFlow.Desktop.ViewModels;
 public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBase
 {
     private readonly IFinancialStatementsApiClient _client;
+    private readonly OutputDeliveryWorkflow? _outputDeliveryWorkflow;
 
     private string _fiscalYearIdInput = "1";
     private string _fromDateInput = string.Empty;
@@ -85,14 +87,17 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
 
     private PublishedFinancialStatementPackageSummaryResponse? _selectedPublishedPackage;
     private PrintLayoutDocument? _lastPrintDocument;
+    private string _pdfExportPathInput = string.Empty;
     private bool _isBusy;
 
     public FinancialStatementsWorkspaceViewModel(
         IFinancialStatementsApiClient client,
-        LocalizationService? localizationService = null)
+        LocalizationService? localizationService = null,
+        OutputDeliveryWorkflow? outputDeliveryWorkflow = null)
         : base(localizationService)
     {
         _client = client;
+        _outputDeliveryWorkflow = outputDeliveryWorkflow;
 
         LoadPackageCommand = new AsyncRelayCommand(LoadPackageAsync, () => !IsBusy);
         DrilldownLineCommand = new AsyncRelayCommand(DrilldownLineAsync, () => !IsBusy);
@@ -100,6 +105,7 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
         LoadPublishedPackagesCommand = new AsyncRelayCommand(LoadPublishedPackagesAsync, () => !IsBusy);
         LoadPublishedPackageDetailCommand = new AsyncRelayCommand(LoadPublishedPackageDetailAsync, () => !IsBusy);
         PreparePrintDocumentCommand = new AsyncRelayCommand(PreparePrintDocumentAsync, () => !IsBusy);
+        ExportPdfCommand = new AsyncRelayCommand(ExportPdfAsync, () => !IsBusy);
     }
 
     public IReadOnlyList<string> DimensionKindOptions { get; } =
@@ -108,7 +114,8 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
         "Branch",
         "CostCenter",
         "Department",
-        "Project"
+        "Project",
+        "ProfitCenter"
     ];
 
     public ObservableCollection<FinancialStatementLineResponse> SofpLines { get; } = [];
@@ -523,6 +530,12 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
         private set => SetProperty(ref _lastPrintDocument, value);
     }
 
+    public string PdfExportPathInput
+    {
+        get => _pdfExportPathInput;
+        set => SetProperty(ref _pdfExportPathInput, value);
+    }
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -536,6 +549,7 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
                 LoadPublishedPackagesCommand.NotifyCanExecuteChanged();
                 LoadPublishedPackageDetailCommand.NotifyCanExecuteChanged();
                 PreparePrintDocumentCommand.NotifyCanExecuteChanged();
+                ExportPdfCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -552,13 +566,21 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
 
     public IAsyncRelayCommand PreparePrintDocumentCommand { get; }
 
+    public IAsyncRelayCommand ExportPdfCommand { get; }
+
     public PrintLayoutDocument BuildPrintDocument(
         FinancialStatementPrintModelResponse model,
-        string applicationVersion = "1.0.0") =>
+        string? applicationVersion = null) =>
         FinancialStatementPrintTemplates.Package(
             model,
-            applicationVersion,
+            string.IsNullOrWhiteSpace(applicationVersion)
+                ? ResolveApplicationVersion()
+                : applicationVersion,
             Localization.CurrentCultureName);
+
+    private static string ResolveApplicationVersion() =>
+        typeof(FinancialStatementsWorkspaceViewModel).Assembly.GetName().Version?.ToString(3)
+        ?? "0.15.1";
 
     public async Task LoadPackageAsync(CancellationToken cancellationToken = default)
     {
@@ -759,11 +781,88 @@ public sealed class FinancialStatementsWorkspaceViewModel : LocalizedViewModelBa
                 cancellationToken: cancellationToken);
 
             ApplyPackage(printModel.Package);
-            LastPrintDocument = BuildPrintDocument(printModel);
+            var layout = BuildPrintDocument(printModel);
+            LastPrintDocument = layout;
+
+            if (_outputDeliveryWorkflow is null)
+            {
+                SetStatus(
+                    "FinancialStatementsPrintReady",
+                    printModel.Package.FiscalYearCode,
+                    layout.CultureName);
+                return;
+            }
+
+            var rendered = await StaThreadRunner.RunAsync(
+                () => FixedDocumentRenderer.Render(layout),
+                cancellationToken);
+
+            var result = await _outputDeliveryWorkflow.PrintAsync(rendered, layout, cancellationToken);
             SetStatus(
-                "FinancialStatementsPrintReady",
+                result.Printer.Status == PrinterSubmissionStatus.Submitted
+                    ? "FinancialStatementsPrinted"
+                    : "FinancialStatementsPrintCancelled",
+                printModel.Package.FiscalYearCode);
+        });
+    }
+
+    public async Task ExportPdfAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryParseFilters(out var filters, out var errorKey))
+        {
+            SetStatus(errorKey);
+            return;
+        }
+
+        await ExecuteAsync(async () =>
+        {
+            var printModel = await _client.GetPackagePrintModelAsync(
+                filters.FiscalYearId,
+                filters.FromDate,
+                filters.ToDate,
+                filters.ComparativeFiscalYearId,
+                filters.ComparativeFromDate,
+                filters.ComparativeToDate,
+                filters.ReportMappingVersionId,
+                filters.DimensionKind,
+                filters.DimensionId,
+                IncludeNotes,
+                purpose: "Export",
+                cancellationToken: cancellationToken);
+
+            ApplyPackage(printModel.Package);
+            var layout = BuildPrintDocument(printModel);
+            LastPrintDocument = layout;
+
+            if (_outputDeliveryWorkflow is null)
+            {
+                SetStatus(
+                    "FinancialStatementsPrintReady",
+                    printModel.Package.FiscalYearCode,
+                    layout.CultureName);
+                return;
+            }
+
+            var outputPath = string.IsNullOrWhiteSpace(PdfExportPathInput)
+                ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    $"Financial-Statements-{printModel.Package.FiscalYearCode}-{printModel.Package.ToDate:yyyyMMdd}.pdf")
+                : PdfExportPathInput.Trim();
+
+            var rendered = await StaThreadRunner.RunAsync(
+                () => FixedDocumentRenderer.Render(layout),
+                cancellationToken);
+
+            var result = await _outputDeliveryWorkflow.ExportPdfAsync(
+                rendered,
+                layout,
+                outputPath,
+                cancellationToken);
+
+            SetStatus(
+                "FinancialStatementsPdfExported",
                 printModel.Package.FiscalYearCode,
-                LastPrintDocument.CultureName);
+                result.Pdf.FullPath);
         });
     }
 

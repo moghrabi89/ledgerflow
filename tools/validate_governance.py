@@ -81,7 +81,7 @@ required_requirement_ids = [
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
     *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
-required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 35)]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 47)]
 errors = []
 
 for rel in required_paths:
@@ -168,6 +168,18 @@ expansion_adr_files = {
     "ADR-032": "docs/architecture/decisions/database-financial-immutability-guards.md",
     "ADR-033": "docs/architecture/decisions/transport-security-sessions-and-maintenance-mode.md",
     "ADR-034": "docs/architecture/decisions/sales-source-lifecycle-and-receivables.md",
+    "ADR-035": "docs/architecture/decisions/jordan-national-einvoicing-jofotara.md",
+    "ADR-036": "docs/architecture/decisions/cash-banking-and-treasury.md",
+    "ADR-037": "docs/architecture/decisions/inventory-valuation-and-warehousing.md",
+    "ADR-038": "docs/architecture/decisions/fixed-assets-cost-model-and-lifecycle.md",
+    "ADR-039": "docs/architecture/decisions/period-and-year-end-closing-and-opening-balance-rollover.md",
+    "ADR-040": "docs/architecture/decisions/ifrs-accounting-readiness-and-report-mapping-governance.md",
+    "ADR-041": "docs/architecture/decisions/financial-statements-derivation-and-output-lineage.md",
+    "ADR-042": "docs/architecture/decisions/budgeting-and-forecasting-governance.md",
+    "ADR-043": "docs/architecture/decisions/payroll-and-employee-accounting.md",
+    "ADR-044": "docs/architecture/decisions/advanced-audit-and-compliance.md",
+    "ADR-045": "docs/architecture/decisions/reporting-and-business-intelligence.md",
+    "ADR-046": "docs/architecture/decisions/enterprise-operations.md",
 }
 adr_index = (ROOT / "docs/architecture/decisions/README.md").read_text(encoding="utf-8")
 for adr_id, rel_path in expansion_adr_files.items():

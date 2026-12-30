@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using LedgerFlow.Domain.Compliance;
+using LedgerFlow.Domain.Operations;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -9,16 +11,23 @@ namespace LedgerFlow.Api.Operations;
 
 public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
 {
+    public const int DefaultRetentionDays = 30;
+    private const string FilePrefix = "ledgerflow-";
+    private const string FileExtension = ".jsonl";
+
     private readonly string _directoryPath;
+    private readonly int _retentionDays;
     private readonly Lock _gate = new();
     private DateOnly _currentDate;
     private StreamWriter? _writer;
     private bool _disposed;
 
-    public RollingJsonFileLogEventSink(string directoryPath)
+    public RollingJsonFileLogEventSink(string directoryPath, int retentionDays = DefaultRetentionDays)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
+        ArgumentOutOfRangeException.ThrowIfLessThan(retentionDays, 1);
         _directoryPath = Path.GetFullPath(directoryPath);
+        _retentionDays = retentionDays;
         Directory.CreateDirectory(_directoryPath);
     }
 
@@ -66,8 +75,9 @@ public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
 
         _writer?.Dispose();
         Directory.CreateDirectory(_directoryPath);
+        PruneExpiredLogFiles(eventDate);
 
-        var fileName = $"ledgerflow-{eventDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.jsonl";
+        var fileName = $"{FilePrefix}{eventDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}{FileExtension}";
         var filePath = Path.Combine(_directoryPath, fileName);
         var stream = new FileStream(
             filePath,
@@ -76,6 +86,64 @@ public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
             FileShare.ReadWrite);
         _writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         _currentDate = eventDate;
+    }
+
+    private void PruneExpiredLogFiles(DateOnly referenceDate)
+    {
+        var cutoffDate = referenceDate.AddDays(-_retentionDays);
+
+        try
+        {
+            foreach (var filePath in Directory.EnumerateFiles(_directoryPath, $"{FilePrefix}*{FileExtension}"))
+            {
+                var fileName = Path.GetFileName(filePath);
+                if (!TryParseLogFileDate(fileName, out var fileDate) || fileDate >= cutoffDate)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    File.Delete(filePath);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static bool TryParseLogFileDate(string fileName, out DateOnly fileDate)
+    {
+        fileDate = default;
+        if (!fileName.StartsWith(FilePrefix, StringComparison.OrdinalIgnoreCase) ||
+            !fileName.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var dateSegmentLength = fileName.Length - FilePrefix.Length - FileExtension.Length;
+        if (dateSegmentLength != 8)
+        {
+            return false;
+        }
+
+        var dateSegment = fileName.AsSpan(FilePrefix.Length, dateSegmentLength);
+        return DateOnly.TryParseExact(
+            dateSegment,
+            "yyyyMMdd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out fileDate);
     }
 
     private static string SerializeEvent(LogEvent logEvent)
@@ -88,11 +156,11 @@ public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
                 "timestamp",
                 logEvent.Timestamp.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteString("level", logEvent.Level.ToString());
-            writer.WriteString("message", logEvent.RenderMessage(CultureInfo.InvariantCulture));
+            writer.WriteString("message", SanitizeText(logEvent.RenderMessage(CultureInfo.InvariantCulture)));
 
             if (logEvent.Properties.TryGetValue("CorrelationId", out var correlationIdProperty))
             {
-                writer.WriteString("correlationId", FormatScalarOrText(correlationIdProperty));
+                writer.WriteString("correlationId", SanitizeText(FormatScalarOrText(correlationIdProperty)));
             }
             else
             {
@@ -101,7 +169,7 @@ public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
 
             if (logEvent.Exception is not null)
             {
-                writer.WriteString("exception", logEvent.Exception.ToString());
+                writer.WriteString("exception", SanitizeText(logEvent.Exception.ToString()));
             }
             else
             {
@@ -116,7 +184,10 @@ public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
                     continue;
                 }
 
-                writer.WriteString(key, FormatScalarOrText(value));
+                var propertyValue = ComplianceRules.IsSensitiveKey(key)
+                    ? ComplianceRules.RedactedPlaceholder
+                    : SanitizeText(FormatScalarOrText(value));
+                writer.WriteString(key, propertyValue);
             }
 
             writer.WriteEndObject();
@@ -125,6 +196,11 @@ public sealed class RollingJsonFileLogEventSink : ILogEventSink, IDisposable
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
+
+    private static string SanitizeText(string text) =>
+        string.IsNullOrWhiteSpace(text)
+            ? string.Empty
+            : OperationsRules.SanitizeDiagnosticsText(text) ?? string.Empty;
 
     private static string FormatScalarOrText(LogEventPropertyValue value)
     {

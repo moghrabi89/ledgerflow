@@ -11,7 +11,10 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("AuditEvent", "audit");
+        builder.ToTable("AuditEvent", "audit", table =>
+        {
+            table.HasTrigger("TR_AuditEvent_AppendOnly");
+        });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.OccurredAtUtc });
         builder.HasIndex(x => x.CorrelationId);

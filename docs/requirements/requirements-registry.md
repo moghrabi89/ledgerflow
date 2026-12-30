@@ -78,7 +78,7 @@
 
 ## ERP expansion registered requirements
 
-These high-level requirements register the 23 approved ERP additions. Detailed ownership, dependency, acceptance and source-authority traceability is maintained in `erp-expansion-requirements.md`. They are intentionally `REGISTERED — NOT IMPLEMENTED` until their owning stages and prerequisites close.
+These high-level requirements register the 23 approved ERP additions. Detailed ownership, dependency, acceptance and source-authority traceability is maintained in `erp-expansion-requirements.md`. All 23 registered ERP capabilities (`ERP-001`–`ERP-023`) are implemented and closed on `main`, while external professional review checkpoints (`PR-*`) remain required prior to production compliance claims.
 
 | ID | Requirement | Verification expectation | Status |
 |---|---|---|---|

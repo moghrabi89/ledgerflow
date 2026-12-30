@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "product": "LedgerFlow",
-  "application_version": "0.15.0",
+  "application_version": "0.15.1",
   "api_version": "1.0",
-  "minimum_desktop_version": "0.15.0",
+  "minimum_desktop_version": "0.15.1",
   "openapi_version": "3.2.0",
   "release_status": "release_candidate_frozen",
   "release_candidate_commit_sha": null,
@@ -18,7 +18,7 @@
     "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
   },
   "database": {
-    "expected_schema_version": "20261230080905_AddEnterpriseOperationsPersistence",
+    "expected_schema_version": "20261230112207_AddFinalPersistenceImmutabilityHardening",
     "migrations": [
       "20261206102910_InitialLedgerSchema",
       "20261206110000_AddPersistenceIntegrityGuards",
@@ -53,7 +53,8 @@
       "20261229104337_AddPayrollAndEmployeeAccountingPersistence",
       "20261229132323_AddAdvancedAuditAndCompliancePersistence",
       "20261230063620_AddReportingAndBusinessIntelligencePersistence",
-      "20261230080905_AddEnterpriseOperationsPersistence"
+      "20261230080905_AddEnterpriseOperationsPersistence",
+      "20261230112207_AddFinalPersistenceImmutabilityHardening"
     ],
     "database_collation": "Arabic_100_CI_AS_SC_UTF8",
     "invariant_code_collation": "Latin1_General_100_BIN2",

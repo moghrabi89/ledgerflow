@@ -246,6 +246,7 @@ public sealed class CustomerSettlementAllocationConfiguration : IEntityTypeConfi
                 "CK_CustomerSettlementAllocation_Release",
                 "([Status] = 1 AND [ReleasedAtUtc] IS NULL AND [ReleasedByUserId] IS NULL) OR " +
                 "([Status] = 2 AND [ReleasedAtUtc] IS NOT NULL AND [ReleasedByUserId] IS NOT NULL)");
+            table.HasTrigger("TR_CustomerSettlementAllocation_ImmutableActive");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });

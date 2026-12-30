@@ -128,6 +128,7 @@ public sealed class TaxRegimeActivationRecordConfiguration : IEntityTypeConfigur
             table.HasCheckConstraint("CK_TaxRegimeActivation_AuthorityReference", "LEN(LTRIM(RTRIM([AuthorityReference]))) > 0");
             table.HasCheckConstraint("CK_TaxRegimeActivation_ReviewReference", "LEN(LTRIM(RTRIM([ProfessionalReviewReference]))) > 0");
             table.HasCheckConstraint("CK_TaxRegimeActivation_Validity", "[ReviewValidUntil] >= [AuthorityVerifiedOn] AND DATEDIFF(day, [AuthorityVerifiedOn], [ReviewValidUntil]) <= 366");
+            table.HasTrigger("TR_TaxRegimeActivation_ImmutableRevoked");
         });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => x.CompanyId).IsUnique();

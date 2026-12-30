@@ -14,6 +14,7 @@ using LedgerFlow.Domain.FiscalPeriods;
 using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Inventory;
 using LedgerFlow.Domain.Journals;
+using LedgerFlow.Domain.Payroll;
 using LedgerFlow.Domain.Purchasing;
 using LedgerFlow.Domain.Sales;
 using LedgerFlow.Domain.Treasury;
@@ -1477,7 +1478,8 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
             await EvaluateFixedAssetsAsync(context, companyId, period.EndDate, currencyScale, cancellationToken),
             await EvaluateTaxReconciliationAsync(context, companyId, period.StartDate, period.EndDate, currencyScale, cancellationToken),
             await EvaluateEInvoicingAsync(context, companyId, period.EndDate, cancellationToken),
-            await EvaluatePendingWorkflowsAsync(context, companyId, period.EndDate, cancellationToken)
+            await EvaluatePendingWorkflowsAsync(context, companyId, period.EndDate, cancellationToken),
+            await EvaluatePayrollAsync(context, companyId, period.Id, currencyScale, cancellationToken)
         };
 
         if (manualChecklistItems is { Count: > 0 })
@@ -1500,6 +1502,100 @@ public sealed class EfPeriodCloseStore : IPeriodCloseStore
         }
 
         return checks;
+    }
+
+    private static async Task<CloseReconciliationCheckInput> EvaluatePayrollAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        long accountingPeriodId,
+        byte currencyScale,
+        CancellationToken cancellationToken)
+    {
+        var runs = await context.PayrollRuns
+            .AsNoTracking()
+            .Where(r => r.CompanyId == companyId && r.AccountingPeriodId == accountingPeriodId)
+            .Select(r => new
+            {
+                r.Id,
+                r.RunNo,
+                r.Status,
+                r.JournalEntryId,
+                r.TotalGrossSalary,
+                r.TotalEmployerSsc,
+                r.TotalNetPay,
+                r.TotalEmployeeSsc,
+                r.TotalIncomeTax,
+                r.TotalOtherDeductions
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var unpostedCount = runs.Count(r => r.Status is
+            (byte)PayrollRunStatus.Draft or
+            (byte)PayrollRunStatus.Calculated or
+            (byte)PayrollRunStatus.PendingApproval or
+            (byte)PayrollRunStatus.Approved);
+
+        var postedRuns = runs
+            .Where(r => r.Status == (byte)PayrollRunStatus.Posted)
+            .ToArray();
+
+        var journalIds = postedRuns
+            .Where(r => r.JournalEntryId.HasValue)
+            .Select(r => r.JournalEntryId!.Value)
+            .Distinct()
+            .ToArray();
+
+        var journalsById = journalIds.Length == 0
+            ? new Dictionary<long, (byte Status, decimal TotalDebit, decimal TotalCredit)>()
+            : await context.JournalEntries
+                .AsNoTracking()
+                .Where(j => j.CompanyId == companyId && journalIds.Contains(j.Id))
+                .ToDictionaryAsync(
+                    j => j.Id,
+                    j => (j.Status, j.TotalDebit, j.TotalCredit),
+                    cancellationToken);
+
+        decimal totalVariance = 0m;
+        var reconciliationMismatchCount = 0;
+
+        foreach (var run in postedRuns)
+        {
+            var expectedDebit = run.TotalGrossSalary + run.TotalEmployerSsc;
+            var expectedCredit = run.TotalNetPay + run.TotalEmployeeSsc + run.TotalEmployerSsc + run.TotalIncomeTax + run.TotalOtherDeductions;
+            var internalDiff = Math.Abs(expectedDebit - expectedCredit);
+
+            if (!run.JournalEntryId.HasValue ||
+                !journalsById.TryGetValue(run.JournalEntryId.Value, out var journal) ||
+                journal.Status != (byte)JournalStatus.Posted)
+            {
+                reconciliationMismatchCount++;
+                totalVariance += expectedDebit + internalDiff;
+                continue;
+            }
+
+            var glDiff = Math.Abs(expectedDebit - journal.TotalDebit) + Math.Abs(expectedCredit - journal.TotalCredit);
+            if (internalDiff > 0m || glDiff > 0m)
+            {
+                reconciliationMismatchCount++;
+                totalVariance += internalDiff + glDiff;
+            }
+        }
+
+        var roundedVariance = CurrencyRules.RoundMonetary(totalVariance, currencyScale);
+        var openExceptions = unpostedCount + reconciliationMismatchCount;
+        var summary = openExceptions == 0 && roundedVariance == 0m
+            ? $"Payroll reconciliation passed ({postedRuns.Length} posted run(s), 0 unposted runs, 0.000 GL variance)."
+            : $"Payroll reconciliation blocked: {unpostedCount} unposted run(s), {reconciliationMismatchCount} GL mismatch(es), variance {roundedVariance}.";
+
+        return new CloseReconciliationCheckInput(
+            Category: CloseChecklistCategory.PayrollReconciliation,
+            Code: "PAYROLL_RECON",
+            Name: "Payroll Posting and GL Reconciliation",
+            IsMandatoryBlocker: true,
+            VarianceAmount: roundedVariance,
+            OpenExceptionCount: openExceptions,
+            IsCompleted: true,
+            Summary: summary);
     }
 
     private static async Task<CloseReconciliationCheckInput> EvaluateTrialBalanceAsync(

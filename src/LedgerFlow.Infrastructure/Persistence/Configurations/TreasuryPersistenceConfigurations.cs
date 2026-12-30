@@ -55,7 +55,10 @@ public sealed class BankStatementImportRecordConfiguration : IEntityTypeConfigur
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("BankStatementImport", "acct");
+        builder.ToTable("BankStatementImport", "acct", table =>
+        {
+            table.HasTrigger("TR_BankStatementImport_AppendOnly");
+        });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.TreasuryAccountId, x.FingerprintSha256 }).IsUnique();
 
@@ -87,7 +90,10 @@ public sealed class BankStatementLineRecordConfiguration : IEntityTypeConfigurat
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("BankStatementLine", "acct");
+        builder.ToTable("BankStatementLine", "acct", table =>
+        {
+            table.HasTrigger("TR_BankStatementLine_ImmutableMatched");
+        });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.BankStatementImportId, x.LineNumber }).IsUnique();
 

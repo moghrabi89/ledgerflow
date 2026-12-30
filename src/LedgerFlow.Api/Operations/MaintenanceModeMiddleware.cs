@@ -12,6 +12,15 @@ public sealed class FinancialWriteMetadata
     public static FinancialWriteMetadata Instance { get; } = new();
 }
 
+internal sealed class MaintenanceModeOperationalBypassMetadata
+{
+    private MaintenanceModeOperationalBypassMetadata()
+    {
+    }
+
+    public static readonly MaintenanceModeOperationalBypassMetadata Instance = new();
+}
+
 public sealed class ConfiguredMaintenanceModeState : IMaintenanceModeState
 {
     public ConfiguredMaintenanceModeState(IConfiguration configuration)
@@ -39,7 +48,8 @@ public sealed class MaintenanceModeMiddleware(RequestDelegate next)
 
         if (!maintenanceMode.IsEnabled ||
             !IsMutatingMethod(context.Request.Method) ||
-            IsAllowedAuthPath(context.Request.Path))
+            IsAllowedAuthPath(context.Request.Path) ||
+            context.GetEndpoint()?.Metadata.GetMetadata<MaintenanceModeOperationalBypassMetadata>() is not null)
         {
             await next(context);
             return;

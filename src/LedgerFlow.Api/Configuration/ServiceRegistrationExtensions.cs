@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using LedgerFlow.Api.Administration;
 using LedgerFlow.Api.EInvoicing;
 using LedgerFlow.Api.Integrations;
 using LedgerFlow.Api.Middleware;
@@ -109,6 +110,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ISecurityAdministrationStore>(_ =>
             new EfSecurityAdministrationStore(ledgerFlowConnectionString));
         services.AddSingleton<SecurityAdministrationService>();
+        services.AddHostedService<SecurityPermissionBootstrapHostedService>();
         services.AddSingleton<IAuditQueryStore>(_ =>
             new EfAuditQueryStore(ledgerFlowConnectionString));
         services.AddSingleton<AuditViewerService>();

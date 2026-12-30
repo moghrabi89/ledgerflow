@@ -475,6 +475,16 @@ public sealed class EfPayrollStore : IPayrollStore
             IsolationLevel.Serializable,
             cancellationToken);
 
+        await context.Companies
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [core].[Company] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [Id] = {actor.CompanyId}
+                 """)
+            .Select(c => c.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
         var normalizedCode = command.RuleCode.Trim();
         var maxVersion = await context.PayrollStatutoryRuleVersions
             .Where(r => r.CompanyId == actor.CompanyId && r.RuleCode == normalizedCode)

@@ -272,6 +272,7 @@ public sealed class SupplierSettlementAllocationRecordConfiguration : IEntityTyp
             table.HasCheckConstraint("CK_SupplierSettlementAllocation_Source", "([SourceKind] = 1 AND [PaymentVoucherId] IS NOT NULL AND [CreditSupplierDocumentId] IS NULL) OR ([SourceKind] = 2 AND [CreditSupplierDocumentId] IS NOT NULL AND [PaymentVoucherId] IS NULL)");
             table.HasCheckConstraint("CK_SupplierSettlementAllocation_NotSelf", "[CreditSupplierDocumentId] IS NULL OR [CreditSupplierDocumentId] <> [SupplierDocumentId]");
             table.HasCheckConstraint("CK_SupplierSettlementAllocation_Release", "([Status] = 1 AND [ReleasedByUserId] IS NULL AND [ReleasedOn] IS NULL) OR ([Status] = 2 AND [ReleasedByUserId] IS NOT NULL AND [ReleasedOn] IS NOT NULL AND [ReleasedOn] >= [AllocationDate])");
+            table.HasTrigger("TR_SupplierSettlementAllocation_ImmutableActive");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
