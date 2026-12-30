@@ -185,6 +185,19 @@ def main() -> None:
             "capabilities.reporting_and_business_intelligence must be enabled with requirement_id ERP-019 "
             "and operational_indicators_distinct_from_statutory_statements indicator_boundary"
         )
+    enterprise_operations = capabilities.get("enterprise_operations")
+    if (
+        not isinstance(enterprise_operations, dict)
+        or enterprise_operations.get("enabled") is not True
+        or enterprise_operations.get("requirement_id") != "ERP-021"
+        or enterprise_operations.get("deployment_claim_boundary")
+        != "rehearsal_evidence_only_target_environment_handoff_and_PR-MARKET_remain_required"
+    ):
+        fail(
+            "capabilities.enterprise_operations must be enabled with requirement_id ERP-021 "
+            "and rehearsal_evidence_only_target_environment_handoff_and_PR-MARKET_remain_required "
+            "deployment_claim_boundary"
+        )
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

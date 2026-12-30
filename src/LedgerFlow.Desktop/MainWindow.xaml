@@ -613,6 +613,22 @@
                                            Text="{DynamicResource ShellNavAnalytics}" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavOperationsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewOperations, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="Operations"
+                                     ToolTip="{DynamicResource ShellNavOperations}"
+                                     AutomationProperties.Name="{DynamicResource ShellNavOperations}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconShieldCheck}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource ShellNavOperations}" />
+                            </StackPanel>
+                        </RadioButton>
                         <RadioButton x:Name="NavAuditButton"
                                      GroupName="ShellNav"
                                      Style="{StaticResource SidebarNavRadioButtonStyle}"
@@ -878,6 +894,7 @@
                 <ContentControl x:Name="PayrollHost" Visibility="Collapsed" />
                 <ContentControl x:Name="ComplianceHost" Visibility="Collapsed" />
                 <ContentControl x:Name="AnalyticsHost" Visibility="Collapsed" />
+                <ContentControl x:Name="OperationsHost" Visibility="Collapsed" />
                 <ContentControl x:Name="EInvoicingHost" Visibility="Collapsed" />
             </Grid>
         </Grid>

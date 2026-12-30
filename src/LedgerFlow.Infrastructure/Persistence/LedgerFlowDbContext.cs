@@ -11,6 +11,7 @@ using LedgerFlow.Domain.FixedAssets;
 using LedgerFlow.Domain.Ifrs;
 using LedgerFlow.Domain.Integrations;
 using LedgerFlow.Domain.Inventory;
+using LedgerFlow.Domain.Operations;
 using LedgerFlow.Domain.Payroll;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Domain.Purchasing;
@@ -155,6 +156,9 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<AnalyticsKpiTarget> AnalyticsKpiTargets => Set<AnalyticsKpiTarget>();
     public DbSet<AnalyticsSavedReport> AnalyticsSavedReports => Set<AnalyticsSavedReport>();
     public DbSet<AnalyticsManagementPack> AnalyticsManagementPacks => Set<AnalyticsManagementPack>();
+    public DbSet<OperationalRehearsalRun> OperationalRehearsalRuns => Set<OperationalRehearsalRun>();
+    public DbSet<OperationalSlaPolicy> OperationalSlaPolicies => Set<OperationalSlaPolicy>();
+    public DbSet<OperationalDiagnosticsBundle> OperationalDiagnosticsBundles => Set<OperationalDiagnosticsBundle>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

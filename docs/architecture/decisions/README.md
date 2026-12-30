@@ -47,5 +47,6 @@
 | ADR-043 | [payroll-and-employee-accounting.md](payroll-and-employee-accounting.md) | Accepted |
 | ADR-044 | [advanced-audit-and-compliance.md](advanced-audit-and-compliance.md) | Accepted |
 | ADR-045 | [reporting-and-business-intelligence.md](reporting-and-business-intelligence.md) | Accepted |
+| ADR-046 | [enterprise-operations.md](enterprise-operations.md) | Accepted |
 
 Decision status changes require governed review and updates to affected requirements, tests and documentation.

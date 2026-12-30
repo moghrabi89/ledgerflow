@@ -52,6 +52,7 @@ public partial class MainWindow : Window
         PayrollViewModel payrollViewModel,
         ComplianceViewModel complianceViewModel,
         AnalyticsWorkspaceViewModel analyticsWorkspaceViewModel,
+        EnterpriseOperationsWorkspaceViewModel enterpriseOperationsWorkspaceViewModel,
         EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
         FinancialOutputPreviewService financialOutputPreviewService)
     {
@@ -106,6 +107,8 @@ public partial class MainWindow : Window
             complianceViewModel);
         AnalyticsHost.Content = new AnalyticsWorkspaceView(
             analyticsWorkspaceViewModel);
+        OperationsHost.Content = new EnterpriseOperationsWorkspaceView(
+            enterpriseOperationsWorkspaceViewModel);
         EInvoicingHost.Content = new EInvoicingDashboardView(
             eInvoicingDashboardViewModel);
 
@@ -137,6 +140,7 @@ public partial class MainWindow : Window
             ["Payroll"] = (PayrollHost, NavPayrollButton),
             ["Compliance"] = (ComplianceHost, NavComplianceButton),
             ["Analytics"] = (AnalyticsHost, NavAnalyticsButton),
+            ["Operations"] = (OperationsHost, NavOperationsButton),
             ["Audit"] = (AuditHost, NavAuditButton),
             ["CompanySettings"] = (CompanySettingsHost, NavCompanySettingsButton)
         };

@@ -300,6 +300,14 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<AnalyticsPrintModelService>();
 
+        services.AddSingleton<IEnterpriseOperationsStore>(serviceProvider =>
+            new EfEnterpriseOperationsStore(
+                ledgerFlowConnectionString,
+                serviceProvider.GetRequiredService<ISystemReadinessProbe>(),
+                serviceProvider.GetRequiredService<IMaintenanceModeState>()));
+        services.AddScoped<IEnterpriseOperationsService, EnterpriseOperationsService>();
+        services.AddScoped<OperationsPrintModelService>();
+
         return services;
     }
 

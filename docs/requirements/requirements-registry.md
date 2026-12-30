@@ -102,6 +102,6 @@ These high-level requirements register the 23 approved ERP additions. Detailed o
 | ERP-018 | Privacy & Data Governance | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P21 |
 | ERP-019 | Reporting & BI | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P38 (operational KPIs, multi-period/dimensional analytics, and management packs complete; explicitly distinguished from statutory IFRS statements) |
 | ERP-020 | Quality Engineering & Global Gates | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P17 CLOSED |
-| ERP-021 | Enterprise Operations | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | REGISTERED — NOT IMPLEMENTED |
+| ERP-021 | Enterprise Operations | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P39 (rehearsal ledger, SLA policies, live health/capacity, and redacted diagnostics complete; target-environment handoff and PR-MARKET remain required) |
 | ERP-022 | Integration Platform | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P23 |
 | ERP-023 | Arabic/English Jordan UX | Owner-stage acceptance + prerequisite traceability + applicable domain/integration tests + exact-SHA CI | IMPLEMENTED — P22 |
