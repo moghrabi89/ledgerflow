@@ -43,11 +43,11 @@ public sealed class GovernanceImmutabilityTriggerTests
                 await context.Database.MigrateAsync(cancellationToken);
             }
 
-            // Verify 80 total enabled triggers and all 15 governance triggers exist
+            // Verify 84 total enabled triggers and all 15 governance triggers exist
             var totalTriggers = ExecuteScalarInt(
                 connectionString,
                 "SELECT COUNT(*) FROM sys.triggers AS t INNER JOIN sys.objects AS o ON o.object_id = t.parent_id INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id WHERE t.is_ms_shipped = 0 AND t.is_disabled = 0 AND s.name IN (N'core', N'acct', N'sec', N'audit', N'wf', N'privacy', N'docs', N'integration');");
-            Assert.Equal(80, totalTriggers);
+            Assert.Equal(84, totalTriggers);
 
             foreach (var triggerName in ExpectedGovernanceTriggers)
             {

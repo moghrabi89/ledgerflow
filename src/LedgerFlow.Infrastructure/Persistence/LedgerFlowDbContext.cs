@@ -159,6 +159,10 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<OperationalRehearsalRun> OperationalRehearsalRuns => Set<OperationalRehearsalRun>();
     public DbSet<OperationalSlaPolicy> OperationalSlaPolicies => Set<OperationalSlaPolicy>();
     public DbSet<OperationalDiagnosticsBundle> OperationalDiagnosticsBundles => Set<OperationalDiagnosticsBundle>();
+    public DbSet<InventoryNrvAdjustment> InventoryNrvAdjustments => Set<InventoryNrvAdjustment>();
+    public DbSet<FixedAssetRevaluation> FixedAssetRevaluations => Set<FixedAssetRevaluation>();
+    public DbSet<DeferredRevenueContract> DeferredRevenueContracts => Set<DeferredRevenueContract>();
+    public DbSet<DeferredRevenueScheduleLine> DeferredRevenueScheduleLines => Set<DeferredRevenueScheduleLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

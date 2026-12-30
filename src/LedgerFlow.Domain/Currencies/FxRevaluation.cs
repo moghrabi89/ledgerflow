@@ -11,7 +11,12 @@ public sealed record FxRevaluationExposure(
     long SourceJournalLineCurrencyFactId,
     FxExposureKind Kind,
     CurrencyAmount OpenTransactionAmount,
-    CurrencyAmount BaseCarryingAmount);
+    CurrencyAmount BaseCarryingAmount,
+    bool? IsCreditBalance = null)
+{
+    public bool EffectiveIsCreditBalance =>
+        IsCreditBalance ?? Kind == FxExposureKind.Payable;
+}
 
 public sealed record FxRevaluationLineResult(
     long SourceJournalLineCurrencyFactId,
@@ -20,7 +25,8 @@ public sealed record FxRevaluationLineResult(
     CurrencyAmount PriorBaseCarryingAmount,
     CurrencyAmount RevaluedBaseAmount,
     CurrencyAmount SignedGainLossBaseAmount,
-    FxGainLossKind GainLossKind);
+    FxGainLossKind GainLossKind,
+    bool IsCreditBalance = false);
 
 public sealed record FxRevaluationResult(
     ExchangeRateQuote Quote,
@@ -92,9 +98,10 @@ public static class FxRevaluationMath
                 }
 
                 var revaluedBase = conversion.Result!.BaseAmount.Amount;
-                var signedGainLoss = exposure.Kind is FxExposureKind.Receivable or FxExposureKind.MonetaryCashOrBank
-                    ? revaluedBase - exposure.BaseCarryingAmount.Amount
-                    : exposure.BaseCarryingAmount.Amount - revaluedBase;
+                var isCreditBalance = exposure.EffectiveIsCreditBalance;
+                var signedGainLoss = isCreditBalance
+                    ? exposure.BaseCarryingAmount.Amount - revaluedBase
+                    : revaluedBase - exposure.BaseCarryingAmount.Amount;
                 signedGainLoss = CurrencyRules.RoundMonetary(
                     signedGainLoss,
                     baseCurrency.Scale);
@@ -120,7 +127,8 @@ public static class FxRevaluationMath
                         exposure.BaseCarryingAmount,
                         conversion.Result.BaseAmount,
                         new CurrencyAmount(baseCurrency.Code, signedGainLoss),
-                        GainLossKind(signedGainLoss)));
+                        GainLossKind(signedGainLoss),
+                        isCreditBalance));
             }
         }
         catch (OverflowException)

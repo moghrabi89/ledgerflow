@@ -19,6 +19,7 @@ public static class FinancialStatementRules
     public const string CashFlowReconciliationFailedErrorCode = "FS_CASH_FLOW_RECONCILIATION_FAILED";
 
     public const string CashFlowNetIncomeLineCode = "CF-OP-NET-INCOME";
+    public const string CashFlowOciAdjustmentLineCode = "CF-OP-OCI-ADJUSTMENT";
 
     public const string LegalClaimDisclaimer =
         "Financial statements reconcile to posted Trial Balance and governed mappings; external PR-IFRS / PR-MARKET sign-off is required before any statutory IFRS compliance claim.";
@@ -584,6 +585,8 @@ public static class FinancialStatementRules
 
         var totalRevenue = 0m;
         var totalExpenses = 0m;
+        var otherComprehensiveIncome = 0m;
+        var ociFromIncomeStatementAccounts = 0m;
 
         var openingEquityAccounts = 0m;
         var otherEquityMovements = 0m;
@@ -726,16 +729,34 @@ public static class FinancialStatementRules
                         openingEquityAccounts = CurrencyRules.RoundMonetary(
                             openingEquityAccounts + (openingCredit - openingDebit),
                             scale);
-                        otherEquityMovements = CurrencyRules.RoundMonetary(
-                            otherEquityMovements + (periodCreditExYec - periodDebitExYec),
+
+                        var periodEquityMovement = CurrencyRules.RoundMonetary(
+                            periodCreditExYec - periodDebitExYec,
                             scale);
 
-                        if (mappedLine is not null &&
-                            mappedLine.StatementKind == ReportStatementKind.StatementOfFinancialPosition)
+                        if (IsOciLine(mappedLine))
                         {
-                            var key = mappedLine.LineCode.Trim();
-                            sofpLineAmounts[key] = CurrencyRules.RoundMonetary(sofpLineAmounts[key] + closingBalance, scale);
-                            sofpLineAccountIds[key].Add(account.AccountId);
+                            otherComprehensiveIncome = CurrencyRules.RoundMonetary(
+                                otherComprehensiveIncome + periodEquityMovement,
+                                scale);
+
+                            var key = mappedLine!.LineCode.Trim();
+                            soplLineAmounts[key] = CurrencyRules.RoundMonetary(soplLineAmounts[key] + periodEquityMovement, scale);
+                            soplLineAccountIds[key].Add(account.AccountId);
+                        }
+                        else
+                        {
+                            otherEquityMovements = CurrencyRules.RoundMonetary(
+                                otherEquityMovements + periodEquityMovement,
+                                scale);
+
+                            if (mappedLine is not null &&
+                                mappedLine.StatementKind == ReportStatementKind.StatementOfFinancialPosition)
+                            {
+                                var key = mappedLine.LineCode.Trim();
+                                sofpLineAmounts[key] = CurrencyRules.RoundMonetary(sofpLineAmounts[key] + closingBalance, scale);
+                                sofpLineAccountIds[key].Add(account.AccountId);
+                            }
                         }
 
                         break;
@@ -748,7 +769,6 @@ public static class FinancialStatementRules
                             periodDebitExYec,
                             periodCreditExYec,
                             scale);
-                        totalRevenue = CurrencyRules.RoundMonetary(totalRevenue + periodBalance, scale);
 
                         priorUnclosedEarnings = CurrencyRules.RoundMonetary(
                             priorUnclosedEarnings + (openingCredit - openingDebit),
@@ -756,6 +776,20 @@ public static class FinancialStatementRules
                         currentPeriodUnclosedEarnings = CurrencyRules.RoundMonetary(
                             currentPeriodUnclosedEarnings + (periodCreditInclYec - periodDebitInclYec),
                             scale);
+
+                        if (IsOciLine(mappedLine))
+                        {
+                            otherComprehensiveIncome = CurrencyRules.RoundMonetary(
+                                otherComprehensiveIncome + periodBalance,
+                                scale);
+                            ociFromIncomeStatementAccounts = CurrencyRules.RoundMonetary(
+                                ociFromIncomeStatementAccounts + periodBalance,
+                                scale);
+                        }
+                        else
+                        {
+                            totalRevenue = CurrencyRules.RoundMonetary(totalRevenue + periodBalance, scale);
+                        }
 
                         if (mappedLine is not null &&
                             mappedLine.StatementKind == ReportStatementKind.StatementOfProfitOrLossAndOci)
@@ -775,7 +809,6 @@ public static class FinancialStatementRules
                             periodDebitExYec,
                             periodCreditExYec,
                             scale);
-                        totalExpenses = CurrencyRules.RoundMonetary(totalExpenses + periodBalance, scale);
 
                         priorUnclosedEarnings = CurrencyRules.RoundMonetary(
                             priorUnclosedEarnings + (openingCredit - openingDebit),
@@ -783,6 +816,20 @@ public static class FinancialStatementRules
                         currentPeriodUnclosedEarnings = CurrencyRules.RoundMonetary(
                             currentPeriodUnclosedEarnings + (periodCreditInclYec - periodDebitInclYec),
                             scale);
+
+                        if (IsOciLine(mappedLine))
+                        {
+                            otherComprehensiveIncome = CurrencyRules.RoundMonetary(
+                                otherComprehensiveIncome - periodBalance,
+                                scale);
+                            ociFromIncomeStatementAccounts = CurrencyRules.RoundMonetary(
+                                ociFromIncomeStatementAccounts - periodBalance,
+                                scale);
+                        }
+                        else
+                        {
+                            totalExpenses = CurrencyRules.RoundMonetary(totalExpenses + periodBalance, scale);
+                        }
 
                         if (mappedLine is not null &&
                             mappedLine.StatementKind == ReportStatementKind.StatementOfProfitOrLossAndOci)
@@ -848,7 +895,7 @@ public static class FinancialStatementRules
 
         // SOPL
         var netIncome = CurrencyRules.RoundMonetary(totalRevenue - totalExpenses, scale);
-        var otherComprehensiveIncome = CurrencyRules.RoundMonetary(0m, scale);
+        otherComprehensiveIncome = CurrencyRules.RoundMonetary(otherComprehensiveIncome, scale);
         var totalComprehensiveIncome = CurrencyRules.RoundMonetary(netIncome + otherComprehensiveIncome, scale);
 
         // SOFP
@@ -903,6 +950,19 @@ public static class FinancialStatementRules
             NameEn: "Net income",
             NameAr: "صافي الربح",
             Amount: netIncome);
+
+        if (ociFromIncomeStatementAccounts != 0m)
+        {
+            cashFlowLines[CashFlowOciAdjustmentLineCode] = new CashFlowLineAccumulator(
+                Section: CashFlowSection.Operating,
+                LineCode: CashFlowOciAdjustmentLineCode,
+                NameEn: "Other comprehensive income (non-cash)",
+                NameAr: "الدخل الشامل الآخر (غير نقدي)",
+                Amount: ociFromIncomeStatementAccounts);
+            operatingNonNetIncome = CurrencyRules.RoundMonetary(
+                operatingNonNetIncome + ociFromIncomeStatementAccounts,
+                scale);
+        }
 
         var operatingCashFlow = CurrencyRules.RoundMonetary(netIncome + operatingNonNetIncome, scale);
         var netChangeInCash = CurrencyRules.RoundMonetary(
@@ -1091,6 +1151,24 @@ public static class FinancialStatementRules
             CashFlowSection.Financing => "FIN",
             _ => "OP"
         };
+
+    private static bool IsOciLine(ReportMappingLineSpec? lineSpec)
+    {
+        if (lineSpec is null ||
+            lineSpec.StatementKind != ReportStatementKind.StatementOfProfitOrLossAndOci)
+        {
+            return false;
+        }
+
+        var sectionCode = lineSpec.SectionCode.Trim();
+        var lineCode = lineSpec.LineCode.Trim();
+
+        return sectionCode.StartsWith("OCI", StringComparison.OrdinalIgnoreCase) ||
+               sectionCode.StartsWith("SOPL-OCI", StringComparison.OrdinalIgnoreCase) ||
+               sectionCode.StartsWith("SOPL_OCI", StringComparison.OrdinalIgnoreCase) ||
+               lineCode.StartsWith("OCI", StringComparison.OrdinalIgnoreCase) ||
+               lineCode.StartsWith("SOPL-OCI", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool ContainsAny(string value, params string[] tokens)
     {

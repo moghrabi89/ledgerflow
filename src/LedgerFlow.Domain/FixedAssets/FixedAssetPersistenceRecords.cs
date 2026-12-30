@@ -17,6 +17,9 @@ public sealed class FixedAssetCategoryRecord
     public long DisposalGainAccountId { get; set; }
     public long DisposalLossAccountId { get; set; }
     public long ImpairmentLossAccountId { get; set; }
+    public long? AccumulatedImpairmentAccountId { get; set; }
+    public long? RevaluationSurplusAccountId { get; set; }
+    public long? RevaluationGainLossAccountId { get; set; }
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
@@ -49,6 +52,9 @@ public sealed class FixedAssetRecord
     public decimal SalvageValueBase { get; set; }
     public decimal AccumulatedDepreciationBase { get; set; }
     public decimal NetBookValueBase { get; set; }
+    public decimal CumulativeRevaluationSurplus { get; set; }
+    public decimal PriorRevaluationLossInPnl { get; set; }
+    public decimal CumulativeImpairment { get; set; }
     public int UsefulLifeMonths { get; set; }
     public byte DepreciationMethod { get; set; }
     public decimal? DecliningBalanceRatePercent { get; set; }

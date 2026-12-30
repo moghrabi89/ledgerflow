@@ -616,15 +616,6 @@ public static class IfrsReadinessRules
     {
         var treatment = spec.ApprovedTreatment.Trim();
 
-        if (spec.Scope == AccountingPolicyScope.PropertyPlantAndEquipment &&
-            (treatment.Contains("RevaluationModel", StringComparison.OrdinalIgnoreCase) ||
-             treatment.Contains("Revaluation Model", StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new IfrsDomainException(
-                UnsupportedSubledgerTreatmentErrorCode,
-                "Property, plant, and equipment policies cannot claim the Revaluation Model; LedgerFlow supports the Cost Model with impairment only.");
-        }
-
         if (spec.Scope == AccountingPolicyScope.Inventories &&
             treatment.Contains("LIFO", StringComparison.OrdinalIgnoreCase))
         {

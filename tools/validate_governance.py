@@ -81,7 +81,7 @@ required_requirement_ids = [
     "SEC-001", "SEC-002", "AUD-001", "API-001", "API-002", "DOC-001",
     *(f"ERP-{i:03d}" for i in range(1, 24)),
 ]
-required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 47)]
+required_adr_ids = [f"ADR-{i:03d}" for i in range(1, 48)]
 errors = []
 
 for rel in required_paths:
@@ -180,6 +180,7 @@ expansion_adr_files = {
     "ADR-044": "docs/architecture/decisions/advanced-audit-and-compliance.md",
     "ADR-045": "docs/architecture/decisions/reporting-and-business-intelligence.md",
     "ADR-046": "docs/architecture/decisions/enterprise-operations.md",
+    "ADR-047": "docs/architecture/decisions/advanced-ifrs-accounting-extensions.md",
 }
 adr_index = (ROOT / "docs/architecture/decisions/README.md").read_text(encoding="utf-8")
 for adr_id, rel_path in expansion_adr_files.items():

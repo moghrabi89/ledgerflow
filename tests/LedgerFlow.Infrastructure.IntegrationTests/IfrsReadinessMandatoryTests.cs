@@ -158,24 +158,23 @@ public sealed class IfrsReadinessMandatoryTests
             Assert.Equal(v2Active.Id, resolved2027.Id);
             Assert.Equal(2, resolved2027.VersionNumber);
 
-            // 5. Subledger truthfulness guard rejects PPE RevaluationModel and Inventory LIFO.
-            var ppeRevalEx = await Assert.ThrowsAsync<IfrsDomainException>(() =>
-                ifrsService.CreatePolicyVersionDraftAsync(
-                    actor,
-                    new CreatePolicyVersionDraftCommand(
-                        CommandId: Guid.NewGuid(),
-                        PolicyCode: "POL-IAS16-REVAL",
-                        Title: "Unsupported Revaluation Policy",
-                        Scope: AccountingPolicyScope.PropertyPlantAndEquipment,
-                        EntityProfile: IfrsEntityReportingProfile.GeneralCommercialSme,
-                        StandardReference: "IAS 16",
-                        StandardVersion: "2026",
-                        EffectiveFrom: new DateOnly(2026, 1, 1),
-                        EffectiveTo: null,
-                        ApprovedTreatment: "Subsequent measurement uses RevaluationModel.",
-                        ReportMappingImpact: "Maps revaluation surplus to OCI."),
-                    ct));
-            Assert.Equal(IfrsReadinessRules.UnsupportedSubledgerTreatmentErrorCode, ppeRevalEx.ErrorCode);
+            // 5. Subledger truthfulness guard allows PPE RevaluationModel (ADR-047) and still rejects Inventory LIFO.
+            var ppeRevalPolicy = await ifrsService.CreatePolicyVersionDraftAsync(
+                actor,
+                new CreatePolicyVersionDraftCommand(
+                    CommandId: Guid.NewGuid(),
+                    PolicyCode: "POL-IAS16-REVAL",
+                    Title: "Supported Revaluation Policy",
+                    Scope: AccountingPolicyScope.PropertyPlantAndEquipment,
+                    EntityProfile: IfrsEntityReportingProfile.GeneralCommercialSme,
+                    StandardReference: "IAS 16",
+                    StandardVersion: "2026",
+                    EffectiveFrom: new DateOnly(2026, 1, 1),
+                    EffectiveTo: null,
+                    ApprovedTreatment: "Subsequent measurement uses RevaluationModel.",
+                    ReportMappingImpact: "Maps revaluation surplus to OCI."),
+                ct);
+            Assert.Equal("POL-IAS16-REVAL", ppeRevalPolicy.PolicyCode);
 
             var invLifoEx = await Assert.ThrowsAsync<IfrsDomainException>(() =>
                 ifrsService.CreatePolicyVersionDraftAsync(

@@ -2,6 +2,22 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[InventoryNrvAdjustment]",
+    "CREATE TABLE [acct].[FixedAssetRevaluation]",
+    "CREATE TABLE [acct].[DeferredRevenueContract]",
+    "CREATE TABLE [acct].[DeferredRevenueScheduleLine]",
+    "UX_InventoryNrvAdjustment_Company_AdjustmentNo",
+    "UX_InventoryNrvAdjustment_Company_CommandId",
+    "UX_FixedAssetRevaluation_Company_RevaluationNo",
+    "UX_FixedAssetRevaluation_Company_CommandId",
+    "UX_DeferredRevenueContract_Company_ContractNo",
+    "UX_DeferredRevenueContract_Company_CommandId",
+    "UX_DeferredRevenueScheduleLine_Company_Contract_Seq",
+    "TR_InventoryNrvAdjustment_ImmutablePosted",
+    "TR_FixedAssetRevaluation_ImmutablePosted",
+    "TR_DeferredRevenueContract_ImmutableFinalized",
+    "TR_DeferredRevenueScheduleLine_ImmutableRecognized",
+    "[ExposureKind] IN (1,2,3,4)",
     "TR_WorkflowPolicy_ImmutableDeactivated",
     "TR_WorkflowApprovalRoute_AppendOnly",
     "TR_WorkflowApprovalRouteStep_AppendOnly",
@@ -217,6 +233,31 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261230150207_AddAdvancedIfrsExtensionsPersistence",
+      "rollbackTo": "20261230132000_AddGovernanceImmutabilityTriggersHardening",
+      "outputFile": "advanced-ifrs-extensions-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_DeferredRevenueScheduleLine_ImmutableRecognized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_DeferredRevenueContract_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetRevaluation_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_InventoryNrvAdjustment_ImmutablePosted]",
+        "[ExposureKind] IN (1,2,3)"
+      ],
+      "mustDropTables": [
+        "acct.DeferredRevenueScheduleLine",
+        "acct.FixedAssetRevaluation",
+        "acct.InventoryNrvAdjustment",
+        "acct.DeferredRevenueContract"
+      ],
+      "mustNotTouchMigrations": [
+        "20261230132000_AddGovernanceImmutabilityTriggersHardening"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261230132000_AddGovernanceImmutabilityTriggersHardening",
       "rollbackTo": "20261230112207_AddFinalPersistenceImmutabilityHardening",
