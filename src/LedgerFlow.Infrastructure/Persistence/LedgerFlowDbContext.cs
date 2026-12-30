@@ -1,3 +1,4 @@
+using LedgerFlow.Domain.Analytics;
 using LedgerFlow.Domain.Budgeting;
 using LedgerFlow.Domain.Closing;
 using LedgerFlow.Domain.Compliance;
@@ -151,6 +152,9 @@ public sealed class LedgerFlowDbContext(DbContextOptions<LedgerFlowDbContext> op
     public DbSet<AuditEvidencePack> AuditEvidencePacks => Set<AuditEvidencePack>();
     public DbSet<ComplianceFinding> ComplianceFindings => Set<ComplianceFinding>();
     public DbSet<ComplianceAttestation> ComplianceAttestations => Set<ComplianceAttestation>();
+    public DbSet<AnalyticsKpiTarget> AnalyticsKpiTargets => Set<AnalyticsKpiTarget>();
+    public DbSet<AnalyticsSavedReport> AnalyticsSavedReports => Set<AnalyticsSavedReport>();
+    public DbSet<AnalyticsManagementPack> AnalyticsManagementPacks => Set<AnalyticsManagementPack>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -7,6 +7,7 @@ using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Administration;
+using LedgerFlow.Application.Analytics;
 using LedgerFlow.Application.Audit;
 using LedgerFlow.Application.Budgeting;
 using LedgerFlow.Application.Closing;
@@ -40,6 +41,7 @@ using LedgerFlow.Application.Workflow;
 using LedgerFlow.Domain.Privacy;
 using LedgerFlow.Infrastructure.Accounting;
 using LedgerFlow.Infrastructure.Administration;
+using LedgerFlow.Infrastructure.Analytics;
 using LedgerFlow.Infrastructure.Audit;
 using LedgerFlow.Infrastructure.Budgeting;
 using LedgerFlow.Infrastructure.Closing;
@@ -292,6 +294,11 @@ public static class ServiceRegistrationExtensions
             new EfAuditComplianceStore(ledgerFlowConnectionString));
         services.AddScoped<IAuditComplianceService, AuditComplianceService>();
         services.AddScoped<CompliancePrintModelService>();
+
+        services.AddSingleton<IAnalyticsStore>(_ =>
+            new EfAnalyticsStore(ledgerFlowConnectionString));
+        services.AddScoped<IAnalyticsService, AnalyticsService>();
+        services.AddScoped<AnalyticsPrintModelService>();
 
         return services;
     }

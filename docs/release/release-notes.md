@@ -1,16 +1,16 @@
-# LedgerFlow 0.13.0 — Release Candidate Notes
+# LedgerFlow 0.14.0 — Release Candidate Notes
 
 ## Release status
 
-The LedgerFlow 0.13.0 integrated accounting core is **Release Candidate frozen**.
+The LedgerFlow 0.14.0 integrated accounting core is **Release Candidate frozen**.
 
 The frozen candidate identity is the immutable Git commit containing this manifest/notes state on PR #25. Its exact SHA is recorded by GitHub PR/CI evidence and the controlled Google Drive P14 closure checkpoint rather than self-embedded in this commit: embedding a commit's own SHA would necessarily create a different commit SHA.
 
 ## Version identity
 
-- Application version: `0.13.0`
+- Application version: `0.14.0`
 - API version: `1.0`
-- Minimum compatible Desktop version: `0.13.0`
+- Minimum compatible Desktop version: `0.14.0`
 - OpenAPI contract: `3.2.0`
 - .NET SDK: `11.0.100`
 - Runtime target: `net11.0`
@@ -23,7 +23,7 @@ The frozen candidate identity is the immutable Git commit containing this manife
 
 The expected current schema version is:
 
-`20261229132323_AddAdvancedAuditAndCompliancePersistence` (32 committed migrations).
+`20261230063620_AddReportingAndBusinessIntelligencePersistence` (33 committed migrations).
 
 Committed migrations, in order:
 
@@ -39,8 +39,9 @@ Database text semantics remain:
 
 ## Functional release scope
 
-LedgerFlow 0.13.0 includes:
+LedgerFlow 0.14.0 includes:
 
+- Reporting & Business Intelligence (`ERP-019`: documented and reproducible operational KPI definitions and evaluations derived strictly from posted/reversed GL lines without mutating accounting history, multi-period and organizational-dimension comparative analytics, immutable published management report packs with SHA-256 lineage and database immutability triggers, deterministic bilingual KPI and management-pack print/PDF output, and strict operational-indicator vs. statutory-statement non-claim boundaries — operational management indicators are explicitly distinguished from statutory IFRS financial statements and carry no statutory or IFRS compliance claim);
 - Advanced Audit & Compliance (`ERP-017`: tamper-evident SHA-256 audit chain sealing and cryptographic verification, automated compliance control scans and findings acknowledgment/resolution lifecycle, compliance attestations tracking external professional review checkpoints, immutable audit evidence packs with SHA-256 manifest verification and database immutability triggers, deterministic bilingual compliance dashboard and evidence-pack print/PDF output, and strict technical-assurance-only non-claim boundaries — all six external `PR-*` professional review checkpoints (`PR-TAX`, `PR-EINV`, `PR-PRIVACY`, `PR-IFRS`, `PR-PAYROLL`, `PR-MARKET`) remain required for legal, statutory, or market compliance sign-off, and no blanket statutory compliance claim is made);
 - Payroll & Employee Accounting (`ERP-016`: employee payroll master records with PDPL PII isolation and non-plaintext audit enforcement, effective-dated statutory rule versions and progressive tax brackets with zero hardcoded rates, fail-closed `PR-PAYROLL` regime activation with `<= 366`-day review validity, 3-step `Draft -> Lines -> Posted` payroll runs gated by centralized Maker/Checker workflow approval and database immutability triggers, balanced double-entry GL posting and governed reversal, deterministic bilingual payslip and payroll register print/PDF output, and strict fail-closed `PR-PAYROLL` / `PR-PRIVACY` / `PR-MARKET` statutory production activation boundaries — no statutory payroll or PDPL compliance claim is made prior to signed professional review);
 - Budgeting & Forecasting (`ERP-012`: fiscal-year budget versions, rolling forecasts, monthly period allocations across accounts and organizational dimensions, budget revisions with Maker/Checker approval workflow and database immutability triggers, live Budget-vs-Actual variance analysis derived strictly from posted/reversed GL lines without mutating accounting history, deterministic print/PDF output, and strict separation between planning data and statutory accounting);

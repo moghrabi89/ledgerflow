@@ -574,6 +574,33 @@
       "replace": "if (!IsSensitiveKey(property.Name))",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~ComplianceDomainTests"
+    },
+    {
+      "id": "analytics-zero-revenue-margin-guard",
+      "path": "src/LedgerFlow.Domain/Analytics/AnalyticsRules.cs",
+      "occurrence": 1,
+      "search": "decimal? grossMarginPct = inputs.Revenue <= 0m",
+      "replace": "decimal? grossMarginPct = inputs.Revenue < 0m",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~AnalyticsDomainTests"
+    },
+    {
+      "id": "analytics-csv-formula-injection-guard",
+      "path": "src/LedgerFlow.Domain/Analytics/AnalyticsRules.cs",
+      "occurrence": 1,
+      "search": "if (needsNeutralization)",
+      "replace": "if (!needsNeutralization)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~AnalyticsDomainTests"
+    },
+    {
+      "id": "analytics-kpi-threshold-direction-check",
+      "path": "src/LedgerFlow.Domain/Analytics/AnalyticsRules.cs",
+      "occurrence": 1,
+      "search": "if (target.Direction == AnalyticsKpiDirection.HigherIsBetter)",
+      "replace": "if (target.Direction != AnalyticsKpiDirection.HigherIsBetter)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~AnalyticsDomainTests"
     }
   ]
 }

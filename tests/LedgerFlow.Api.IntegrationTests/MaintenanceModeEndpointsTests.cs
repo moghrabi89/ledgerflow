@@ -561,8 +561,39 @@ public sealed class MaintenanceModeEndpointsTests
             candidate => Assert.NotNull(
                 candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
 
+        var expectedAnalyticsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "UpsertAnalyticsKpiTarget",
+            "ArchiveAnalyticsKpiTarget",
+            "SaveAnalyticsReport",
+            "LockAnalyticsSavedReport",
+            "GenerateAnalyticsManagementPack"
+        };
+
+        var analyticsWriteEndpoints = endpoints
+            .Select(endpoint => new
+            {
+                Endpoint = endpoint,
+                Name = endpoint.Metadata
+                    .GetMetadata<IEndpointNameMetadata>()?
+                    .EndpointName
+            })
+            .Where(candidate =>
+                candidate.Name is not null &&
+                expectedAnalyticsEndpointNames.Contains(candidate.Name))
+            .ToArray();
+
+        Assert.Equal(expectedAnalyticsEndpointNames.Count, analyticsWriteEndpoints.Length);
+        Assert.True(
+            expectedAnalyticsEndpointNames.SetEquals(
+                analyticsWriteEndpoints.Select(candidate => candidate.Name!)));
+        Assert.All(
+            analyticsWriteEndpoints,
+            candidate => Assert.NotNull(
+                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+
         Assert.Equal(
-            88,
+            93,
             routeMatches.Length +
             fxWriteEndpoints.Length +
             taxWriteEndpoints.Length +
@@ -574,7 +605,8 @@ public sealed class MaintenanceModeEndpointsTests
             financialStatementsWriteEndpoints.Length +
             budgetingWriteEndpoints.Length +
             payrollWriteEndpoints.Length +
-            complianceWriteEndpoints.Length);
+            complianceWriteEndpoints.Length +
+            analyticsWriteEndpoints.Length);
     }
 
     private static async Task<LoginResponse> LoginAsync(
