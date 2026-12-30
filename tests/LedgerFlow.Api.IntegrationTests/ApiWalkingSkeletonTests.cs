@@ -195,6 +195,68 @@ public sealed class ApiWalkingSkeletonTests : IClassFixture<SystemOperationsTest
     }
 
     [Fact]
+    public void RollingJsonFileLogEventSinkRedactsSensitiveDataAndPrunesExpiredLogs()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"ledgerflow-sink-hardening-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var expiredFile = Path.Combine(tempDir, "ledgerflow-20261101.jsonl");
+            var retainedFile = Path.Combine(tempDir, "ledgerflow-20261210.jsonl");
+            var unrelatedFile = Path.Combine(tempDir, "keep-me.txt");
+            File.WriteAllText(expiredFile, "{}\n");
+            File.WriteAllText(retainedFile, "{}\n");
+            File.WriteAllText(unrelatedFile, "keep");
+
+            using (var sink = new RollingJsonFileLogEventSink(tempDir, retentionDays: 30))
+            {
+                var exception = new InvalidOperationException(
+                    "SQL failure Server=prod-sql.local;Database=LedgerFlow;Authorization: Bearer secret-jwt-token");
+
+                var logEvent = new LogEvent(
+                    new DateTimeOffset(2026, 12, 16, 13, 0, 0, TimeSpan.Zero),
+                    LogEventLevel.Error,
+                    exception,
+                    new MessageTemplateParser().Parse("Failed call with Bearer top-secret-bearer"),
+                    [
+                        new LogEventProperty("CorrelationId", new ScalarValue("corr-redact")),
+                        new LogEventProperty("NationalOrCompanyNo", new ScalarValue("9981023456")),
+                        new LogEventProperty("TaxRegistrationNo", new ScalarValue("178945612")),
+                        new LogEventProperty("DiagnosticDetail", new ScalarValue("Server=db01;Database=LF"))
+                    ]);
+
+                sink.Emit(logEvent);
+            }
+
+            Assert.False(File.Exists(expiredFile));
+            Assert.True(File.Exists(retainedFile));
+            Assert.True(File.Exists(unrelatedFile));
+
+            var currentFile = Path.Combine(tempDir, "ledgerflow-20261216.jsonl");
+            Assert.True(File.Exists(currentFile));
+            var content = File.ReadAllText(currentFile);
+            Assert.DoesNotContain("top-secret-bearer", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret-jwt-token", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("prod-sql.local", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("db01", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("9981023456", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("178945612", content, StringComparison.Ordinal);
+
+            using var json = JsonDocument.Parse(content.Trim());
+            var properties = json.RootElement.GetProperty("properties");
+            Assert.Equal("[REDACTED]", properties.GetProperty("NationalOrCompanyNo").GetString());
+            Assert.Equal("[REDACTED]", properties.GetProperty("TaxRegistrationNo").GetString());
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task ConfiguredIntegrationCredentialProviderUnprotectsDpapiSecretOnWindows()
     {
         if (!OperatingSystem.IsWindows())

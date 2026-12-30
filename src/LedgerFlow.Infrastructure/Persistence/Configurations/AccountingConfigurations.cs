@@ -392,9 +392,12 @@ public sealed class SourceDocumentReferenceConfiguration : IEntityTypeConfigurat
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.ToTable("SourceDocumentReference", "acct", table =>
+        {
             table.HasCheckConstraint(
                 "CK_SourceDocumentReference_OneOwner",
-                "([VoucherId] IS NOT NULL AND [JournalEntryId] IS NULL) OR ([VoucherId] IS NULL AND [JournalEntryId] IS NOT NULL)"));
+                "([VoucherId] IS NOT NULL AND [JournalEntryId] IS NULL) OR ([VoucherId] IS NULL AND [JournalEntryId] IS NOT NULL)");
+            table.HasTrigger("TR_SourceDocumentReference_AppendOnly");
+        });
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.ExternalDocumentType).HasMaxLength(50);

@@ -91,6 +91,7 @@ public sealed class DocumentEvidenceVersionConfiguration
             table.HasCheckConstraint(
                 "CK_DocumentEvidenceVersion_MalwareScan",
                 "([MalwareScanStatus] IS NULL AND [MalwareScanEngine] IS NULL AND [MalwareScanSignatureVersion] IS NULL AND [MalwareScannedAtUtc] IS NULL) OR ([MalwareScanStatus] = 0 AND [MalwareScanEngine] IS NOT NULL AND [MalwareScannedAtUtc] IS NOT NULL)");
+            table.HasTrigger("TR_EvidenceVersion_AppendOnly");
         });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.DocumentEvidenceId });

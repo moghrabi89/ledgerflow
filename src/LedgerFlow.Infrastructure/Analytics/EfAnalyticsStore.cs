@@ -1149,6 +1149,7 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
                 entry.PostingDate,
                 entry.JournalType,
                 entry.ReversalOfJournalEntryId,
+                AccountId = account.Id,
                 account.Code,
                 account.NameEn,
                 account.AccountClass,
@@ -1160,6 +1161,27 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
                 line.Credit
             })
             .ToArrayAsync(cancellationToken);
+
+        var inventoryAssetAccountIds = (await context.InventoryItems
+            .AsNoTracking()
+            .Where(i => i.CompanyId == companyId && i.InventoryAssetAccountId.HasValue)
+            .Select(i => i.InventoryAssetAccountId!.Value)
+            .Distinct()
+            .ToArrayAsync(cancellationToken))
+            .ToHashSet();
+
+        var fixedAssetCategoryAccounts = await context.FixedAssetCategories
+            .AsNoTracking()
+            .Where(c => c.CompanyId == companyId)
+            .Select(c => new { c.AssetCostAccountId, c.AccumulatedDepreciationAccountId })
+            .ToArrayAsync(cancellationToken);
+
+        var fixedAssetAccountIds = new HashSet<long>(fixedAssetCategoryAccounts.Length * 2);
+        foreach (var categoryAccount in fixedAssetCategoryAccounts)
+        {
+            fixedAssetAccountIds.Add(categoryAccount.AssetCostAccountId);
+            fixedAssetAccountIds.Add(categoryAccount.AccumulatedDepreciationAccountId);
+        }
 
         decimal totalAssets = 0m;
         decimal nonCurrentAssets = 0m;
@@ -1189,12 +1211,12 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             {
                 case AccountClass.Asset:
                     totalAssets += debitMinusCredit;
-                    if (IsNonCurrentAsset(row.Code, row.NameEn))
+                    if (IsNonCurrentAsset(row.AccountId, row.Code, row.NameEn, fixedAssetAccountIds))
                     {
                         nonCurrentAssets += debitMinusCredit;
                     }
 
-                    if (IsInventoryAccount(row.Code, row.NameEn))
+                    if (IsInventoryAccount(row.AccountId, row.Code, row.NameEn, inventoryAssetAccountIds))
                     {
                         endingInventory += debitMinusCredit;
                         if (row.PostingDate <= openingCutoffDate)
@@ -1562,13 +1584,31 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             .Select(l => new { l.AccountId, l.PlannedAmount })
             .ToArrayAsync(cancellationToken);
 
-        if (budgetLines.Length == 0)
+        var approvedRevisionStatus = (byte)BudgetRevisionStatus.Approved;
+        var approvedRevisionLines = await (
+            from revLine in context.BudgetRevisionLines.AsNoTracking()
+            join rev in context.BudgetRevisions.AsNoTracking()
+                on new { revLine.CompanyId, Id = revLine.BudgetRevisionId }
+                equals new { rev.CompanyId, rev.Id }
+            where rev.CompanyId == companyId &&
+                  rev.BudgetVersionId == budgetVersion.Id &&
+                  rev.Status == approvedRevisionStatus &&
+                  matchingPeriodIds.Contains(revLine.AccountingPeriodId)
+            select new { revLine.AccountId, revLine.DeltaAmount })
+            .ToArrayAsync(cancellationToken);
+
+        if (budgetLines.Length == 0 && approvedRevisionLines.Length == 0)
         {
             return (0m, 0m);
         }
 
-        var budgetTotal = CurrencyRules.RoundMonetary(budgetLines.Sum(l => l.PlannedAmount), scale);
-        var budgetedAccountIds = budgetLines.Select(l => l.AccountId).Distinct().ToArray();
+        var budgetTotal = CurrencyRules.RoundMonetary(
+            budgetLines.Sum(l => l.PlannedAmount) + approvedRevisionLines.Sum(l => l.DeltaAmount),
+            scale);
+        var budgetedAccountIds = budgetLines.Select(l => l.AccountId)
+            .Concat(approvedRevisionLines.Select(l => l.AccountId))
+            .Distinct()
+            .ToArray();
 
         var postedStatus = (byte)JournalStatus.Posted;
         var reversedStatus = (byte)JournalStatus.Reversed;
@@ -1637,7 +1677,27 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             .Select(g => new { PeriodId = g.Key, Total = g.Sum(x => x.PlannedAmount) })
             .ToArrayAsync(cancellationToken);
 
-        return rows.ToDictionary(r => r.PeriodId, r => r.Total);
+        var totalsByPeriod = rows.ToDictionary(r => r.PeriodId, r => r.Total);
+
+        var approvedRevisionStatus = (byte)BudgetRevisionStatus.Approved;
+        var revisionRows = await (
+            from revLine in context.BudgetRevisionLines.AsNoTracking()
+            join rev in context.BudgetRevisions.AsNoTracking()
+                on new { revLine.CompanyId, Id = revLine.BudgetRevisionId }
+                equals new { rev.CompanyId, rev.Id }
+            where rev.CompanyId == companyId &&
+                  rev.BudgetVersionId == budgetVersionId.Value &&
+                  rev.Status == approvedRevisionStatus
+            group revLine by revLine.AccountingPeriodId into g
+            select new { PeriodId = g.Key, TotalDelta = g.Sum(x => x.DeltaAmount) })
+            .ToArrayAsync(cancellationToken);
+
+        foreach (var revRow in revisionRows)
+        {
+            totalsByPeriod[revRow.PeriodId] = totalsByPeriod.GetValueOrDefault(revRow.PeriodId, 0m) + revRow.TotalDelta;
+        }
+
+        return totalsByPeriod;
     }
 
     private static async Task<Dictionary<string, AnalyticsKpiTargetDefinition>> LoadActiveTargetDictionaryAsync(
@@ -1707,7 +1767,12 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
         return rows.ToDictionary(r => r.Id);
     }
 
-    private static bool IsNonCurrentAsset(string code, string nameEn) =>
+    private static bool IsNonCurrentAsset(
+        long accountId,
+        string code,
+        string nameEn,
+        HashSet<long> fixedAssetAccountIds) =>
+        fixedAssetAccountIds.Contains(accountId) ||
         code.StartsWith("15", StringComparison.Ordinal) ||
         code.StartsWith("16", StringComparison.Ordinal) ||
         code.StartsWith("17", StringComparison.Ordinal) ||
@@ -1730,7 +1795,12 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
         nameEn.Contains("Non-Current", StringComparison.OrdinalIgnoreCase) ||
         nameEn.Contains("Non Current", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsInventoryAccount(string code, string nameEn) =>
+    private static bool IsInventoryAccount(
+        long accountId,
+        string code,
+        string nameEn,
+        HashSet<long> inventoryAssetAccountIds) =>
+        inventoryAssetAccountIds.Contains(accountId) ||
         code.StartsWith("13", StringComparison.Ordinal) ||
         nameEn.Contains("Inventory", StringComparison.OrdinalIgnoreCase) ||
         nameEn.Contains("Merchandise", StringComparison.OrdinalIgnoreCase);

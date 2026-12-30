@@ -59,7 +59,10 @@ public sealed class ApplicationReleaseConfiguration : IEntityTypeConfiguration<A
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("ApplicationRelease", "core");
+        builder.ToTable("ApplicationRelease", "core", table =>
+        {
+            table.HasTrigger("TR_ApplicationRelease_AppendOnly");
+        });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.Property(x => x.ApplicationVersion).HasMaxLength(40);

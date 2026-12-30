@@ -209,6 +209,7 @@ public sealed class IntegrationAuditRecordConfiguration
             table.HasCheckConstraint(
                 "CK_IntegrationAuditRecord_DetailHash",
                 "[DetailHashSha256] IS NULL OR LEN([DetailHashSha256]) = 64");
+            table.HasTrigger("TR_IntegrationAuditRecord_AppendOnly");
         });
 
         builder.HasKey(x => x.Id);

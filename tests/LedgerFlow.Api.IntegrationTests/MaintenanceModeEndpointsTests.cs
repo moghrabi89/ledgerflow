@@ -91,6 +91,60 @@ public sealed class MaintenanceModeEndpointsTests
     }
 
     [Fact]
+    public async Task MaintenanceModeAllowsApplicationReleaseRecordingWhileBlockingFinancialWrites()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var adminClient = _factory.CreateClient();
+        var adminLogin = await LoginAsync(
+            adminClient,
+            "accountant1",
+            "Correct-Horse-2026!",
+            cancellationToken);
+        adminClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", adminLogin.AccessToken);
+
+        var releaseRequest = new RecordApplicationReleaseRequest(
+            "9.9.9",
+            "1.0",
+            TestSystemReadinessProbe.SchemaVersion,
+            "0123456789abcdef0123456789abcdef01234567",
+            new string('1', 64),
+            "maintenance mode release check");
+
+        using var releaseResponse = await adminClient.PostAsJsonAsync(
+            "/api/v1/system/releases",
+            releaseRequest,
+            cancellationToken);
+        var releaseBody = await releaseResponse.Content.ReadAsStringAsync(cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, releaseResponse.StatusCode);
+        Assert.DoesNotContain("MAINTENANCE_MODE_ACTIVE", releaseBody, StringComparison.Ordinal);
+        Assert.Contains("VALIDATION_FAILED", releaseBody, StringComparison.Ordinal);
+
+        using var limitedClient = _factory.CreateClient();
+        var limitedLogin = await LoginAsync(
+            limitedClient,
+            "limited1",
+            "Secondary-2026!",
+            cancellationToken);
+        limitedClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", limitedLogin.AccessToken);
+
+        using var forbiddenResponse = await limitedClient.PostAsJsonAsync(
+            "/api/v1/system/releases",
+            releaseRequest,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResponse.StatusCode);
+
+        using var blockedFinancialWrite = await PostInvalidJournalAsync(
+            adminClient,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blockedFinancialWrite.StatusCode);
+        var blockedBody = await blockedFinancialWrite.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("MAINTENANCE_MODE_ACTIVE", blockedBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MaintenanceModeKeepsAuthenticationAndVersionAvailableButReadyFailsClosed()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

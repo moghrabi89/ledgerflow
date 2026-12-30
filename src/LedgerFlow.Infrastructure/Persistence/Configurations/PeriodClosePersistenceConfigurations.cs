@@ -22,6 +22,7 @@ public sealed class PeriodCloseRunRecordConfiguration : IEntityTypeConfiguration
             table.HasCheckConstraint(
                 "CK_PeriodCloseRun_Counts",
                 "[BlockingCount] >= 0 AND [WarningCount] >= 0");
+            table.HasTrigger("TR_PeriodCloseRun_ImmutableFinalized");
         });
 
         builder.HasKey(x => x.Id);
@@ -60,13 +61,14 @@ public sealed class PeriodCloseChecklistItemRecordConfiguration : IEntityTypeCon
         {
             table.HasCheckConstraint(
                 "CK_PeriodCloseChecklistItem_Category",
-                "[Category] BETWEEN 1 AND 10");
+                "[Category] BETWEEN 1 AND 11");
             table.HasCheckConstraint(
                 "CK_PeriodCloseChecklistItem_Status",
                 "[Status] IN (1, 2, 3, 4, 5)");
             table.HasCheckConstraint(
                 "CK_PeriodCloseChecklistItem_Exceptions",
                 "[OpenExceptionCount] >= 0");
+            table.HasTrigger("TR_PeriodCloseChecklistItem_ImmutableFinalized");
         });
 
         builder.HasKey(x => x.Id);

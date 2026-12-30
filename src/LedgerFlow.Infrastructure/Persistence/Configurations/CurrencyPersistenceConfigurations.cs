@@ -110,6 +110,7 @@ public sealed class FxRevaluationRunConfiguration : IEntityTypeConfiguration<FxR
                 "([Status] = 0 AND [JournalEntryId] IS NULL AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL) OR " +
                 "([Status] = 1 AND [JournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL) OR " +
                 "([Status] = 2 AND [JournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] IS NOT NULL AND [ReversedByUserId] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL)");
+            table.HasTrigger("TR_FxRevaluationRun_ImmutablePosted");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -156,6 +157,7 @@ public sealed class FxRevaluationLineConfiguration : IEntityTypeConfiguration<Fx
             table.HasCheckConstraint("CK_FxRevaluationLine_CarryingAmount", "[PriorBaseCarryingAmount] > 0");
             table.HasCheckConstraint("CK_FxRevaluationLine_RevaluedAmount", "[RevaluedBaseAmount] > 0");
             table.HasCheckConstraint("CK_FxRevaluationLine_ActiveEffect", "[IsActiveEffect] = 0 OR [SignedGainLossAmount] <> 0");
+            table.HasTrigger("TR_FxRevaluationLine_ImmutablePosted");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });

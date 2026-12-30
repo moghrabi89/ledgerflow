@@ -170,13 +170,13 @@ app.MapGet(
             CancellationToken cancellationToken) =>
         {
             var readiness = await readinessProbe.CheckAsync(cancellationToken);
-            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.15.0.0";
+            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.15.1.0";
 
             return Results.Ok(new SystemVersionResponse(
                 "LedgerFlow",
                 "1.0",
                 assemblyVersion,
-                "0.15.0",
+                "0.15.1",
                 readiness.ExpectedSchemaVersion,
                 readiness.AppliedSchemaVersion,
                 readiness.SchemaCompatible,

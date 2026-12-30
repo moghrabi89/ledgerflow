@@ -127,7 +127,7 @@ public sealed class AnalyticsWorkspaceViewModel : LocalizedViewModelBase
         "CostCenter",
         "Project",
         "Department",
-        "Salesperson"
+        "ProfitCenter"
     ];
 
     public IReadOnlyList<string> KpiCodeOptions { get; } =

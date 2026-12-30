@@ -10,11 +10,11 @@ P16 establishes the checkpoints; later owning stages must satisfy the applicable
 
 | Checkpoint | Trigger | Required professional scope | Gate state at P16 |
 |---|---|---|---|
-| PR-TAX | Jordan tax-rule configuration activated | qualified Jordan tax/accounting professional; legal counsel where interpretation exceeds tax/accounting competence | REQUIRED LATER — no ERP tax implementation yet |
-| PR-EINV | JoFotara production adapter activated or e-invoicing compliance claimed | qualified Jordan tax/e-invoicing reviewer; technical contract evidence | REQUIRED LATER — adapter not implemented |
-| PR-IFRS | IFRS-sensitive statement/policy mapping used for production claim | qualified accounting/audit professional appropriate to target entity/regulator | REQUIRED LATER — reporting expansion not implemented |
+| PR-TAX | Jordan tax-rule configuration activated | qualified Jordan tax/accounting professional; legal counsel where interpretation exceeds tax/accounting competence | REQUIRED BEFORE PRODUCTION ACTIVATION — technical implementation complete; production activation/claim remains gated on signed professional review |
+| PR-EINV | JoFotara production adapter activated or e-invoicing compliance claimed | qualified Jordan tax/e-invoicing reviewer; technical contract evidence | REQUIRED BEFORE PRODUCTION ACTIVATION — technical implementation complete; production activation/claim remains gated on signed professional review |
+| PR-IFRS | IFRS-sensitive statement/policy mapping used for production claim | qualified accounting/audit professional appropriate to target entity/regulator | REQUIRED BEFORE PRODUCTION ACTIVATION — technical implementation complete; production activation/claim remains gated on signed professional review |
 | PR-PAYROLL | payroll statutory/social-security/withholding configuration activated | qualified payroll/tax/social-security professional; privacy/legal review for personal-data handling | REQUIRED BEFORE PRODUCTION ACTIVATION — ERP-016 technical implementation complete; statutory production activation remains fail-closed pending signed PR-PAYROLL & PR-PRIVACY professional review |
-| PR-PRIVACY | production processing of expanded personal/sensitive data or PDPL compliance claim | qualified Jordan privacy/legal reviewer; DPO/DPIA review where applicable | REQUIRED LATER — privacy workflows not implemented |
+| PR-PRIVACY | production processing of expanded personal/sensitive data or PDPL compliance claim | qualified Jordan privacy/legal reviewer; DPO/DPIA review where applicable | REQUIRED BEFORE PRODUCTION ACTIVATION — technical implementation complete; production activation/claim remains gated on signed professional review |
 | PR-MARKET | final Jordan market-ready release claim | integrated accounting/tax/legal/privacy review appropriate to exact product claims and target deployment profiles | REQUIRED AT MARKET-READY RELEASE |
 
 ## Required evidence record

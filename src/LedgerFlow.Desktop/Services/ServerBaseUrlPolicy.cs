@@ -16,10 +16,13 @@ public static class ServerBaseUrlPolicy
         var dotnetEnv = dotnetEnvironment ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
         var aspNetCoreEnv = aspNetCoreEnvironment ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
 
-        if (string.Equals(dotnetEnv, "Development", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(aspNetCoreEnv, "Development", StringComparison.OrdinalIgnoreCase))
+        var isDevelopmentOrTesting =
+            IsDevelopmentOrTestingEnvironment(dotnetEnv) ||
+            (string.IsNullOrWhiteSpace(dotnetEnv) && IsDevelopmentOrTestingEnvironment(aspNetCoreEnv));
+
+        if (!isDevelopmentOrTesting)
         {
-            return true;
+            return false;
         }
 
         return bool.TryParse(
@@ -27,6 +30,10 @@ public static class ServerBaseUrlPolicy
                    out var allowInsecureHttp) &&
                allowInsecureHttp;
     }
+
+    private static bool IsDevelopmentOrTestingEnvironment(string? environmentName) =>
+        string.Equals(environmentName, "Development", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
 
     public static Uri Validate(string? rawUrl, bool allowInsecureHttp = false)
     {

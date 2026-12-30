@@ -293,7 +293,10 @@ public sealed class FixedAssetTransferRecordConfiguration : IEntityTypeConfigura
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("FixedAssetTransfer", "acct");
+        builder.ToTable("FixedAssetTransfer", "acct", table =>
+        {
+            table.HasTrigger("TR_FixedAssetTransfer_AppendOnly");
+        });
 
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.FixedAssetId, x.TransferDate });

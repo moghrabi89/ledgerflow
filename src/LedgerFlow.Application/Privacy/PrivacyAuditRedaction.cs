@@ -99,6 +99,18 @@ public static class PrivacyAuditRedaction
             normalized.Contains("credential", StringComparison.Ordinal) ||
             normalized.Contains("nationalid", StringComparison.Ordinal) ||
             normalized.Contains("nationalno", StringComparison.Ordinal) ||
+            normalized.Contains("nationalorcompanyno", StringComparison.Ordinal) ||
+            normalized.Contains("taxregistrationno", StringComparison.Ordinal) ||
+            normalized.Contains("buyeridentifiervalue", StringComparison.Ordinal) ||
+            normalized.Contains("apikey", StringComparison.Ordinal) ||
+            normalized.Contains("privatekey", StringComparison.Ordinal) ||
+            normalized.Contains("connectionstring", StringComparison.Ordinal) ||
+            normalized.Contains("cookie", StringComparison.Ordinal) ||
+            normalized.Contains("dpapi", StringComparison.Ordinal) ||
+            normalized.Contains("authorization", StringComparison.Ordinal) ||
+            normalized.Contains("basesalary", StringComparison.Ordinal) ||
+            normalized.Contains("grosssalary", StringComparison.Ordinal) ||
+            normalized.Contains("netpay", StringComparison.Ordinal) ||
             normalized.Contains("iban", StringComparison.Ordinal) ||
             normalized.Contains("bankaccount", StringComparison.Ordinal) ||
             normalized.Contains("email", StringComparison.Ordinal) ||

@@ -28,7 +28,8 @@ public enum CloseChecklistCategory : byte
     Tax = 7,
     EInvoicing = 8,
     PendingWorkflows = 9,
-    ManualChecklist = 10
+    ManualChecklist = 10,
+    PayrollReconciliation = 11
 }
 
 public enum CloseChecklistItemStatus : byte

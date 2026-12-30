@@ -1,14 +1,14 @@
-# LedgerFlow (`v0.15.0`)
+# LedgerFlow (`v0.15.1` / `v1.0.0-rc1`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline (`v0.15.0`)
+## Current executable baseline (`v0.15.1` / `v1.0.0-rc1`)
 
-The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
+The repository implements the V1 accounting core, additive ERP expansion baseline, and `v1.0.0-rc1` post-roadmap hardening (`0.15.1`) on .NET 11 / C# 15:
 
 - WPF Desktop / MVVM client with bilingual Arabic/English (`ar-JO` / `en-US`) UX and Soft Light Fluent Financial design system;
 - ASP.NET Core 11 API with Windows Service hosting support, HTTPS/TLS 1.2+ transport hardening, and structured JSON rolling file logging;
-- SQL Server 2025 Express / EF Core 11 persistence with database-level financial immutability triggers (`ADR-032`) and append-only audit enforcement;
+- SQL Server 2025 Express / EF Core 11 persistence (35 committed migrations) with 65 database-level financial immutability triggers (`ADR-032`, error codes `51001`–`51065`) and append-only audit enforcement;
 - local authentication, roles, server-side permissions, user-wide session revocation, lockout, and rate limiting;
 - Company settings, Chart of Accounts, Parties, Organizational Dimensions, and fiscal periods (`Open` / `SoftClosed` / `Locked`);
 - Manual Journal, Receipt Voucher, and Payment Voucher draft/post/reversal;

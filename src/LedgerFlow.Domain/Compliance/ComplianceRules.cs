@@ -508,7 +508,7 @@ public static partial class ComplianceRules
         }
     }
 
-    private static bool IsSensitiveKey(string propertyName)
+    public static bool IsSensitiveKey(string propertyName)
     {
         if (string.IsNullOrWhiteSpace(propertyName))
         {

@@ -121,7 +121,25 @@ public partial class App : System.Windows.Application
         mainWindow.Show();
 
         var viewModel = _host.Services.GetRequiredService<MainWindowViewModel>();
-        _ = viewModel.InitializeAsync();
+        _ = InitializeShellAsync(viewModel);
+    }
+
+    private static async Task InitializeShellAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            await viewModel.InitializeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Application is shutting down.
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError(
+                "Desktop shell startup initialization failed: {0}",
+                ex);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

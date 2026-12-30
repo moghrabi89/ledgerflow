@@ -1213,6 +1213,7 @@
     <sys:String x:Key="FinancialStatementsWorkspaceTitle">القوائم المالية والحزمة النظامية</sys:String>
     <sys:String x:Key="FinancialStatementsLoadPublishedButton">الحزم المنشورة</sys:String>
     <sys:String x:Key="FinancialStatementsPreparePrintButton">تجهيز الطباعة / PDF</sys:String>
+    <sys:String x:Key="FinancialStatementsExportPdfButton">تصدير PDF</sys:String>
     <sys:String x:Key="FinancialStatementsLoadPackageButton">تحميل القوائم المالية</sys:String>
     <sys:String x:Key="FinancialStatementsFiscalYearIdLabel">رقم السنة المالية</sys:String>
     <sys:String x:Key="FinancialStatementsFromDateLabel">من تاريخ</sys:String>
@@ -1306,6 +1307,9 @@
     <sys:String x:Key="FinancialStatementsSelectPublishedFirst">اختر حزمة قوائم مالية منشورة أولاً.</sys:String>
     <sys:String x:Key="FinancialStatementsPublishedDetailLoaded">تم تحميل اللقطة الثابتة {0} (الإصدار {1}).</sys:String>
     <sys:String x:Key="FinancialStatementsPrintReady">تم تجهيز تخطيط الطباعة/PDF للسنة {0} ({1}).</sys:String>
+    <sys:String x:Key="FinancialStatementsPrinted">تمت طباعة حزمة القوائم المالية للسنة {0}.</sys:String>
+    <sys:String x:Key="FinancialStatementsPrintCancelled">تم إلغاء طباعة حزمة القوائم المالية للسنة {0}.</sys:String>
+    <sys:String x:Key="FinancialStatementsPdfExported">تم تصدير ملف PDF لحزمة القوائم المالية للسنة {0}: {1}.</sys:String>
     <sys:String x:Key="FinancialStatementsDateInvalid">يجب أن تكون التواريخ تقويمية صحيحة بصيغة YYYY-MM-DD.</sys:String>
     <sys:String x:Key="FinancialStatementsComparativeFiscalYearIdInvalid">يجب أن يكون رقم السنة المالية المقارنة عدداً موجباً عند إدخاله.</sys:String>
     <sys:String x:Key="FinancialStatementsMappingVersionIdInvalid">يجب أن يكون رقم إصدار مخطط الربط عدداً موجباً عند إدخاله.</sys:String>

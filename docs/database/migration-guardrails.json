@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "TR_FxRevaluationRun_ImmutablePosted",
+    "TR_FxRevaluationLine_ImmutablePosted",
+    "TR_SupplierSettlementAllocation_ImmutableActive",
+    "TR_CustomerSettlementAllocation_ImmutableActive",
+    "TR_FixedAssetTransfer_AppendOnly",
+    "TR_PeriodCloseRun_ImmutableFinalized",
+    "TR_PeriodCloseChecklistItem_ImmutableFinalized",
+    "TR_SourceDocumentReference_AppendOnly",
+    "TR_BankStatementImport_AppendOnly",
+    "TR_BankStatementLine_ImmutableMatched",
+    "TR_ApplicationRelease_AppendOnly",
+    "TR_TaxRegimeActivation_ImmutableRevoked",
+    "TR_EvidenceVersion_AppendOnly",
+    "TR_IntegrationAuditRecord_AppendOnly",
     "CREATE TABLE [acct].[OperationalRehearsalRun]",
     "CREATE TABLE [acct].[OperationalSlaPolicy]",
     "CREATE TABLE [acct].[OperationalDiagnosticsBundle]",
@@ -188,6 +202,35 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261230112207_AddFinalPersistenceImmutabilityHardening",
+      "rollbackTo": "20261230080905_AddEnterpriseOperationsPersistence",
+      "outputFile": "final-persistence-immutability-hardening-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [integration].[TR_IntegrationAuditRecord_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [docs].[TR_EvidenceVersion_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_TaxRegimeActivation_ImmutableRevoked]",
+        "DROP TRIGGER IF EXISTS [core].[TR_ApplicationRelease_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_BankStatementLine_ImmutableMatched]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_BankStatementImport_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_SourceDocumentReference_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_PeriodCloseChecklistItem_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_PeriodCloseRun_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FixedAssetTransfer_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_CustomerSettlementAllocation_ImmutableActive]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_SupplierSettlementAllocation_ImmutableActive]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FxRevaluationLine_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_FxRevaluationRun_ImmutablePosted]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261230080905_AddEnterpriseOperationsPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261230080905_AddEnterpriseOperationsPersistence",
       "rollbackTo": "20261230063620_AddReportingAndBusinessIntelligencePersistence",

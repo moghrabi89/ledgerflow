@@ -5,7 +5,14 @@ public static class DatabaseIntegrityDiagnostics
     public const string SuiteSql = """
         SET NOCOUNT ON;
 
-        SELECT N'UnbalancedPostedJournal' AS Diagnostic, COUNT_BIG(*) AS IssueCount
+        DECLARE @Results TABLE
+        (
+            Diagnostic nvarchar(100) NOT NULL,
+            IssueCount bigint NOT NULL
+        );
+
+        INSERT INTO @Results (Diagnostic, IssueCount)
+        SELECT N'UnbalancedPostedJournal', COUNT_BIG(*)
         FROM [acct].[JournalEntry]
         WHERE [Status] = 1 AND [TotalDebit] <> [TotalCredit]
 
@@ -111,9 +118,53 @@ public static class DatabaseIntegrityDiagnostics
         UNION ALL
 
         SELECT N'PostedTrialBalanceDifference',
-               CAST(CASE WHEN COALESCE(SUM(l.[Debit] - l.[Credit]), 0) = 0 THEN 0 ELSE 1 END AS bigint)
-        FROM [acct].[JournalEntryLine] AS l
-        INNER JOIN [acct].[JournalEntry] AS j ON j.[CompanyId] = l.[CompanyId] AND j.[Id] = l.[JournalEntryId]
-        WHERE j.[Status] = 1;
+               COUNT_BIG(*)
+        FROM
+        (
+            SELECT j.[CompanyId]
+            FROM [acct].[JournalEntry] AS j
+            INNER JOIN [acct].[JournalEntryLine] AS l ON l.[CompanyId] = j.[CompanyId] AND l.[JournalEntryId] = j.[Id]
+            WHERE j.[Status] = 1
+            GROUP BY j.[CompanyId]
+            HAVING ABS(COALESCE(SUM(l.[Debit] - l.[Credit]), 0)) > 0
+        ) AS t
+
+        UNION ALL
+
+        SELECT N'PostedJournalHeaderLinesMismatch',
+               COUNT_BIG(*)
+        FROM [acct].[JournalEntry] AS j
+        OUTER APPLY
+        (
+            SELECT COALESCE(SUM(l.[Debit]), 0) AS SumDebit,
+                   COALESCE(SUM(l.[Credit]), 0) AS SumCredit
+            FROM [acct].[JournalEntryLine] AS l
+            WHERE l.[CompanyId] = j.[CompanyId]
+              AND l.[JournalEntryId] = j.[Id]
+        ) AS ls
+        WHERE j.[Status] = 1
+          AND (ls.[SumDebit] <> j.[TotalDebit] OR ls.[SumCredit] <> j.[TotalCredit]);
+
+        IF OBJECT_ID(N'[acct].[StockBalance]', N'U') IS NOT NULL
+        BEGIN
+            INSERT INTO @Results (Diagnostic, IssueCount)
+            EXEC sp_executesql N'SELECT N''NegativeInventoryOnHand'', COUNT_BIG(*) FROM [acct].[StockBalance] WHERE [QuantityOnHand] < 0;';
+        END
+        ELSE
+        BEGIN
+            INSERT INTO @Results (Diagnostic, IssueCount) VALUES (N'NegativeInventoryOnHand', 0);
+        END;
+
+        IF OBJECT_ID(N'[acct].[PayrollRun]', N'U') IS NOT NULL
+        BEGIN
+            INSERT INTO @Results (Diagnostic, IssueCount)
+            EXEC sp_executesql N'SELECT N''UnbalancedPostedPayrollRun'', COUNT_BIG(*) FROM [acct].[PayrollRun] WHERE [Status] = 4 AND ABS(([TotalGrossSalary] + [TotalEmployerSsc]) - ([TotalNetPay] + [TotalEmployeeSsc] + [TotalEmployerSsc] + [TotalIncomeTax] + [TotalOtherDeductions])) > 0;';
+        END
+        ELSE
+        BEGIN
+            INSERT INTO @Results (Diagnostic, IssueCount) VALUES (N'UnbalancedPostedPayrollRun', 0);
+        END;
+
+        SELECT Diagnostic, IssueCount FROM @Results;
         """;
 }

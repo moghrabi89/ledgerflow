@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230080905_AddEnterpriseOperationsPersistence";
+    public override string LastMigrationId => "20261230112207_AddFinalPersistenceImmutabilityHardening";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -849,12 +849,16 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("PeriodCloseChecklistItem", "acct", t =>
                     {
-                        t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Category", "[Category] BETWEEN 1 AND 10");
+                        t.HasTrigger("TR_PeriodCloseChecklistItem_ImmutableFinalized");
+
+                        t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Category", "[Category] BETWEEN 1 AND 11");
 
                         t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Exceptions", "[OpenExceptionCount] >= 0");
 
                         t.HasCheckConstraint("CK_PeriodCloseChecklistItem_Status", "[Status] IN (1, 2, 3, 4, 5)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Closing.PeriodCloseRunRecord", b =>
@@ -935,12 +939,16 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("PeriodCloseRun", "acct", t =>
                     {
+                        t.HasTrigger("TR_PeriodCloseRun_ImmutableFinalized");
+
                         t.HasCheckConstraint("CK_PeriodCloseRun_Counts", "[BlockingCount] >= 0 AND [WarningCount] >= 0");
 
                         t.HasCheckConstraint("CK_PeriodCloseRun_Mode", "[Mode] IN (1, 2)");
 
                         t.HasCheckConstraint("CK_PeriodCloseRun_Status", "[Status] IN (1, 2, 3, 4)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Closing.YearEndCloseRunRecord", b =>
@@ -1589,6 +1597,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("FxRevaluationLine", "acct", t =>
                     {
+                        t.HasTrigger("TR_FxRevaluationLine_ImmutablePosted");
+
                         t.HasCheckConstraint("CK_FxRevaluationLine_ActiveEffect", "[IsActiveEffect] = 0 OR [SignedGainLossAmount] <> 0");
 
                         t.HasCheckConstraint("CK_FxRevaluationLine_CarryingAmount", "[PriorBaseCarryingAmount] > 0");
@@ -1599,6 +1609,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_FxRevaluationLine_RevaluedAmount", "[RevaluedBaseAmount] > 0");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.FxRevaluationRun", b =>
@@ -1722,6 +1734,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("FxRevaluationRun", "acct", t =>
                     {
+                        t.HasTrigger("TR_FxRevaluationRun_ImmutablePosted");
+
                         t.HasCheckConstraint("CK_FxRevaluationRun_Accounts", "[UnrealizedGainAccountId] <> [UnrealizedLossAccountId]");
 
                         t.HasCheckConstraint("CK_FxRevaluationRun_CurrencyPair", "[TransactionCurrencyCode] <> [BaseCurrencyCode]");
@@ -1736,6 +1750,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_FxRevaluationRun_Status", "[Status] IN (0,1,2)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Currencies.JournalLineCurrencyFact", b =>
@@ -1977,6 +1993,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("EvidenceVersion", "docs", t =>
                     {
+                        t.HasTrigger("TR_EvidenceVersion_AppendOnly");
+
                         t.HasCheckConstraint("CK_DocumentEvidenceVersion_Hash", "LEN([ContentHashSha256]) = 64");
 
                         t.HasCheckConstraint("CK_DocumentEvidenceVersion_Length", "[ContentLengthBytes] > 0");
@@ -1985,6 +2003,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_DocumentEvidenceVersion_Number", "[VersionNumber] > 0");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.EInvoicing.EInvoiceCompanyConfigurationRecord", b =>
@@ -2494,7 +2514,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasAlternateKey("CompanyId", "Id");
 
-                b.ToTable("ApplicationRelease", "core");
+                b.ToTable("ApplicationRelease", "core", t =>
+                    {
+                        t.HasTrigger("TR_ApplicationRelease_AppendOnly");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.ApplicationUser", b =>
@@ -2623,7 +2648,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "UserId");
 
-                b.ToTable("AuditEvent", "audit");
+                b.ToTable("AuditEvent", "audit", t =>
+                    {
+                        t.HasTrigger("TR_AuditEvent_AppendOnly");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Branch", b =>
@@ -3829,8 +3859,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("SourceDocumentReference", "acct", t =>
                     {
+                        t.HasTrigger("TR_SourceDocumentReference_AppendOnly");
+
                         t.HasCheckConstraint("CK_SourceDocumentReference_OneOwner", "([VoucherId] IS NOT NULL AND [JournalEntryId] IS NULL) OR ([VoucherId] IS NULL AND [JournalEntryId] IS NOT NULL)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.UserRole", b =>
@@ -5373,7 +5407,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "FixedAssetId", "TransferDate");
 
-                b.ToTable("FixedAssetTransfer", "acct");
+                b.ToTable("FixedAssetTransfer", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FixedAssetTransfer_AppendOnly");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Ifrs.AccountingPolicyVersionRecord", b =>
@@ -5891,8 +5930,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("AuditRecord", "integration", t =>
                     {
+                        t.HasTrigger("TR_IntegrationAuditRecord_AppendOnly");
+
                         t.HasCheckConstraint("CK_IntegrationAuditRecord_DetailHash", "[DetailHashSha256] IS NULL OR LEN([DetailHashSha256]) = 64");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Integrations.IntegrationDeliveryAttempt", b =>
@@ -9296,6 +9339,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("SupplierSettlementAllocation", "acct", t =>
                     {
+                        t.HasTrigger("TR_SupplierSettlementAllocation_ImmutableActive");
+
                         t.HasCheckConstraint("CK_SupplierSettlementAllocation_Amount", "[Amount] > 0");
 
                         t.HasCheckConstraint("CK_SupplierSettlementAllocation_NotSelf", "[CreditSupplierDocumentId] IS NULL OR [CreditSupplierDocumentId] <> [SupplierDocumentId]");
@@ -9308,6 +9353,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_SupplierSettlementAllocation_Status", "[Status] IN (1,2)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Sales.CustomerDocument", b =>
@@ -9669,6 +9716,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("CustomerSettlementAllocation", "acct", t =>
                     {
+                        t.HasTrigger("TR_CustomerSettlementAllocation_ImmutableActive");
+
                         t.HasCheckConstraint("CK_CustomerSettlementAllocation_Amount", "[Amount] > 0");
 
                         t.HasCheckConstraint("CK_CustomerSettlementAllocation_NotSelf", "[SourceCustomerDocumentId] IS NULL OR [SourceCustomerDocumentId] <> [TargetCustomerDocumentId]");
@@ -9681,6 +9730,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_CustomerSettlementAllocation_Status", "[Status] IN (1,2)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Sales.SalesOrder", b =>
@@ -10325,12 +10376,16 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("TaxRegimeActivation", "acct", t =>
                     {
+                        t.HasTrigger("TR_TaxRegimeActivation_ImmutableRevoked");
+
                         t.HasCheckConstraint("CK_TaxRegimeActivation_AuthorityReference", "LEN(LTRIM(RTRIM([AuthorityReference]))) > 0");
 
                         t.HasCheckConstraint("CK_TaxRegimeActivation_ReviewReference", "LEN(LTRIM(RTRIM([ProfessionalReviewReference]))) > 0");
 
                         t.HasCheckConstraint("CK_TaxRegimeActivation_Validity", "[ReviewValidUntil] >= [AuthorityVerifiedOn] AND DATEDIFF(day, [AuthorityVerifiedOn], [ReviewValidUntil]) <= 366");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankReconciliationMatchRecord", b =>
@@ -10527,7 +10582,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "TreasuryAccountId", "FingerprintSha256")
                     .IsUnique();
 
-                b.ToTable("BankStatementImport", "acct");
+                b.ToTable("BankStatementImport", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BankStatementImport_AppendOnly");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Treasury.BankStatementLineRecord", b =>
@@ -10594,7 +10654,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "BankStatementImportId", "LineNumber")
                     .IsUnique();
 
-                b.ToTable("BankStatementLine", "acct");
+                b.ToTable("BankStatementLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_BankStatementLine_ImmutableMatched");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Treasury.ChequeRegisterRecord", b =>

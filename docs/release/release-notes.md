@@ -1,16 +1,16 @@
-# LedgerFlow 0.15.0 — Release Candidate Notes
+# LedgerFlow 0.15.1 (`v1.0.0-rc1`) — Release Candidate Notes
 
 ## Release status
 
-The LedgerFlow 0.15.0 integrated accounting core is **Release Candidate frozen**.
+The LedgerFlow 0.15.1 (`v1.0.0-rc1` Post-Roadmap Hardening & Production Polish) integrated accounting core and ERP expansion baseline is **Release Candidate frozen**.
 
 The frozen candidate identity is the immutable Git commit containing this manifest/notes state on PR #25. Its exact SHA is recorded by GitHub PR/CI evidence and the controlled Google Drive P14 closure checkpoint rather than self-embedded in this commit: embedding a commit's own SHA would necessarily create a different commit SHA.
 
 ## Version identity
 
-- Application version: `0.15.0`
+- Application version: `0.15.1` (GitHub Release tag: `v1.0.0-rc1`)
 - API version: `1.0`
-- Minimum compatible Desktop version: `0.15.0`
+- Minimum compatible Desktop version: `0.15.1`
 - OpenAPI contract: `3.2.0`
 - .NET SDK: `11.0.100`
 - Runtime target: `net11.0`
@@ -23,7 +23,7 @@ The frozen candidate identity is the immutable Git commit containing this manife
 
 The expected current schema version is:
 
-`20261230080905_AddEnterpriseOperationsPersistence` (34 committed migrations).
+`20261230112207_AddFinalPersistenceImmutabilityHardening` (35 committed migrations; 65 SQL Server financial immutability triggers with error codes `51001`–`51065`).
 
 Committed migrations, in order:
 
@@ -39,7 +39,9 @@ Database text semantics remain:
 
 ## Functional release scope
 
-LedgerFlow 0.15.0 includes:
+LedgerFlow 0.15.1 (`v1.0.0-rc1`) includes:
+
+- Post-Roadmap Hardening & Production Polish (`0.15.1` / `v1.0.0-rc1`: final persistence immutability hardening migration `20261230112207_AddFinalPersistenceImmutabilityHardening` completing 65 SQL Server immutability triggers `51001`–`51065` across 35 committed migrations, expanded governance validation across all 46 accepted architecture decisions `ADR-001`–`ADR-046`, refreshed regulatory authority verification dates and `PR-*` professional-review checkpoint descriptions, and synchronized `0.15.1` runtime/manifest/deployment-control identity);
 
 - Enterprise Operations (`ERP-021`: deployment, upgrade, rollback, and restore rehearsal ledger against exact release-candidate identity, operational SLA policy governance, live runtime health and capacity telemetry, redacted support-diagnostics bundle export with database immutability triggers, deterministic bilingual operations print/PDF output, completing 23/23 registered ERP capabilities with strict rehearsal-evidence-only non-claim boundaries — target-environment operational handoff and external `PR-MARKET` professional review remain required, and no production deployment or blanket statutory compliance claim is made);
 - Reporting & Business Intelligence (`ERP-019`: documented and reproducible operational KPI definitions and evaluations derived strictly from posted/reversed GL lines without mutating accounting history, multi-period and organizational-dimension comparative analytics, immutable published management report packs with SHA-256 lineage and database immutability triggers, deterministic bilingual KPI and management-pack print/PDF output, and strict operational-indicator vs. statutory-statement non-claim boundaries — operational management indicators are explicitly distinguished from statutory IFRS financial statements and carry no statutory or IFRS compliance claim);

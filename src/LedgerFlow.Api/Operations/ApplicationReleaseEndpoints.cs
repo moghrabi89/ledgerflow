@@ -25,6 +25,7 @@ public static class ApplicationReleaseEndpoints
         endpoints.MapPost("/api/v1/system/releases", RecordAsync)
             .WithTags("System")
             .RequireAuthorization(PermissionKeys.SettingsManage)
+            .WithMetadata(MaintenanceModeOperationalBypassMetadata.Instance)
             .WithName("RecordApplicationRelease")
             .Produces<ApplicationReleaseResponse>(StatusCodes.Status201Created)
             .Produces<ApplicationReleaseResponse>(StatusCodes.Status200OK)

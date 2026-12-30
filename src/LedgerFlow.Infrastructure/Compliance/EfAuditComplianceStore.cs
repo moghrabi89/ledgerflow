@@ -128,6 +128,16 @@ public sealed class EfAuditComplianceStore : IAuditComplianceStore
                 : Success(MapSeal(existingSeal));
         }
 
+        await context.Companies
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [core].[Company] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [Id] = {actor.CompanyId}
+                 """)
+            .Select(c => c.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
         var latestSeal = await context.AuditChainSeals
             .AsNoTracking()
             .Where(s => s.CompanyId == actor.CompanyId)
