@@ -37,6 +37,7 @@ using LedgerFlow.Api.Treasury;
 using LedgerFlow.Api.Vouchers;
 using LedgerFlow.Api.Workflow;
 using LedgerFlow.Application.Operations;
+using LedgerFlow.Application.Security;
 using LedgerFlow.Contracts;
 using Microsoft.OpenApi;
 using Serilog;
@@ -121,6 +122,18 @@ builder.Services.AddLedgerFlowAuthenticationAndAuthorization();
 
 var app = builder.Build();
 
+if (args.Any(arg => string.Equals(arg, "--bootstrap-initial-tenant", StringComparison.OrdinalIgnoreCase)))
+{
+    var bootstrapLogger = app.Services.GetRequiredService<ILogger<InitialTenantBootstrapHostedService>>();
+    var passwordHashService = app.Services.GetRequiredService<IPasswordHashService>();
+    Environment.ExitCode = await InitialTenantBootstrapHostedService.RunCliAsync(
+        app.Configuration,
+        passwordHashService,
+        bootstrapLogger);
+    return;
+}
+
+app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))

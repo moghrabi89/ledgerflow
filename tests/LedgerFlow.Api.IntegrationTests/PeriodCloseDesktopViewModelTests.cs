@@ -327,7 +327,7 @@ public sealed class PeriodCloseDesktopViewModelTests
             new ServerHealthClient(http),
             new LocalizationService("en-US"));
 
-        Assert.True(mainViewModel.CanViewPeriodClose);
+        Assert.False(mainViewModel.CanViewPeriodClose);
 
         mainViewModel.ApplyAuthenticatedUser(
             new AuthenticatedUserResponse(

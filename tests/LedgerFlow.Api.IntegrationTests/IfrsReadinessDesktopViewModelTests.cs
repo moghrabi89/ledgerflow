@@ -432,7 +432,7 @@ public sealed class IfrsReadinessDesktopViewModelTests
             new ServerHealthClient(http),
             new LocalizationService("en-US"));
 
-        Assert.True(mainViewModel.CanViewIfrsReadiness);
+        Assert.False(mainViewModel.CanViewIfrsReadiness);
 
         mainViewModel.ApplyAuthenticatedUser(
             new AuthenticatedUserResponse(

@@ -199,7 +199,7 @@ public sealed class InventoryDesktopViewModelTests
             new ServerHealthClient(http),
             new LocalizationService("en-US"));
 
-        Assert.True(mainViewModel.CanViewInventory);
+        Assert.False(mainViewModel.CanViewInventory);
 
         mainViewModel.ApplyAuthenticatedUser(
             new AuthenticatedUserResponse(

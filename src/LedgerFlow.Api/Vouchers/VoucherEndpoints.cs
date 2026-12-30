@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Printing;
@@ -20,7 +19,6 @@ public static class VoucherEndpoints
 
         endpoints.MapPost("/api/v1/receipts", CreateReceiptAsync)
             .WithTags("Vouchers")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ReceiptCreate)
             .WithName("CreateReceiptDraft")
             .Produces<VoucherResponse>(StatusCodes.Status201Created)
@@ -31,7 +29,6 @@ public static class VoucherEndpoints
 
         endpoints.MapPost("/api/v1/payments", CreatePaymentAsync)
             .WithTags("Vouchers")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PaymentCreate)
             .WithName("CreatePaymentDraft")
             .Produces<VoucherResponse>(StatusCodes.Status201Created)
@@ -64,7 +61,6 @@ public static class VoucherEndpoints
 
         endpoints.MapPut("/api/v1/vouchers/{id:long}", ReplaceVoucherAsync)
             .WithTags("Vouchers")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionPolicyNames.VoucherDraftMutation)
             .WithName("ReplaceVoucherDraft")
             .Produces<VoucherResponse>(StatusCodes.Status200OK)
@@ -76,7 +72,6 @@ public static class VoucherEndpoints
 
         endpoints.MapPost("/api/v1/vouchers/{id:long}/discard", DiscardVoucherAsync)
             .WithTags("Vouchers")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionPolicyNames.VoucherDraftMutation)
             .WithName("DiscardVoucherDraft")
             .Produces(StatusCodes.Status204NoContent)
@@ -88,7 +83,6 @@ public static class VoucherEndpoints
 
         endpoints.MapPost("/api/v1/vouchers/{id:long}/post", PostVoucherAsync)
             .WithTags("Vouchers")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionPolicyNames.VoucherPost)
             .WithName("PostVoucher")
             .Produces<VoucherPostResponse>(StatusCodes.Status200OK)
@@ -100,7 +94,6 @@ public static class VoucherEndpoints
 
         endpoints.MapPost("/api/v1/vouchers/{id:long}/reverse", ReverseVoucherAsync)
             .WithTags("Vouchers")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionPolicyNames.VoucherPost)
             .WithName("ReverseVoucher")
             .Produces<VoucherReversalResponse>(StatusCodes.Status200OK)

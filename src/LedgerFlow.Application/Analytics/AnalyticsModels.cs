@@ -237,7 +237,8 @@ public sealed record UpsertAnalyticsKpiTargetCommand(
     decimal TargetValue,
     decimal WarningThreshold,
     decimal CriticalThreshold,
-    string? Notes = null);
+    string? Notes = null,
+    byte[]? ExpectedRowVersion = null);
 
 public sealed record ArchiveAnalyticsKpiTargetCommand(
     byte[] ExpectedRowVersion,
@@ -255,7 +256,8 @@ public sealed record SaveAnalyticsReportDefinitionCommand(
     AnalyticsSavedReportKind Kind,
     AnalyticsSavedReportFilterDefinition Filters,
     bool IsShared = true,
-    string? Description = null);
+    string? Description = null,
+    byte[]? ExpectedRowVersion = null);
 
 public sealed record LockAnalyticsSavedReportCommand(
     byte[] ExpectedRowVersion);

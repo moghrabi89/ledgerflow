@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Printing;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Api.Workflow;
@@ -43,7 +42,6 @@ public static class JournalEndpoints
 
         endpoints.MapPost("/api/v1/journals", CreateAsync)
             .WithTags("Journals")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.JournalCreate)
             .WithName("CreateJournalDraft")
             .Produces<JournalResponse>(StatusCodes.Status201Created)
@@ -54,7 +52,6 @@ public static class JournalEndpoints
 
         endpoints.MapPut("/api/v1/journals/{id:long}", ReplaceAsync)
             .WithTags("Journals")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.JournalEditDraft)
             .WithName("ReplaceJournalDraft")
             .Produces<JournalResponse>(StatusCodes.Status200OK)
@@ -66,7 +63,6 @@ public static class JournalEndpoints
 
         endpoints.MapPost("/api/v1/journals/{id:long}/discard", DiscardAsync)
             .WithTags("Journals")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.JournalEditDraft)
             .WithName("DiscardJournalDraft")
             .Produces(StatusCodes.Status204NoContent)
@@ -78,7 +74,6 @@ public static class JournalEndpoints
 
         endpoints.MapPost("/api/v1/journals/{id:long}/submit-approval", SubmitApprovalAsync)
             .WithTags("Journals")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.JournalPost, PermissionKeys.WorkflowSubmit)
             .WithName("SubmitManualJournalApproval")
             .Produces<WorkflowResponse>(StatusCodes.Status201Created)
@@ -90,7 +85,6 @@ public static class JournalEndpoints
 
         endpoints.MapPost("/api/v1/journals/{id:long}/post", PostAsync)
             .WithTags("Journals")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.JournalPost)
             .WithName("PostManualJournal")
             .Produces<JournalPostResponse>(StatusCodes.Status200OK)
@@ -102,7 +96,6 @@ public static class JournalEndpoints
 
         endpoints.MapPost("/api/v1/journals/{id:long}/reverse", ReverseAsync)
             .WithTags("Journals")
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.JournalPost)
             .WithName("ReversePostedJournal")
             .Produces<JournalReversalResponse>(StatusCodes.Status200OK)

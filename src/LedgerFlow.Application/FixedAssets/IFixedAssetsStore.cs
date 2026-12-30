@@ -133,7 +133,8 @@ public interface IFixedAssetsStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? commandId = null);
 
     Task<FixedAssetDisposalRecord> DisposeAssetAsync(
         long companyId,

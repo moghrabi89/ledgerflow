@@ -3,6 +3,7 @@ using LedgerFlow.Application.Security;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace LedgerFlow.Infrastructure.Administration;
 
@@ -169,6 +170,7 @@ public static class SecurityPermissionBootstrapper
         try
         {
             await using var command = connection.CreateCommand();
+            command.Transaction = context.Database.CurrentTransaction?.GetDbTransaction();
             command.CommandText =
                 """
                 SELECT CASE

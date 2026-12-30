@@ -17,9 +17,11 @@ public static class ApplicationReleaseEndpoints
 
         endpoints.MapGet("/api/v1/system/releases/latest", GetLatestAsync)
             .WithTags("System")
+            .RequireAuthorization(PermissionKeys.OperationsView)
             .WithName("LatestApplicationRelease")
             .Produces<ApplicationReleaseResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         endpoints.MapPost("/api/v1/system/releases", RecordAsync)

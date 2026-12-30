@@ -86,15 +86,82 @@
       "class": "ReceiptWorkspaceViewModel",
       "source": "src/LedgerFlow.Desktop/ViewModels/ReceiptWorkspaceViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/ReceiptWorkspaceViewModelTests.cs"
+    },
+    {
+      "class": "WorkflowInboxViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/WorkflowInboxViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/WorkflowInboxViewModelTests.cs"
+    },
+    {
+      "class": "BudgetingWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/BudgetingWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/BudgetingDesktopViewModelTests.cs",
+      "test_class": "BudgetingDesktopViewModelTests"
+    },
+    {
+      "class": "EInvoicingDashboardViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/EInvoicingDashboardViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/EInvoicingDesktopViewModelTests.cs",
+      "test_class": "EInvoicingDesktopViewModelTests"
+    },
+    {
+      "class": "FinancialStatementsWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/FinancialStatementsWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/FinancialStatementsDesktopViewModelTests.cs",
+      "test_class": "FinancialStatementsDesktopViewModelTests"
+    },
+    {
+      "class": "FixedAssetsWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/FixedAssetsWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/FixedAssetsDesktopViewModelTests.cs",
+      "test_class": "FixedAssetsDesktopViewModelTests"
+    },
+    {
+      "class": "IfrsReadinessWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/IfrsReadinessWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/IfrsReadinessDesktopViewModelTests.cs",
+      "test_class": "IfrsReadinessDesktopViewModelTests"
+    },
+    {
+      "class": "InventoryWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/InventoryWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/InventoryDesktopViewModelTests.cs",
+      "test_class": "InventoryDesktopViewModelTests"
+    },
+    {
+      "class": "PeriodCloseWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PeriodCloseWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PeriodCloseDesktopViewModelTests.cs",
+      "test_class": "PeriodCloseDesktopViewModelTests"
+    },
+    {
+      "class": "TreasuryWorkspaceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/TreasuryWorkspaceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/TreasuryDesktopViewModelTests.cs",
+      "test_class": "TreasuryDesktopViewModelTests"
+    },
+    {
+      "class": "LoginDialogViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/LoginDialogViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/DesktopAuthenticationTests.cs",
+      "test_class": "DesktopAuthenticationTests"
+    },
+    {
+      "class": "ChangePasswordDialogViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/ChangePasswordDialogViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/DesktopAuthenticationTests.cs",
+      "test_class": "DesktopAuthenticationTests"
     }
   ],
   "navigation": {
-    "source": "src/LedgerFlow.Desktop/Services/NavigationService.cs",
-    "test": "tests/LedgerFlow.Api.IntegrationTests/NavigationServiceTests.cs",
+    "source": "src/LedgerFlow.Desktop/ViewModels/MainWindowViewModel.cs",
+    "test": "tests/LedgerFlow.Api.IntegrationTests/MainWindowViewModelTests.cs",
     "required_tests": [
       "BlankDestinationIsRejectedWithoutChangingCurrentDestination",
       "UnknownDestinationIsRejectedWithoutChangingCurrentDestination",
-      "KnownDestinationUpdatesNavigationState"
+      "UnauthenticatedStateFailsClosedAndBlocksProtectedDestinations",
+      "SignOutAndSessionExpiryResetDestinationToHomeAndRaiseSessionCleared",
+      "KnownPermittedDestinationUpdatesNavigationState"
     ]
   },
   "localization": {

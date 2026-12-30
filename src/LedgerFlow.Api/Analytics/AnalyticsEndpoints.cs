@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Analytics;
 using LedgerFlow.Application.Printing;
@@ -71,14 +70,12 @@ public static class AnalyticsEndpoints
             .ProducesAnalyticsProblems();
 
         group.MapPost("/kpi-targets", UpsertKpiTargetAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AnalyticsManage)
             .WithName("UpsertAnalyticsKpiTarget")
             .Produces<AnalyticsKpiTargetResponse>(StatusCodes.Status200OK)
             .ProducesAnalyticsProblems();
 
         group.MapPost("/kpi-targets/{targetId:long}/archive", ArchiveKpiTargetAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AnalyticsManage)
             .WithName("ArchiveAnalyticsKpiTarget")
             .Produces<AnalyticsKpiTargetResponse>(StatusCodes.Status200OK)
@@ -91,14 +88,12 @@ public static class AnalyticsEndpoints
             .ProducesAnalyticsProblems();
 
         group.MapPost("/saved-reports", SaveReportAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AnalyticsManage)
             .WithName("SaveAnalyticsReport")
             .Produces<AnalyticsSavedReportResponse>(StatusCodes.Status200OK)
             .ProducesAnalyticsProblems();
 
         group.MapPost("/saved-reports/{reportId:long}/lock", LockSavedReportAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AnalyticsManage)
             .WithName("LockAnalyticsSavedReport")
             .Produces<AnalyticsSavedReportResponse>(StatusCodes.Status200OK)
@@ -117,7 +112,6 @@ public static class AnalyticsEndpoints
             .ProducesAnalyticsProblems();
 
         group.MapPost("/management-packs", GenerateManagementPackAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AnalyticsManage)
             .WithName("GenerateAnalyticsManagementPack")
             .Produces<AnalyticsManagementPackDetailResponse>(StatusCodes.Status200OK)
@@ -374,6 +368,13 @@ public static class AnalyticsEndpoints
                 $"KPI direction '{request.Direction}' is invalid. Allowed values are HigherIsBetter or LowerIsBetter.");
         }
 
+        byte[]? expectedRowVersion = null;
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersionBase64) &&
+            !TryDecodeRowVersion(request.ExpectedRowVersionBase64, httpContext, out expectedRowVersion, out var rowVersionProblem))
+        {
+            return rowVersionProblem!;
+        }
+
         var command = new UpsertAnalyticsKpiTargetCommand(
             CommandId: request.CommandId,
             FiscalYearId: request.FiscalYearId,
@@ -382,7 +383,8 @@ public static class AnalyticsEndpoints
             TargetValue: request.TargetValue,
             WarningThreshold: request.WarningThreshold,
             CriticalThreshold: request.CriticalThreshold,
-            Notes: request.Notes);
+            Notes: request.Notes,
+            ExpectedRowVersion: expectedRowVersion);
 
         var result = await service.UpsertKpiTargetAsync(actor, command, cancellationToken);
         return ToHttpResult(httpContext, result, ToResponse);
@@ -513,6 +515,13 @@ public static class AnalyticsEndpoints
             DimensionId: request.Filters?.DimensionId,
             KpiCodes: request.Filters?.KpiCodes);
 
+        byte[]? expectedRowVersion = null;
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersionBase64) &&
+            !TryDecodeRowVersion(request.ExpectedRowVersionBase64, httpContext, out expectedRowVersion, out var rowVersionProblem))
+        {
+            return rowVersionProblem!;
+        }
+
         var command = new SaveAnalyticsReportDefinitionCommand(
             CommandId: request.CommandId,
             ReportCode: request.ReportCode ?? string.Empty,
@@ -521,7 +530,8 @@ public static class AnalyticsEndpoints
             Kind: kind,
             Filters: filters,
             IsShared: request.IsShared,
-            Description: request.Description);
+            Description: request.Description,
+            ExpectedRowVersion: expectedRowVersion);
 
         var result = await service.SaveReportDefinitionAsync(actor, command, cancellationToken);
         return ToHttpResult(httpContext, result, ToResponse);

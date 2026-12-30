@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Sales;
 using LedgerFlow.Application.Security;
@@ -37,7 +36,6 @@ public static class SalesEndpoints
             .ProducesSalesProblems();
 
         sales.MapPut("/customers/{customerPartyId:long}/profile", SaveProfileAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesProfileManage)
             .WithName("SaveCustomerSalesProfile")
             .Produces<CustomerSalesProfileResponse>(StatusCodes.Status200OK)
@@ -47,7 +45,6 @@ public static class SalesEndpoints
     private static void MapQuotationEndpoints(RouteGroupBuilder sales)
     {
         sales.MapPost("/quotations", CreateQuotationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesQuotationsCreate)
             .WithName("CreateSalesQuotation")
             .Produces<SalesQuotationResponse>(StatusCodes.Status201Created)
@@ -70,7 +67,6 @@ public static class SalesEndpoints
     private static void MapOrderEndpoints(RouteGroupBuilder sales)
     {
         sales.MapPost("/orders", CreateOrderAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesOrdersCreate)
             .WithName("CreateSalesOrder")
             .Produces<SalesOrderResponse>(StatusCodes.Status201Created)
@@ -93,7 +89,6 @@ public static class SalesEndpoints
     private static void MapCustomerDocumentEndpoints(RouteGroupBuilder sales)
     {
         sales.MapPost("/documents", CreateCustomerDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesDocumentsCreate)
             .WithName("CreateCustomerDocument")
             .Produces<CustomerDocumentResponse>(StatusCodes.Status201Created)
@@ -106,14 +101,12 @@ public static class SalesEndpoints
             .ProducesSalesProblems();
 
         sales.MapPost("/documents/{id:long}/post", PostCustomerDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesDocumentsPost)
             .WithName("PostCustomerDocument")
             .Produces<TaxDocumentPostResponse>(StatusCodes.Status200OK)
             .ProducesSalesProblems(includeLocked: true);
 
         sales.MapPost("/documents/{id:long}/reverse", ReverseCustomerDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesDocumentsReverse)
             .WithName("ReverseCustomerDocument")
             .Produces<TaxDocumentReversalResponse>(StatusCodes.Status200OK)
@@ -123,14 +116,12 @@ public static class SalesEndpoints
     private static void MapSettlementEndpoints(RouteGroupBuilder sales)
     {
         sales.MapPost("/settlements/allocate", AllocateSettlementAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesSettlementsManage)
             .WithName("AllocateCustomerSettlement")
             .Produces<CustomerAllocationResponse>(StatusCodes.Status201Created)
             .ProducesSalesProblems();
 
         sales.MapPost("/settlements/{allocationId:long}/release", ReleaseAllocationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SalesSettlementsManage)
             .WithName("ReleaseCustomerSettlement")
             .Produces<CustomerAllocationResponse>(StatusCodes.Status200OK)
@@ -170,7 +161,6 @@ public static class SalesEndpoints
                         service,
                         timeProvider,
                         cancellationToken))
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(permission)
             .WithName(name)
             .Produces<SalesQuotationResponse>(StatusCodes.Status200OK)
@@ -201,7 +191,6 @@ public static class SalesEndpoints
                         service,
                         timeProvider,
                         cancellationToken))
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(permission)
             .WithName(name)
             .Produces<SalesOrderResponse>(StatusCodes.Status200OK)

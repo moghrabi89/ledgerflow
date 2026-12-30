@@ -89,16 +89,20 @@ public sealed record ApplyManualReconciliationMatchCommand(
     long ReconciliationId,
     long BankStatementLineId,
     IReadOnlyList<long> JournalEntryLineIds,
-    string? Evidence);
+    string? Evidence,
+    Guid? CommandId = null,
+    string? RowVersion = null);
 
 public sealed record FinalizeBankReconciliationCommand(
     long ReconciliationId,
-    string RowVersion);
+    string RowVersion,
+    Guid? CommandId = null);
 
 public sealed record ReverseBankReconciliationCommand(
     long ReconciliationId,
     string Reason,
-    string RowVersion);
+    string RowVersion,
+    Guid? CommandId = null);
 
 public sealed record BankReconciliationMatchSuggestionView(
     long BankStatementLineId,

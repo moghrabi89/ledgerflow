@@ -2144,7 +2144,8 @@ public sealed class FixedAssetsMandatoryScenariosTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null)
         {
             lock (_gate)
             {

@@ -51,6 +51,7 @@ public static class AuthenticationEndpoints
         IUserIdentityStore identityStore,
         IPasswordHashService passwordHashService,
         IOpaqueSessionStore sessions,
+        ILoginUsernameRateLimiter usernameRateLimiter,
         SecurityRuntimeOptions options,
         TimeProvider timeProvider,
         ILoggerFactory loggerFactory,
@@ -82,6 +83,22 @@ public static class AuthenticationEndpoints
                 "AUTH_REQUEST_INVALID",
                 "Invalid authentication request",
                 "The authentication request is malformed.");
+        }
+
+        if (!usernameRateLimiter.TryAcquire(username, companyCode, out var retryAfter))
+        {
+            var retrySeconds = Math.Max(
+                1,
+                (int)Math.Ceiling((retryAfter ?? options.LoginRateLimitWindow).TotalSeconds));
+            context.Response.Headers["Retry-After"] =
+                retrySeconds.ToString(CultureInfo.InvariantCulture);
+
+            return ApiProblemResults.Create(
+                context,
+                StatusCodes.Status429TooManyRequests,
+                "AUTH_RATE_LIMITED",
+                "Too many authentication attempts",
+                "Authentication attempts are temporarily limited. Retry later.");
         }
 
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;

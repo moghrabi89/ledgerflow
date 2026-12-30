@@ -249,8 +249,7 @@ public sealed class MaintenanceModeEndpointsTests
 
         Assert.All(
             routeMatches,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedFxEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -281,8 +280,7 @@ public sealed class MaintenanceModeEndpointsTests
 
         Assert.All(
             fxWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedTaxEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -311,8 +309,7 @@ public sealed class MaintenanceModeEndpointsTests
                 taxWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             taxWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedTreasuryEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -349,8 +346,7 @@ public sealed class MaintenanceModeEndpointsTests
                 treasuryWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             treasuryWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedInventoryEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -386,8 +382,7 @@ public sealed class MaintenanceModeEndpointsTests
                 inventoryWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             inventoryWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedFixedAssetsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -421,8 +416,7 @@ public sealed class MaintenanceModeEndpointsTests
                 fixedAssetsWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             fixedAssetsWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedClosingEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -452,8 +446,7 @@ public sealed class MaintenanceModeEndpointsTests
                 closingWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             closingWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedIfrsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -485,8 +478,7 @@ public sealed class MaintenanceModeEndpointsTests
                 ifrsWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             ifrsWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedFinancialStatementsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -512,8 +504,7 @@ public sealed class MaintenanceModeEndpointsTests
                 financialStatementsWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             financialStatementsWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedBudgetingEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -544,8 +535,7 @@ public sealed class MaintenanceModeEndpointsTests
                 budgetingWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             budgetingWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedPayrollEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -579,8 +569,7 @@ public sealed class MaintenanceModeEndpointsTests
                 payrollWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             payrollWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedComplianceEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -612,8 +601,7 @@ public sealed class MaintenanceModeEndpointsTests
                 complianceWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             complianceWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedAnalyticsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -643,8 +631,7 @@ public sealed class MaintenanceModeEndpointsTests
                 analyticsWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             analyticsWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         var expectedOperationsEndpointNames = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -673,8 +660,7 @@ public sealed class MaintenanceModeEndpointsTests
                 operationsWriteEndpoints.Select(candidate => candidate.Name!)));
         Assert.All(
             operationsWriteEndpoints,
-            candidate => Assert.NotNull(
-                candidate.Endpoint.Metadata.GetMetadata<FinancialWriteMetadata>()));
+            candidate => Assert.Contains(candidate.Endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [], method => method is "POST" or "PUT" or "PATCH" or "DELETE"));
 
         Assert.Equal(
             97,

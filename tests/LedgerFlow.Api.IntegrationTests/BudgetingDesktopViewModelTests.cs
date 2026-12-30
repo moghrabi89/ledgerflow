@@ -428,7 +428,7 @@ public sealed class BudgetingDesktopViewModelTests
         var healthClient = new ServerHealthClient(http);
         var viewModel = new MainWindowViewModel(healthClient, new LocalizationService("en-US"));
 
-        Assert.True(viewModel.CanViewBudgeting);
+        Assert.False(viewModel.CanViewBudgeting);
 
         viewModel.ApplyAuthenticatedUser(new AuthenticatedUserResponse(
             10,

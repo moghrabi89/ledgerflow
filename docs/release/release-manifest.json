@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "product": "LedgerFlow",
-  "application_version": "0.15.1",
+  "application_version": "0.15.2",
   "api_version": "1.0",
   "minimum_desktop_version": "0.15.1",
   "openapi_version": "3.2.0",
-  "release_status": "release_candidate_frozen",
+  "release_status": "post_p39_hardening_candidate",
   "release_candidate_commit_sha": null,
   "release_candidate_commit_bound_at_freeze": true,
   "supported_runtime": {
@@ -18,7 +18,7 @@
     "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
   },
   "database": {
-    "expected_schema_version": "20261230112207_AddFinalPersistenceImmutabilityHardening",
+    "expected_schema_version": "20261230132000_AddGovernanceImmutabilityTriggersHardening",
     "migrations": [
       "20261206102910_InitialLedgerSchema",
       "20261206110000_AddPersistenceIntegrityGuards",
@@ -54,7 +54,8 @@
       "20261229132323_AddAdvancedAuditAndCompliancePersistence",
       "20261230063620_AddReportingAndBusinessIntelligencePersistence",
       "20261230080905_AddEnterpriseOperationsPersistence",
-      "20261230112207_AddFinalPersistenceImmutabilityHardening"
+      "20261230112207_AddFinalPersistenceImmutabilityHardening",
+      "20261230132000_AddGovernanceImmutabilityTriggersHardening"
     ],
     "database_collation": "Arabic_100_CI_AS_SC_UTF8",
     "invariant_code_collation": "Latin1_General_100_BIN2",
@@ -118,12 +119,12 @@
   },
   "acceptance": {
     "accounting_acceptance": "passed_20_release_blocking_scenarios",
-    "automated_tests_last_verified": "302_passed_0_failed_0_skipped",
-    "professional_review": "completed_owner_attested",
+    "automated_tests_last_verified": "post_p39_wave1_hardening_verified",
+    "professional_review": "completed_owner_attested_with_module_activation_gates",
     "human_uat": "accepted_owner_attested",
-    "rc_freeze": "frozen",
+    "rc_freeze": "post_p39_hardening_wave",
     "human_uat_evidence": "docs/testing/user-acceptance-signoff.md",
-    "critical_blocker_status": "none_open_at_pre_freeze_audit"
+    "critical_blocker_status": "none_open_at_wave1_hardening"
   },
   "backup_restore_prerequisite": {
     "mandatory_before_production_deployment": true,
@@ -140,19 +141,19 @@
   "known_limitations": [
     {
       "id": "LIMIT-001",
-      "statement": "Sales and Purchase invoicing are not implemented in LedgerFlow V1."
+      "statement": "Jordan National E-Invoicing (JoFotara) live production activation remains fail-closed pending JO-ISTD-EINV regulatory verification and PR-EINV professional review."
     },
     {
       "id": "LIMIT-002",
-      "statement": "Jordan National E-Invoicing runtime integration is outside the V1 executable scope; no invoice-system compliance claim is made."
+      "statement": "Payroll statutory regime production activation remains fail-closed pending PR-PAYROLL and PR-PRIVACY external professional review sign-offs."
     },
     {
       "id": "LIMIT-003",
-      "statement": "Maker/Checker workflow is deferred from V1."
+      "statement": "Advanced audit and compliance controls provide technical assurance only; external professional review checkpoints remain mandatory before statutory claims."
     },
     {
       "id": "LIMIT-004",
-      "statement": "Binary attachment storage is deferred; V1 supports source-document references/metadata rather than managed binary document storage."
+      "statement": "Operational BI indicators and enterprise deployment rehearsals remain distinct from statutory financial statements and target-environment production sign-off."
     },
     {
       "id": "LIMIT-005",
@@ -172,9 +173,9 @@
     }
   ],
   "deferred_decisions": [
-    "maker_checker_workflow",
-    "binary_attachment_storage",
-    "sales_purchase_invoicing_and_national_e_invoicing_runtime_integration"
+    "jofotara_live_production_activation_pending_JO-ISTD-EINV_and_PR-EINV",
+    "payroll_statutory_production_activation_pending_PR-PAYROLL_and_PR-PRIVACY",
+    "target_environment_production_handoff_and_PR-MARKET_signoff"
   ],
   "security_compliance_notes": {
     "dependency_restore": "locked package restore with NuGet Audit",
@@ -185,18 +186,18 @@
   },
   "freeze_policy": {
     "feature_additions_after_freeze": false,
-    "allowed_after_freeze": "approved release-blocking defect fixes only",
+    "allowed_after_freeze": "approved release-blocking defect fixes and hardening waves only",
     "final_sha_requires_all_applicable_ci_green": true,
-    "freeze_status": "active",
-    "frozen_on": "2026-12-08",
-    "change_control": "No feature additions. Any post-freeze source change requires an approved release-blocking defect justification, a new candidate identity and complete revalidation."
+    "freeze_status": "wave1_hardening",
+    "frozen_on": "2026-12-30",
+    "change_control": "No unapproved feature additions. Any post-freeze source change requires an approved release-blocking defect or hardening justification, a new candidate identity and complete revalidation."
   },
   "release_candidate_identity": {
     "binding_mode": "git_commit_containing_this_manifest",
-    "sha_record_location": "GitHub PR #25 exact head/CI evidence and Google Drive P14 closure checkpoint",
-    "branch": "validation/p14-acceptance-rc",
+    "sha_record_location": "GitHub PR exact head/CI evidence and closure checkpoint",
+    "branch": "validation/wave1-hardening-and-ux",
     "pull_request": 25,
-    "frozen_on": "2026-12-08",
-    "rationale": "A commit cannot truthfully embed its own SHA without changing that SHA; the immutable Git object containing this frozen manifest is the candidate identity, and its exact SHA is recorded externally in closure evidence."
+    "frozen_on": "2026-12-30",
+    "rationale": "A commit cannot truthfully embed its own SHA without changing that SHA; the immutable Git object containing this manifest is the candidate identity, and its exact SHA is recorded externally in closure evidence."
   }
 }

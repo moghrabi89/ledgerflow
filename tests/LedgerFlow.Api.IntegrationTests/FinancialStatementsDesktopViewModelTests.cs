@@ -365,7 +365,7 @@ public sealed class FinancialStatementsDesktopViewModelTests
         var healthClient = new ServerHealthClient(http);
         var viewModel = new MainWindowViewModel(healthClient, new LocalizationService("en-US"));
 
-        Assert.True(viewModel.CanViewFinancialStatements);
+        Assert.False(viewModel.CanViewFinancialStatements);
 
         viewModel.ApplyAuthenticatedUser(new AuthenticatedUserResponse(
             10,

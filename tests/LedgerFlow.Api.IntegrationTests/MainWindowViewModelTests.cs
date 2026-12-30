@@ -116,6 +116,12 @@ public sealed class MainWindowViewModelTests
     public void NavigateCommandUpdatesSelectedDestinationAndIgnoresBlankValues()
     {
         var viewModel = CreateViewModel(ServerMode.Compatible);
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                10,
+                "accountant",
+                "Accountant User",
+                [PermissionKeys.JournalView]));
         var changedDestinations = new List<string>();
         viewModel.DestinationChanged += (_, destination) => changedDestinations.Add(destination);
 
@@ -130,6 +136,182 @@ public sealed class MainWindowViewModelTests
         viewModel.NavigateCommand.Execute("   ");
         Assert.Equal("Journals", viewModel.SelectedDestination);
         Assert.Single(changedDestinations);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void BlankDestinationIsRejectedWithoutChangingCurrentDestination(string? destination)
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                10,
+                "accountant",
+                "Accountant User",
+                [PermissionKeys.JournalView]));
+        viewModel.NavigateCommand.Execute("Journals");
+
+        viewModel.NavigateCommand.Execute(destination);
+
+        Assert.Equal("Journals", viewModel.SelectedDestination);
+    }
+
+    [Fact]
+    public void UnknownDestinationIsRejectedWithoutChangingCurrentDestination()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                10,
+                "accountant",
+                "Accountant User",
+                [PermissionKeys.JournalView]));
+
+        viewModel.NavigateCommand.Execute("UnsupportedModule");
+
+        Assert.Equal("Home", viewModel.SelectedDestination);
+    }
+
+    [Fact]
+    public void UnauthenticatedStateFailsClosedAndBlocksProtectedDestinations()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+
+        Assert.False(viewModel.IsAuthenticated);
+        Assert.False(viewModel.CanViewJournals);
+        Assert.False(viewModel.CanViewVouchers);
+        Assert.False(viewModel.CanViewPurchasing);
+        Assert.False(viewModel.CanViewChartOfAccounts);
+        Assert.False(viewModel.CanViewParties);
+        Assert.False(viewModel.CanViewDimensions);
+        Assert.False(viewModel.CanViewTax);
+        Assert.False(viewModel.CanViewFx);
+        Assert.False(viewModel.CanViewApprovals);
+        Assert.False(viewModel.CanViewFiscalPeriods);
+        Assert.False(viewModel.CanViewAudit);
+        Assert.False(viewModel.CanViewCompanySettings);
+        Assert.False(viewModel.CanViewCustomerDocuments);
+        Assert.False(viewModel.CanViewReceivablesAging);
+        Assert.False(viewModel.CanViewEInvoicing);
+        Assert.False(viewModel.CanViewTreasury);
+        Assert.False(viewModel.CanViewInventory);
+        Assert.False(viewModel.CanViewFixedAssets);
+        Assert.False(viewModel.CanViewPeriodClose);
+        Assert.False(viewModel.CanViewIfrsReadiness);
+        Assert.False(viewModel.CanViewFinancialStatements);
+        Assert.False(viewModel.CanViewBudgeting);
+        Assert.False(viewModel.CanViewPayroll);
+        Assert.False(viewModel.CanViewCompliance);
+        Assert.False(viewModel.CanViewAnalytics);
+        Assert.False(viewModel.CanViewOperations);
+
+        var destinations = new[]
+        {
+            "Journals", "Receipts", "Payments", "SupplierDocuments", "PayablesAging",
+            "ChartOfAccounts", "Parties", "Dimensions", "TaxAdministration", "FxAdministration",
+            "Approvals", "FiscalPeriods", "Audit", "CompanySettings", "CustomerDocuments",
+            "ReceivablesAging", "EInvoicing", "Treasury", "Inventory", "FixedAssets",
+            "PeriodClose", "IfrsReadiness", "FinancialStatements", "Budgeting",
+            "Payroll", "Compliance", "Analytics", "Operations"
+        };
+
+        foreach (var destination in destinations)
+        {
+            viewModel.NavigateCommand.Execute(destination);
+            Assert.Equal("Home", viewModel.SelectedDestination);
+        }
+
+        // Home remains allowed even when unauthenticated.
+        viewModel.NavigateCommand.Execute("Home");
+        Assert.Equal("Home", viewModel.SelectedDestination);
+    }
+
+    [Theory]
+    [InlineData("ChartOfAccounts", PermissionKeys.AccountsView)]
+    [InlineData("Parties", PermissionKeys.PartiesView)]
+    [InlineData("FiscalPeriods", PermissionKeys.ClosingView)]
+    [InlineData("Audit", PermissionKeys.AuditView)]
+    [InlineData("CompanySettings", PermissionKeys.SettingsManage)]
+    [InlineData("Journals", PermissionKeys.JournalView)]
+    [InlineData("Receipts", PermissionKeys.ReceiptCreate)]
+    [InlineData("Payments", PermissionKeys.PaymentCreate)]
+    public void KnownPermittedDestinationUpdatesNavigationState(string destination, string permission)
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                10,
+                "user",
+                "Permitted User",
+                [permission]));
+
+        viewModel.NavigateCommand.Execute(destination);
+
+        Assert.Equal(destination, viewModel.SelectedDestination);
+    }
+
+    [Fact]
+    public async Task SignOutAndSessionExpiryResetDestinationToHomeAndRaiseSessionCleared()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = new AuthSessionStore();
+        var client = new HttpClient(new ServerHandler(ServerMode.Compatible))
+        {
+            BaseAddress = new Uri("https://ledgerflow.test")
+        };
+        var viewModel = new MainWindowViewModel(
+            new ServerHealthClient(client),
+            new LocalizationService("en-US"),
+            authSessionStore: store);
+
+        var sessionClearedCount = 0;
+        var changedDestinations = new List<string>();
+        viewModel.SessionCleared += (_, _) => sessionClearedCount++;
+        viewModel.DestinationChanged += (_, destination) => changedDestinations.Add(destination);
+
+        var user = new AuthenticatedUserResponse(
+            15,
+            "accountant",
+            "Accountant User",
+            [PermissionKeys.JournalView]);
+
+        // 1. Explicit sign-out resets destination to Home and raises SessionCleared.
+        store.SetSession("token-1", DateTimeOffset.UtcNow.AddHours(1), user);
+        viewModel.NavigateCommand.Execute("Journals");
+        Assert.Equal("Journals", viewModel.SelectedDestination);
+
+        await viewModel.SignOutAsync(cancellationToken);
+
+        Assert.Equal("Home", viewModel.SelectedDestination);
+        Assert.Equal(1, sessionClearedCount);
+        Assert.Equal("Home", changedDestinations[^1]);
+        Assert.False(viewModel.CanViewJournals);
+
+        // 2. Session expiry resets destination to Home and raises SessionCleared.
+        store.SetSession("token-2", DateTimeOffset.UtcNow.AddHours(1), user);
+        viewModel.NavigateCommand.Execute("Journals");
+        Assert.Equal("Journals", viewModel.SelectedDestination);
+
+        store.ClearSession(expired: true);
+
+        Assert.Equal("Home", viewModel.SelectedDestination);
+        Assert.Equal(2, sessionClearedCount);
+        Assert.Equal("Home", changedDestinations[^1]);
+        Assert.False(viewModel.CanViewJournals);
+
+        // 3. CompletePasswordChange resets destination to Home and raises SessionCleared.
+        viewModel.ApplyAuthenticatedUser(user);
+        viewModel.NavigateCommand.Execute("Journals");
+        Assert.Equal("Journals", viewModel.SelectedDestination);
+
+        viewModel.CompletePasswordChange();
+
+        Assert.Equal("Home", viewModel.SelectedDestination);
+        Assert.Equal(3, sessionClearedCount);
+        Assert.Equal("Home", changedDestinations[^1]);
+        Assert.False(viewModel.CanViewJournals);
     }
 
     [Fact]
@@ -186,8 +368,8 @@ public sealed class MainWindowViewModelTests
     public void SalesNavigationRespectsSalesDocumentAndAgingPermissions()
     {
         var viewModel = CreateViewModel(ServerMode.Compatible);
-        Assert.True(viewModel.CanViewCustomerDocuments);
-        Assert.True(viewModel.CanViewReceivablesAging);
+        Assert.False(viewModel.CanViewCustomerDocuments);
+        Assert.False(viewModel.CanViewReceivablesAging);
 
         viewModel.ApplyAuthenticatedUser(
             new AuthenticatedUserResponse(

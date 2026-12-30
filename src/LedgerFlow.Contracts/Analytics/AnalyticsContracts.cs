@@ -142,7 +142,8 @@ public sealed record UpsertAnalyticsKpiTargetRequest(
     decimal TargetValue,
     decimal WarningThreshold,
     decimal CriticalThreshold,
-    string? Notes = null);
+    string? Notes = null,
+    string? ExpectedRowVersionBase64 = null);
 
 public sealed record ArchiveAnalyticsKpiTargetRequest(
     string RowVersionBase64,
@@ -165,7 +166,8 @@ public sealed record SaveAnalyticsReportRequest(
     string Kind,
     AnalyticsSavedReportFilterRequest? Filters = null,
     bool IsShared = true,
-    string? Description = null);
+    string? Description = null,
+    string? ExpectedRowVersionBase64 = null);
 
 public sealed record LockAnalyticsSavedReportRequest(
     string RowVersionBase64);

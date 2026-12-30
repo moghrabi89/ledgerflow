@@ -183,7 +183,7 @@ public sealed class FixedAssetsDesktopViewModelTests
             new ServerHealthClient(http),
             new LocalizationService("en-US"));
 
-        Assert.True(mainViewModel.CanViewFixedAssets);
+        Assert.False(mainViewModel.CanViewFixedAssets);
 
         mainViewModel.ApplyAuthenticatedUser(
             new AuthenticatedUserResponse(

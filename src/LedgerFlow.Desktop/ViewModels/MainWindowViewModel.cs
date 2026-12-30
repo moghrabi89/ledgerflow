@@ -76,6 +76,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public event EventHandler<string>? DestinationChanged;
 
+    public event EventHandler? SessionCleared;
+
     public event EventHandler<bool>? LoginRequested;
 
     public event EventHandler? ChangePasswordRequested;
@@ -222,66 +224,56 @@ public sealed class MainWindowViewModel : ObservableObject
         HasAnyPermission(PermissionKeys.SettingsManage);
 
     public bool CanViewCustomerDocuments =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.SalesDocumentsView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.SalesDocumentsView);
 
     public bool CanViewReceivablesAging =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.SalesAgingView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.SalesAgingView);
 
     public bool CanViewEInvoicing =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.EInvoicingView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.EInvoicingView);
 
     public bool CanViewTreasury =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.TreasuryView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.TreasuryView);
 
     public bool CanViewInventory =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.InventoryView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.InventoryView);
 
     public bool CanViewFixedAssets =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.FixedAssetsView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.FixedAssetsView);
 
     public bool CanViewPeriodClose =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.ClosingView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.ClosingView);
 
     public bool CanViewIfrsReadiness =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.IfrsView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.IfrsView);
 
     public bool CanViewFinancialStatements =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.ReportsView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.ReportsView);
 
     public bool CanViewBudgeting =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.BudgetingView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.BudgetingView);
 
     public bool CanViewPayroll =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.PayrollView, StringComparer.Ordinal);
+        HasAnyPermission(PermissionKeys.PayrollView);
 
     public bool CanViewCompliance =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.ComplianceView, StringComparer.Ordinal) ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.AuditView, StringComparer.Ordinal);
+        HasAnyPermission(
+            PermissionKeys.ComplianceView,
+            PermissionKeys.AuditView);
 
     public bool CanViewAnalytics =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.AnalyticsView, StringComparer.Ordinal) ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.ReportsView, StringComparer.Ordinal);
+        HasAnyPermission(
+            PermissionKeys.AnalyticsView,
+            PermissionKeys.ReportsView);
 
     public bool CanViewOperations =>
-        _authenticatedUser is null ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.OperationsView, StringComparer.Ordinal) ||
-        _authenticatedUser.Permissions.Contains(PermissionKeys.SettingsManage, StringComparer.Ordinal);
+        HasAnyPermission(
+            PermissionKeys.OperationsView,
+            PermissionKeys.SettingsManage);
 
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
+        var wasAuthenticated = _authenticatedUser is not null;
         _authenticatedUser = user;
         _homeRoleProfile = _homeRoleProfileResolver.Resolve(user);
         OnPropertyChanged(nameof(IsAuthenticated));
@@ -292,6 +284,21 @@ public sealed class MainWindowViewModel : ObservableObject
         _changePasswordCommand.NotifyCanExecuteChanged();
         _signOutCommand.NotifyCanExecuteChanged();
         RaiseHomeProfileChanged();
+
+        if (user is null)
+        {
+            if (!string.Equals(SelectedDestination, "Home", StringComparison.Ordinal))
+            {
+                SelectedDestination = "Home";
+                OnPropertyChanged(nameof(SelectedDestination));
+                DestinationChanged?.Invoke(this, "Home");
+            }
+
+            if (wasAuthenticated)
+            {
+                SessionCleared?.Invoke(this, EventArgs.Empty);
+            }
+        }
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -411,34 +418,7 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         var normalized = destination.Trim();
-        if ((string.Equals(normalized, "Journals", StringComparison.Ordinal) && !CanViewJournals) ||
-            (string.Equals(normalized, "Receipts", StringComparison.Ordinal) && !CanViewVouchers) ||
-            (string.Equals(normalized, "Payments", StringComparison.Ordinal) && !CanViewVouchers) ||
-            (string.Equals(normalized, "SupplierDocuments", StringComparison.Ordinal) && !CanViewPurchasing) ||
-            (string.Equals(normalized, "PayablesAging", StringComparison.Ordinal) && !CanViewPurchasing) ||
-            (string.Equals(normalized, "ChartOfAccounts", StringComparison.Ordinal) && !CanViewChartOfAccounts) ||
-            (string.Equals(normalized, "Parties", StringComparison.Ordinal) && !CanViewParties) ||
-            (string.Equals(normalized, "Dimensions", StringComparison.Ordinal) && !CanViewDimensions) ||
-            (string.Equals(normalized, "TaxAdministration", StringComparison.Ordinal) && !CanViewTax) ||
-            (string.Equals(normalized, "FxAdministration", StringComparison.Ordinal) && !CanViewFx) ||
-            (string.Equals(normalized, "Approvals", StringComparison.Ordinal) && !CanViewApprovals) ||
-            (string.Equals(normalized, "FiscalPeriods", StringComparison.Ordinal) && !CanViewFiscalPeriods) ||
-            (string.Equals(normalized, "Audit", StringComparison.Ordinal) && !CanViewAudit) ||
-            (string.Equals(normalized, "CompanySettings", StringComparison.Ordinal) && !CanViewCompanySettings) ||
-            (string.Equals(normalized, "CustomerDocuments", StringComparison.Ordinal) && !CanViewCustomerDocuments) ||
-            (string.Equals(normalized, "ReceivablesAging", StringComparison.Ordinal) && !CanViewReceivablesAging) ||
-            (string.Equals(normalized, "EInvoicing", StringComparison.Ordinal) && !CanViewEInvoicing) ||
-            (string.Equals(normalized, "Treasury", StringComparison.Ordinal) && !CanViewTreasury) ||
-            (string.Equals(normalized, "Inventory", StringComparison.Ordinal) && !CanViewInventory) ||
-            (string.Equals(normalized, "FixedAssets", StringComparison.Ordinal) && !CanViewFixedAssets) ||
-            (string.Equals(normalized, "PeriodClose", StringComparison.Ordinal) && !CanViewPeriodClose) ||
-            (string.Equals(normalized, "IfrsReadiness", StringComparison.Ordinal) && !CanViewIfrsReadiness) ||
-            (string.Equals(normalized, "FinancialStatements", StringComparison.Ordinal) && !CanViewFinancialStatements) ||
-            (string.Equals(normalized, "Budgeting", StringComparison.Ordinal) && !CanViewBudgeting) ||
-            (string.Equals(normalized, "Payroll", StringComparison.Ordinal) && !CanViewPayroll) ||
-            (string.Equals(normalized, "Compliance", StringComparison.Ordinal) && !CanViewCompliance) ||
-            (string.Equals(normalized, "Analytics", StringComparison.Ordinal) && !CanViewAnalytics) ||
-            (string.Equals(normalized, "Operations", StringComparison.Ordinal) && !CanViewOperations))
+        if (!CanNavigateTo(normalized))
         {
             return;
         }
@@ -452,6 +432,40 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedDestination));
         DestinationChanged?.Invoke(this, normalized);
     }
+
+    private bool CanNavigateTo(string destination) => destination switch
+    {
+        "Home" => true,
+        "Journals" => CanViewJournals,
+        "Receipts" => CanViewVouchers,
+        "Payments" => CanViewVouchers,
+        "SupplierDocuments" => CanViewPurchasing,
+        "PayablesAging" => CanViewPurchasing,
+        "ChartOfAccounts" => CanViewChartOfAccounts,
+        "Parties" => CanViewParties,
+        "Dimensions" => CanViewDimensions,
+        "TaxAdministration" => CanViewTax,
+        "FxAdministration" => CanViewFx,
+        "Approvals" => CanViewApprovals,
+        "FiscalPeriods" => CanViewFiscalPeriods,
+        "Audit" => CanViewAudit,
+        "CompanySettings" => CanViewCompanySettings,
+        "CustomerDocuments" => CanViewCustomerDocuments,
+        "ReceivablesAging" => CanViewReceivablesAging,
+        "EInvoicing" => CanViewEInvoicing,
+        "Treasury" => CanViewTreasury,
+        "Inventory" => CanViewInventory,
+        "FixedAssets" => CanViewFixedAssets,
+        "PeriodClose" => CanViewPeriodClose,
+        "IfrsReadiness" => CanViewIfrsReadiness,
+        "FinancialStatements" => CanViewFinancialStatements,
+        "Budgeting" => CanViewBudgeting,
+        "Payroll" => CanViewPayroll,
+        "Compliance" => CanViewCompliance,
+        "Analytics" => CanViewAnalytics,
+        "Operations" => CanViewOperations,
+        _ => false
+    };
 
     private void SetConnectionStatus(
         ServerConnectionState state,
@@ -512,7 +526,7 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         if (_authenticatedUser is null)
         {
-            return true;
+            return false;
         }
 
         foreach (var permission in permissions)

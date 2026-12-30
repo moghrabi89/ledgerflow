@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Currencies;
 using LedgerFlow.Application.Security;
@@ -24,7 +23,6 @@ public static class CurrencyFxEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         currencies.MapPost("", CreateCurrencyAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.CurrenciesManage)
             .WithName("CreateCurrency")
             .Produces<CurrencyResponse>(StatusCodes.Status201Created)
@@ -34,7 +32,6 @@ public static class CurrencyFxEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         currencies.MapPut("/{code}/state", SetCurrencyStateAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.CurrenciesManage)
             .WithName("SetCurrencyState")
             .Produces<CurrencyResponse>(StatusCodes.Status200OK)
@@ -54,7 +51,6 @@ public static class CurrencyFxEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         rates.MapPost("", RecordExchangeRateAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.CurrenciesManage)
             .WithName("RecordExchangeRate")
             .Produces<ExchangeRateResponse>(StatusCodes.Status201Created)
@@ -82,7 +78,6 @@ public static class CurrencyFxEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         revaluations.MapPost("", PostRevaluationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FxRevaluationPost)
             .WithName("PostFxRevaluation")
             .Produces<FxRevaluationMutationResponse>(StatusCodes.Status201Created)
@@ -95,7 +90,6 @@ public static class CurrencyFxEndpoints
             .ProducesProblem(StatusCodes.Status423Locked);
 
         revaluations.MapPost("/{runId:long}/reverse", ReverseRevaluationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FxRevaluationReverse)
             .WithName("ReverseFxRevaluation")
             .Produces<FxRevaluationMutationResponse>(StatusCodes.Status200OK)

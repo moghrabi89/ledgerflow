@@ -4,6 +4,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="LedgerFlow.Infrastructure.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../LedgerFlow.Domain/LedgerFlow.Domain.csproj" />
     <ProjectReference Include="../LedgerFlow.Application/LedgerFlow.Application.csproj" />
     <ProjectReference Include="../LedgerFlow.Contracts/LedgerFlow.Contracts.csproj" />

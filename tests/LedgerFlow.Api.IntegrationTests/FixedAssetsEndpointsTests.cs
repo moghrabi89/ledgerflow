@@ -1524,7 +1524,8 @@ public sealed class FixedAssetsEndpointsTests
             long userId,
             DateTimeOffset occurredAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null)
         {
             if (ThrowKeyNotFoundOnNextTransfer)
             {

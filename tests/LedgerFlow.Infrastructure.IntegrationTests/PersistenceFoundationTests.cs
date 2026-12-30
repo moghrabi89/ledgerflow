@@ -45,6 +45,8 @@ public sealed class PersistenceFoundationTests
     private const string ReportingAndBusinessIntelligenceMigrationId = "20261230063620_AddReportingAndBusinessIntelligencePersistence";
     private const string EnterpriseOperationsMigrationId = "20261230080905_AddEnterpriseOperationsPersistence";
     private const string FinalPersistenceImmutabilityHardeningMigrationId = "20261230112207_AddFinalPersistenceImmutabilityHardening";
+    private const string GovernanceImmutabilityTriggersHardeningMigrationId = "20261230132000_AddGovernanceImmutabilityTriggersHardening";
+    private const int ExpectedTotalTriggerCount = 80;
 
     [Fact]
     public void CleanMigrationEnforcesThePersistenceContract()
@@ -62,7 +64,7 @@ public sealed class PersistenceFoundationTests
                 context.Database.Migrate();
             }
 
-            VerifyMigrationHistory(connectionString, expectedCount: 35);
+            VerifyMigrationHistory(connectionString, expectedCount: 36);
             VerifySchemaAndSecurity(connectionString);
             VerifyCollationSemantics(connectionString);
             VerifyEntityMappingsAndDatabaseConstraints(connectionString);
@@ -106,7 +108,8 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 35);
+            Assert.Equal(ExpectedTotalTriggerCount, TotalTriggerCount(connectionString));
+            VerifyMigrationHistory(connectionString, expectedCount: 36);
 
             using (var context = CreateContext(connectionString))
             {
@@ -115,6 +118,7 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(0, TriggerCount(connectionString));
+            Assert.Equal(0, TotalTriggerCount(connectionString));
             VerifyMigrationHistory(connectionString, expectedCount: 1);
 
             using (var context = CreateContext(connectionString))
@@ -124,7 +128,8 @@ public sealed class PersistenceFoundationTests
 
             Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM [core].[Company] WHERE [Code] = N'UPGRADE';"));
             Assert.Equal(1, TriggerCount(connectionString));
-            VerifyMigrationHistory(connectionString, expectedCount: 35);
+            Assert.Equal(ExpectedTotalTriggerCount, TotalTriggerCount(connectionString));
+            VerifyMigrationHistory(connectionString, expectedCount: 36);
         }
         finally
         {
@@ -244,6 +249,9 @@ public sealed class PersistenceFoundationTests
 
         var expectedFinalHardeningCount = expectedCount >= 35 ? 1 : 0;
         Assert.Equal(expectedFinalHardeningCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{FinalPersistenceImmutabilityHardeningMigrationId}';"));
+
+        var expectedGovernanceHardeningCount = expectedCount >= 36 ? 1 : 0;
+        Assert.Equal(expectedGovernanceHardeningCount, ExecuteScalarInt(connectionString, $"SELECT COUNT(*) FROM [dbo].[__EFMigrationsHistory] WHERE [MigrationId] = N'{GovernanceImmutabilityTriggersHardeningMigrationId}';"));
     }
 
     private static void VerifySchemaAndSecurity(string connectionString)
@@ -271,6 +279,7 @@ public sealed class PersistenceFoundationTests
         Assert.Equal(1, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.schemas WHERE name = N'integration';"));
         Assert.Equal(3, ExecuteScalarInt(connectionString, "SELECT COUNT(*) FROM sys.database_principals WHERE type = 'R' AND name IN (N'ledgerflow_app', N'ledgerflow_migration', N'ledgerflow_readonly');"));
         Assert.Equal(1, TriggerCount(connectionString));
+        Assert.Equal(ExpectedTotalTriggerCount, TotalTriggerCount(connectionString));
         Assert.Equal(2, ExecuteScalarInt(
             connectionString,
             """
@@ -702,6 +711,11 @@ public sealed class PersistenceFoundationTests
         ExecuteScalarInt(
             connectionString,
             "SELECT COUNT(*) FROM sys.triggers AS t INNER JOIN sys.objects AS o ON o.object_id = t.parent_id INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id WHERE s.name = N'audit' AND o.name = N'AuditEvent' AND t.name = N'TR_AuditEvent_AppendOnly';");
+
+    private static int TotalTriggerCount(string connectionString) =>
+        ExecuteScalarInt(
+            connectionString,
+            "SELECT COUNT(*) FROM sys.triggers AS t INNER JOIN sys.objects AS o ON o.object_id = t.parent_id INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id WHERE t.is_ms_shipped = 0 AND t.is_disabled = 0 AND s.name IN (N'core', N'acct', N'sec', N'audit', N'wf', N'privacy', N'docs', N'integration');");
 
     private static LedgerFlowDbContext CreateContext(string connectionString)
     {

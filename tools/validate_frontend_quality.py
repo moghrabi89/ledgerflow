@@ -226,14 +226,18 @@ def main() -> None:
         source_text = source.read_text(encoding="utf-8")
         test_text = test.read_text(encoding="utf-8")
         class_name = entry["class"]
+        test_class_name = entry.get("test_class", f"{class_name}Tests")
         if not re.search(rf"\bclass\s+{re.escape(class_name)}\b", source_text):
             errors.append(f"{class_name} source declaration not found")
-        if not re.search(rf"\bclass\s+{re.escape(class_name)}Tests\b", test_text):
+        if not re.search(rf"\bclass\s+{re.escape(test_class_name)}\b", test_text):
             errors.append(f"{class_name} test class not found in {entry['test']}")
         if "[Fact]" not in test_text and "[Theory]" not in test_text:
             errors.append(f"{class_name} has no executable Fact/Theory")
 
     navigation = policy["navigation"]
+    nav_source = ROOT / navigation["source"]
+    if not nav_source.is_file():
+        errors.append(f"missing navigation source: {navigation['source']}")
     nav_test = (ROOT / navigation["test"]).read_text(encoding="utf-8")
     for test_name in navigation["required_tests"]:
         if not re.search(rf"\b{re.escape(test_name)}\s*\(", nav_test):

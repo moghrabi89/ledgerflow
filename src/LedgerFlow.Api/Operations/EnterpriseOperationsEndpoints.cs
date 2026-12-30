@@ -63,7 +63,6 @@ public static class EnterpriseOperationsEndpoints
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         group.MapPost("/rehearsals", RecordRehearsalAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.OperationsManage)
             .WithName("RecordOperationalRehearsal")
             .Produces<OperationalRehearsalRunResponse>(StatusCodes.Status200OK)
@@ -76,14 +75,12 @@ public static class EnterpriseOperationsEndpoints
             .ProducesOperationsProblems();
 
         group.MapPost("/sla-policies", UpsertSlaPolicyAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.OperationsManage)
             .WithName("UpsertOperationalSlaPolicy")
             .Produces<OperationalSlaPolicyResponse>(StatusCodes.Status200OK)
             .ProducesOperationsProblems();
 
         group.MapPost("/sla-policies/{policyId:long}/archive", ArchiveSlaPolicyAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.OperationsManage)
             .WithName("ArchiveOperationalSlaPolicy")
             .Produces<OperationalSlaPolicyResponse>(StatusCodes.Status200OK)
@@ -108,7 +105,6 @@ public static class EnterpriseOperationsEndpoints
             .ProducesOperationsProblems();
 
         group.MapPost("/diagnostics-bundles", GenerateDiagnosticsBundleAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.OperationsDiagnosticsExport)
             .WithName("GenerateOperationalDiagnosticsBundle")
             .Produces<OperationalDiagnosticsBundleDetailResponse>(StatusCodes.Status200OK)
@@ -397,6 +393,13 @@ public static class EnterpriseOperationsEndpoints
             return ApiProblemResults.AuthenticationRequired(httpContext);
         }
 
+        byte[]? expectedRowVersion = null;
+        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersionBase64) &&
+            !TryDecodeRowVersion(request.ExpectedRowVersionBase64, httpContext, out expectedRowVersion, out var rowVersionProblem))
+        {
+            return rowVersionProblem!;
+        }
+
         var command = new UpsertOperationalSlaPolicyCommand(
             CommandId: request.CommandId,
             PolicyCode: request.PolicyCode ?? string.Empty,
@@ -406,7 +409,8 @@ public static class EnterpriseOperationsEndpoints
             RehearsalCadenceDays: request.RehearsalCadenceDays,
             MaxDatabaseSizeMb: request.MaxDatabaseSizeMb,
             MaxOutboxBacklogCount: request.MaxOutboxBacklogCount,
-            Notes: request.Notes);
+            Notes: request.Notes,
+            ExpectedRowVersion: expectedRowVersion);
 
         var result = await service.UpsertSlaPolicyAsync(actor, command, cancellationToken);
         return ToHttpResult(httpContext, result, ToResponse);

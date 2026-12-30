@@ -882,34 +882,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <ContentControl x:Name="AccountsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="PartiesHost" Visibility="Collapsed" />
-                <ContentControl x:Name="DimensionsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="FiscalPeriodsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="AuditHost" Visibility="Collapsed" />
-                <ContentControl x:Name="CompanySettingsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="FxAdministrationHost" Visibility="Collapsed" />
-                <ContentControl x:Name="TaxAdministrationHost" Visibility="Collapsed" />
-                <ContentControl x:Name="SupplierDocumentsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="PayablesAgingHost" Visibility="Collapsed" />
-                <ContentControl x:Name="CustomerDocumentsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="ReceivablesAgingHost" Visibility="Collapsed" />
-                <ContentControl x:Name="JournalsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="ApprovalsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="ReceiptsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="PaymentsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="TreasuryHost" Visibility="Collapsed" />
-                <ContentControl x:Name="InventoryHost" Visibility="Collapsed" />
-                <ContentControl x:Name="FixedAssetsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="PeriodCloseHost" Visibility="Collapsed" />
-                <ContentControl x:Name="IfrsReadinessHost" Visibility="Collapsed" />
-                <ContentControl x:Name="FinancialStatementsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="BudgetingHost" Visibility="Collapsed" />
-                <ContentControl x:Name="PayrollHost" Visibility="Collapsed" />
-                <ContentControl x:Name="ComplianceHost" Visibility="Collapsed" />
-                <ContentControl x:Name="AnalyticsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="OperationsHost" Visibility="Collapsed" />
-                <ContentControl x:Name="EInvoicingHost" Visibility="Collapsed" />
+                <ContentControl x:Name="WorkspaceHost" Visibility="Collapsed" />
             </Grid>
         </Grid>
 

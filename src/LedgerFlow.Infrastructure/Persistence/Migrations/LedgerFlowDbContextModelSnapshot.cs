@@ -4086,10 +4086,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ApprovalRoute", "wf", t =>
                     {
+                        t.HasTrigger("TR_WorkflowApprovalRoute_AppendOnly");
+
                         t.HasCheckConstraint("CK_WorkflowApprovalRoute_Minimum", "[MinimumAmountInclusive] >= 0");
 
                         t.HasCheckConstraint("CK_WorkflowApprovalRoute_Range", "[MaximumAmountExclusive] IS NULL OR [MaximumAmountExclusive] > [MinimumAmountInclusive]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowApprovalRouteStep", b =>
@@ -4124,8 +4128,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ApprovalRouteStep", "wf", t =>
                     {
+                        t.HasTrigger("TR_WorkflowApprovalRouteStep_AppendOnly");
+
                         t.HasCheckConstraint("CK_WorkflowApprovalRouteStep_Sequence", "[Sequence] > 0");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowDelegation", b =>
@@ -4201,10 +4209,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Delegation", "wf", t =>
                     {
+                        t.HasTrigger("TR_WorkflowDelegation_ImmutableDeactivated");
+
                         t.HasCheckConstraint("CK_WorkflowDelegation_Users", "[DelegatorUserId] <> [DelegateUserId]");
 
                         t.HasCheckConstraint("CK_WorkflowDelegation_Validity", "[ValidToUtc] > [ValidFromUtc]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowInstance", b =>
@@ -4284,6 +4296,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Workflow", "wf", t =>
                     {
+                        t.HasTrigger("TR_Workflow_ImmutableFinalized");
+
                         t.HasCheckConstraint("CK_Workflow_Amount", "[Amount] >= 0");
 
                         t.HasCheckConstraint("CK_Workflow_CurrentStep", "[CurrentStepSequence] > 0");
@@ -4292,6 +4306,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_Workflow_State", "[State] BETWEEN 0 AND 6");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowInstanceStep", b =>
@@ -4346,10 +4362,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("WorkflowStep", "wf", t =>
                     {
+                        t.HasTrigger("TR_WorkflowStep_ImmutableDecided");
+
                         t.HasCheckConstraint("CK_WorkflowStep_Decision", "[Decision] IS NULL OR [Decision] BETWEEN 0 AND 2");
 
                         t.HasCheckConstraint("CK_WorkflowStep_Sequence", "[Sequence] > 0");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.WorkflowPolicy", b =>
@@ -4422,8 +4442,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Policy", "wf", t =>
                     {
+                        t.HasTrigger("TR_WorkflowPolicy_ImmutableDeactivated");
+
                         t.HasCheckConstraint("CK_WorkflowPolicy_EffectiveDates", "[EffectiveToUtc] IS NULL OR [EffectiveToUtc] > [EffectiveFromUtc]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.FinancialStatements.FinancialStatementPackageLineRecord", b =>
@@ -7878,10 +7902,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ConsentRecord", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyConsentRecord_ImmutableWithdrawn");
+
                         t.HasCheckConstraint("CK_PrivacyConsentRecord_SubjectId", "[SubjectId] > 0");
 
                         t.HasCheckConstraint("CK_PrivacyConsentRecord_WithdrawalState", "([WithdrawnAtUtc] IS NULL AND [WithdrawnByUserId] IS NULL AND [WithdrawalReason] IS NULL) OR ([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByUserId] IS NOT NULL AND [WithdrawalReason] IS NOT NULL AND [WithdrawnAtUtc] >= [GrantedAtUtc])");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyGovernedRecord", b =>
@@ -7951,12 +7979,16 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("GovernedRecord", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyGovernedRecord_ImmutableIdentity");
+
                         t.HasCheckConstraint("CK_PrivacyGovernedRecord_Classification", "[Classification] BETWEEN 0 AND 4");
 
                         t.HasCheckConstraint("CK_PrivacyGovernedRecord_RecordId", "[RecordId] > 0");
 
                         t.HasCheckConstraint("CK_PrivacyGovernedRecord_RetentionWindow", "[RetentionUntil] >= [RecordDate]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyIncident", b =>
@@ -8083,6 +8115,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Incident", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyIncident_ImmutableClosed");
+
                         t.HasCheckConstraint("CK_PrivacyIncident_AffectedCount", "[AffectedSubjectCount] IS NULL OR [AffectedSubjectCount] >= 0");
 
                         t.HasCheckConstraint("CK_PrivacyIncident_AssessmentState", "([Status] = 1 AND [Severity] IS NULL AND [SeriousHarmLikely] IS NULL AND [AssessedByUserId] IS NULL AND [AssessedAtUtc] IS NULL) OR ([Status] <> 1 AND [Severity] IS NOT NULL AND [SeriousHarmLikely] IS NOT NULL AND [AssessedByUserId] IS NOT NULL AND [AssessedAtUtc] IS NOT NULL)");
@@ -8103,6 +8137,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_PrivacyIncident_SubjectNotificationPair", "([SubjectsNotifiedAtUtc] IS NULL AND [SubjectNotificationReference] IS NULL) OR ([SubjectsNotifiedAtUtc] IS NOT NULL AND [SubjectNotificationReference] IS NOT NULL)");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyLegalHold", b =>
@@ -8169,10 +8205,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("LegalHold", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyLegalHold_ImmutableReleased");
+
                         t.HasCheckConstraint("CK_PrivacyLegalHold_ReleaseState", "([ReleasedAtUtc] IS NULL AND [ReleasedByUserId] IS NULL AND [ReleaseReason] IS NULL) OR ([ReleasedAtUtc] IS NOT NULL AND [ReleasedByUserId] IS NOT NULL AND [ReleaseReason] IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_PrivacyLegalHold_Timeline", "[ReleasedAtUtc] IS NULL OR [ReleasedAtUtc] >= [PlacedAtUtc]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyNoticeVersion", b =>
@@ -8238,10 +8278,14 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("NoticeVersion", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyNoticeVersion_AppendOnly");
+
                         t.HasCheckConstraint("CK_PrivacyNoticeVersion_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
 
                         t.HasCheckConstraint("CK_PrivacyNoticeVersion_Hash", "LEN([ContentHashSha256]) = 64");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyProcessingActivity", b =>
@@ -8386,6 +8430,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ProcessingActivity", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyProcessingActivity_AppendOnly");
+
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_Classification", "[Classification] BETWEEN 0 AND 4");
 
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_DpiaCompletion", "[DpiaStatus] <> 3 OR [DpiaReference] IS NOT NULL");
@@ -8404,6 +8450,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_PrivacyProcessingActivity_TransferState", "[CrossBorderTransfer] = 0 OR [TransferDestinationSummary] IS NOT NULL");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacyRetentionPolicy", b =>
@@ -8473,12 +8521,16 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("RetentionPolicy", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacyRetentionPolicy_ImmutableDeactivated");
+
                         t.HasCheckConstraint("CK_PrivacyRetentionPolicy_Classification", "[MinimumClassification] BETWEEN 0 AND 4");
 
                         t.HasCheckConstraint("CK_PrivacyRetentionPolicy_Days", "[RetentionDays] BETWEEN 1 AND 36500");
 
                         t.HasCheckConstraint("CK_PrivacyRetentionPolicy_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacySubjectRequest", b =>
@@ -8580,6 +8632,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("SubjectRequest", "privacy", t =>
                     {
+                        t.HasTrigger("TR_PrivacySubjectRequest_ImmutableFinalized");
+
                         t.HasCheckConstraint("CK_PrivacySubjectRequest_CompletionHash", "[CompletionArtifactHashSha256] IS NULL OR LEN([CompletionArtifactHashSha256]) = 64");
 
                         t.HasCheckConstraint("CK_PrivacySubjectRequest_CompletionState", "([Status] = 6 AND [CompletedByUserId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CompletionReference] IS NOT NULL AND (([RequestKind] IN (1, 3) AND [CompletionArtifactHashSha256] IS NOT NULL) OR [RequestKind] NOT IN (1, 3))) OR ([Status] <> 6 AND [CompletedByUserId] IS NULL AND [CompletedAtUtc] IS NULL AND [CompletionReference] IS NULL AND [CompletionArtifactHashSha256] IS NULL)");
@@ -8594,6 +8648,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_PrivacySubjectRequest_SubjectId", "[SubjectId] > 0");
                     });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Privacy.PrivacySubjectRequestTarget", b =>
@@ -8620,7 +8676,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "PrivacySubjectRequestId", "PrivacyGovernedRecordId")
                     .IsUnique();
 
-                b.ToTable("SubjectRequestTarget", "privacy");
+                b.ToTable("SubjectRequestTarget", "privacy", t =>
+                    {
+                        t.HasTrigger("TR_PrivacySubjectRequestTarget_AppendOnly");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Purchasing.GoodsReceiptLineRecord", b =>

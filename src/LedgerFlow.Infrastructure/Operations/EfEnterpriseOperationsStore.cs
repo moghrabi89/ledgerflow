@@ -449,6 +449,17 @@ public sealed class EfEnterpriseOperationsStore : IEnterpriseOperationsStore
         }
         else
         {
+            if (command.ExpectedRowVersion is { Length: > 0 })
+            {
+                if (!activePolicy.RowVersion.AsSpan().SequenceEqual(command.ExpectedRowVersion))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return ConcurrencyConflict<OperationalSlaPolicySnapshot>();
+                }
+
+                context.Entry(activePolicy).Property(p => p.RowVersion).OriginalValue = command.ExpectedRowVersion;
+            }
+
             beforeState = new
             {
                 activePolicy.Id,
@@ -479,6 +490,11 @@ public sealed class EfEnterpriseOperationsStore : IEnterpriseOperationsStore
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return ConcurrencyConflict<OperationalSlaPolicySnapshot>();
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {

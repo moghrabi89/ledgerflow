@@ -80,6 +80,12 @@ public sealed class ApplicationReleaseEndpointsTests
             cancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var latestResponse = await client.GetAsync(
+            "/api/v1/system/releases/latest",
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, latestResponse.StatusCode);
     }
 
     [Fact]
@@ -128,7 +134,7 @@ public sealed class ApplicationReleaseEndpointsTests
 
     private static RecordApplicationReleaseRequest ValidRequest() =>
         new(
-            "0.15.1",
+            typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.15.2",
             "1.0",
             TestSystemReadinessProbe.SchemaVersion,
             "0123456789abcdef0123456789abcdef01234567",

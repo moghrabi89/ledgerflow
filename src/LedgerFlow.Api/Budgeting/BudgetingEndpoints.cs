@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Budgeting;
 using LedgerFlow.Application.Security;
@@ -37,42 +36,36 @@ public static class BudgetingEndpoints
             .ProducesBudgetingProblems();
 
         group.MapPost("/versions", CreateVersionDraftAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.BudgetingManage)
             .WithName("CreateBudgetVersionDraft")
             .Produces<BudgetVersionDetailResponse>(StatusCodes.Status200OK)
             .ProducesBudgetingProblems();
 
         group.MapPut("/versions/{versionId:long}/lines", ReplaceVersionLinesAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.BudgetingManage)
             .WithName("ReplaceBudgetVersionLines")
             .Produces<BudgetVersionDetailResponse>(StatusCodes.Status200OK)
             .ProducesBudgetingProblems();
 
         group.MapPost("/versions/{versionId:long}/approve", ApproveVersionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.BudgetingApprove)
             .WithName("ApproveBudgetVersion")
             .Produces<BudgetVersionDetailResponse>(StatusCodes.Status200OK)
             .ProducesBudgetingProblems();
 
         group.MapPost("/versions/{versionId:long}/lock", LockVersionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.BudgetingLock)
             .WithName("LockBudgetVersion")
             .Produces<BudgetVersionDetailResponse>(StatusCodes.Status200OK)
             .ProducesBudgetingProblems();
 
         group.MapPost("/versions/{versionId:long}/revisions", CreateRevisionDraftAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.BudgetingManage)
             .WithName("CreateBudgetRevisionDraft")
             .Produces<BudgetRevisionResponse>(StatusCodes.Status200OK)
             .ProducesBudgetingProblems();
 
         group.MapPost("/revisions/{revisionId:long}/approve", ApproveRevisionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.BudgetingApprove)
             .WithName("ApproveBudgetRevision")
             .Produces<BudgetRevisionResponse>(StatusCodes.Status200OK)

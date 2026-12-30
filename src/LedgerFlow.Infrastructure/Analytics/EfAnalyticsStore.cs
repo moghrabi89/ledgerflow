@@ -388,6 +388,17 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
         }
         else
         {
+            if (command.ExpectedRowVersion is { Length: > 0 })
+            {
+                if (!existingTarget.RowVersion.AsSpan().SequenceEqual(command.ExpectedRowVersion))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return ConcurrencyConflict<AnalyticsKpiTargetSnapshot>();
+                }
+
+                context.Entry(existingTarget).Property(t => t.RowVersion).OriginalValue = command.ExpectedRowVersion;
+            }
+
             beforeState = new
             {
                 existingTarget.Id,
@@ -412,6 +423,11 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return ConcurrencyConflict<AnalyticsKpiTargetSnapshot>();
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
@@ -661,6 +677,17 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
         }
         else
         {
+            if (command.ExpectedRowVersion is { Length: > 0 })
+            {
+                if (!existingReport.RowVersion.AsSpan().SequenceEqual(command.ExpectedRowVersion))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return ConcurrencyConflict<AnalyticsSavedReportSnapshot>();
+                }
+
+                context.Entry(existingReport).Property(r => r.RowVersion).OriginalValue = command.ExpectedRowVersion;
+            }
+
             beforeState = new
             {
                 existingReport.Id,
@@ -685,6 +712,11 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return ConcurrencyConflict<AnalyticsSavedReportSnapshot>();
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
@@ -1576,12 +1608,14 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             return (0m, 0m);
         }
 
-        var budgetLines = await context.BudgetLines
-            .AsNoTracking()
-            .Where(l => l.CompanyId == companyId &&
-                        l.BudgetVersionId == budgetVersion.Id &&
-                        matchingPeriodIds.Contains(l.AccountingPeriodId))
-            .Select(l => new { l.AccountId, l.PlannedAmount })
+        var budgetLines = await (
+            from line in context.BudgetLines.AsNoTracking()
+            join account in context.Accounts.AsNoTracking()
+                on new { line.CompanyId, Id = line.AccountId } equals new { account.CompanyId, account.Id }
+            where line.CompanyId == companyId &&
+                  line.BudgetVersionId == budgetVersion.Id &&
+                  matchingPeriodIds.Contains(line.AccountingPeriodId)
+            select new { line.AccountId, account.AccountClass, line.PlannedAmount })
             .ToArrayAsync(cancellationToken);
 
         var approvedRevisionStatus = (byte)BudgetRevisionStatus.Approved;
@@ -1590,11 +1624,13 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             join rev in context.BudgetRevisions.AsNoTracking()
                 on new { revLine.CompanyId, Id = revLine.BudgetRevisionId }
                 equals new { rev.CompanyId, rev.Id }
+            join account in context.Accounts.AsNoTracking()
+                on new { revLine.CompanyId, Id = revLine.AccountId } equals new { account.CompanyId, account.Id }
             where rev.CompanyId == companyId &&
                   rev.BudgetVersionId == budgetVersion.Id &&
                   rev.Status == approvedRevisionStatus &&
                   matchingPeriodIds.Contains(revLine.AccountingPeriodId)
-            select new { revLine.AccountId, revLine.DeltaAmount })
+            select new { revLine.AccountId, account.AccountClass, revLine.DeltaAmount })
             .ToArrayAsync(cancellationToken);
 
         if (budgetLines.Length == 0 && approvedRevisionLines.Length == 0)
@@ -1602,9 +1638,6 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             return (0m, 0m);
         }
 
-        var budgetTotal = CurrencyRules.RoundMonetary(
-            budgetLines.Sum(l => l.PlannedAmount) + approvedRevisionLines.Sum(l => l.DeltaAmount),
-            scale);
         var budgetedAccountIds = budgetLines.Select(l => l.AccountId)
             .Concat(approvedRevisionLines.Select(l => l.AccountId))
             .Distinct()
@@ -1612,7 +1645,6 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
 
         var postedStatus = (byte)JournalStatus.Posted;
         var reversedStatus = (byte)JournalStatus.Reversed;
-        var revenueClass = (byte)AccountClass.Revenue;
 
         var actualRows = await (
             from line in context.JournalEntryLines.AsNoTracking()
@@ -1635,15 +1667,15 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             })
             .ToArrayAsync(cancellationToken);
 
-        decimal actualTotal = 0m;
-        foreach (var row in actualRows.Where(r => !IsYearEndCloseOrReversal(r.JournalType, r.ReversalOfJournalEntryId, yecIds)))
-        {
-            actualTotal += row.AccountClass == revenueClass
-                ? row.Credit - row.Debit
-                : row.Debit - row.Credit;
-        }
+        var budgetEntries = budgetLines
+            .Select(l => (l.AccountClass, Amount: l.PlannedAmount))
+            .Concat(approvedRevisionLines.Select(r => (r.AccountClass, Amount: r.DeltaAmount)));
 
-        return (budgetTotal, CurrencyRules.RoundMonetary(actualTotal, scale));
+        var actualEntries = actualRows
+            .Where(r => !IsYearEndCloseOrReversal(r.JournalType, r.ReversalOfJournalEntryId, yecIds))
+            .Select(r => (r.AccountClass, r.Debit, r.Credit));
+
+        return AggregateClassAwareBudgetTotals(budgetEntries, actualEntries, scale);
     }
 
     private static async Task<Dictionary<long, decimal>> LoadBudgetByPeriodAsync(
@@ -1670,14 +1702,13 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             return new Dictionary<long, decimal>();
         }
 
-        var rows = await context.BudgetLines
-            .AsNoTracking()
-            .Where(l => l.CompanyId == companyId && l.BudgetVersionId == budgetVersionId.Value)
-            .GroupBy(l => l.AccountingPeriodId)
-            .Select(g => new { PeriodId = g.Key, Total = g.Sum(x => x.PlannedAmount) })
+        var rows = await (
+            from line in context.BudgetLines.AsNoTracking()
+            join account in context.Accounts.AsNoTracking()
+                on new { line.CompanyId, Id = line.AccountId } equals new { account.CompanyId, account.Id }
+            where line.CompanyId == companyId && line.BudgetVersionId == budgetVersionId.Value
+            select new { PeriodId = line.AccountingPeriodId, account.AccountClass, Amount = line.PlannedAmount })
             .ToArrayAsync(cancellationToken);
-
-        var totalsByPeriod = rows.ToDictionary(r => r.PeriodId, r => r.Total);
 
         var approvedRevisionStatus = (byte)BudgetRevisionStatus.Approved;
         var revisionRows = await (
@@ -1685,16 +1716,121 @@ public sealed class EfAnalyticsStore : IAnalyticsStore
             join rev in context.BudgetRevisions.AsNoTracking()
                 on new { revLine.CompanyId, Id = revLine.BudgetRevisionId }
                 equals new { rev.CompanyId, rev.Id }
+            join account in context.Accounts.AsNoTracking()
+                on new { revLine.CompanyId, Id = revLine.AccountId } equals new { account.CompanyId, account.Id }
             where rev.CompanyId == companyId &&
                   rev.BudgetVersionId == budgetVersionId.Value &&
                   rev.Status == approvedRevisionStatus
-            group revLine by revLine.AccountingPeriodId into g
-            select new { PeriodId = g.Key, TotalDelta = g.Sum(x => x.DeltaAmount) })
+            select new { PeriodId = revLine.AccountingPeriodId, account.AccountClass, Amount = revLine.DeltaAmount })
             .ToArrayAsync(cancellationToken);
 
-        foreach (var revRow in revisionRows)
+        return AggregateClassAwareBudgetByPeriod(
+            rows.Select(r => (r.PeriodId, r.AccountClass, r.Amount))
+                .Concat(revisionRows.Select(r => (r.PeriodId, r.AccountClass, r.Amount))));
+    }
+
+    internal static (decimal BudgetTotal, decimal BudgetActualTotal) AggregateClassAwareBudgetTotals(
+        IEnumerable<(byte AccountClass, decimal Amount)> budgetEntries,
+        IEnumerable<(byte AccountClass, decimal Debit, decimal Credit)> actualEntries,
+        byte scale)
+    {
+        const byte revenueClass = (byte)AccountClass.Revenue;
+
+        var hasRevenue = false;
+        var hasExpense = false;
+        decimal revenueBudget = 0m;
+        decimal expenseBudget = 0m;
+
+        foreach (var (accountClass, amount) in budgetEntries)
         {
-            totalsByPeriod[revRow.PeriodId] = totalsByPeriod.GetValueOrDefault(revRow.PeriodId, 0m) + revRow.TotalDelta;
+            if (accountClass == revenueClass)
+            {
+                hasRevenue = true;
+                revenueBudget += amount;
+            }
+            else
+            {
+                hasExpense = true;
+                expenseBudget += amount;
+            }
+        }
+
+        decimal revenueActual = 0m;
+        decimal expenseActual = 0m;
+
+        foreach (var (accountClass, debit, credit) in actualEntries)
+        {
+            if (accountClass == revenueClass)
+            {
+                revenueActual += credit - debit;
+            }
+            else
+            {
+                expenseActual += debit - credit;
+            }
+        }
+
+        decimal budgetTotal;
+        decimal actualTotal;
+
+        if (hasRevenue && hasExpense)
+        {
+            budgetTotal = revenueBudget - expenseBudget;
+            actualTotal = revenueActual - expenseActual;
+        }
+        else if (hasRevenue)
+        {
+            budgetTotal = revenueBudget;
+            actualTotal = revenueActual;
+        }
+        else
+        {
+            budgetTotal = expenseBudget;
+            actualTotal = expenseActual;
+        }
+
+        return (
+            CurrencyRules.RoundMonetary(budgetTotal, scale),
+            CurrencyRules.RoundMonetary(actualTotal, scale));
+    }
+
+    internal static Dictionary<long, decimal> AggregateClassAwareBudgetByPeriod(
+        IEnumerable<(long PeriodId, byte AccountClass, decimal Amount)> entries)
+    {
+        const byte revenueClass = (byte)AccountClass.Revenue;
+
+        var hasRevenue = false;
+        var hasExpense = false;
+        var revenueByPeriod = new Dictionary<long, decimal>();
+        var expenseByPeriod = new Dictionary<long, decimal>();
+        var periodIds = new HashSet<long>();
+
+        foreach (var (periodId, accountClass, amount) in entries)
+        {
+            periodIds.Add(periodId);
+            if (accountClass == revenueClass)
+            {
+                hasRevenue = true;
+                revenueByPeriod[periodId] = revenueByPeriod.GetValueOrDefault(periodId, 0m) + amount;
+            }
+            else
+            {
+                hasExpense = true;
+                expenseByPeriod[periodId] = expenseByPeriod.GetValueOrDefault(periodId, 0m) + amount;
+            }
+        }
+
+        var totalsByPeriod = new Dictionary<long, decimal>(periodIds.Count);
+        foreach (var periodId in periodIds)
+        {
+            var rev = revenueByPeriod.GetValueOrDefault(periodId, 0m);
+            var exp = expenseByPeriod.GetValueOrDefault(periodId, 0m);
+
+            totalsByPeriod[periodId] = hasRevenue && hasExpense
+                ? rev - exp
+                : hasRevenue
+                    ? rev
+                    : exp;
         }
 
         return totalsByPeriod;

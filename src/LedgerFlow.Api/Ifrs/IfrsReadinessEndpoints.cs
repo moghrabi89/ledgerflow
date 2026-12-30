@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Ifrs;
 using LedgerFlow.Application.Security;
@@ -49,49 +48,42 @@ public static class IfrsReadinessEndpoints
             .ProducesIfrsProblems();
 
         group.MapPost("/policies", CreatePolicyVersionDraftAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsManagePolicies)
             .WithName("CreateAccountingPolicyVersion")
             .Produces<AccountingPolicyVersionResponse>(StatusCodes.Status200OK)
             .ProducesIfrsProblems();
 
         group.MapPut("/policies/{policyVersionId:long}", UpdatePolicyVersionDraftAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsManagePolicies)
             .WithName("UpdateAccountingPolicyVersion")
             .Produces<AccountingPolicyVersionResponse>(StatusCodes.Status200OK)
             .ProducesIfrsProblems();
 
         group.MapPost("/policies/{policyVersionId:long}/activate", ActivatePolicyVersionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsActivate)
             .WithName("ActivateAccountingPolicyVersion")
             .Produces<AccountingPolicyVersionResponse>(StatusCodes.Status200OK)
             .ProducesIfrsProblems();
 
         group.MapPost("/mappings", CreateReportMappingVersionDraftAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsManageMappings)
             .WithName("CreateReportMappingVersion")
             .Produces<ReportMappingVersionResponse>(StatusCodes.Status200OK)
             .ProducesIfrsProblems();
 
         group.MapPost("/mappings/{mappingVersionId:long}/activate", ActivateReportMappingVersionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsActivate)
             .WithName("ActivateReportMappingVersion")
             .Produces<ReportMappingVersionResponse>(StatusCodes.Status200OK)
             .ProducesIfrsProblems();
 
         group.MapPost("/authorities/verifications", RecordAuthorityVerificationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsActivate)
             .WithName("RecordIfrsAuthorityVerification")
             .Produces<IfrsAuthorityVerificationResponse>(StatusCodes.Status200OK)
             .ProducesIfrsProblems();
 
         group.MapPost("/ifrs18-assessments", SaveIfrs18ReadinessAssessmentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.IfrsActivate)
             .WithName("SaveIfrs18ReadinessAssessment")
             .Produces<Ifrs18ReadinessAssessmentResponse>(StatusCodes.Status200OK)

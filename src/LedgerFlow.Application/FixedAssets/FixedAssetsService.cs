@@ -429,6 +429,13 @@ public sealed class FixedAssetsService(
         EnsurePermission(actor, PermissionKeys.FixedAssetsManage);
         EnsureRequiredText(command.Notes, "Transfer notes are required.");
 
+        if (command.CommandId.HasValue && command.CommandId.Value == Guid.Empty)
+        {
+            throw new FixedAssetDomainException(
+                InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
+
         if (command.TransferDate == default)
         {
             throw new FixedAssetDomainException(
@@ -454,7 +461,8 @@ public sealed class FixedAssetsService(
             actor.UserId,
             _timeProvider.GetUtcNow(),
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            command.CommandId);
 
         return MapTransferView(transfer);
     }

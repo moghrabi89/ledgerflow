@@ -127,7 +127,8 @@ public sealed record TransferFixedAssetRequest(
     long? ToCostCenterId,
     long? ToProjectId,
     string Notes,
-    string RowVersion);
+    string RowVersion,
+    Guid? CommandId = null);
 
 public sealed record AssetTransferResponse(
     long Id,

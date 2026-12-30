@@ -44,11 +44,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
     private const string CommandTypeDisposeAsset = "DisposeFixedAsset";
     private const string CommandTypeReverseDisposal = "ReverseFixedAssetDisposal";
     private const string CommandTypeImpairAsset = "ImpairFixedAsset";
+    private const string CommandTypeTransferAsset = "TransferFixedAsset";
 
     private const string TargetTypeFixedAsset = "FixedAsset";
     private const string TargetTypeDepreciationRun = "FixedAssetDepreciationRun";
     private const string TargetTypeDisposal = "FixedAssetDisposal";
     private const string TargetTypeImpairment = "FixedAssetImpairment";
+    private const string TargetTypeAssetTransfer = "FixedAssetTransfer";
 
     private readonly Func<LedgerFlowDbContext> _contextFactory;
     private readonly IFinancialTransactionFaultInjector _faultInjector;
@@ -1301,14 +1303,56 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
         long userId,
         DateTimeOffset occurredAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? commandId = null)
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        if (commandId.HasValue && commandId.Value == Guid.Empty)
+        {
+            throw new FixedAssetDomainException(
+                FixedAssetsService.InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
 
         await using var context = _contextFactory();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
+
+        CommandExecution? commandExecution = null;
+        if (commandId.HasValue)
+        {
+            var requestHash = ComputeRequestHash(
+                $"{CommandTypeTransferAsset}|{companyId}|{assetId}|{transferDate:yyyy-MM-dd}|{toLocation}|{toCustodianName}|{toBranchId}|{toDepartmentId}|{toCostCenterId}|{toProjectId}|{notes}");
+            var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+                context,
+                companyId,
+                commandId.Value,
+                cancellationToken);
+            if (existingCommand is not null)
+            {
+                EnsureIdempotentCommandMatch(existingCommand, requestHash);
+                return await context.FixedAssetTransfers
+                    .AsNoTracking()
+                    .SingleAsync(t => t.CompanyId == companyId && t.Id == existingCommand.TargetEntityId!.Value, cancellationToken);
+            }
+
+            commandExecution = new CommandExecution
+            {
+                CompanyId = companyId,
+                CommandId = commandId.Value,
+                CommandType = CommandTypeTransferAsset,
+                TargetEntityType = TargetTypeAssetTransfer,
+                TargetEntityId = null,
+                RequestHash = requestHash,
+                Status = FinancialCommandStates.Pending,
+                CreatedByUserId = userId,
+                CreatedAtUtc = occurredAtUtc.UtcDateTime
+            };
+            context.CommandExecutions.Add(commandExecution);
+            await context.SaveChangesAsync(cancellationToken);
+        }
 
         var asset = await LockFixedAssetAsync(context, companyId, assetId, cancellationToken);
         if (asset is null)
@@ -1319,6 +1363,7 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
         }
 
         EnsureRowVersionMatches(asset.RowVersion, expectedRowVersion, TargetTypeFixedAsset);
+        context.Entry(asset).Property(a => a.RowVersion).OriginalValue = expectedRowVersion;
 
         var transferValidation = new FixedAssetTransferRequest(
             AssetStatus: (FixedAssetStatus)asset.Status,
@@ -1370,6 +1415,13 @@ public sealed class EfFixedAssetsStore : IFixedAssetsStore
         asset.UpdatedAtUtc = occurredAtUtc;
 
         await SaveWithConcurrencyGuardAsync(context, TargetTypeFixedAsset, cancellationToken);
+
+        if (commandExecution is not null)
+        {
+            commandExecution.TargetEntityId = transfer.Id;
+            commandExecution.Status = FinancialCommandStates.Succeeded;
+            commandExecution.CompletedAtUtc = occurredAtUtc.UtcDateTime;
+        }
 
         context.AuditEvents.Add(new AuditEvent
         {
