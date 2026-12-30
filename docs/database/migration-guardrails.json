@@ -2,6 +2,16 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[AnalyticsKpiTarget]",
+    "CREATE TABLE [acct].[AnalyticsSavedReport]",
+    "CREATE TABLE [acct].[AnalyticsManagementPack]",
+    "UX_AnalyticsKpiTarget_Company_FY_Kpi_Active",
+    "UX_AnalyticsSavedReport_Company_ReportCode",
+    "UX_AnalyticsManagementPack_Company_PackCode",
+    "UX_AnalyticsManagementPack_Company_CommandId",
+    "TR_AnalyticsKpiTarget_ImmutableArchived",
+    "TR_AnalyticsSavedReport_ImmutableLocked",
+    "TR_AnalyticsManagementPack_AppendOnly",
     "CREATE TABLE [audit].[AuditChainSeal]",
     "CREATE TABLE [audit].[AuditEvidencePack]",
     "CREATE TABLE [acct].[ComplianceFinding]",
@@ -166,6 +176,28 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261230063620_AddReportingAndBusinessIntelligencePersistence",
+      "rollbackTo": "20261229132323_AddAdvancedAuditAndCompliancePersistence",
+      "outputFile": "reporting-and-business-intelligence-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_AnalyticsManagementPack_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_AnalyticsSavedReport_ImmutableLocked]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_AnalyticsKpiTarget_ImmutableArchived]"
+      ],
+      "mustDropTables": [
+        "acct.AnalyticsKpiTarget",
+        "acct.AnalyticsSavedReport",
+        "acct.AnalyticsManagementPack"
+      ],
+      "mustNotTouchMigrations": [
+        "20261229132323_AddAdvancedAuditAndCompliancePersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261229132323_AddAdvancedAuditAndCompliancePersistence",
       "rollbackTo": "20261229104337_AddPayrollAndEmployeeAccountingPersistence",

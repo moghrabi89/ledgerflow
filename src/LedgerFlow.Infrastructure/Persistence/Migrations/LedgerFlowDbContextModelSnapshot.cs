@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229132323_AddAdvancedAuditAndCompliancePersistence";
+    public override string LastMigrationId => "20261230063620_AddReportingAndBusinessIntelligencePersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,280 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("LedgerFlow.Domain.Analytics.AnalyticsKpiTarget", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("CriticalThreshold")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<byte>("Direction")
+                    .HasColumnType("tinyint");
+
+                b.Property<long?>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("KpiCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("TargetValue")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("WarningThreshold")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.HasIndex("CompanyId", "FiscalYearId", "KpiCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_AnalyticsKpiTarget_Company_FY_Kpi_Active")
+                    .HasFilter("[Status] = 1");
+
+                b.ToTable("AnalyticsKpiTarget", "acct", t =>
+                    {
+                        t.HasTrigger("TR_AnalyticsKpiTarget_ImmutableArchived");
+
+                        t.HasCheckConstraint("CK_AnalyticsKpiTarget_Direction", "[Direction] IN (1,2)");
+
+                        t.HasCheckConstraint("CK_AnalyticsKpiTarget_Status", "[Status] IN (1,2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Analytics.AnalyticsManagementPack", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<long?>("AccountingPeriodId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("AsOfDate")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("CriticalCount")
+                    .HasColumnType("int");
+
+                b.Property<long>("FiscalYearId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("GeneratedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long>("GeneratedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("KpiCount")
+                    .HasColumnType("int");
+
+                b.Property<string>("ManifestJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<byte[]>("ManifestSha256")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("PackCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("TitleAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("TitleEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("WarningCount")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "AccountingPeriodId");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_AnalyticsManagementPack_Company_CommandId");
+
+                b.HasIndex("CompanyId", "FiscalYearId");
+
+                b.HasIndex("CompanyId", "GeneratedByUserId");
+
+                b.HasIndex("CompanyId", "PackCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_AnalyticsManagementPack_Company_PackCode");
+
+                b.ToTable("AnalyticsManagementPack", "acct", t =>
+                    {
+                        t.HasTrigger("TR_AnalyticsManagementPack_AppendOnly");
+
+                        t.HasCheckConstraint("CK_AnalyticsManagementPack_Counts", "[KpiCount] >= 0 AND [WarningCount] >= 0 AND [CriticalCount] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Analytics.AnalyticsSavedReport", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("DefinitionJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<bool>("IsShared")
+                    .HasColumnType("bit");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<string>("NameAr")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("NameEn")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("ReportCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "ReportCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_AnalyticsSavedReport_Company_ReportCode");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.HasIndex("CompanyId", "Kind", "Status");
+
+                b.ToTable("AnalyticsSavedReport", "acct", t =>
+                    {
+                        t.HasTrigger("TR_AnalyticsSavedReport_ImmutableLocked");
+
+                        t.HasCheckConstraint("CK_AnalyticsSavedReport_Kind", "[Kind] IN (1,2,3,4)");
+
+                        t.HasCheckConstraint("CK_AnalyticsSavedReport_Status", "[Status] IN (1,2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
 
         modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetLineRecord", b =>
             {
@@ -10364,6 +10638,85 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Analytics.AnalyticsKpiTarget", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Analytics.AnalyticsManagementPack", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.AccountingPeriod", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "AccountingPeriodId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.FiscalYear", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FiscalYearId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "GeneratedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Analytics.AnalyticsSavedReport", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Budgeting.BudgetLineRecord", b =>

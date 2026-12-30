@@ -173,6 +173,18 @@ def main() -> None:
             "and technical_assurance_only_professional_review_checkpoints_remain_required "
             "compliance_claim_boundary"
         )
+    reporting_and_business_intelligence = capabilities.get("reporting_and_business_intelligence")
+    if (
+        not isinstance(reporting_and_business_intelligence, dict)
+        or reporting_and_business_intelligence.get("enabled") is not True
+        or reporting_and_business_intelligence.get("requirement_id") != "ERP-019"
+        or reporting_and_business_intelligence.get("indicator_boundary")
+        != "operational_indicators_distinct_from_statutory_statements"
+    ):
+        fail(
+            "capabilities.reporting_and_business_intelligence must be enabled with requirement_id ERP-019 "
+            "and operational_indicators_distinct_from_statutory_statements indicator_boundary"
+        )
 
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":

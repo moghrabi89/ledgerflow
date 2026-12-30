@@ -126,6 +126,9 @@ public static class PermissionKeys
     public const string PayrollRunsApprove = "Payroll.Runs.Approve";
     public const string PayrollRunsPost = "Payroll.Runs.Post";
     public const string PayrollRunsReverse = "Payroll.Runs.Reverse";
+    public const string AnalyticsView = "Analytics.View";
+    public const string AnalyticsManage = "Analytics.Manage";
+    public const string AnalyticsExport = "Analytics.Export";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -252,7 +255,10 @@ public static class PermissionKeys
         PayrollRunsManage,
         PayrollRunsApprove,
         PayrollRunsPost,
-        PayrollRunsReverse
+        PayrollRunsReverse,
+        AnalyticsView,
+        AnalyticsManage,
+        AnalyticsExport
     ];
 }
 

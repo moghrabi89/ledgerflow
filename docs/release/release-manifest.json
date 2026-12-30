@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "product": "LedgerFlow",
-  "application_version": "0.13.0",
+  "application_version": "0.14.0",
   "api_version": "1.0",
-  "minimum_desktop_version": "0.13.0",
+  "minimum_desktop_version": "0.14.0",
   "openapi_version": "3.2.0",
   "release_status": "release_candidate_frozen",
   "release_candidate_commit_sha": null,
@@ -18,7 +18,7 @@
     "deployment_model": "ASP.NET Core Windows Service + WPF Desktop over HTTPS office LAN"
   },
   "database": {
-    "expected_schema_version": "20261229132323_AddAdvancedAuditAndCompliancePersistence",
+    "expected_schema_version": "20261230063620_AddReportingAndBusinessIntelligencePersistence",
     "migrations": [
       "20261206102910_InitialLedgerSchema",
       "20261206110000_AddPersistenceIntegrityGuards",
@@ -51,7 +51,8 @@
       "20261228090841_AddComprehensiveFinancialImmutabilityHardening",
       "20261229064635_AddBudgetingAndForecastingPersistence",
       "20261229104337_AddPayrollAndEmployeeAccountingPersistence",
-      "20261229132323_AddAdvancedAuditAndCompliancePersistence"
+      "20261229132323_AddAdvancedAuditAndCompliancePersistence",
+      "20261230063620_AddReportingAndBusinessIntelligencePersistence"
     ],
     "database_collation": "Arabic_100_CI_AS_SC_UTF8",
     "invariant_code_collation": "Latin1_General_100_BIN2",
@@ -101,6 +102,11 @@
       "enabled": true,
       "requirement_id": "ERP-017",
       "compliance_claim_boundary": "technical_assurance_only_professional_review_checkpoints_remain_required"
+    },
+    "reporting_and_business_intelligence": {
+      "enabled": true,
+      "requirement_id": "ERP-019",
+      "indicator_boundary": "operational_indicators_distinct_from_statutory_statements"
     }
   },
   "acceptance": {
