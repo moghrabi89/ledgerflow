@@ -209,6 +209,7 @@ app.MapDocumentEvidenceEndpoints();
 app.MapCompanyEndpoints();
 app.MapCurrencyFxEndpoints();
 app.MapTaxEndpoints();
+app.MapWithholdingAndCorporateTaxEndpoints();
 app.MapPurchasingEndpoints();
 app.MapSalesEndpoints();
 app.MapDeferredRevenueEndpoints();

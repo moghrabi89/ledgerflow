@@ -45,7 +45,8 @@ public sealed class RecoveryAssuranceTests
     private const string FinalPersistenceImmutabilityHardeningMigrationId = "20261230112207_AddFinalPersistenceImmutabilityHardening";
     private const string GovernanceImmutabilityTriggersHardeningMigrationId = "20261230132000_AddGovernanceImmutabilityTriggersHardening";
     private const string AdvancedIfrsExtensionsMigrationId = "20261230150207_AddAdvancedIfrsExtensionsPersistence";
-    private const int ExpectedTotalTriggerCount = 84;
+    private const string WithholdingAndCorporateTaxMigrationId = "20261230215031_AddWithholdingAndCorporateTaxPersistence";
+    private const int ExpectedTotalTriggerCount = 88;
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -184,8 +185,8 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 37,
-                expectedLatestMigration: AdvancedIfrsExtensionsMigrationId);
+                expectedCount: 38,
+                expectedLatestMigration: WithholdingAndCorporateTaxMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
             Assert.Equal(ExpectedTotalTriggerCount, TotalTriggerCount(sourceConnectionString));
 
@@ -193,7 +194,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(AdvancedIfrsExtensionsMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(WithholdingAndCorporateTaxMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -225,7 +226,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(AdvancedIfrsExtensionsMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(WithholdingAndCorporateTaxMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);

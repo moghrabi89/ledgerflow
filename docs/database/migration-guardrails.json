@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[WithholdingTaxRule]",
+    "CREATE TABLE [acct].[WithholdingTaxTransaction]",
+    "CREATE TABLE [acct].[CorporateTaxRule]",
+    "CREATE TABLE [acct].[CorporateTaxProvision]",
+    "UX_WithholdingTaxRule_Company_Code_EffectiveFrom",
+    "UX_WithholdingTaxTransaction_Company_TransactionNo",
+    "UX_WithholdingTaxTransaction_Company_CommandId",
+    "UX_CorporateTaxRule_Company_Code_EffectiveFrom",
+    "UX_CorporateTaxProvision_Company_ProvisionNo",
+    "UX_CorporateTaxProvision_Company_CommandId",
+    "TR_WithholdingTaxRule_ImmutableDeactivated",
+    "TR_WithholdingTaxTransaction_ImmutablePosted",
+    "TR_CorporateTaxRule_ImmutableDeactivated",
+    "TR_CorporateTaxProvision_ImmutableFinalized",
     "CREATE TABLE [acct].[InventoryNrvAdjustment]",
     "CREATE TABLE [acct].[FixedAssetRevaluation]",
     "CREATE TABLE [acct].[DeferredRevenueContract]",
@@ -233,6 +247,30 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261230215031_AddWithholdingAndCorporateTaxPersistence",
+      "rollbackTo": "20261230150207_AddAdvancedIfrsExtensionsPersistence",
+      "outputFile": "withholding-and-corporate-tax-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_CorporateTaxProvision_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_CorporateTaxRule_ImmutableDeactivated]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_WithholdingTaxTransaction_ImmutablePosted]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_WithholdingTaxRule_ImmutableDeactivated]"
+      ],
+      "mustDropTables": [
+        "acct.CorporateTaxProvision",
+        "acct.WithholdingTaxTransaction",
+        "acct.CorporateTaxRule",
+        "acct.WithholdingTaxRule"
+      ],
+      "mustNotTouchMigrations": [
+        "20261230150207_AddAdvancedIfrsExtensionsPersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261230150207_AddAdvancedIfrsExtensionsPersistence",
       "rollbackTo": "20261230132000_AddGovernanceImmutabilityTriggersHardening",

@@ -203,6 +203,9 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ITaxComplianceStore>(_ =>
             new EfTaxComplianceStore(ledgerFlowConnectionString));
         services.AddSingleton<TaxComplianceService>();
+        services.AddSingleton<IWithholdingAndCorporateTaxStore>(_ =>
+            new EfWithholdingAndCorporateTaxStore(ledgerFlowConnectionString));
+        services.AddSingleton<IWithholdingAndCorporateTaxService, WithholdingAndCorporateTaxService>();
         services.AddSingleton<IPurchasingOperationsStore>(_ =>
             new EfPurchasingOperationsStore(ledgerFlowConnectionString));
         services.AddSingleton<IPurchaseOrderApprovalGate, WorkflowPurchaseOrderApprovalGate>();
