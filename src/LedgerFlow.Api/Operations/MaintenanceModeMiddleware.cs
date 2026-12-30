@@ -3,15 +3,6 @@ using LedgerFlow.Application.Operations;
 
 namespace LedgerFlow.Api.Operations;
 
-public sealed class FinancialWriteMetadata
-{
-    private FinancialWriteMetadata()
-    {
-    }
-
-    public static FinancialWriteMetadata Instance { get; } = new();
-}
-
 internal sealed class MaintenanceModeOperationalBypassMetadata
 {
     private MaintenanceModeOperationalBypassMetadata()

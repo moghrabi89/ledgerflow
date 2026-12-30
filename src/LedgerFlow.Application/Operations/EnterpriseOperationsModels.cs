@@ -183,7 +183,8 @@ public sealed record UpsertOperationalSlaPolicyCommand(
     int RehearsalCadenceDays,
     int MaxDatabaseSizeMb,
     int MaxOutboxBacklogCount,
-    string? Notes = null);
+    string? Notes = null,
+    byte[]? ExpectedRowVersion = null);
 
 public sealed record ArchiveOperationalSlaPolicyCommand(
     byte[] ExpectedRowVersion,

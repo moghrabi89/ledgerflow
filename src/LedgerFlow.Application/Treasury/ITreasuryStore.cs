@@ -101,7 +101,9 @@ public interface ITreasuryStore
         IReadOnlyList<BankReconciliationMatchRecord> matches,
         long userId,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? commandId = null,
+        byte[]? expectedRowVersion = null);
 
     Task<TreasuryReconciliationBundle> FinalizeReconciliationAsync(
         long companyId,
@@ -115,7 +117,8 @@ public interface ITreasuryStore
         long userId,
         DateTimeOffset finalizedAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? commandId = null);
 
     Task<TreasuryReconciliationBundle> ReverseReconciliationAsync(
         long companyId,
@@ -125,7 +128,8 @@ public interface ITreasuryStore
         long userId,
         DateTimeOffset reversedAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? commandId = null);
 
     Task<ChequeRegisterRecord> RegisterChequeAsync(
         ChequeRegisterRecord record,

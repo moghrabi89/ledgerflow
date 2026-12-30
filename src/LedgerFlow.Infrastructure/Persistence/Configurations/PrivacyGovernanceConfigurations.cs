@@ -23,6 +23,7 @@ public sealed class PrivacyRetentionPolicyConfiguration : IEntityTypeConfigurati
             table.HasCheckConstraint(
                 "CK_PrivacyRetentionPolicy_Days",
                 "[RetentionDays] BETWEEN 1 AND 36500");
+            table.HasTrigger("TR_PrivacyRetentionPolicy_ImmutableDeactivated");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -67,6 +68,7 @@ public sealed class PrivacyGovernedRecordConfiguration : IEntityTypeConfiguratio
             table.HasCheckConstraint(
                 "CK_PrivacyGovernedRecord_RetentionWindow",
                 "[RetentionUntil] >= [RecordDate]");
+            table.HasTrigger("TR_PrivacyGovernedRecord_ImmutableIdentity");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -112,6 +114,7 @@ public sealed class PrivacyLegalHoldConfiguration : IEntityTypeConfiguration<Pri
                 "CK_PrivacyLegalHold_ReleaseState",
                 "([ReleasedAtUtc] IS NULL AND [ReleasedByUserId] IS NULL AND [ReleaseReason] IS NULL) OR " +
                 "([ReleasedAtUtc] IS NOT NULL AND [ReleasedByUserId] IS NOT NULL AND [ReleaseReason] IS NOT NULL)");
+            table.HasTrigger("TR_PrivacyLegalHold_ImmutableReleased");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -169,6 +172,7 @@ public sealed class PrivacySubjectRequestConfiguration : IEntityTypeConfiguratio
             table.HasCheckConstraint(
                 "CK_PrivacySubjectRequest_CompletionHash",
                 "[CompletionArtifactHashSha256] IS NULL OR LEN([CompletionArtifactHashSha256]) = 64");
+            table.HasTrigger("TR_PrivacySubjectRequest_ImmutableFinalized");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -214,7 +218,8 @@ public sealed class PrivacySubjectRequestTargetConfiguration : IEntityTypeConfig
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.ToTable("SubjectRequestTarget", "privacy");
+        builder.ToTable("SubjectRequestTarget", "privacy", table =>
+            table.HasTrigger("TR_PrivacySubjectRequestTarget_AppendOnly"));
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new { x.CompanyId, x.PrivacySubjectRequestId, x.PrivacyGovernedRecordId }).IsUnique();
         builder.HasIndex(x => new { x.CompanyId, x.PrivacyGovernedRecordId });
@@ -245,6 +250,7 @@ public sealed class PrivacyNoticeVersionConfiguration : IEntityTypeConfiguration
             table.HasCheckConstraint(
                 "CK_PrivacyNoticeVersion_EffectiveDates",
                 "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+            table.HasTrigger("TR_PrivacyNoticeVersion_AppendOnly");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -306,6 +312,7 @@ public sealed class PrivacyProcessingActivityConfiguration : IEntityTypeConfigur
                 "CK_PrivacyProcessingActivity_DpoPair",
                 "([DpoName] IS NULL AND [DpoContactReference] IS NULL) OR " +
                 "([DpoName] IS NOT NULL AND [DpoContactReference] IS NOT NULL)");
+            table.HasTrigger("TR_PrivacyProcessingActivity_AppendOnly");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -367,6 +374,7 @@ public sealed class PrivacyConsentRecordConfiguration : IEntityTypeConfiguration
                 "CK_PrivacyConsentRecord_WithdrawalState",
                 "([WithdrawnAtUtc] IS NULL AND [WithdrawnByUserId] IS NULL AND [WithdrawalReason] IS NULL) OR " +
                 "([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByUserId] IS NOT NULL AND [WithdrawalReason] IS NOT NULL AND [WithdrawnAtUtc] >= [GrantedAtUtc])");
+            table.HasTrigger("TR_PrivacyConsentRecord_ImmutableWithdrawn");
         });
         builder.HasKey(x => x.Id);
         builder.HasIndex(x => new
@@ -455,6 +463,7 @@ public sealed class PrivacyIncidentConfiguration : IEntityTypeConfiguration<Priv
                 "CK_PrivacyIncident_SeriousCloseEvidence",
                 "[Status] <> 4 OR [SeriousHarmLikely] <> 1 OR " +
                 "([SubjectsNotifiedAtUtc] IS NOT NULL AND [AuthorityNotifiedAtUtc] IS NOT NULL)");
+            table.HasTrigger("TR_PrivacyIncident_ImmutableClosed");
         });
 
         builder.HasKey(x => x.Id);

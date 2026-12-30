@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Compliance;
 using LedgerFlow.Application.Printing;
@@ -45,7 +44,6 @@ public static class ComplianceEndpoints
             .ProducesComplianceProblems();
 
         group.MapPost("/seals", SealAuditChainAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AuditSeal)
             .WithName("SealAuditChain")
             .Produces<AuditChainSealResponse>(StatusCodes.Status200OK)
@@ -58,7 +56,6 @@ public static class ComplianceEndpoints
             .ProducesComplianceProblems();
 
         group.MapPost("/scans", RunComplianceScanAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ComplianceManage)
             .WithName("RunComplianceScan")
             .Produces<ComplianceScanSummaryResponse>(StatusCodes.Status200OK)
@@ -71,14 +68,12 @@ public static class ComplianceEndpoints
             .ProducesComplianceProblems();
 
         group.MapPost("/findings/{findingId:long}/acknowledge", AcknowledgeFindingAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ComplianceManage)
             .WithName("AcknowledgeComplianceFinding")
             .Produces<ComplianceFindingResponse>(StatusCodes.Status200OK)
             .ProducesComplianceProblems();
 
         group.MapPost("/findings/{findingId:long}/resolve", ResolveFindingAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ComplianceManage)
             .WithName("ResolveComplianceFinding")
             .Produces<ComplianceFindingResponse>(StatusCodes.Status200OK)
@@ -91,14 +86,12 @@ public static class ComplianceEndpoints
             .ProducesComplianceProblems();
 
         group.MapPost("/attestations", RecordAttestationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ComplianceAttest)
             .WithName("RecordComplianceAttestation")
             .Produces<ComplianceAttestationResponse>(StatusCodes.Status200OK)
             .ProducesComplianceProblems();
 
         group.MapPost("/attestations/{attestationId:long}/revoke", RevokeAttestationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ComplianceAttest)
             .WithName("RevokeComplianceAttestation")
             .Produces<ComplianceAttestationResponse>(StatusCodes.Status200OK)
@@ -117,7 +110,6 @@ public static class ComplianceEndpoints
             .ProducesComplianceProblems();
 
         group.MapPost("/evidence-packs", GenerateEvidencePackAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.AuditExport)
             .WithName("GenerateAuditEvidencePack")
             .Produces<AuditEvidencePackDetailResponse>(StatusCodes.Status200OK)

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
 using LedgerFlow.Desktop.Views;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LedgerFlow.Desktop;
 
@@ -13,10 +14,45 @@ public partial class MainWindow : Window
     private const double CollapsedSidebarWidth = 56;
     private const double AutoCollapseWindowWidthThreshold = 1440;
 
+    private static readonly Dictionary<string, Type> WorkspaceViewTypes =
+        new(StringComparer.Ordinal)
+        {
+            ["Journals"] = typeof(JournalWorkspaceView),
+            ["Receipts"] = typeof(ReceiptWorkspaceView),
+            ["Payments"] = typeof(PaymentWorkspaceView),
+            ["Treasury"] = typeof(TreasuryWorkspaceView),
+            ["Inventory"] = typeof(InventoryWorkspaceView),
+            ["FixedAssets"] = typeof(FixedAssetsWorkspaceView),
+            ["SupplierDocuments"] = typeof(SupplierDocumentWorkspaceView),
+            ["PayablesAging"] = typeof(PayablesAgingView),
+            ["CustomerDocuments"] = typeof(CustomerDocumentWorkspaceView),
+            ["ReceivablesAging"] = typeof(ReceivablesAgingView),
+            ["ChartOfAccounts"] = typeof(ChartOfAccountsView),
+            ["Parties"] = typeof(PartiesView),
+            ["Dimensions"] = typeof(DimensionsView),
+            ["TaxAdministration"] = typeof(TaxAdministrationView),
+            ["FxAdministration"] = typeof(FxAdministrationView),
+            ["EInvoicing"] = typeof(EInvoicingDashboardView),
+            ["Approvals"] = typeof(WorkflowInboxView),
+            ["FiscalPeriods"] = typeof(FiscalPeriodsView),
+            ["PeriodClose"] = typeof(PeriodCloseWorkspaceView),
+            ["IfrsReadiness"] = typeof(IfrsReadinessWorkspaceView),
+            ["FinancialStatements"] = typeof(FinancialStatementsWorkspaceView),
+            ["Budgeting"] = typeof(BudgetingWorkspaceView),
+            ["Payroll"] = typeof(PayrollView),
+            ["Compliance"] = typeof(ComplianceView),
+            ["Analytics"] = typeof(AnalyticsWorkspaceView),
+            ["Operations"] = typeof(EnterpriseOperationsWorkspaceView),
+            ["Audit"] = typeof(AuditViewerView),
+            ["CompanySettings"] = typeof(CompanySettingsView)
+        };
+
     private readonly MainWindowViewModel _viewModel;
     private readonly IAuthenticationApiClient _authenticationApiClient;
     private readonly LocalizationService _localizationService;
-    private readonly Dictionary<string, (UIElement Host, RadioButton NavButton)> _destinations;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly Dictionary<string, RadioButton> _navButtons;
+    private readonly Dictionary<string, UserControl> _cachedViews = new(StringComparer.Ordinal);
     private UIElement _activeHost;
     private bool _isSidebarCollapsed;
     private bool _sidebarManualOverride;
@@ -26,140 +62,91 @@ public partial class MainWindow : Window
         MainWindowViewModel viewModel,
         IAuthenticationApiClient authenticationApiClient,
         LocalizationService localizationService,
-        ChartOfAccountsViewModel chartOfAccountsViewModel,
-        PartiesViewModel partiesViewModel,
-        DimensionsViewModel dimensionsViewModel,
-        FiscalPeriodsViewModel fiscalPeriodsViewModel,
-        AuditViewerViewModel auditViewerViewModel,
-        CompanySettingsViewModel companySettingsViewModel,
-        FxAdministrationViewModel fxAdministrationViewModel,
-        TaxAdministrationViewModel taxAdministrationViewModel,
-        PayablesAgingViewModel payablesAgingViewModel,
-        CustomerDocumentWorkspaceViewModel customerDocumentWorkspaceViewModel,
-        ReceivablesAgingViewModel receivablesAgingViewModel,
-        JournalWorkspaceViewModel journalWorkspaceViewModel,
-        SupplierDocumentWorkspaceViewModel supplierDocumentWorkspaceViewModel,
-        WorkflowInboxViewModel workflowInboxViewModel,
-        ReceiptWorkspaceViewModel receiptWorkspaceViewModel,
-        PaymentWorkspaceViewModel paymentWorkspaceViewModel,
-        TreasuryWorkspaceViewModel treasuryWorkspaceViewModel,
-        InventoryWorkspaceViewModel inventoryWorkspaceViewModel,
-        FixedAssetsWorkspaceViewModel fixedAssetsWorkspaceViewModel,
-        PeriodCloseWorkspaceViewModel periodCloseWorkspaceViewModel,
-        IfrsReadinessWorkspaceViewModel ifrsReadinessWorkspaceViewModel,
-        FinancialStatementsWorkspaceViewModel financialStatementsWorkspaceViewModel,
-        BudgetingWorkspaceViewModel budgetingWorkspaceViewModel,
-        PayrollViewModel payrollViewModel,
-        ComplianceViewModel complianceViewModel,
-        AnalyticsWorkspaceViewModel analyticsWorkspaceViewModel,
-        EnterpriseOperationsWorkspaceViewModel enterpriseOperationsWorkspaceViewModel,
-        EInvoicingDashboardViewModel eInvoicingDashboardViewModel,
-        FinancialOutputPreviewService financialOutputPreviewService)
+        IServiceProvider serviceProvider)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _authenticationApiClient = authenticationApiClient;
         _localizationService = localizationService;
+        _serviceProvider = serviceProvider;
         DataContext = viewModel;
 
-        AccountsHost.Content = new ChartOfAccountsView(chartOfAccountsViewModel);
-        PartiesHost.Content = new PartiesView(partiesViewModel);
-        DimensionsHost.Content = new DimensionsView(dimensionsViewModel);
-        FiscalPeriodsHost.Content = new FiscalPeriodsView(fiscalPeriodsViewModel);
-        AuditHost.Content = new AuditViewerView(auditViewerViewModel);
-        CompanySettingsHost.Content = new CompanySettingsView(companySettingsViewModel);
-        FxAdministrationHost.Content = new FxAdministrationView(fxAdministrationViewModel);
-        TaxAdministrationHost.Content = new TaxAdministrationView(taxAdministrationViewModel);
-        PayablesAgingHost.Content = new PayablesAgingView(payablesAgingViewModel);
-        SupplierDocumentsHost.Content = new SupplierDocumentWorkspaceView(
-            supplierDocumentWorkspaceViewModel);
-        CustomerDocumentsHost.Content = new CustomerDocumentWorkspaceView(
-            customerDocumentWorkspaceViewModel);
-        ReceivablesAgingHost.Content = new ReceivablesAgingView(
-            receivablesAgingViewModel);
-        JournalsHost.Content = new JournalWorkspaceView(
-            journalWorkspaceViewModel,
-            financialOutputPreviewService);
-        ApprovalsHost.Content = new WorkflowInboxView(workflowInboxViewModel);
-        ReceiptsHost.Content = new ReceiptWorkspaceView(
-            receiptWorkspaceViewModel,
-            financialOutputPreviewService);
-        PaymentsHost.Content = new PaymentWorkspaceView(
-            paymentWorkspaceViewModel,
-            financialOutputPreviewService);
-        TreasuryHost.Content = new TreasuryWorkspaceView(
-            treasuryWorkspaceViewModel);
-        InventoryHost.Content = new InventoryWorkspaceView(
-            inventoryWorkspaceViewModel);
-        FixedAssetsHost.Content = new FixedAssetsWorkspaceView(
-            fixedAssetsWorkspaceViewModel);
-        PeriodCloseHost.Content = new PeriodCloseWorkspaceView(
-            periodCloseWorkspaceViewModel);
-        IfrsReadinessHost.Content = new IfrsReadinessWorkspaceView(
-            ifrsReadinessWorkspaceViewModel);
-        FinancialStatementsHost.Content = new FinancialStatementsWorkspaceView(
-            financialStatementsWorkspaceViewModel);
-        BudgetingHost.Content = new BudgetingWorkspaceView(
-            budgetingWorkspaceViewModel);
-        PayrollHost.Content = new PayrollView(
-            payrollViewModel);
-        ComplianceHost.Content = new ComplianceView(
-            complianceViewModel);
-        AnalyticsHost.Content = new AnalyticsWorkspaceView(
-            analyticsWorkspaceViewModel);
-        OperationsHost.Content = new EnterpriseOperationsWorkspaceView(
-            enterpriseOperationsWorkspaceViewModel);
-        EInvoicingHost.Content = new EInvoicingDashboardView(
-            eInvoicingDashboardViewModel);
-
-        _destinations = new Dictionary<string, (UIElement Host, RadioButton NavButton)>(StringComparer.Ordinal)
+        _navButtons = new Dictionary<string, RadioButton>(StringComparer.Ordinal)
         {
-            ["Home"] = (HomePanel, NavHomeButton),
-            ["Journals"] = (JournalsHost, NavJournalsButton),
-            ["Receipts"] = (ReceiptsHost, NavReceiptsButton),
-            ["Payments"] = (PaymentsHost, NavPaymentsButton),
-            ["Treasury"] = (TreasuryHost, NavTreasuryButton),
-            ["Inventory"] = (InventoryHost, NavInventoryButton),
-            ["FixedAssets"] = (FixedAssetsHost, NavFixedAssetsButton),
-            ["SupplierDocuments"] = (SupplierDocumentsHost, NavSupplierDocumentsButton),
-            ["PayablesAging"] = (PayablesAgingHost, NavPayablesAgingButton),
-            ["CustomerDocuments"] = (CustomerDocumentsHost, NavCustomerDocumentsButton),
-            ["ReceivablesAging"] = (ReceivablesAgingHost, NavReceivablesAgingButton),
-            ["ChartOfAccounts"] = (AccountsHost, NavChartOfAccountsButton),
-            ["Parties"] = (PartiesHost, NavPartiesButton),
-            ["Dimensions"] = (DimensionsHost, NavDimensionsButton),
-            ["TaxAdministration"] = (TaxAdministrationHost, NavTaxAdministrationButton),
-            ["FxAdministration"] = (FxAdministrationHost, NavFxAdministrationButton),
-            ["EInvoicing"] = (EInvoicingHost, NavEInvoicingButton),
-            ["Approvals"] = (ApprovalsHost, NavApprovalsButton),
-            ["FiscalPeriods"] = (FiscalPeriodsHost, NavFiscalPeriodsButton),
-            ["PeriodClose"] = (PeriodCloseHost, NavPeriodCloseButton),
-            ["IfrsReadiness"] = (IfrsReadinessHost, NavIfrsReadinessButton),
-            ["FinancialStatements"] = (FinancialStatementsHost, NavFinancialStatementsButton),
-            ["Budgeting"] = (BudgetingHost, NavBudgetingButton),
-            ["Payroll"] = (PayrollHost, NavPayrollButton),
-            ["Compliance"] = (ComplianceHost, NavComplianceButton),
-            ["Analytics"] = (AnalyticsHost, NavAnalyticsButton),
-            ["Operations"] = (OperationsHost, NavOperationsButton),
-            ["Audit"] = (AuditHost, NavAuditButton),
-            ["CompanySettings"] = (CompanySettingsHost, NavCompanySettingsButton)
+            ["Home"] = NavHomeButton,
+            ["Journals"] = NavJournalsButton,
+            ["Receipts"] = NavReceiptsButton,
+            ["Payments"] = NavPaymentsButton,
+            ["Treasury"] = NavTreasuryButton,
+            ["Inventory"] = NavInventoryButton,
+            ["FixedAssets"] = NavFixedAssetsButton,
+            ["SupplierDocuments"] = NavSupplierDocumentsButton,
+            ["PayablesAging"] = NavPayablesAgingButton,
+            ["CustomerDocuments"] = NavCustomerDocumentsButton,
+            ["ReceivablesAging"] = NavReceivablesAgingButton,
+            ["ChartOfAccounts"] = NavChartOfAccountsButton,
+            ["Parties"] = NavPartiesButton,
+            ["Dimensions"] = NavDimensionsButton,
+            ["TaxAdministration"] = NavTaxAdministrationButton,
+            ["FxAdministration"] = NavFxAdministrationButton,
+            ["EInvoicing"] = NavEInvoicingButton,
+            ["Approvals"] = NavApprovalsButton,
+            ["FiscalPeriods"] = NavFiscalPeriodsButton,
+            ["PeriodClose"] = NavPeriodCloseButton,
+            ["IfrsReadiness"] = NavIfrsReadinessButton,
+            ["FinancialStatements"] = NavFinancialStatementsButton,
+            ["Budgeting"] = NavBudgetingButton,
+            ["Payroll"] = NavPayrollButton,
+            ["Compliance"] = NavComplianceButton,
+            ["Analytics"] = NavAnalyticsButton,
+            ["Operations"] = NavOperationsButton,
+            ["Audit"] = NavAuditButton,
+            ["CompanySettings"] = NavCompanySettingsButton
         };
 
         _activeHost = HomePanel;
         ApplyDestination(_viewModel.SelectedDestination);
         _viewModel.DestinationChanged += OnDestinationChanged;
+        _viewModel.SessionCleared += OnSessionCleared;
         _viewModel.LoginRequested += OnLoginRequested;
         _viewModel.ChangePasswordRequested += OnChangePasswordRequested;
         Closed += (_, _) =>
         {
             _viewModel.DestinationChanged -= OnDestinationChanged;
+            _viewModel.SessionCleared -= OnSessionCleared;
             _viewModel.LoginRequested -= OnLoginRequested;
             _viewModel.ChangePasswordRequested -= OnChangePasswordRequested;
         };
     }
 
-    private void OnDestinationChanged(object? sender, string destination) =>
+    private void OnDestinationChanged(object? sender, string destination)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() => ApplyDestination(destination)));
+            return;
+        }
+
         ApplyDestination(destination);
+    }
+
+    private void OnSessionCleared(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(new Action(ResetWorkspaceCacheToHome));
+            return;
+        }
+
+        ResetWorkspaceCacheToHome();
+    }
+
+    private void ResetWorkspaceCacheToHome()
+    {
+        _cachedViews.Clear();
+        WorkspaceHost.Content = null;
+        ApplyDestination("Home");
+    }
 
     private void OnLoginRequested(object? sender, bool sessionExpired)
     {
@@ -236,20 +223,31 @@ public partial class MainWindow : Window
 
     private void ApplyDestination(string destination)
     {
-        if (!_destinations.TryGetValue(destination, out var target))
+        if (string.Equals(destination, "Home", StringComparison.Ordinal) ||
+            !WorkspaceViewTypes.TryGetValue(destination, out var viewType))
         {
-            target = _destinations["Home"];
+            WorkspaceHost.Visibility = Visibility.Collapsed;
+            HomePanel.Visibility = Visibility.Visible;
+            _navButtons["Home"].IsChecked = true;
+            _activeHost = HomePanel;
+            return;
         }
 
-        foreach (var entry in _destinations.Values)
+        if (!_cachedViews.TryGetValue(destination, out var view))
         {
-            entry.Host.Visibility = ReferenceEquals(entry.Host, target.Host)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            view = (UserControl)_serviceProvider.GetRequiredService(viewType);
+            _cachedViews[destination] = view;
         }
 
-        target.NavButton.IsChecked = true;
-        _activeHost = target.Host;
+        HomePanel.Visibility = Visibility.Collapsed;
+        WorkspaceHost.Content = view;
+        WorkspaceHost.Visibility = Visibility.Visible;
+        if (_navButtons.TryGetValue(destination, out var navButton))
+        {
+            navButton.IsChecked = true;
+        }
+
+        _activeHost = WorkspaceHost;
     }
 
     private void ToggleSidebar_Click(object sender, RoutedEventArgs e)

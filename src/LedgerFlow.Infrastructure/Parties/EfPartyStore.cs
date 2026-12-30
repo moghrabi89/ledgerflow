@@ -2,6 +2,7 @@ using System.Text.Json;
 using LedgerFlow.Application.Accounting;
 using LedgerFlow.Application.Localization;
 using LedgerFlow.Application.Parties;
+using LedgerFlow.Domain.Compliance;
 using LedgerFlow.Domain.Entities;
 using LedgerFlow.Domain.Parties;
 using LedgerFlow.Infrastructure.Persistence;
@@ -408,16 +409,21 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore, IParty
             party.PartyType,
             party.NameEn,
             party.NameAr,
-            party.TaxRegistrationNo,
-            party.NationalOrCompanyNo,
-            party.Address,
-            party.Phone,
-            party.Email,
+            RedactPii(party.TaxRegistrationNo),
+            RedactPii(party.NationalOrCompanyNo),
+            RedactPii(party.Address),
+            RedactPii(party.Phone),
+            RedactPii(party.Email),
             party.DefaultReceivableAccountId,
             party.DefaultPayableAccountId,
             party.IsActive,
             party.Notes,
             party.IsPendingApproval);
+
+    private static string? RedactPii(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? null
+            : ComplianceRules.RedactedPlaceholder;
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is SqlException { Number: 2601 or 2627 };

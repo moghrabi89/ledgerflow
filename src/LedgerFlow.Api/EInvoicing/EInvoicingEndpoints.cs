@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.EInvoicing;
 using LedgerFlow.Application.Security;
@@ -27,21 +26,18 @@ public static class EInvoicingEndpoints
             .ProducesEInvoicingProblems();
 
         group.MapPut("/config", UpsertConfigAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.EInvoicingConfigure)
             .WithName("UpsertEInvoicingConfig")
             .Produces<EInvoiceCompanyConfigResponse>(StatusCodes.Status200OK)
             .ProducesEInvoicingProblems();
 
         group.MapPost("/config/activate-production", ActivateProductionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.EInvoicingActivate)
             .WithName("ActivateEInvoicingProduction")
             .Produces<EInvoiceCompanyConfigResponse>(StatusCodes.Status200OK)
             .ProducesEInvoicingProblems();
 
         group.MapPost("/submissions", SubmitAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.EInvoicingSubmit)
             .WithName("SubmitEInvoice")
             .Produces<EInvoiceSubmissionResponse>(StatusCodes.Status200OK)
@@ -60,14 +56,12 @@ public static class EInvoicingEndpoints
             .ProducesEInvoicingProblems();
 
         group.MapPost("/submissions/{submissionId:long}/readback", ReconcileReadbackAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.EInvoicingSubmit)
             .WithName("ReconcileEInvoiceReadback")
             .Produces<EInvoiceSubmissionResponse>(StatusCodes.Status200OK)
             .ProducesEInvoicingProblems();
 
         group.MapPost("/submissions/{submissionId:long}/resubmit", ResubmitAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.EInvoicingResubmit)
             .WithName("ResubmitEInvoice")
             .Produces<EInvoiceSubmissionResponse>(StatusCodes.Status200OK)

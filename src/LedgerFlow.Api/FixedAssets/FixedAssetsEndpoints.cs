@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.FixedAssets;
 using LedgerFlow.Application.Security;
@@ -27,7 +26,6 @@ public static class FixedAssetsEndpoints
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/categories", CreateCategoryAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsManage)
             .WithName("CreateFixedAssetCategory")
             .Produces<AssetCategoryResponse>(StatusCodes.Status200OK)
@@ -46,56 +44,48 @@ public static class FixedAssetsEndpoints
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/assets", CapitalizeAssetAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsManage)
             .WithName("CapitalizeFixedAsset")
             .Produces<FixedAssetResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/assets/{assetId:long}/reverse-capitalization", ReverseCapitalizationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsDispose)
             .WithName("ReverseFixedAssetCapitalization")
             .Produces<FixedAssetResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/assets/{assetId:long}/transfers", TransferAssetAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsManage)
             .WithName("TransferFixedAsset")
             .Produces<AssetTransferResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/assets/{assetId:long}/dispose", DisposeAssetAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsDispose)
             .WithName("DisposeFixedAsset")
             .Produces<AssetDisposalResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/assets/{assetId:long}/disposals/{disposalId:long}/reverse", ReverseDisposalAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsDispose)
             .WithName("ReverseFixedAssetDisposal")
             .Produces<AssetDisposalResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/assets/{assetId:long}/impair", ImpairAssetAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsDispose)
             .WithName("ImpairFixedAsset")
             .Produces<AssetImpairmentResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/depreciation-runs", RunPeriodDepreciationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsDepreciate)
             .WithName("RunFixedAssetDepreciation")
             .Produces<DepreciationRunResponse>(StatusCodes.Status200OK)
             .ProducesFixedAssetsProblems();
 
         group.MapPost("/depreciation-runs/{runId:long}/reverse", ReverseDepreciationRunAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FixedAssetsDepreciate)
             .WithName("ReverseFixedAssetDepreciationRun")
             .Produces<DepreciationRunResponse>(StatusCodes.Status200OK)
@@ -357,7 +347,8 @@ public static class FixedAssetsEndpoints
                         request.ToCostCenterId,
                         request.ToProjectId,
                         request.Notes ?? string.Empty,
-                        request.RowVersion ?? string.Empty),
+                        request.RowVersion ?? string.Empty,
+                        request.CommandId),
                     cancellationToken);
                 return Results.Ok(ToResponse(transfer));
             });

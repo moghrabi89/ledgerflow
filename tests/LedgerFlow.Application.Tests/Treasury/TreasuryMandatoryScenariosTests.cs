@@ -1720,7 +1720,9 @@ public sealed class TreasuryMandatoryScenariosTests
             IReadOnlyList<BankReconciliationMatchRecord> matches,
             long userId,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null,
+            byte[]? expectedRowVersion = null)
         {
             var rec = _reconciliations[reconciliationId];
             var account = _accounts[rec.TreasuryAccountId];
@@ -1761,7 +1763,8 @@ public sealed class TreasuryMandatoryScenariosTests
             long userId,
             DateTimeOffset finalizedAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null)
         {
             var rec = _reconciliations[reconciliationId];
             EnsureRowVersionMatches(rec.RowVersion, expectedRowVersion);
@@ -1793,7 +1796,8 @@ public sealed class TreasuryMandatoryScenariosTests
             long userId,
             DateTimeOffset reversedAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null)
         {
             var rec = _reconciliations[reconciliationId];
             EnsureRowVersionMatches(rec.RowVersion, expectedRowVersion);

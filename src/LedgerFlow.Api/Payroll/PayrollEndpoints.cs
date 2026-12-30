@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Payroll;
 using LedgerFlow.Application.Printing;
@@ -32,14 +31,12 @@ public static class PayrollEndpoints
             .ProducesPayrollProblems();
 
         group.MapPost("/employees", CreateEmployeeAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollEmployeesManage)
             .WithName("CreatePayrollEmployee")
             .Produces<PayrollEmployeeResponse>(StatusCodes.Status200OK)
             .ProducesPayrollProblems();
 
         group.MapPut("/employees/{employeeId:long}", UpdateEmployeeAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollEmployeesManage)
             .WithName("UpdatePayrollEmployee")
             .Produces<PayrollEmployeeResponse>(StatusCodes.Status200OK)
@@ -52,14 +49,12 @@ public static class PayrollEndpoints
             .ProducesPayrollProblems();
 
         group.MapPost("/statutory-rules", CreateStatutoryRuleAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollRulesManage)
             .WithName("CreatePayrollStatutoryRule")
             .Produces<PayrollStatutoryRuleVersionResponse>(StatusCodes.Status200OK)
             .ProducesPayrollProblems();
 
         group.MapPost("/statutory-rules/{ruleVersionId:long}/activate", ActivateStatutoryRuleAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollRulesManage)
             .WithName("ActivatePayrollStatutoryRule")
             .Produces<PayrollStatutoryRuleVersionResponse>(StatusCodes.Status200OK)
@@ -72,14 +67,12 @@ public static class PayrollEndpoints
             .ProducesPayrollProblems();
 
         group.MapPost("/activations", RecordRegimeActivationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollActivationManage)
             .WithName("RecordPayrollRegimeActivation")
             .Produces<PayrollRegimeActivationResponse>(StatusCodes.Status200OK)
             .ProducesPayrollProblems();
 
         group.MapPost("/activations/{activationId:long}/revoke", RevokeRegimeActivationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollActivationManage)
             .WithName("RevokePayrollRegimeActivation")
             .Produces<PayrollRegimeActivationResponse>(StatusCodes.Status200OK)
@@ -98,21 +91,18 @@ public static class PayrollEndpoints
             .ProducesPayrollProblems();
 
         group.MapPost("/runs", CreateRunAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollRunsManage)
             .WithName("CreatePayrollRun")
             .Produces<PayrollRunDetailResponse>(StatusCodes.Status200OK)
             .ProducesPayrollProblems();
 
         group.MapPost("/runs/{runId:long}/post", PostRunAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollRunsPost)
             .WithName("PostPayrollRun")
             .Produces<PayrollRunDetailResponse>(StatusCodes.Status200OK)
             .ProducesPayrollProblems();
 
         group.MapPost("/runs/{runId:long}/reverse", ReverseRunAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PayrollRunsReverse)
             .WithName("ReversePayrollRun")
             .Produces<PayrollRunDetailResponse>(StatusCodes.Status200OK)

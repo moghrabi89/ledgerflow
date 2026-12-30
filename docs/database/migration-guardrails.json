@@ -2,6 +2,21 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "TR_WorkflowPolicy_ImmutableDeactivated",
+    "TR_WorkflowApprovalRoute_AppendOnly",
+    "TR_WorkflowApprovalRouteStep_AppendOnly",
+    "TR_Workflow_ImmutableFinalized",
+    "TR_WorkflowStep_ImmutableDecided",
+    "TR_WorkflowDelegation_ImmutableDeactivated",
+    "TR_PrivacyRetentionPolicy_ImmutableDeactivated",
+    "TR_PrivacyGovernedRecord_ImmutableIdentity",
+    "TR_PrivacyLegalHold_ImmutableReleased",
+    "TR_PrivacySubjectRequest_ImmutableFinalized",
+    "TR_PrivacySubjectRequestTarget_AppendOnly",
+    "TR_PrivacyNoticeVersion_AppendOnly",
+    "TR_PrivacyProcessingActivity_AppendOnly",
+    "TR_PrivacyConsentRecord_ImmutableWithdrawn",
+    "TR_PrivacyIncident_ImmutableClosed",
     "TR_FxRevaluationRun_ImmutablePosted",
     "TR_FxRevaluationLine_ImmutablePosted",
     "TR_SupplierSettlementAllocation_ImmutableActive",
@@ -202,6 +217,36 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261230132000_AddGovernanceImmutabilityTriggersHardening",
+      "rollbackTo": "20261230112207_AddFinalPersistenceImmutabilityHardening",
+      "outputFile": "governance-immutability-triggers-hardening-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyIncident_ImmutableClosed]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyConsentRecord_ImmutableWithdrawn]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyProcessingActivity_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyNoticeVersion_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacySubjectRequestTarget_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacySubjectRequest_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyLegalHold_ImmutableReleased]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyGovernedRecord_ImmutableIdentity]",
+        "DROP TRIGGER IF EXISTS [privacy].[TR_PrivacyRetentionPolicy_ImmutableDeactivated]",
+        "DROP TRIGGER IF EXISTS [wf].[TR_WorkflowDelegation_ImmutableDeactivated]",
+        "DROP TRIGGER IF EXISTS [wf].[TR_WorkflowStep_ImmutableDecided]",
+        "DROP TRIGGER IF EXISTS [wf].[TR_Workflow_ImmutableFinalized]",
+        "DROP TRIGGER IF EXISTS [wf].[TR_WorkflowApprovalRouteStep_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [wf].[TR_WorkflowApprovalRoute_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [wf].[TR_WorkflowPolicy_ImmutableDeactivated]"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261230112207_AddFinalPersistenceImmutabilityHardening"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261230112207_AddFinalPersistenceImmutabilityHardening",
       "rollbackTo": "20261230080905_AddEnterpriseOperationsPersistence",

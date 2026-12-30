@@ -32,10 +32,14 @@ public sealed class EfTreasuryStore : ITreasuryStore
     private const string CommandTypePostAdjustment = "PostTreasuryAdjustment";
     private const string CommandTypeReverseAdjustment = "ReverseTreasuryAdjustment";
     private const string CommandTypeClearCheque = "ClearCheque";
+    private const string CommandTypeApplyManualMatch = "ApplyManualReconciliationMatch";
+    private const string CommandTypeFinalizeReconciliation = "FinalizeBankReconciliation";
+    private const string CommandTypeReverseReconciliation = "ReverseBankReconciliation";
 
     private const string TargetTypeTreasuryTransfer = "TreasuryTransfer";
     private const string TargetTypeTreasuryAdjustment = "TreasuryAdjustment";
     private const string TargetTypeChequeRegister = "ChequeRegister";
+    private const string TargetTypeBankReconciliation = "BankReconciliation";
 
     private readonly Func<LedgerFlowDbContext> _contextFactory;
     private readonly IFinancialTransactionFaultInjector _faultInjector;
@@ -401,19 +405,67 @@ public sealed class EfTreasuryStore : ITreasuryStore
         IReadOnlyList<BankReconciliationMatchRecord> matches,
         long userId,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? commandId = null,
+        byte[]? expectedRowVersion = null)
     {
         ArgumentNullException.ThrowIfNull(matches);
+
+        if (commandId.HasValue && commandId.Value == Guid.Empty)
+        {
+            throw new TreasuryDomainException(
+                TreasuryService.InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
 
         await using var context = _contextFactory();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
 
-        var reconciliation = await context.BankReconciliations
-            .SingleOrDefaultAsync(
-                r => r.CompanyId == companyId && r.Id == reconciliationId,
+        var occurredAtUtc = DateTime.UtcNow;
+        CommandExecution? commandExecution = null;
+        if (commandId.HasValue)
+        {
+            var matchedLineKey = string.Join(",", matches.Select(m => m.JournalEntryLineId).OrderBy(id => id));
+            var requestHash = ComputeRequestHash(
+                $"{CommandTypeApplyManualMatch}|{companyId}|{reconciliationId}|{statementLineId}|{matchedLineKey}");
+            var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+                context,
+                companyId,
+                commandId.Value,
                 cancellationToken);
+            if (existingCommand is not null)
+            {
+                EnsureIdempotentCommandMatch(existingCommand, requestHash);
+                return (await LoadReconciliationBundleAsync(context, companyId, reconciliationId, cancellationToken))!;
+            }
+
+            commandExecution = new CommandExecution
+            {
+                CompanyId = companyId,
+                CommandId = commandId.Value,
+                CommandType = CommandTypeApplyManualMatch,
+                TargetEntityType = TargetTypeBankReconciliation,
+                TargetEntityId = reconciliationId,
+                RequestHash = requestHash,
+                Status = FinancialCommandStates.Pending,
+                CreatedByUserId = userId,
+                CreatedAtUtc = occurredAtUtc
+            };
+            context.CommandExecutions.Add(commandExecution);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        var reconciliation = await context.BankReconciliations
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[BankReconciliation] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {reconciliationId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
         if (reconciliation is null)
         {
             throw new TreasuryDomainException(
@@ -428,12 +480,22 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 "Matches can only be applied to an InProgress bank reconciliation.");
         }
 
+        if (expectedRowVersion is not null)
+        {
+            EnsureRowVersionMatches(reconciliation.RowVersion, expectedRowVersion, TargetTypeBankReconciliation);
+            context.Entry(reconciliation).Property(r => r.RowVersion).OriginalValue = expectedRowVersion;
+        }
+
         var statementLine = await context.BankStatementLines
-            .SingleOrDefaultAsync(
-                l => l.CompanyId == companyId &&
-                     l.Id == statementLineId &&
-                     l.BankStatementImportId == reconciliation.BankStatementImportId,
-                cancellationToken);
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[BankStatementLine] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {statementLineId}
+                   AND [BankStatementImportId] = {reconciliation.BankStatementImportId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
         if (statementLine is null)
         {
             throw new TreasuryDomainException(
@@ -470,6 +532,12 @@ public sealed class EfTreasuryStore : ITreasuryStore
         statementLine.Status = (int)BankStatementLineStatus.Matched;
         reconciliation.UpdatedAtUtc = DateTimeOffset.UtcNow;
 
+        if (commandExecution is not null)
+        {
+            commandExecution.Status = FinancialCommandStates.Succeeded;
+            commandExecution.CompletedAtUtc = occurredAtUtc;
+        }
+
         context.AuditEvents.Add(new AuditEvent
         {
             CompanyId = companyId,
@@ -477,12 +545,12 @@ public sealed class EfTreasuryStore : ITreasuryStore
             EventType = "TREASURY_RECONCILIATION_MATCHED",
             EntityType = "BankReconciliation",
             EntityId = reconciliation.Id,
-            OccurredAtUtc = DateTime.UtcNow,
+            OccurredAtUtc = occurredAtUtc,
             ClientMachine = clientMachine,
             CorrelationId = Guid.NewGuid()
         });
 
-        await context.SaveChangesAsync(cancellationToken);
+        await SaveWithConcurrencyGuardAsync(context, TargetTypeBankReconciliation, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return (await LoadReconciliationBundleAsync(context, companyId, reconciliationId, cancellationToken))!;
@@ -500,14 +568,54 @@ public sealed class EfTreasuryStore : ITreasuryStore
         long userId,
         DateTimeOffset finalizedAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? commandId = null)
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        if (commandId.HasValue && commandId.Value == Guid.Empty)
+        {
+            throw new TreasuryDomainException(
+                TreasuryService.InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
 
         await using var context = _contextFactory();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
+
+        CommandExecution? commandExecution = null;
+        if (commandId.HasValue)
+        {
+            var requestHash = ComputeRequestHash(
+                $"{CommandTypeFinalizeReconciliation}|{companyId}|{reconciliationId}");
+            var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+                context,
+                companyId,
+                commandId.Value,
+                cancellationToken);
+            if (existingCommand is not null)
+            {
+                EnsureIdempotentCommandMatch(existingCommand, requestHash);
+                return (await LoadReconciliationBundleAsync(context, companyId, reconciliationId, cancellationToken))!;
+            }
+
+            commandExecution = new CommandExecution
+            {
+                CompanyId = companyId,
+                CommandId = commandId.Value,
+                CommandType = CommandTypeFinalizeReconciliation,
+                TargetEntityType = TargetTypeBankReconciliation,
+                TargetEntityId = reconciliationId,
+                RequestHash = requestHash,
+                Status = FinancialCommandStates.Pending,
+                CreatedByUserId = userId,
+                CreatedAtUtc = finalizedAtUtc.UtcDateTime
+            };
+            context.CommandExecutions.Add(commandExecution);
+            await context.SaveChangesAsync(cancellationToken);
+        }
 
         var reconciliation = await context.BankReconciliations
             .FromSql(
@@ -532,7 +640,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 "Only an InProgress bank reconciliation can be finalized.");
         }
 
-        EnsureRowVersionMatches(reconciliation.RowVersion, expectedRowVersion, "BankReconciliation");
+        EnsureRowVersionMatches(reconciliation.RowVersion, expectedRowVersion, TargetTypeBankReconciliation);
         context.Entry(reconciliation).Property(r => r.RowVersion).OriginalValue = expectedRowVersion;
 
         var account = await context.TreasuryAccounts
@@ -642,6 +750,12 @@ public sealed class EfTreasuryStore : ITreasuryStore
         reconciliation.FinalizedByUserId = userId;
         reconciliation.UpdatedAtUtc = finalizedAtUtc;
 
+        if (commandExecution is not null)
+        {
+            commandExecution.Status = FinancialCommandStates.Succeeded;
+            commandExecution.CompletedAtUtc = finalizedAtUtc.UtcDateTime;
+        }
+
         context.AuditEvents.Add(new AuditEvent
         {
             CompanyId = companyId,
@@ -654,7 +768,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
             CorrelationId = Guid.NewGuid()
         });
 
-        await SaveWithConcurrencyGuardAsync(context, "BankReconciliation", cancellationToken);
+        await SaveWithConcurrencyGuardAsync(context, TargetTypeBankReconciliation, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return (await LoadReconciliationBundleAsync(context, companyId, reconciliationId, cancellationToken))!;
@@ -668,19 +782,64 @@ public sealed class EfTreasuryStore : ITreasuryStore
         long userId,
         DateTimeOffset reversedAtUtc,
         string? clientMachine,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? commandId = null)
     {
         ArgumentNullException.ThrowIfNull(expectedRowVersion);
+
+        if (commandId.HasValue && commandId.Value == Guid.Empty)
+        {
+            throw new TreasuryDomainException(
+                TreasuryService.InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
 
         await using var context = _contextFactory();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
 
-        var reconciliation = await context.BankReconciliations
-            .SingleOrDefaultAsync(
-                r => r.CompanyId == companyId && r.Id == reconciliationId,
+        CommandExecution? commandExecution = null;
+        if (commandId.HasValue)
+        {
+            var requestHash = ComputeRequestHash(
+                $"{CommandTypeReverseReconciliation}|{companyId}|{reconciliationId}|{reason}");
+            var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+                context,
+                companyId,
+                commandId.Value,
                 cancellationToken);
+            if (existingCommand is not null)
+            {
+                EnsureIdempotentCommandMatch(existingCommand, requestHash);
+                return (await LoadReconciliationBundleAsync(context, companyId, reconciliationId, cancellationToken))!;
+            }
+
+            commandExecution = new CommandExecution
+            {
+                CompanyId = companyId,
+                CommandId = commandId.Value,
+                CommandType = CommandTypeReverseReconciliation,
+                TargetEntityType = TargetTypeBankReconciliation,
+                TargetEntityId = reconciliationId,
+                RequestHash = requestHash,
+                Status = FinancialCommandStates.Pending,
+                CreatedByUserId = userId,
+                CreatedAtUtc = reversedAtUtc.UtcDateTime
+            };
+            context.CommandExecutions.Add(commandExecution);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        var reconciliation = await context.BankReconciliations
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[BankReconciliation] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [Id] = {reconciliationId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
         if (reconciliation is null)
         {
             throw new TreasuryDomainException(
@@ -695,7 +854,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 "Only a Finalized bank reconciliation can be reversed.");
         }
 
-        EnsureRowVersionMatches(reconciliation.RowVersion, expectedRowVersion, "BankReconciliation");
+        EnsureRowVersionMatches(reconciliation.RowVersion, expectedRowVersion, TargetTypeBankReconciliation);
         context.Entry(reconciliation).Property(r => r.RowVersion).OriginalValue = expectedRowVersion;
 
         reconciliation.Status = (int)BankReconciliationStatus.Reversed;
@@ -719,6 +878,12 @@ public sealed class EfTreasuryStore : ITreasuryStore
             }
         }
 
+        if (commandExecution is not null)
+        {
+            commandExecution.Status = FinancialCommandStates.Succeeded;
+            commandExecution.CompletedAtUtc = reversedAtUtc.UtcDateTime;
+        }
+
         context.AuditEvents.Add(new AuditEvent
         {
             CompanyId = companyId,
@@ -732,7 +897,7 @@ public sealed class EfTreasuryStore : ITreasuryStore
             Reason = reason
         });
 
-        await SaveWithConcurrencyGuardAsync(context, "BankReconciliation", cancellationToken);
+        await SaveWithConcurrencyGuardAsync(context, TargetTypeBankReconciliation, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return (await LoadReconciliationBundleAsync(context, companyId, reconciliationId, cancellationToken))!;
@@ -2051,8 +2216,11 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 entry.PostingDate,
                 line.Debit,
                 line.Credit,
-                ReferenceNo = line.ReferenceNo ?? entry.ReferenceNo ?? entry.JournalNo,
-                Description = line.Description ?? entry.Description
+                LineReferenceNo = line.ReferenceNo,
+                EntryReferenceNo = entry.ReferenceNo,
+                entry.JournalNo,
+                LineDescription = line.Description,
+                EntryDescription = entry.Description
             })
             .ToArrayAsync(cancellationToken);
 
@@ -2108,8 +2276,8 @@ public sealed class EfTreasuryStore : ITreasuryStore
                 line.JournalEntryId,
                 line.PostingDate,
                 signedAmount,
-                line.ReferenceNo,
-                line.Description,
+                line.LineReferenceNo ?? line.EntryReferenceNo ?? line.JournalNo,
+                line.LineDescription ?? line.EntryDescription,
                 matchedLineIds.Contains(line.Id)));
         }
 

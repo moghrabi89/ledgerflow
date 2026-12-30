@@ -77,14 +77,18 @@ public sealed record StartBankReconciliationRequest(
 public sealed record ManualReconciliationMatchRequest(
     long BankStatementLineId,
     IReadOnlyList<long> JournalEntryLineIds,
-    string? Evidence);
+    string? Evidence,
+    Guid? CommandId = null,
+    string? RowVersion = null);
 
 public sealed record FinalizeBankReconciliationRequest(
-    string RowVersion);
+    string RowVersion,
+    Guid? CommandId = null);
 
 public sealed record ReverseBankReconciliationRequest(
     string Reason,
-    string RowVersion);
+    string RowVersion,
+    Guid? CommandId = null);
 
 public sealed record BankReconciliationMatchSuggestionResponse(
     long BankStatementLineId,

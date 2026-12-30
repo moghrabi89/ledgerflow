@@ -74,6 +74,7 @@ using LedgerFlow.Infrastructure.Treasury;
 using LedgerFlow.Infrastructure.Vouchers;
 using LedgerFlow.Infrastructure.Workflow;
 using LedgerFlow.Reporting;
+using Microsoft.AspNetCore.HttpOverrides;
 
 namespace LedgerFlow.Api.Configuration;
 
@@ -98,7 +99,14 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton(documentGovernanceOptions);
         services.AddSingleton<TimeProvider>(TimeProvider.System);
 
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        });
+
         services.AddLedgerFlowRateLimiting(securityOptions);
+        services.AddSingleton<ILoginUsernameRateLimiter, LoginUsernameRateLimiter>();
 
         services.AddSingleton<IPasswordHashService, AspNetPasswordHashService>();
         services.AddSingleton<OpaqueSessionStore>();
@@ -110,6 +118,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ISecurityAdministrationStore>(_ =>
             new EfSecurityAdministrationStore(ledgerFlowConnectionString));
         services.AddSingleton<SecurityAdministrationService>();
+        services.AddHostedService<InitialTenantBootstrapHostedService>();
         services.AddHostedService<SecurityPermissionBootstrapHostedService>();
         services.AddSingleton<IAuditQueryStore>(_ =>
             new EfAuditQueryStore(ledgerFlowConnectionString));

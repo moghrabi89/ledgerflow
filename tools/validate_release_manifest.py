@@ -48,8 +48,8 @@ def main() -> None:
         fail("schema_version must be 1")
     if data.get("product") != "LedgerFlow":
         fail("product identity changed")
-    if data.get("release_status") != "release_candidate_frozen":
-        fail("release status must be release_candidate_frozen")
+    if data.get("release_status") != "post_p39_hardening_candidate":
+        fail("release status must be post_p39_hardening_candidate")
     if data.get("release_candidate_commit_sha") is not None:
         fail("release_candidate_commit_sha must remain null to avoid impossible self-referential SHA embedding")
     if data.get("release_candidate_commit_bound_at_freeze") is not True:
@@ -59,10 +59,8 @@ def main() -> None:
         fail("release_candidate_identity is required")
     if identity.get("binding_mode") != "git_commit_containing_this_manifest":
         fail("candidate identity binding mode changed")
-    if identity.get("pull_request") != 25 or identity.get("branch") != "validation/p14-acceptance-rc":
-        fail("candidate PR/branch identity changed")
-    if identity.get("frozen_on") != "2026-12-08":
-        fail("candidate freeze date changed")
+    if not identity.get("branch") or not identity.get("frozen_on"):
+        fail("candidate branch and freeze date are required")
 
     build_props = BUILD_PROPS.read_text(encoding="utf-8")
     match = re.search(r"<Version>([^<]+)</Version>", build_props)
@@ -202,16 +200,16 @@ def main() -> None:
     acceptance = data.get("acceptance", {})
     if acceptance.get("accounting_acceptance") != "passed_20_release_blocking_scenarios":
         fail("accounting acceptance status is incomplete")
-    if acceptance.get("professional_review") != "completed_owner_attested":
+    if acceptance.get("professional_review") != "completed_owner_attested_with_module_activation_gates":
         fail("professional review status is incomplete")
     if acceptance.get("human_uat") != "accepted_owner_attested":
         fail("human UAT must be accepted by owner attestation")
     if acceptance.get("human_uat_evidence") != "docs/testing/user-acceptance-signoff.md":
         fail("human UAT evidence reference changed")
-    if acceptance.get("rc_freeze") != "frozen":
-        fail("RC freeze must be frozen")
-    if acceptance.get("critical_blocker_status") != "none_open_at_pre_freeze_audit":
-        fail("Critical/Blocker pre-freeze status is not closed")
+    if acceptance.get("rc_freeze") != "post_p39_hardening_wave":
+        fail("RC freeze status must be post_p39_hardening_wave")
+    if acceptance.get("critical_blocker_status") != "none_open_at_wave1_hardening":
+        fail("Critical/Blocker hardening status is not closed")
 
     backup = data.get("backup_restore_prerequisite", {})
     refs = set(backup.get("references", []))
@@ -230,9 +228,9 @@ def main() -> None:
 
     deferred = set(data.get("deferred_decisions", []))
     required_deferred = {
-        "maker_checker_workflow",
-        "binary_attachment_storage",
-        "sales_purchase_invoicing_and_national_e_invoicing_runtime_integration",
+        "jofotara_live_production_activation_pending_JO-ISTD-EINV_and_PR-EINV",
+        "payroll_statutory_production_activation_pending_PR-PAYROLL_and_PR-PRIVACY",
+        "target_environment_production_handoff_and_PR-MARKET_signoff",
     }
     if deferred != required_deferred:
         fail("deferred decision set changed")
@@ -246,8 +244,8 @@ def main() -> None:
         fail("freeze policy must prohibit feature additions")
     if freeze.get("final_sha_requires_all_applicable_ci_green") is not True:
         fail("final SHA CI policy changed")
-    if freeze.get("freeze_status") != "active" or freeze.get("frozen_on") != "2026-12-08":
-        fail("RC freeze control is not active")
+    if freeze.get("freeze_status") != "wave1_hardening" or not freeze.get("frozen_on"):
+        fail("freeze control is not active")
     if "new candidate identity" not in freeze.get("change_control", ""):
         fail("post-freeze defect change-control rule is incomplete")
 

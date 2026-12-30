@@ -274,6 +274,150 @@ public sealed class PartyStoreTests
                 Assert.Equal(
                     "شريك تجاري محدث",
                     after.RootElement.GetProperty("NameAr").GetString());
+                Assert.Equal(
+                    "[REDACTED]",
+                    before.RootElement.GetProperty("Address").GetString());
+                Assert.DoesNotContain("Amman", beforeJson, StringComparison.Ordinal);
+                Assert.DoesNotContain("Amman", afterJson, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task PartyAuditEventsRedactPiiFieldsAtWriteTime()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowPartiesPii_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            long companyId;
+            long userId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                await context.Database.MigrateAsync(cancellationToken);
+
+                var company = Company("PII1", "PII Test Company", "شركة اختبار الخصوصية");
+                context.Companies.Add(company);
+                await context.SaveChangesAsync(cancellationToken);
+                companyId = company.Id;
+
+                var user = new ApplicationUser
+                {
+                    CompanyId = companyId,
+                    Username = "pii-admin",
+                    DisplayName = "PII Admin",
+                    PasswordHash = "integration-test-hash",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Users.Add(user);
+                await context.SaveChangesAsync(cancellationToken);
+                userId = user.Id;
+            }
+
+            var store = new EfPartyStore(connectionString);
+            var now = new DateTime(2026, 12, 30, 10, 0, 0, DateTimeKind.Utc);
+
+            const string rawTaxNo1 = "TAX-JO-111111";
+            const string rawNatNo1 = "NAT-9988776655";
+            const string rawAddr1 = "123 Rainbow Street, Amman";
+            const string rawPhone1 = "+962791234567";
+            const string rawEmail1 = "alice.party@example.jo";
+
+            var created = Required(await store.CreateAsync(
+                companyId,
+                userId,
+                Guid.NewGuid(),
+                now,
+                new PartyMutation(
+                    "PII-001",
+                    PartyType.Customer,
+                    "PII Customer",
+                    "عميل خاص",
+                    rawTaxNo1,
+                    rawNatNo1,
+                    rawAddr1,
+                    rawPhone1,
+                    rawEmail1,
+                    null,
+                    null,
+                    null),
+                cancellationToken));
+
+            const string rawTaxNo2 = "TAX-JO-222222";
+            const string rawNatNo2 = "NAT-1122334455";
+            const string rawAddr2 = "456 Abdoun Circle, Amman";
+            const string rawPhone2 = "+962777654321";
+            const string rawEmail2 = "bob.party@example.jo";
+
+            Required(await store.UpdateAsync(
+                companyId,
+                created.Id,
+                userId,
+                Guid.NewGuid(),
+                now.AddSeconds(5),
+                new PartyMutation(
+                    created.PartyCode,
+                    PartyType.Customer,
+                    "PII Customer Updated",
+                    "عميل خاص محدث",
+                    rawTaxNo2,
+                    rawNatNo2,
+                    rawAddr2,
+                    rawPhone2,
+                    rawEmail2,
+                    null,
+                    null,
+                    null),
+                created.RowVersion,
+                cancellationToken));
+
+            await using var verification = CreateContext(connectionString);
+            var events = await verification.AuditEvents
+                .AsNoTracking()
+                .Where(entry =>
+                    entry.CompanyId == companyId &&
+                    entry.EntityType == "Party" &&
+                    entry.EntityId == created.Id)
+                .OrderBy(entry => entry.OccurredAtUtc)
+                .ToArrayAsync(cancellationToken);
+
+            Assert.Equal(2, events.Length);
+
+            var allAuditPayloads = new[]
+            {
+                events[0].AfterJson!,
+                events[1].BeforeJson!,
+                events[1].AfterJson!
+            };
+
+            string[] rawSecrets =
+            [
+                rawTaxNo1, rawNatNo1, rawAddr1, rawPhone1, rawEmail1,
+                rawTaxNo2, rawNatNo2, rawAddr2, rawPhone2, rawEmail2
+            ];
+
+            foreach (var payload in allAuditPayloads)
+            {
+                foreach (var secret in rawSecrets)
+                {
+                    Assert.DoesNotContain(secret, payload, StringComparison.OrdinalIgnoreCase);
+                }
+
+                using var doc = JsonDocument.Parse(payload);
+                Assert.Equal("[REDACTED]", doc.RootElement.GetProperty("TaxRegistrationNo").GetString());
+                Assert.Equal("[REDACTED]", doc.RootElement.GetProperty("NationalOrCompanyNo").GetString());
+                Assert.Equal("[REDACTED]", doc.RootElement.GetProperty("Address").GetString());
+                Assert.Equal("[REDACTED]", doc.RootElement.GetProperty("Phone").GetString());
+                Assert.Equal("[REDACTED]", doc.RootElement.GetProperty("Email").GetString());
             }
         }
         finally

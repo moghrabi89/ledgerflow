@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Purchasing;
 using LedgerFlow.Application.Security;
@@ -36,7 +35,6 @@ public static class PurchasingEndpoints
             .ProducesPurchasingProblems();
 
         purchasing.MapPut("/suppliers/{partyId:long}/profile", SaveProfileAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PurchasingProfilesManage)
             .WithName("SaveSupplierPurchasingProfile")
             .Produces<SupplierPurchasingProfileResponse>(StatusCodes.Status200OK)
@@ -46,7 +44,6 @@ public static class PurchasingEndpoints
     private static void MapRequisitionEndpoints(RouteGroupBuilder purchasing)
     {
         purchasing.MapPost("/requisitions", CreateRequisitionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PurchasingRequisitionsManage)
             .WithName("CreatePurchaseRequisition")
             .Produces<PurchaseRequisitionResponse>(StatusCodes.Status201Created)
@@ -68,7 +65,6 @@ public static class PurchasingEndpoints
     private static void MapOrderEndpoints(RouteGroupBuilder purchasing)
     {
         purchasing.MapPost("/orders", CreateOrderAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PurchasingOrdersManage)
             .WithName("CreatePurchaseOrder")
             .Produces<PurchaseOrderResponse>(StatusCodes.Status201Created)
@@ -88,7 +84,6 @@ public static class PurchasingEndpoints
         MapOrderAction(purchasing, "close", PurchaseOrderAction.Close, PermissionKeys.PurchasingOrdersManage, "ClosePurchaseOrder");
 
         purchasing.MapPost("/orders/{orderId:long}/receipts", RecordReceiptAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.PurchasingReceiptsRecord)
             .WithName("RecordGoodsReceipt")
             .Produces<GoodsReceiptResponse>(StatusCodes.Status201Created)
@@ -98,7 +93,6 @@ public static class PurchasingEndpoints
     private static void MapSupplierDocumentEndpoints(RouteGroupBuilder purchasing)
     {
         purchasing.MapPost("/supplier-documents", CreateSupplierDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SupplierDocumentsManage)
             .WithName("CreateSupplierDocument")
             .Produces<SupplierDocumentResponse>(StatusCodes.Status201Created)
@@ -111,14 +105,12 @@ public static class PurchasingEndpoints
             .ProducesPurchasingProblems();
 
         purchasing.MapPost("/supplier-documents/{documentId:long}/post", PostSupplierDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SupplierDocumentsPost)
             .WithName("PostSupplierDocument")
             .Produces<TaxDocumentPostResponse>(StatusCodes.Status200OK)
             .ProducesPurchasingProblems(includeLocked: true);
 
         purchasing.MapPost("/supplier-documents/{documentId:long}/reverse", ReverseSupplierDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SupplierDocumentsReverse)
             .WithName("ReverseSupplierDocument")
             .Produces<TaxDocumentReversalResponse>(StatusCodes.Status200OK)
@@ -128,14 +120,12 @@ public static class PurchasingEndpoints
     private static void MapSettlementEndpoints(RouteGroupBuilder purchasing)
     {
         purchasing.MapPost("/settlements/allocations", AllocateSettlementAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SupplierSettlementsManage)
             .WithName("AllocateSupplierSettlement")
             .Produces<SupplierAllocationResponse>(StatusCodes.Status201Created)
             .ProducesPurchasingProblems();
 
         purchasing.MapPost("/settlements/allocations/{allocationId:long}/release", ReleaseAllocationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.SupplierSettlementsManage)
             .WithName("ReleaseSupplierAllocation")
             .Produces<SupplierAllocationResponse>(StatusCodes.Status200OK)
@@ -175,7 +165,6 @@ public static class PurchasingEndpoints
                         service,
                         timeProvider,
                         cancellationToken))
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(permission)
             .WithName(name)
             .Produces<PurchaseRequisitionResponse>(StatusCodes.Status200OK)
@@ -206,7 +195,6 @@ public static class PurchasingEndpoints
                         service,
                         timeProvider,
                         cancellationToken))
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(permission)
             .WithName(name)
             .Produces<PurchaseOrderResponse>(StatusCodes.Status200OK)

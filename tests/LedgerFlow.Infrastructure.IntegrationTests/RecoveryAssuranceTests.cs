@@ -43,6 +43,8 @@ public sealed class RecoveryAssuranceTests
     private const string ReportingAndBusinessIntelligenceMigrationId = "20261230063620_AddReportingAndBusinessIntelligencePersistence";
     private const string EnterpriseOperationsMigrationId = "20261230080905_AddEnterpriseOperationsPersistence";
     private const string FinalPersistenceImmutabilityHardeningMigrationId = "20261230112207_AddFinalPersistenceImmutabilityHardening";
+    private const string GovernanceImmutabilityTriggersHardeningMigrationId = "20261230132000_AddGovernanceImmutabilityTriggersHardening";
+    private const int ExpectedTotalTriggerCount = 80;
 
     [Fact]
     public async Task FullBackupRestoresToIsolatedDatabaseAndPassesLedgerDiagnostics()
@@ -181,15 +183,16 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 35,
-                expectedLatestMigration: FinalPersistenceImmutabilityHardeningMigrationId);
+                expectedCount: 36,
+                expectedLatestMigration: GovernanceImmutabilityTriggersHardeningMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
+            Assert.Equal(ExpectedTotalTriggerCount, TotalTriggerCount(sourceConnectionString));
 
             var upgradedReadiness = await new EfSystemReadinessProbe(sourceConnectionString)
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(FinalPersistenceImmutabilityHardeningMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(GovernanceImmutabilityTriggersHardeningMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(
@@ -221,7 +224,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(rollbackReadiness.DatabaseReachable);
             Assert.False(rollbackReadiness.SchemaCompatible);
-            Assert.Equal(FinalPersistenceImmutabilityHardeningMigrationId, rollbackReadiness.ExpectedSchemaVersion);
+            Assert.Equal(GovernanceImmutabilityTriggersHardeningMigrationId, rollbackReadiness.ExpectedSchemaVersion);
             Assert.Equal(IntegrityMigrationId, rollbackReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(rollbackConnectionString, cancellationToken);
@@ -952,6 +955,19 @@ public sealed class RecoveryAssuranceTests
             WHERE s.name = N'audit'
               AND o.name = N'AuditEvent'
               AND t.name = N'TR_AuditEvent_AppendOnly';
+            """);
+
+    private static int TotalTriggerCount(string connectionString) =>
+        ExecuteScalarInt(
+            connectionString,
+            """
+            SELECT COUNT(*)
+            FROM sys.triggers AS t
+            INNER JOIN sys.objects AS o ON o.object_id = t.parent_id
+            INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id
+            WHERE t.is_ms_shipped = 0
+              AND t.is_disabled = 0
+              AND s.name IN (N'core', N'acct', N'sec', N'audit', N'wf', N'privacy', N'docs', N'integration');
             """);
 
     private static async Task SeedPrivacyRecoveryFixtureAsync(

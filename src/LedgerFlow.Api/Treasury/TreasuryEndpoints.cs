@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Treasury;
@@ -27,21 +26,18 @@ public static class TreasuryEndpoints
             .ProducesTreasuryProblems();
 
         group.MapPost("/accounts", CreateAccountAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryManage)
             .WithName("CreateTreasuryAccount")
             .Produces<TreasuryAccountResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/statements/import", ImportBankStatementAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryManage)
             .WithName("ImportBankStatement")
             .Produces<BankStatementImportResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/reconciliations", StartReconciliationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryReconcile)
             .WithName("StartBankReconciliation")
             .Produces<BankReconciliationResponse>(StatusCodes.Status200OK)
@@ -60,21 +56,18 @@ public static class TreasuryEndpoints
             .ProducesTreasuryProblems();
 
         group.MapPost("/reconciliations/{reconciliationId:long}/matches", ApplyManualMatchAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryReconcile)
             .WithName("ApplyManualReconciliationMatch")
             .Produces<BankReconciliationResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/reconciliations/{reconciliationId:long}/finalize", FinalizeReconciliationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryReconcile)
             .WithName("FinalizeBankReconciliation")
             .Produces<BankReconciliationResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/reconciliations/{reconciliationId:long}/reverse", ReverseReconciliationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryReconcile)
             .WithName("ReverseBankReconciliation")
             .Produces<BankReconciliationResponse>(StatusCodes.Status200OK)
@@ -87,42 +80,36 @@ public static class TreasuryEndpoints
             .ProducesTreasuryProblems();
 
         group.MapPost("/cheques", RegisterChequeAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryManage)
             .WithName("RegisterCheque")
             .Produces<ChequeResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/cheques/{chequeId:long}/transition", TransitionChequeAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryPost)
             .WithName("TransitionCheque")
             .Produces<ChequeResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/transfers", PostTransferAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryPost)
             .WithName("PostTreasuryTransfer")
             .Produces<TreasuryTransferResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/transfers/{transferId:long}/reverse", ReverseTransferAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryPost)
             .WithName("ReverseTreasuryTransfer")
             .Produces<TreasuryTransferResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/adjustments", PostAdjustmentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryPost)
             .WithName("PostTreasuryAdjustment")
             .Produces<TreasuryAdjustmentResponse>(StatusCodes.Status200OK)
             .ProducesTreasuryProblems();
 
         group.MapPost("/adjustments/{adjustmentId:long}/reverse", ReverseAdjustmentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TreasuryPost)
             .WithName("ReverseTreasuryAdjustment")
             .Produces<TreasuryAdjustmentResponse>(StatusCodes.Status200OK)
@@ -355,7 +342,9 @@ public static class TreasuryEndpoints
                         reconciliationId,
                         request.BankStatementLineId,
                         request.JournalEntryLineIds ?? [],
-                        request.Evidence),
+                        request.Evidence,
+                        request.CommandId,
+                        request.RowVersion),
                     cancellationToken);
                 return Results.Ok(ToResponse(reconciliation));
             });
@@ -383,7 +372,8 @@ public static class TreasuryEndpoints
                     actor,
                     new FinalizeBankReconciliationCommand(
                         reconciliationId,
-                        request.RowVersion ?? string.Empty),
+                        request.RowVersion ?? string.Empty,
+                        request.CommandId),
                     cancellationToken);
                 return Results.Ok(ToResponse(reconciliation));
             });
@@ -412,7 +402,8 @@ public static class TreasuryEndpoints
                     new ReverseBankReconciliationCommand(
                         reconciliationId,
                         request.Reason ?? string.Empty,
-                        request.RowVersion ?? string.Empty),
+                        request.RowVersion ?? string.Empty,
+                        request.CommandId),
                     cancellationToken);
                 return Results.Ok(ToResponse(reconciliation));
             });

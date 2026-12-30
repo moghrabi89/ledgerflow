@@ -1251,7 +1251,9 @@ public sealed class TreasuryEndpointsTests
             IReadOnlyList<BankReconciliationMatchRecord> matches,
             long userId,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null,
+            byte[]? expectedRowVersion = null)
         {
             lock (_gate)
             {
@@ -1282,7 +1284,8 @@ public sealed class TreasuryEndpointsTests
             long userId,
             DateTimeOffset finalizedAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null)
         {
             lock (_gate)
             {
@@ -1308,7 +1311,8 @@ public sealed class TreasuryEndpointsTests
             long userId,
             DateTimeOffset reversedAtUtc,
             string? clientMachine,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? commandId = null)
         {
             lock (_gate)
             {

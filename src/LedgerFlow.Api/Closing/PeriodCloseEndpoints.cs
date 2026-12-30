@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Closing;
 using LedgerFlow.Application.Security;
@@ -48,21 +47,18 @@ public static class PeriodCloseEndpoints
             .ProducesClosingProblems();
 
         group.MapPost("/periods/{periodId:long}/soft-close", SoftClosePeriodAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ClosingManage)
             .WithName("SoftClosePeriod")
             .Produces<PeriodCloseRunResponse>(StatusCodes.Status200OK)
             .ProducesClosingProblems();
 
         group.MapPost("/periods/{periodId:long}/hard-close", HardClosePeriodAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ClosingManage)
             .WithName("HardClosePeriod")
             .Produces<PeriodCloseRunResponse>(StatusCodes.Status200OK)
             .ProducesClosingProblems();
 
         group.MapPost("/periods/{periodId:long}/reopen", ReopenPeriodAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ClosingReopen)
             .WithName("ReopenPeriod")
             .Produces<PeriodCloseRunResponse>(StatusCodes.Status200OK)
@@ -87,14 +83,12 @@ public static class PeriodCloseEndpoints
             .ProducesClosingProblems();
 
         group.MapPost("/year-end/close", ExecuteYearEndCloseAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ClosingYearEnd)
             .WithName("ExecuteYearEndClose")
             .Produces<YearEndCloseRunResponse>(StatusCodes.Status200OK)
             .ProducesClosingProblems();
 
         group.MapPost("/year-end/runs/{yearEndCloseRunId:long}/reverse", ReverseYearEndCloseAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.ClosingYearEnd)
             .WithName("ReverseYearEndClose")
             .Produces<YearEndCloseRunResponse>(StatusCodes.Status200OK)

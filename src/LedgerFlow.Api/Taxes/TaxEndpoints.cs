@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Security;
 using LedgerFlow.Application.Taxes;
@@ -18,7 +17,6 @@ public static class TaxEndpoints
         var tax = endpoints.MapGroup("/api/v1/tax").WithTags("Tax");
 
         tax.MapPost("/documents", PostDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TaxDocumentsPost)
             .WithName("PostTaxDocument")
             .Produces<TaxDocumentPostResponse>(StatusCodes.Status201Created)
@@ -31,7 +29,6 @@ public static class TaxEndpoints
             .ProducesProblem(StatusCodes.Status423Locked);
 
         tax.MapPost("/documents/{journalEntryId:long}/reverse", ReverseDocumentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TaxDocumentsReverse)
             .WithName("ReverseTaxDocument")
             .Produces<TaxDocumentReversalResponse>(StatusCodes.Status200OK)
@@ -50,7 +47,6 @@ public static class TaxEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         tax.MapPost("/periods", CreatePeriodAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TaxPeriodsManage)
             .WithName("CreateTaxPeriod")
             .Produces<TaxPeriodResponse>(StatusCodes.Status201Created)
@@ -59,7 +55,6 @@ public static class TaxEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         tax.MapPost("/periods/{taxPeriodId:long}/status", ChangePeriodStatusAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TaxPeriodsManage)
             .WithName("ChangeTaxPeriodStatus")
             .Produces<TaxPeriodResponse>(StatusCodes.Status200OK)
@@ -78,7 +73,6 @@ public static class TaxEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         tax.MapPut("/activation", SetActivationAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.TaxActivationManage)
             .WithName("SetTaxActivation")
             .Produces<TaxActivationResponse>(StatusCodes.Status200OK)

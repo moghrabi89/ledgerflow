@@ -153,7 +153,8 @@ public sealed record TransferFixedAssetCommand(
     long? ToCostCenterId,
     long? ToProjectId,
     string Notes,
-    string RowVersion);
+    string RowVersion,
+    Guid? CommandId = null);
 
 public sealed record AssetTransferView(
     long Id,

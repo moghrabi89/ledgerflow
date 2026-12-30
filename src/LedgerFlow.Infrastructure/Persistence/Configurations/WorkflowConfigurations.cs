@@ -11,7 +11,10 @@ public sealed class WorkflowPolicyConfiguration : IEntityTypeConfiguration<Workf
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.ToTable("Policy", "wf", table =>
-            table.HasCheckConstraint("CK_WorkflowPolicy_EffectiveDates", "[EffectiveToUtc] IS NULL OR [EffectiveToUtc] > [EffectiveFromUtc]"));
+        {
+            table.HasCheckConstraint("CK_WorkflowPolicy_EffectiveDates", "[EffectiveToUtc] IS NULL OR [EffectiveToUtc] > [EffectiveFromUtc]");
+            table.HasTrigger("TR_WorkflowPolicy_ImmutableDeactivated");
+        });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.HasIndex(x => new { x.CompanyId, x.PolicyKey, x.EffectiveFromUtc }).IsUnique();
@@ -43,6 +46,7 @@ public sealed class WorkflowApprovalRouteConfiguration : IEntityTypeConfiguratio
         {
             table.HasCheckConstraint("CK_WorkflowApprovalRoute_Minimum", "[MinimumAmountInclusive] >= 0");
             table.HasCheckConstraint("CK_WorkflowApprovalRoute_Range", "[MaximumAmountExclusive] IS NULL OR [MaximumAmountExclusive] > [MinimumAmountInclusive]");
+            table.HasTrigger("TR_WorkflowApprovalRoute_AppendOnly");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -61,7 +65,10 @@ public sealed class WorkflowApprovalRouteStepConfiguration : IEntityTypeConfigur
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.ToTable("ApprovalRouteStep", "wf", table =>
-            table.HasCheckConstraint("CK_WorkflowApprovalRouteStep_Sequence", "[Sequence] > 0"));
+        {
+            table.HasCheckConstraint("CK_WorkflowApprovalRouteStep_Sequence", "[Sequence] > 0");
+            table.HasTrigger("TR_WorkflowApprovalRouteStep_AppendOnly");
+        });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.HasIndex(x => new { x.CompanyId, x.WorkflowApprovalRouteId, x.Sequence }).IsUnique();
@@ -83,6 +90,7 @@ public sealed class WorkflowInstanceConfiguration : IEntityTypeConfiguration<Wor
             table.HasCheckConstraint("CK_Workflow_Amount", "[Amount] >= 0");
             table.HasCheckConstraint("CK_Workflow_PayloadVersion", "[PayloadVersion] > 0");
             table.HasCheckConstraint("CK_Workflow_CurrentStep", "[CurrentStepSequence] > 0");
+            table.HasTrigger("TR_Workflow_ImmutableFinalized");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -114,6 +122,7 @@ public sealed class WorkflowInstanceStepConfiguration : IEntityTypeConfiguration
         {
             table.HasCheckConstraint("CK_WorkflowStep_Sequence", "[Sequence] > 0");
             table.HasCheckConstraint("CK_WorkflowStep_Decision", "[Decision] IS NULL OR [Decision] BETWEEN 0 AND 2");
+            table.HasTrigger("TR_WorkflowStep_ImmutableDecided");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
@@ -142,6 +151,7 @@ public sealed class WorkflowDelegationConfiguration : IEntityTypeConfiguration<W
         {
             table.HasCheckConstraint("CK_WorkflowDelegation_Users", "[DelegatorUserId] <> [DelegateUserId]");
             table.HasCheckConstraint("CK_WorkflowDelegation_Validity", "[ValidToUtc] > [ValidFromUtc]");
+            table.HasTrigger("TR_WorkflowDelegation_ImmutableDeactivated");
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });

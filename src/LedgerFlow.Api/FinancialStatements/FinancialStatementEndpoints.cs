@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.FinancialStatements;
 using LedgerFlow.Application.Security;
@@ -80,7 +79,6 @@ public static class FinancialStatementEndpoints
             .ProducesFinancialStatementProblems();
 
         group.MapPost("/packages/publish", PublishPackageAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.FinancialStatementsPublish)
             .WithName("PublishFinancialStatementPackage")
             .Produces<PublishedFinancialStatementPackageDetailResponse>(StatusCodes.Status200OK)

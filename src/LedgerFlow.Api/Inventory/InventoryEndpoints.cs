@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using LedgerFlow.Api.Middleware;
-using LedgerFlow.Api.Operations;
 using LedgerFlow.Api.Security;
 using LedgerFlow.Application.Inventory;
 using LedgerFlow.Application.Security;
@@ -27,14 +26,12 @@ public static class InventoryEndpoints
             .ProducesInventoryProblems();
 
         group.MapPost("/items", CreateItemAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryManage)
             .WithName("CreateInventoryItem")
             .Produces<InventoryItemResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/items/{itemId:long}/uom-conversions", AddUomConversionAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryManage)
             .WithName("AddInventoryUomConversion")
             .Produces<UomConversionResponse>(StatusCodes.Status200OK)
@@ -47,7 +44,6 @@ public static class InventoryEndpoints
             .ProducesInventoryProblems();
 
         group.MapPost("/warehouses", CreateWarehouseAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryManage)
             .WithName("CreateWarehouse")
             .Produces<WarehouseResponse>(StatusCodes.Status200OK)
@@ -60,56 +56,48 @@ public static class InventoryEndpoints
             .ProducesInventoryProblems();
 
         group.MapPost("/valuation-policy", SetValuationPolicyAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryManage)
             .WithName("SetInventoryValuationPolicy")
             .Produces<ValuationPolicyResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/movements/receipts", PostReceiptAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryTransact)
             .WithName("PostStockReceipt")
             .Produces<StockLedgerEntryResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/movements/issues", PostIssueAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryTransact)
             .WithName("PostStockIssue")
             .Produces<StockLedgerEntryResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/movements/transfers", PostTransferAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryTransact)
             .WithName("PostStockTransfer")
             .Produces<StockTransferResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/movements/adjustments", PostAdjustmentAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryAdjust)
             .WithName("PostStockAdjustment")
             .Produces<StockLedgerEntryResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/movements/returns", PostPartialReturnAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryTransact)
             .WithName("PostPartialStockReturn")
             .Produces<StockLedgerEntryResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/movements/{entryId:long}/reverse", ReverseMovementAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryAdjust)
             .WithName("ReverseStockMovement")
             .Produces<StockLedgerEntryResponse>(StatusCodes.Status200OK)
             .ProducesInventoryProblems();
 
         group.MapPost("/physical-counts", RecordPhysicalCountAsync)
-            .WithMetadata(FinancialWriteMetadata.Instance)
             .RequireAuthorization(PermissionKeys.InventoryAdjust)
             .WithName("RecordPhysicalCount")
             .Produces<PhysicalCountResponse>(StatusCodes.Status200OK)

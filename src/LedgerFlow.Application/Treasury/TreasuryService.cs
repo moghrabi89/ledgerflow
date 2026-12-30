@@ -447,15 +447,19 @@ public sealed class TreasuryService(
         ArgumentNullException.ThrowIfNull(command);
         EnsurePermission(actor, PermissionKeys.TreasuryReconcile);
 
-        var company = await RequireCompanyAsync(actor.CompanyId, cancellationToken);
-        var bundle = await RequireReconciliationBundleAsync(actor.CompanyId, command.ReconciliationId, cancellationToken);
-
-        if ((BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.InProgress)
+        if (command.CommandId.HasValue && command.CommandId.Value == Guid.Empty)
         {
             throw new TreasuryDomainException(
-                ReconciliationStatusConflictErrorCode,
-                "Matches can only be applied to an InProgress bank reconciliation.");
+                InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
         }
+
+        byte[]? expectedRowVersion = string.IsNullOrWhiteSpace(command.RowVersion)
+            ? null
+            : ParseRowVersion(command.RowVersion);
+
+        var company = await RequireCompanyAsync(actor.CompanyId, cancellationToken);
+        var bundle = await RequireReconciliationBundleAsync(actor.CompanyId, command.ReconciliationId, cancellationToken);
 
         var statementLine = bundle.StatementLines.SingleOrDefault(line => line.Id == command.BankStatementLineId);
         if (statementLine is null)
@@ -463,6 +467,19 @@ public sealed class TreasuryService(
             throw new TreasuryDomainException(
                 StatementLineNotFoundErrorCode,
                 $"Bank statement line {command.BankStatementLineId} does not belong to reconciliation {command.ReconciliationId}.");
+        }
+
+        var isPotentialIdempotentReplay =
+            command.CommandId.HasValue &&
+            ((BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.InProgress ||
+             (BankStatementLineStatus)statementLine.Status != BankStatementLineStatus.Unmatched);
+
+        if (!isPotentialIdempotentReplay &&
+            (BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.InProgress)
+        {
+            throw new TreasuryDomainException(
+                ReconciliationStatusConflictErrorCode,
+                "Matches can only be applied to an InProgress bank reconciliation.");
         }
 
         var bookLines = await _store.GetBookLinesForReconciliationAsync(
@@ -494,26 +511,29 @@ public sealed class TreasuryService(
                 bookLine.IsMatched));
         }
 
-        var alreadyMatchedStatementIds = bundle.Matches
-            .Select(m => ToDeterministicGuid(m.BankStatementLineId))
-            .ToHashSet();
-        var alreadyMatchedBookIds = bundle.Matches
-            .Select(m => ToDeterministicGuid(m.JournalEntryLineId))
-            .ToHashSet();
+        if (!isPotentialIdempotentReplay)
+        {
+            var alreadyMatchedStatementIds = bundle.Matches
+                .Select(m => ToDeterministicGuid(m.BankStatementLineId))
+                .ToHashSet();
+            var alreadyMatchedBookIds = bundle.Matches
+                .Select(m => ToDeterministicGuid(m.JournalEntryLineId))
+                .ToHashSet();
 
-        var statementInput = new ReconciliationStatementLine(
-            ToDeterministicGuid(statementLine.Id),
-            statementLine.ValueDate,
-            statementLine.SignedAmount,
-            statementLine.Reference,
-            statementLine.Description,
-            (BankStatementLineStatus)statementLine.Status);
+            var statementInput = new ReconciliationStatementLine(
+                ToDeterministicGuid(statementLine.Id),
+                statementLine.ValueDate,
+                statementLine.SignedAmount,
+                statementLine.Reference,
+                statementLine.Description,
+                (BankStatementLineStatus)statementLine.Status);
 
-        BankReconciliationEngine.EnsureValidManualMatch(
-            statementInput,
-            selectedBookInputs,
-            alreadyMatchedStatementIds,
-            alreadyMatchedBookIds);
+            BankReconciliationEngine.EnsureValidManualMatch(
+                statementInput,
+                selectedBookInputs,
+                alreadyMatchedStatementIds,
+                alreadyMatchedBookIds);
+        }
 
         var now = _timeProvider.GetUtcNow();
         var evidence = string.IsNullOrWhiteSpace(command.Evidence)
@@ -544,7 +564,9 @@ public sealed class TreasuryService(
             matchRecords,
             actor.UserId,
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            command.CommandId,
+            expectedRowVersion);
 
         return MapReconciliationView(updated);
     }
@@ -558,85 +580,112 @@ public sealed class TreasuryService(
         ArgumentNullException.ThrowIfNull(command);
         EnsurePermission(actor, PermissionKeys.TreasuryReconcile);
 
+        if (command.CommandId.HasValue && command.CommandId.Value == Guid.Empty)
+        {
+            throw new TreasuryDomainException(
+                InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
+
         var expectedRowVersion = ParseRowVersion(command.RowVersion);
         var company = await RequireCompanyAsync(actor.CompanyId, cancellationToken);
         var bundle = await RequireReconciliationBundleAsync(actor.CompanyId, command.ReconciliationId, cancellationToken);
 
-        if ((BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.InProgress)
+        decimal adjustedBookBalance = 0m;
+        decimal statementClosingBalance = 0m;
+        decimal totalOutstandingDeposits = 0m;
+        decimal totalUnpresentedCheques = 0m;
+        decimal difference = 0m;
+
+        var isPotentialIdempotentReplay =
+            command.CommandId.HasValue &&
+            (BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.InProgress;
+
+        if (!isPotentialIdempotentReplay)
         {
-            throw new TreasuryDomainException(
-                ReconciliationStatusConflictErrorCode,
-                "Only an InProgress bank reconciliation can be finalized.");
-        }
-
-        var currency = await ResolveCurrencyAsync(
-            actor.CompanyId,
-            bundle.Account.CurrencyCode,
-            company,
-            cancellationToken);
-
-        var bookLines = await _store.GetBookLinesForReconciliationAsync(
-            actor.CompanyId,
-            bundle.Account.GlAccountId,
-            bundle.Reconciliation.StatementDate,
-            bundle.Account.CurrencyCode,
-            company.BaseCurrencyCode,
-            cancellationToken);
-
-        var bookBalance = CurrencyRules.RoundMonetary(
-            bookLines.Sum(line => line.SignedAmount),
-            currency.Scale);
-
-        var outstandingDeposits = new List<ReconciliationCarryForwardItem>();
-        var unpresentedCheques = new List<ReconciliationCarryForwardItem>();
-
-        foreach (var line in bookLines.Where(l => !l.IsMatched && l.SignedAmount != 0m))
-        {
-            if (line.SignedAmount > 0m)
+            if ((BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.InProgress)
             {
-                outstandingDeposits.Add(new ReconciliationCarryForwardItem(
-                    ToDeterministicGuid(line.JournalEntryLineId),
-                    ReconciliationCarryForwardKind.OutstandingDeposit,
-                    line.PostingDate,
-                    line.ReferenceNo ?? string.Empty,
-                    line.Description,
-                    line.SignedAmount));
+                throw new TreasuryDomainException(
+                    ReconciliationStatusConflictErrorCode,
+                    "Only an InProgress bank reconciliation can be finalized.");
             }
-            else
+
+            var currency = await ResolveCurrencyAsync(
+                actor.CompanyId,
+                bundle.Account.CurrencyCode,
+                company,
+                cancellationToken);
+
+            var bookLines = await _store.GetBookLinesForReconciliationAsync(
+                actor.CompanyId,
+                bundle.Account.GlAccountId,
+                bundle.Reconciliation.StatementDate,
+                bundle.Account.CurrencyCode,
+                company.BaseCurrencyCode,
+                cancellationToken);
+
+            var bookBalance = CurrencyRules.RoundMonetary(
+                bookLines.Sum(line => line.SignedAmount),
+                currency.Scale);
+
+            var outstandingDeposits = new List<ReconciliationCarryForwardItem>();
+            var unpresentedCheques = new List<ReconciliationCarryForwardItem>();
+
+            foreach (var line in bookLines.Where(l => !l.IsMatched && l.SignedAmount != 0m))
             {
-                unpresentedCheques.Add(new ReconciliationCarryForwardItem(
-                    ToDeterministicGuid(line.JournalEntryLineId),
-                    ReconciliationCarryForwardKind.UnpresentedCheque,
-                    line.PostingDate,
-                    line.ReferenceNo ?? string.Empty,
-                    line.Description,
-                    Math.Abs(line.SignedAmount)));
+                if (line.SignedAmount > 0m)
+                {
+                    outstandingDeposits.Add(new ReconciliationCarryForwardItem(
+                        ToDeterministicGuid(line.JournalEntryLineId),
+                        ReconciliationCarryForwardKind.OutstandingDeposit,
+                        line.PostingDate,
+                        line.ReferenceNo ?? string.Empty,
+                        line.Description,
+                        line.SignedAmount));
+                }
+                else
+                {
+                    unpresentedCheques.Add(new ReconciliationCarryForwardItem(
+                        ToDeterministicGuid(line.JournalEntryLineId),
+                        ReconciliationCarryForwardKind.UnpresentedCheque,
+                        line.PostingDate,
+                        line.ReferenceNo ?? string.Empty,
+                        line.Description,
+                        Math.Abs(line.SignedAmount)));
+                }
             }
+
+            var proof = BankReconciliationEngine.EvaluateProof(
+                openingBookBalance: bookBalance,
+                periodBookMovements: 0m,
+                outstandingDeposits,
+                unpresentedCheques,
+                bundle.StatementImport.ClosingBalance,
+                currency.Scale);
+
+            BankReconciliationEngine.EnsureBalancedProof(proof);
+
+            adjustedBookBalance = proof.AdjustedBookBalance;
+            statementClosingBalance = proof.StatementClosingBalance;
+            totalOutstandingDeposits = proof.TotalOutstandingDeposits;
+            totalUnpresentedCheques = proof.TotalUnpresentedCheques;
+            difference = proof.Difference;
         }
-
-        var proof = BankReconciliationEngine.EvaluateProof(
-            openingBookBalance: bookBalance,
-            periodBookMovements: 0m,
-            outstandingDeposits,
-            unpresentedCheques,
-            bundle.StatementImport.ClosingBalance,
-            currency.Scale);
-
-        BankReconciliationEngine.EnsureBalancedProof(proof);
 
         var finalized = await _store.FinalizeReconciliationAsync(
             actor.CompanyId,
             bundle.Reconciliation.Id,
-            proof.AdjustedBookBalance,
-            proof.StatementClosingBalance,
-            proof.TotalOutstandingDeposits,
-            proof.TotalUnpresentedCheques,
-            proof.Difference,
+            adjustedBookBalance,
+            statementClosingBalance,
+            totalOutstandingDeposits,
+            totalUnpresentedCheques,
+            difference,
             expectedRowVersion,
             actor.UserId,
             _timeProvider.GetUtcNow(),
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            command.CommandId);
 
         return MapReconciliationView(finalized);
     }
@@ -650,6 +699,13 @@ public sealed class TreasuryService(
         ArgumentNullException.ThrowIfNull(command);
         EnsurePermission(actor, PermissionKeys.TreasuryReconcile);
 
+        if (command.CommandId.HasValue && command.CommandId.Value == Guid.Empty)
+        {
+            throw new TreasuryDomainException(
+                InvalidCommandErrorCode,
+                "CommandId must be a non-empty GUID when provided.");
+        }
+
         if (string.IsNullOrWhiteSpace(command.Reason))
         {
             throw new TreasuryDomainException(
@@ -660,7 +716,8 @@ public sealed class TreasuryService(
         var expectedRowVersion = ParseRowVersion(command.RowVersion);
         var bundle = await RequireReconciliationBundleAsync(actor.CompanyId, command.ReconciliationId, cancellationToken);
 
-        if ((BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.Finalized)
+        if (!command.CommandId.HasValue &&
+            (BankReconciliationStatus)bundle.Reconciliation.Status != BankReconciliationStatus.Finalized)
         {
             throw new TreasuryDomainException(
                 ReconciliationStatusConflictErrorCode,
@@ -675,7 +732,8 @@ public sealed class TreasuryService(
             actor.UserId,
             _timeProvider.GetUtcNow(),
             actor.ClientMachine,
-            cancellationToken);
+            cancellationToken,
+            command.CommandId);
 
         return MapReconciliationView(reversed);
     }
