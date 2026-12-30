@@ -274,9 +274,21 @@ public static class ServiceRegistrationExtensions
             new EfInventoryStore(ledgerFlowConnectionString));
         services.AddScoped<IInventoryService, InventoryService>();
 
+        services.AddSingleton<IInventoryNrvStore>(_ =>
+            new EfInventoryNrvStore(ledgerFlowConnectionString));
+        services.AddScoped<IInventoryNrvService, InventoryNrvService>();
+
         services.AddSingleton<IFixedAssetsStore>(_ =>
             new EfFixedAssetsStore(ledgerFlowConnectionString));
         services.AddScoped<IFixedAssetsService, FixedAssetsService>();
+
+        services.AddSingleton<IFixedAssetsRevaluationStore>(_ =>
+            new EfFixedAssetsRevaluationStore(ledgerFlowConnectionString));
+        services.AddScoped<IFixedAssetsRevaluationService, FixedAssetsRevaluationService>();
+
+        services.AddSingleton<IDeferredRevenueStore>(_ =>
+            new EfDeferredRevenueStore(ledgerFlowConnectionString));
+        services.AddScoped<IDeferredRevenueService, DeferredRevenueService>();
 
         services.AddSingleton<IPeriodCloseStore>(_ =>
             new EfPeriodCloseStore(ledgerFlowConnectionString));

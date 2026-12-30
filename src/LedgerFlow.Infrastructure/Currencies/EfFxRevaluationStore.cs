@@ -207,12 +207,13 @@ public sealed class EfFxRevaluationStore(
             new CurrencyDefinition(transactionCurrency.Code, transactionCurrency.Scale),
             new CurrencyDefinition(baseCurrency.Code, baseCurrency.Scale),
             command.Quote,
-            command.Exposures
+            validatedExposures
                 .Select(item => new FxRevaluationExposure(
-                    item.JournalLineCurrencyFactId,
-                    item.Kind,
-                    item.OpenTransactionAmount,
-                    item.BaseCarryingAmount))
+                    item.Command.JournalLineCurrencyFactId,
+                    item.Command.Kind,
+                    item.Command.OpenTransactionAmount,
+                    item.Command.BaseCarryingAmount,
+                    IsCreditBalance: item.SourceLine.Credit > 0m))
                 .ToArray());
         if (!evaluation.IsValid)
         {
@@ -788,19 +789,47 @@ public sealed class EfFxRevaluationStore(
 
         if (exposure.Kind == FxExposureKind.MonetaryCashOrBank)
         {
+            var hasExactlyOneSide = (sourceLine.Debit > 0m) != (sourceLine.Credit > 0m);
             if ((!account.IsBankAccount && !account.IsCashAccount) ||
                 account.IsControlAccount ||
                 account.RequiresParty ||
                 sourceLine.PartyId is not null ||
-                sourceLine.Debit <= 0m ||
-                sourceLine.Credit != 0m)
+                !hasExactlyOneSide)
             {
                 return ExposureFailure(
                     fact.Id,
-                    "MonetaryCashOrBank FX revaluation source must reference a non-control Bank or Cashbox account debit line without a Party.");
+                    "MonetaryCashOrBank FX revaluation source must reference a non-control Bank or Cashbox account line without a Party.");
             }
 
-            if (exposure.BaseCarryingAmount.Amount > sourceLine.Debit)
+            var sourceBaseAmount = sourceLine.Credit > 0m
+                ? sourceLine.Credit
+                : sourceLine.Debit;
+            if (exposure.BaseCarryingAmount.Amount > sourceBaseAmount)
+            {
+                return ExposureFailure(
+                    fact.Id,
+                    "FX revaluation carrying amount cannot exceed the original source-line base amount.");
+            }
+        }
+        else if (exposure.Kind == FxExposureKind.GeneralMonetary)
+        {
+            var accountClass = (AccountClass)account.AccountClass;
+            var hasExactlyOneSide = (sourceLine.Debit > 0m) != (sourceLine.Credit > 0m);
+            if ((accountClass is not AccountClass.Asset and not AccountClass.Liability) ||
+                account.IsControlAccount ||
+                account.IsCashAccount ||
+                account.IsBankAccount ||
+                !hasExactlyOneSide)
+            {
+                return ExposureFailure(
+                    fact.Id,
+                    "GeneralMonetary FX revaluation source must reference a non-control monetary Asset or Liability account line (not AR/AP/Cash/Bank).");
+            }
+
+            var sourceBaseAmount = sourceLine.Credit > 0m
+                ? sourceLine.Credit
+                : sourceLine.Debit;
+            if (exposure.BaseCarryingAmount.Amount > sourceBaseAmount)
             {
                 return ExposureFailure(
                     fact.Id,

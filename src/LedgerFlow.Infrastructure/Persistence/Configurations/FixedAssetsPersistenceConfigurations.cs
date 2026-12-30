@@ -72,6 +72,21 @@ public sealed class FixedAssetCategoryRecordConfiguration : IEntityTypeConfigura
             .HasForeignKey(x => new { x.CompanyId, x.ImpairmentLossAccountId })
             .HasPrincipalKey(x => new { x.CompanyId, x.Id })
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.AccumulatedImpairmentAccountId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.RevaluationSurplusAccountId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.RevaluationGainLossAccountId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -101,6 +116,9 @@ public sealed class FixedAssetRecordConfiguration : IEntityTypeConfiguration<Fix
             table.HasCheckConstraint(
                 "CK_FixedAsset_DepreciationMethod",
                 "[DepreciationMethod] IN (1, 2)");
+            table.HasCheckConstraint(
+                "CK_FixedAsset_AdvancedIfrsBalances",
+                "[CumulativeRevaluationSurplus] >= 0 AND [PriorRevaluationLossInPnl] >= 0 AND [CumulativeImpairment] >= 0");
         });
 
         builder.HasKey(x => x.Id);
@@ -132,6 +150,9 @@ public sealed class FixedAssetRecordConfiguration : IEntityTypeConfiguration<Fix
         builder.Property(x => x.SalvageValueBase).HasPrecision(19, 4);
         builder.Property(x => x.AccumulatedDepreciationBase).HasPrecision(19, 4);
         builder.Property(x => x.NetBookValueBase).HasPrecision(19, 4);
+        builder.Property(x => x.CumulativeRevaluationSurplus).HasPrecision(18, 4).HasDefaultValue(0m);
+        builder.Property(x => x.PriorRevaluationLossInPnl).HasPrecision(18, 4).HasDefaultValue(0m);
+        builder.Property(x => x.CumulativeImpairment).HasPrecision(18, 4).HasDefaultValue(0m);
         builder.Property(x => x.DecliningBalanceRatePercent).HasPrecision(9, 4);
         builder.Property(x => x.RowVersion).IsRowVersion();
 

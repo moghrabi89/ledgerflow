@@ -184,16 +184,13 @@ public sealed class IfrsReadinessRulesTests
     }
 
     [Fact]
-    public void ValidatePolicyVersionRejectsPpeRevaluationModelClaim()
+    public void ValidatePolicyVersionAllowsPpeRevaluationModelClaim()
     {
         var spec = CreateValidPolicySpec(
             scope: AccountingPolicyScope.PropertyPlantAndEquipment,
-            approvedTreatment: "Subsequent measurement uses RevaluationModel at fair value.");
+            approvedTreatment: "Subsequent measurement uses RevaluationModel at fair value with OCI surplus and IAS 36 impairment reversal.");
 
-        var ex = Assert.Throws<IfrsDomainException>(() =>
-            IfrsReadinessRules.ValidatePolicyVersion(spec, []));
-
-        Assert.Equal(IfrsReadinessRules.UnsupportedSubledgerTreatmentErrorCode, ex.ErrorCode);
+        IfrsReadinessRules.ValidatePolicyVersion(spec, []);
     }
 
     [Fact]

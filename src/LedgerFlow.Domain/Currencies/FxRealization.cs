@@ -4,7 +4,8 @@ public enum FxExposureKind : byte
 {
     Receivable = 1,
     Payable = 2,
-    MonetaryCashOrBank = 3
+    MonetaryCashOrBank = 3,
+    GeneralMonetary = 4
 }
 
 public enum FxGainLossKind : byte
@@ -20,7 +21,12 @@ public sealed record FxExposurePosition(
     CurrencyAmount BaseCarryingAmount,
     CurrencyDefinition TransactionCurrency,
     CurrencyDefinition BaseCurrency,
-    ExchangeRateQuote RecognitionQuote);
+    ExchangeRateQuote RecognitionQuote,
+    bool? IsCreditBalance = null)
+{
+    public bool EffectiveIsCreditBalance =>
+        IsCreditBalance ?? Kind == FxExposureKind.Payable;
+}
 
 public sealed record FxSettlementLeg(
     string SettlementId,
@@ -110,9 +116,9 @@ public static class FxRealizationMath
                 }
 
                 var settlementBase = conversion.Result!.BaseAmount.Amount;
-                var realizedGainLoss = exposure.Kind is FxExposureKind.Receivable or FxExposureKind.MonetaryCashOrBank
-                    ? settlementBase - carryingBaseReleased
-                    : carryingBaseReleased - settlementBase;
+                var realizedGainLoss = exposure.EffectiveIsCreditBalance
+                    ? carryingBaseReleased - settlementBase
+                    : settlementBase - carryingBaseReleased;
                 realizedGainLoss = CurrencyRules.RoundMonetary(
                     realizedGainLoss,
                     exposure.BaseCurrency.Scale);

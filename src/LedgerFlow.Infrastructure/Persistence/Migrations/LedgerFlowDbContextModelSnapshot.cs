@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230112207_AddFinalPersistenceImmutabilityHardening";
+    public override string LastMigrationId => "20261230150207_AddAdvancedIfrsExtensionsPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1603,7 +1603,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_FxRevaluationLine_CarryingAmount", "[PriorBaseCarryingAmount] > 0");
 
-                        t.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2,3)");
+                        t.HasCheckConstraint("CK_FxRevaluationLine_ExposureKind", "[ExposureKind] IN (1,2,3,4)");
 
                         t.HasCheckConstraint("CK_FxRevaluationLine_OpenAmount", "[OpenTransactionAmount] > 0");
 
@@ -2991,6 +2991,205 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.DeferredRevenueContract", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTimeOffset?>("CancelledAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("CancelledByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ContractNo")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("CustomerDocumentId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CustomerPartyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("DeferredRevenueAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("EndDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<byte>("RecognitionMethod")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("RecognizedAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("RevenueAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("TotalAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "CancelledByUserId");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_DeferredRevenueContract_Company_CommandId");
+
+                b.HasIndex("CompanyId", "ContractNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_DeferredRevenueContract_Company_ContractNo");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "CustomerDocumentId");
+
+                b.HasIndex("CompanyId", "DeferredRevenueAccountId");
+
+                b.HasIndex("CompanyId", "RevenueAccountId");
+
+                b.HasIndex("CompanyId", "CustomerPartyId", "Status");
+
+                b.ToTable("DeferredRevenueContract", "acct", t =>
+                    {
+                        t.HasTrigger("TR_DeferredRevenueContract_ImmutableFinalized");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueContract_Amounts", "[TotalAmount] > 0 AND [RecognizedAmount] >= 0 AND [RecognizedAmount] <= [TotalAmount]");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueContract_Dates", "[EndDate] >= [StartDate]");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueContract_Lifecycle", "([Status] IN (1, 2) AND [CancelledByUserId] IS NULL AND [CancelledAtUtc] IS NULL) OR ([Status] = 3 AND [CancelledByUserId] IS NOT NULL AND [CancelledAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueContract_Method", "[RecognitionMethod] IN (1, 2, 3)");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueContract_Status", "[Status] IN (1, 2, 3)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.DeferredRevenueScheduleLine", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("DeferredRevenueContractId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("PeriodEndDate")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("PeriodStartDate")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("RecognitionDate")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("RecognizedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("RecognizedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("SequenceNo")
+                    .HasColumnType("int");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "RecognizedByUserId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "DeferredRevenueContractId", "SequenceNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_DeferredRevenueScheduleLine_Company_Contract_Seq");
+
+                b.HasIndex("CompanyId", "Status", "RecognitionDate");
+
+                b.ToTable("DeferredRevenueScheduleLine", "acct", t =>
+                    {
+                        t.HasTrigger("TR_DeferredRevenueScheduleLine_ImmutableRecognized");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueScheduleLine_Amount", "[Amount] > 0");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueScheduleLine_Dates", "[PeriodEndDate] >= [PeriodStartDate]");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueScheduleLine_Lifecycle", "([Status] IN (1, 4) AND [JournalEntryId] IS NULL AND [ReversalJournalEntryId] IS NULL AND [RecognizedByUserId] IS NULL AND [RecognizedAtUtc] IS NULL) OR ([Status] = 2 AND [JournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] IS NULL AND [RecognizedByUserId] IS NOT NULL AND [RecognizedAtUtc] IS NOT NULL) OR ([Status] = 3 AND [JournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] <> [JournalEntryId] AND [RecognizedByUserId] IS NOT NULL AND [RecognizedAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueScheduleLine_Sequence", "[SequenceNo] > 0");
+
+                        t.HasCheckConstraint("CK_DeferredRevenueScheduleLine_Status", "[Status] IN (1, 2, 3, 4)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Department", b =>
             {
                 var id = b.Property<long>("Id")
@@ -3255,6 +3454,264 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_FiscalYear_Status", "[Status] IN (0,1)");
                     });
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.FixedAssetRevaluation", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("FairValue")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("FixedAssetId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("NewRevaluationSurplus")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<decimal>("OciDelta")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("PnlDelta")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<decimal>("PreviousCarryingAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<DateOnly>("RevaluationDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("RevaluationNo")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<long>("RevaluationPnlAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("RevaluationSurplusAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_FixedAssetRevaluation_Company_CommandId");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "RevaluationNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_FixedAssetRevaluation_Company_RevaluationNo");
+
+                b.HasIndex("CompanyId", "RevaluationPnlAccountId");
+
+                b.HasIndex("CompanyId", "RevaluationSurplusAccountId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversedByUserId");
+
+                b.HasIndex("CompanyId", "FixedAssetId", "RevaluationDate");
+
+                b.ToTable("FixedAssetRevaluation", "acct", t =>
+                    {
+                        t.HasTrigger("TR_FixedAssetRevaluation_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_FixedAssetRevaluation_Amounts", "[PreviousCarryingAmount] >= 0 AND [FairValue] >= 0 AND [NewRevaluationSurplus] >= 0");
+
+                        t.HasCheckConstraint("CK_FixedAssetRevaluation_Lifecycle", "([Status] = 1 AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL) OR ([Status] = 2 AND [ReversalJournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] <> [JournalEntryId] AND [ReversedByUserId] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_FixedAssetRevaluation_Status", "[Status] IN (1, 2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.InventoryNrvAdjustment", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("AdjustmentAmount")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<DateOnly>("AdjustmentDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("AdjustmentNo")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("ContraInventoryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("CumulativeWriteDownAfter")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long>("ExpenseOrRecoveryAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<decimal>("HistoricalUnitCost")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("decimal(18,6)");
+
+                b.Property<long>("InventoryItemId")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("JournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<decimal>("NetRealizableValuePerUnit")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("decimal(18,6)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<decimal>("QuantityOnHand")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<long?>("ReversalJournalEntryId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("ReversedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("ReversedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<long>("WarehouseId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("InventoryItemId");
+
+                b.HasIndex("WarehouseId");
+
+                b.HasIndex("CompanyId", "AdjustmentNo")
+                    .IsUnique()
+                    .HasDatabaseName("UX_InventoryNrvAdjustment_Company_AdjustmentNo");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_InventoryNrvAdjustment_Company_CommandId");
+
+                b.HasIndex("CompanyId", "ContraInventoryAccountId");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "ExpenseOrRecoveryAccountId");
+
+                b.HasIndex("CompanyId", "JournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversalJournalEntryId");
+
+                b.HasIndex("CompanyId", "ReversedByUserId");
+
+                b.HasIndex("CompanyId", "InventoryItemId", "WarehouseId", "AdjustmentDate");
+
+                b.ToTable("InventoryNrvAdjustment", "acct", t =>
+                    {
+                        t.HasTrigger("TR_InventoryNrvAdjustment_ImmutablePosted");
+
+                        t.HasCheckConstraint("CK_InventoryNrvAdjustment_Amounts", "[QuantityOnHand] > 0 AND [HistoricalUnitCost] >= 0 AND [NetRealizableValuePerUnit] >= 0 AND [AdjustmentAmount] > 0 AND [CumulativeWriteDownAfter] >= 0");
+
+                        t.HasCheckConstraint("CK_InventoryNrvAdjustment_Kind", "[Kind] IN (1, 2)");
+
+                        t.HasCheckConstraint("CK_InventoryNrvAdjustment_Lifecycle", "([Status] = 1 AND [ReversalJournalEntryId] IS NULL AND [ReversedByUserId] IS NULL AND [ReversedAtUtc] IS NULL) OR ([Status] = 2 AND [ReversalJournalEntryId] IS NOT NULL AND [ReversalJournalEntryId] <> [JournalEntryId] AND [ReversedByUserId] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_InventoryNrvAdjustment_Status", "[Status] IN (1, 2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.JournalEntry", b =>
@@ -4695,6 +5152,9 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("AccumulatedDepreciationAccountId")
                     .HasColumnType("bigint");
 
+                b.Property<long?>("AccumulatedImpairmentAccountId")
+                    .HasColumnType("bigint");
+
                 b.Property<long>("AssetCostAccountId")
                     .HasColumnType("bigint");
 
@@ -4748,6 +5208,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
 
+                b.Property<long?>("RevaluationGainLossAccountId")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("RevaluationSurplusAccountId")
+                    .HasColumnType("bigint");
+
                 b.Property<byte[]>("RowVersion")
                     .IsConcurrencyToken()
                     .IsRequired()
@@ -4761,6 +5227,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "AccumulatedDepreciationAccountId");
 
+                b.HasIndex("CompanyId", "AccumulatedImpairmentAccountId");
+
                 b.HasIndex("CompanyId", "AssetCostAccountId");
 
                 b.HasIndex("CompanyId", "Code")
@@ -4773,6 +5241,10 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "DisposalLossAccountId");
 
                 b.HasIndex("CompanyId", "ImpairmentLossAccountId");
+
+                b.HasIndex("CompanyId", "RevaluationGainLossAccountId");
+
+                b.HasIndex("CompanyId", "RevaluationSurplusAccountId");
 
                 b.ToTable("FixedAssetCategory", "acct", t =>
                     {
@@ -5213,6 +5685,18 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("CreatedByUserId")
                     .HasColumnType("bigint");
 
+                b.Property<decimal>("CumulativeImpairment")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)")
+                    .HasDefaultValue(0m);
+
+                b.Property<decimal>("CumulativeRevaluationSurplus")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)")
+                    .HasDefaultValue(0m);
+
                 b.Property<string>("CurrencyCode")
                     .IsRequired()
                     .HasMaxLength(3)
@@ -5269,6 +5753,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long?>("ParentAssetId")
                     .HasColumnType("bigint");
+
+                b.Property<decimal>("PriorRevaluationLossInPnl")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)")
+                    .HasDefaultValue(0m);
 
                 b.Property<long?>("ProjectId")
                     .HasColumnType("bigint");
@@ -5330,6 +5820,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("FixedAsset", "acct", t =>
                     {
+                        t.HasCheckConstraint("CK_FixedAsset_AdvancedIfrsBalances", "[CumulativeRevaluationSurplus] >= 0 AND [PriorRevaluationLossInPnl] >= 0 AND [CumulativeImpairment] >= 0");
+
                         t.HasCheckConstraint("CK_FixedAsset_Dates", "[InServiceDate] >= [AcquisitionDate]");
 
                         t.HasCheckConstraint("CK_FixedAsset_DepreciationMethod", "[DepreciationMethod] IN (1, 2)");
@@ -11839,6 +12331,89 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.DeferredRevenueContract", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CancelledByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Sales.CustomerDocument", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CustomerDocumentId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Party", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CustomerPartyId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DeferredRevenueAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RevenueAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.DeferredRevenueScheduleLine", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.DeferredRevenueContract", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "DeferredRevenueContractId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RecognizedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Entities.Department", b =>
             {
                 b.HasOne("LedgerFlow.Domain.Entities.Company", null)
@@ -11880,6 +12455,123 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompanyId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.FixedAssetRevaluation", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.FixedAssets.FixedAssetRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "FixedAssetId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RevaluationPnlAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RevaluationSurplusAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Entities.InventoryNrvAdjustment", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Inventory.InventoryItemRecord", null)
+                    .WithMany()
+                    .HasForeignKey("InventoryItemId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Inventory.WarehouseRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WarehouseId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ContraInventoryAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ExpenseOrRecoveryAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "JournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversalJournalEntryId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "ReversedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Entities.JournalEntry", b =>
@@ -12305,6 +12997,12 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("LedgerFlow.Domain.Entities.Account", null)
                     .WithMany()
+                    .HasForeignKey("CompanyId", "AccumulatedImpairmentAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
                     .HasForeignKey("CompanyId", "AssetCostAccountId")
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -12337,6 +13035,18 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CompanyId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RevaluationGainLossAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("LedgerFlow.Domain.Entities.Account", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RevaluationSurplusAccountId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.FixedAssets.FixedAssetDepreciationLineRecord", b =>

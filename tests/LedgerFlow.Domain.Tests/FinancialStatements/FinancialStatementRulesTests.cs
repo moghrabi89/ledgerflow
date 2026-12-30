@@ -554,4 +554,165 @@ public sealed class FinancialStatementRulesTests
 
         Assert.NotEqual(resultA.ContentSha256, resultC.ContentSha256);
     }
+
+    [Fact]
+    public void BuildPackageComputesRealOciRevaluationSurplusAndReconcilesAllFourStatementsWithZeroDifference()
+    {
+        // Add an IAS 16 upward revaluation of PPE by 200.000 JOD:
+        // Dr PPE (150) 200, Cr Revaluation Surplus - OCI (305, Equity) 200.
+        var basePeriod = CreateBalancedOpenYearPeriod();
+        var updatedAccounts = basePeriod.Accounts
+            .Select(account => account.AccountId == 150
+                ? account with
+                {
+                    ClosingDebit = account.ClosingDebit + 200m,
+                    PeriodDebitExYec = account.PeriodDebitExYec + 200m,
+                    PeriodDebitInclYec = account.PeriodDebitInclYec + 200m
+                }
+                : account)
+            .Append(new AccountStatementInput(
+                AccountId: 305,
+                AccountCode: "3050",
+                AccountNameEn: "PPE Revaluation Surplus (OCI)",
+                AccountNameAr: "فائض إعادة تقييم الممتلكات (الدخل الشامل الآخر)",
+                AccountClass: AccountClass.Equity,
+                IsPostingAccount: true,
+                IsCashAccount: false,
+                IsBankAccount: false,
+                ClosingDebit: 0m,
+                ClosingCredit: 200m,
+                OpeningDebit: 0m,
+                OpeningCredit: 0m,
+                PeriodDebitExYec: 0m,
+                PeriodCreditExYec: 200m,
+                PeriodDebitInclYec: 0m,
+                PeriodCreditInclYec: 200m))
+            .ToArray();
+
+        var lines = CreateStandardLines()
+            .Append(new ReportMappingLineSpec(
+                LineCode: "SOPL-OCI-REVAL",
+                StatementKind: ReportStatementKind.StatementOfProfitOrLossAndOci,
+                SectionCode: "OCI_REVALUATION",
+                DisplayOrder: 100,
+                NameEn: "Revaluation Surplus on PPE (OCI)",
+                NameAr: "فائض إعادة تقييم الممتلكات",
+                ExpectedAccountClass: AccountClass.Equity,
+                IsContraAllowed: true,
+                LinkedPolicyCode: "POL-IAS16"))
+            .ToArray();
+
+        var mappings = CreateStandardMappings()
+            .Append(new StatementAccountMappingEntry(305, "SOPL-OCI-REVAL"))
+            .ToArray();
+
+        var request = CreateRequest(
+            currentPeriod: basePeriod with { Accounts = updatedAccounts },
+            lines: lines,
+            mappings: mappings);
+
+        var result = FinancialStatementRules.BuildPackage(request);
+
+        // SOPL & OCI: NetIncome unchanged (450), OCI = 200, TotalComprehensiveIncome = 650
+        Assert.Equal(800.000m, result.Sopl.TotalRevenue);
+        Assert.Equal(350.000m, result.Sopl.TotalExpenses);
+        Assert.Equal(450.000m, result.Sopl.NetIncome);
+        Assert.Equal(200.000m, result.Sopl.OtherComprehensiveIncome);
+        Assert.Equal(650.000m, result.Sopl.TotalComprehensiveIncome);
+
+        var ociLine = Assert.Single(result.Sopl.Lines, line => line.LineCode == "SOPL-OCI-REVAL");
+        Assert.Equal(200.000m, ociLine.CurrentAmount);
+
+        // SOFP: Assets increased by 200 (2150 -> 2350), Equity increased by 200 (1450 -> 1650)
+        Assert.Equal(2350.000m, result.Sofp.TotalAssets);
+        Assert.Equal(700.000m, result.Sofp.TotalLiabilities);
+        Assert.Equal(1650.000m, result.Sofp.TotalEquity);
+        Assert.Equal(0.000m, result.Sofp.AccountingEquationDifference);
+        Assert.True(result.Sofp.IsBalanced);
+
+        // SOCE: Opening 1000 + NetIncome 450 + OCI 200 + OtherEquityMovements 0 = 1650
+        Assert.Equal(1000.000m, result.Soce.OpeningEquity);
+        Assert.Equal(450.000m, result.Soce.NetIncome);
+        Assert.Equal(200.000m, result.Soce.OtherComprehensiveIncome);
+        Assert.Equal(0.000m, result.Soce.OtherEquityMovements);
+        Assert.Equal(1650.000m, result.Soce.ClosingEquity);
+        Assert.Equal(0.000m, result.Soce.ReconciliationDifferenceToSofp);
+        Assert.True(result.Soce.IsReconciled);
+
+        // Cash Flows: Zero unexplained difference
+        Assert.Equal(0.000m, result.CashFlows.ReconciliationDifference);
+        Assert.Equal(0.000m, result.CashFlows.CashToSofpDifference);
+        Assert.True(result.CashFlows.IsReconciled);
+    }
+
+    [Fact]
+    public void BuildPackageComputesRealOciFromIncomeStatementClassAccountsWithoutAffectingNetIncome()
+    {
+        // OCI gain recorded on a Revenue-class OCI account (4900) against PPE (150):
+        // Dr PPE 125, Cr OCI Revaluation Gain 125.
+        var basePeriod = CreateBalancedOpenYearPeriod();
+        var updatedAccounts = basePeriod.Accounts
+            .Select(account => account.AccountId == 150
+                ? account with
+                {
+                    ClosingDebit = account.ClosingDebit + 125m,
+                    PeriodDebitExYec = account.PeriodDebitExYec + 125m,
+                    PeriodDebitInclYec = account.PeriodDebitInclYec + 125m
+                }
+                : account)
+            .Append(new AccountStatementInput(
+                AccountId: 490,
+                AccountCode: "4900",
+                AccountNameEn: "OCI Revaluation Gain",
+                AccountNameAr: "أرباح إعادة تقييم ضمن الدخل الشامل الآخر",
+                AccountClass: AccountClass.Revenue,
+                IsPostingAccount: true,
+                IsCashAccount: false,
+                IsBankAccount: false,
+                ClosingDebit: 0m,
+                ClosingCredit: 125m,
+                OpeningDebit: 0m,
+                OpeningCredit: 0m,
+                PeriodDebitExYec: 0m,
+                PeriodCreditExYec: 125m,
+                PeriodDebitInclYec: 0m,
+                PeriodCreditInclYec: 125m))
+            .ToArray();
+
+        var lines = CreateStandardLines()
+            .Append(new ReportMappingLineSpec(
+                LineCode: "OCI-REVAL-GAIN",
+                StatementKind: ReportStatementKind.StatementOfProfitOrLossAndOci,
+                SectionCode: "OCI",
+                DisplayOrder: 110,
+                NameEn: "Other Comprehensive Income - Revaluation Gain",
+                NameAr: "الدخل الشامل الآخر - أرباح إعادة التقييم",
+                ExpectedAccountClass: AccountClass.Revenue,
+                IsContraAllowed: false,
+                LinkedPolicyCode: "POL-IAS16"))
+            .ToArray();
+
+        var mappings = CreateStandardMappings()
+            .Append(new StatementAccountMappingEntry(490, "OCI-REVAL-GAIN"))
+            .ToArray();
+
+        var request = CreateRequest(
+            currentPeriod: basePeriod with { Accounts = updatedAccounts },
+            lines: lines,
+            mappings: mappings);
+
+        var result = FinancialStatementRules.BuildPackage(request);
+
+        Assert.Equal(800.000m, result.Sopl.TotalRevenue);
+        Assert.Equal(350.000m, result.Sopl.TotalExpenses);
+        Assert.Equal(450.000m, result.Sopl.NetIncome);
+        Assert.Equal(125.000m, result.Sopl.OtherComprehensiveIncome);
+        Assert.Equal(575.000m, result.Sopl.TotalComprehensiveIncome);
+        Assert.Equal(0.000m, result.Sofp.AccountingEquationDifference);
+        Assert.True(result.Sofp.IsBalanced);
+        Assert.Equal(0.000m, result.Soce.ReconciliationDifferenceToSofp);
+        Assert.True(result.Soce.IsReconciled);
+        Assert.Equal(0.000m, result.CashFlows.ReconciliationDifference);
+        Assert.True(result.CashFlows.IsReconciled);
+    }
 }
