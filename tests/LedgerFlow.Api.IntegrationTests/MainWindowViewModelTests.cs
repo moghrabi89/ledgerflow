@@ -206,6 +206,10 @@ public sealed class MainWindowViewModelTests
         Assert.False(viewModel.CanViewCompliance);
         Assert.False(viewModel.CanViewAnalytics);
         Assert.False(viewModel.CanViewOperations);
+        Assert.False(viewModel.CanViewSecurityAdministration);
+        Assert.False(viewModel.CanViewLedgerReports);
+        Assert.False(viewModel.CanViewPrivacyGovernance);
+        Assert.False(viewModel.CanViewIntegrationPlatform);
 
         var destinations = new[]
         {
@@ -214,7 +218,8 @@ public sealed class MainWindowViewModelTests
             "Approvals", "FiscalPeriods", "Audit", "CompanySettings", "CustomerDocuments",
             "ReceivablesAging", "EInvoicing", "Treasury", "Inventory", "FixedAssets",
             "PeriodClose", "IfrsReadiness", "FinancialStatements", "Budgeting",
-            "Payroll", "Compliance", "Analytics", "Operations"
+            "Payroll", "Compliance", "Analytics", "Operations",
+            "SecurityAdministration", "LedgerReports", "PrivacyGovernance", "IntegrationPlatform"
         };
 
         foreach (var destination in destinations)
@@ -237,6 +242,12 @@ public sealed class MainWindowViewModelTests
     [InlineData("Journals", PermissionKeys.JournalView)]
     [InlineData("Receipts", PermissionKeys.ReceiptCreate)]
     [InlineData("Payments", PermissionKeys.PaymentCreate)]
+    [InlineData("SecurityAdministration", PermissionKeys.UsersManage)]
+    [InlineData("SecurityAdministration", PermissionKeys.RolesManage)]
+    [InlineData("LedgerReports", PermissionKeys.ReportsView)]
+    [InlineData("PrivacyGovernance", PermissionKeys.PrivacyGovernanceView)]
+    [InlineData("PrivacyGovernance", PermissionKeys.PrivacyRequestsView)]
+    [InlineData("IntegrationPlatform", PermissionKeys.SettingsManage)]
     public void KnownPermittedDestinationUpdatesNavigationState(string destination, string permission)
     {
         var viewModel = CreateViewModel(ServerMode.Compatible);
@@ -386,6 +397,69 @@ public sealed class MainWindowViewModelTests
 
         viewModel.NavigateCommand.Execute("CustomerDocuments");
         Assert.Equal("CustomerDocuments", viewModel.SelectedDestination);
+    }
+
+    [Fact]
+    public void Wave2EWorkspacePermissionsControlVisibilityAndNavigation()
+    {
+        var viewModel = CreateViewModel(ServerMode.Compatible);
+
+        Assert.False(viewModel.CanViewSecurityAdministration);
+        Assert.False(viewModel.CanViewLedgerReports);
+        Assert.False(viewModel.CanViewPrivacyGovernance);
+        Assert.False(viewModel.CanViewIntegrationPlatform);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                30,
+                "sec-admin",
+                "Security Admin",
+                [PermissionKeys.UsersManage]));
+        Assert.True(viewModel.CanViewSecurityAdministration);
+        Assert.False(viewModel.CanViewLedgerReports);
+        Assert.False(viewModel.CanViewPrivacyGovernance);
+        Assert.False(viewModel.CanViewIntegrationPlatform);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                31,
+                "role-admin",
+                "Role Admin",
+                [PermissionKeys.RolesManage]));
+        Assert.True(viewModel.CanViewSecurityAdministration);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                32,
+                "reporter",
+                "Ledger Reporter",
+                [PermissionKeys.ReportsView]));
+        Assert.True(viewModel.CanViewLedgerReports);
+        Assert.False(viewModel.CanViewSecurityAdministration);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                33,
+                "privacy-officer",
+                "Privacy Officer",
+                [PermissionKeys.PrivacyGovernanceView]));
+        Assert.True(viewModel.CanViewPrivacyGovernance);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                34,
+                "privacy-reviewer",
+                "Privacy Reviewer",
+                [PermissionKeys.PrivacyRequestsView]));
+        Assert.True(viewModel.CanViewPrivacyGovernance);
+
+        viewModel.ApplyAuthenticatedUser(
+            new AuthenticatedUserResponse(
+                35,
+                "integrator",
+                "Platform Admin",
+                [PermissionKeys.SettingsManage]));
+        Assert.True(viewModel.CanViewIntegrationPlatform);
     }
 
     [Fact]

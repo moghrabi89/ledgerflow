@@ -271,6 +271,22 @@ public sealed class MainWindowViewModel : ObservableObject
             PermissionKeys.OperationsView,
             PermissionKeys.SettingsManage);
 
+    public bool CanViewSecurityAdministration =>
+        HasAnyPermission(
+            PermissionKeys.UsersManage,
+            PermissionKeys.RolesManage);
+
+    public bool CanViewLedgerReports =>
+        HasAnyPermission(PermissionKeys.ReportsView);
+
+    public bool CanViewPrivacyGovernance =>
+        HasAnyPermission(
+            PermissionKeys.PrivacyGovernanceView,
+            PermissionKeys.PrivacyRequestsView);
+
+    public bool CanViewIntegrationPlatform =>
+        HasAnyPermission(PermissionKeys.SettingsManage);
+
     public void ApplyAuthenticatedUser(AuthenticatedUserResponse? user)
     {
         var wasAuthenticated = _authenticatedUser is not null;
@@ -464,6 +480,10 @@ public sealed class MainWindowViewModel : ObservableObject
         "Compliance" => CanViewCompliance,
         "Analytics" => CanViewAnalytics,
         "Operations" => CanViewOperations,
+        "SecurityAdministration" => CanViewSecurityAdministration,
+        "LedgerReports" => CanViewLedgerReports,
+        "PrivacyGovernance" => CanViewPrivacyGovernance,
+        "IntegrationPlatform" => CanViewIntegrationPlatform,
         _ => false
     };
 
@@ -520,6 +540,10 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanViewCompliance));
         OnPropertyChanged(nameof(CanViewAnalytics));
         OnPropertyChanged(nameof(CanViewOperations));
+        OnPropertyChanged(nameof(CanViewSecurityAdministration));
+        OnPropertyChanged(nameof(CanViewLedgerReports));
+        OnPropertyChanged(nameof(CanViewPrivacyGovernance));
+        OnPropertyChanged(nameof(CanViewIntegrationPlatform));
     }
 
     private bool HasAnyPermission(params string[] permissions)

@@ -137,6 +137,18 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<IEInvoicingApiClient, EInvoicingApiClient>();
         builder.Services.AddTransient<EInvoicingDashboardViewModel>();
         builder.Services.AddTransient<EInvoicingDashboardView>();
+        builder.Services.AddSingleton<ISecurityAdministrationApiClient, SecurityAdministrationApiClient>();
+        builder.Services.AddTransient<SecurityAdministrationViewModel>();
+        builder.Services.AddTransient<SecurityAdministrationView>();
+        builder.Services.AddSingleton<ILedgerReportsApiClient, LedgerReportsApiClient>();
+        builder.Services.AddTransient<LedgerReportsViewModel>();
+        builder.Services.AddTransient<LedgerReportsView>();
+        builder.Services.AddSingleton<IPrivacyGovernanceApiClient, PrivacyGovernanceApiClient>();
+        builder.Services.AddTransient<PrivacyGovernanceViewModel>();
+        builder.Services.AddTransient<PrivacyGovernanceView>();
+        builder.Services.AddSingleton<IIntegrationPlatformApiClient, IntegrationPlatformApiClient>();
+        builder.Services.AddTransient<IntegrationPlatformViewModel>();
+        builder.Services.AddTransient<IntegrationPlatformView>();
         builder.Services.AddSingleton<FinancialOutputPreviewService>();
         builder.Services.AddSingleton<MainWindowViewModel>();
         builder.Services.AddSingleton<MainWindow>();
