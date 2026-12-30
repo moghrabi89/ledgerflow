@@ -673,6 +673,70 @@
                                            Text="{DynamicResource ShellNavCompanySettings}" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavLedgerReportsButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewLedgerReports, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="LedgerReports"
+                                     ToolTip="{DynamicResource NavLedgerReports}"
+                                     AutomationProperties.Name="{DynamicResource NavLedgerReports}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconJournal}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource NavLedgerReports}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavSecurityAdministrationButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewSecurityAdministration, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="SecurityAdministration"
+                                     ToolTip="{DynamicResource NavSecurityAdministration}"
+                                     AutomationProperties.Name="{DynamicResource NavSecurityAdministration}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconUser}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource NavSecurityAdministration}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavPrivacyGovernanceButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewPrivacyGovernance, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="PrivacyGovernance"
+                                     ToolTip="{DynamicResource NavPrivacyGovernance}"
+                                     AutomationProperties.Name="{DynamicResource NavPrivacyGovernance}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconShieldCheck}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource NavPrivacyGovernance}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavIntegrationPlatformButton"
+                                     GroupName="ShellNav"
+                                     Style="{StaticResource SidebarNavRadioButtonStyle}"
+                                     Visibility="{Binding CanViewIntegrationPlatform, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="IntegrationPlatform"
+                                     ToolTip="{DynamicResource NavIntegrationPlatform}"
+                                     AutomationProperties.Name="{DynamicResource NavIntegrationPlatform}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource NavIconPathStyle}" Data="{StaticResource IconGlobe}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{DynamicResource NavIntegrationPlatform}" />
+                            </StackPanel>
+                        </RadioButton>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

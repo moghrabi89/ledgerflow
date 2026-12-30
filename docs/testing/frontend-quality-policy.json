@@ -151,6 +151,26 @@
       "source": "src/LedgerFlow.Desktop/ViewModels/ChangePasswordDialogViewModel.cs",
       "test": "tests/LedgerFlow.Api.IntegrationTests/DesktopAuthenticationTests.cs",
       "test_class": "DesktopAuthenticationTests"
+    },
+    {
+      "class": "SecurityAdministrationViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/SecurityAdministrationViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/SecurityAdministrationViewModelTests.cs"
+    },
+    {
+      "class": "LedgerReportsViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/LedgerReportsViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/LedgerReportsViewModelTests.cs"
+    },
+    {
+      "class": "PrivacyGovernanceViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/PrivacyGovernanceViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/PrivacyGovernanceViewModelTests.cs"
+    },
+    {
+      "class": "IntegrationPlatformViewModel",
+      "source": "src/LedgerFlow.Desktop/ViewModels/IntegrationPlatformViewModel.cs",
+      "test": "tests/LedgerFlow.Api.IntegrationTests/IntegrationPlatformViewModelTests.cs"
     }
   ],
   "navigation": {

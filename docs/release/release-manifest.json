@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "product": "LedgerFlow",
-  "application_version": "0.15.2",
+  "application_version": "0.15.3",
   "api_version": "1.0",
   "minimum_desktop_version": "0.15.1",
   "openapi_version": "3.2.0",

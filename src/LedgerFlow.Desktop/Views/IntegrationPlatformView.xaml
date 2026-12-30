@@ -1,0 +1,302 @@
+<UserControl x:Class="LedgerFlow.Desktop.Views.IntegrationPlatformView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinWidth="760"
+             MinHeight="520">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="10" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ProgressBar Grid.Row="0" Margin="0,0,0,6">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar" BasedOn="{StaticResource IsBusyProgressBarStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+
+        <!-- Header & Primary Actions -->
+        <DockPanel Grid.Row="1" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                <Button Style="{StaticResource SecondaryButtonStyle}"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding ClearHistoryCommand}"
+                        Content="{DynamicResource IntPlatClearHistoryButton}" />
+                <Button Style="{StaticResource PrimaryButtonStyle}"
+                        VerticalAlignment="Center"
+                        Command="{Binding RefreshWorkspaceCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                              Data="{StaticResource IconRefresh}"
+                              Margin="0,0,6,0" />
+                        <TextBlock Text="{DynamicResource IntPlatRefreshWorkspaceButton}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource PageTitleTextStyle}"
+                           Text="{DynamicResource IntPlatTitle}" />
+                <TextBlock Style="{StaticResource MutedCaptionTextStyle}"
+                           Text="{DynamicResource IntPlatSubtitle}" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Main Scrollable Workspace Content -->
+        <ScrollViewer Grid.Row="3"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <!-- 1. Connector & Webhook Runtime Status -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                            <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"
+                                       Text="{DynamicResource IntPlatConnectorStatusSectionTitle}" />
+                            <Border VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource StatusPillBorderStyle}">
+                                        <Setter Property="Background" Value="{DynamicResource ThemeNeutralPillSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeNeutralPillBorderBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ReadinessStateDisplay}" Value="Ready">
+                                                <Setter Property="Background" Value="{DynamicResource ThemeSuccessSurfaceBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeSuccessBorderBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ReadinessStateDisplay}" Value="Partial">
+                                                <Setter Property="Background" Value="{DynamicResource ThemeWarningSurfaceBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeWarningBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding ReadinessStateDisplay}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource StatusPillTextStyle}">
+                                            <Setter Property="Foreground" Value="{DynamicResource ThemeNeutralPillBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ReadinessStateDisplay}" Value="Ready">
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ReadinessStateDisplay}" Value="Partial">
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeWarningBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource IntPlatSystemKeyLabel}" />
+                                <TextBox Width="220"
+                                         FlowDirection="LeftToRight"
+                                         Text="{Binding SystemKeyInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding CheckStatusCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource ButtonIconPathStyle}"
+                                              Data="{StaticResource IconSearch}"
+                                              Margin="0,0,6,0" />
+                                        <TextBlock Text="{DynamicResource IntPlatCheckStatusButton}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <UniformGrid Columns="4" Margin="0,0,0,10">
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource IntPlatEnvironmentCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeBrandPrimaryBrush}"
+                                               Text="{Binding EnvironmentDisplay}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource IntPlatConnectorContractCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                               Style="{StaticResource NumericTextStyle}"
+                                               Text="{Binding ConnectorContractVersionDisplay}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource IntPlatTimeoutSecondsCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                               Style="{StaticResource NumericTextStyle}"
+                                               Text="{Binding TimeoutSecondsDisplay}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                               Text="{DynamicResource IntPlatWebhookContractCardTitle}" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeTextPrimaryBrush}"
+                                               Style="{StaticResource NumericTextStyle}"
+                                               Text="{Binding WebhookContractVersionDisplay}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,18,4" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource IntPlatBaseUriLabel}" />
+                                <TextBlock FontWeight="SemiBold" FlowDirection="LeftToRight" Text="{Binding BaseUriDisplay}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,18,4" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource IntPlatWebhookMaxBytesLabel}" />
+                                <TextBlock FontWeight="SemiBold" Style="{StaticResource NumericTextStyle}" Text="{Binding WebhookMaxPayloadBytesDisplay}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,18,4" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource MutedCaptionTextStyle}" Margin="0,0,4,0" Text="{DynamicResource IntPlatWebhookClockSkewLabel}" />
+                                <TextBlock FontWeight="SemiBold" Style="{StaticResource NumericTextStyle}" Text="{Binding WebhookAllowedClockSkewDisplay}" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <DataGrid ItemsSource="{Binding InspectedConnectors}"
+                                  SelectedItem="{Binding SelectedConnector, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="170">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnSystemKey}" Binding="{Binding SystemKey}" Width="140" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnEnvironment}" Binding="{Binding Environment}" Width="110" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource IntPlatColumnEndpoint}" Binding="{Binding EndpointConfigured}" Width="85" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource IntPlatColumnCredential}" Binding="{Binding CredentialConfigured}" Width="90" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource IntPlatColumnConnector}" Binding="{Binding ConnectorRegistered}" Width="90" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource IntPlatColumnWebhook}" Binding="{Binding WebhookConfigured}" Width="85" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnBaseUri}" Binding="{Binding BaseUri}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. Outbox Message Inspection & Execution -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource IntPlatOutboxSectionTitle}" />
+
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <StackPanel Margin="0,0,10,6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                           Text="{DynamicResource IntPlatOutboxIdLabel}" />
+                                <TextBox Width="160"
+                                         FlowDirection="LeftToRight"
+                                         Text="{Binding OutboxMessageIdInput, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,6,0"
+                                        Command="{Binding InspectOutboxCommand}"
+                                        Content="{DynamicResource IntPlatInspectOutboxButton}" />
+                                <Button Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding ExecuteOutboxCommand}"
+                                        Content="{DynamicResource IntPlatExecuteOutboxButton}" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <DataGrid ItemsSource="{Binding InspectedOutboxMessages}"
+                                  SelectedItem="{Binding SelectedOutboxMessage, Mode=TwoWay}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="200">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnOutboxId}" Binding="{Binding Id}" Width="85" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnSystemKey}" Binding="{Binding SystemKey}" Width="125" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnOperation}" Binding="{Binding Operation}" Width="145" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnStatus}" Binding="{Binding StatusDisplay}" Width="105" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnAttempts}" Binding="{Binding AttemptsDisplay}" Width="90" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridCheckBoxColumn Header="{DynamicResource IntPlatColumnRemoteAck}" Binding="{Binding RemoteAcknowledged}" Width="85" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnFailureCode}" Binding="{Binding LastFailureCode}" Width="160" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnNextAttempt}" Binding="{Binding NextAttemptAtUtc, StringFormat={}{0:g}}" Width="135" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnRemoteExternalId}" Binding="{Binding RemoteExternalId}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Execution Activity Log -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource IntPlatExecutionLogSectionTitle}" />
+
+                        <DataGrid ItemsSource="{Binding ExecutionHistory}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="180">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnOutboxId}" Binding="{Binding OutboxMessageId}" Width="95" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnExecutionStatus}" Binding="{Binding Status}" Width="130" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnAttemptNumber}" Binding="{Binding AttemptNumber}" Width="95" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnFailureKind}" Binding="{Binding FailureKind}" Width="130" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnFailureCode}" Binding="{Binding FailureCode}" Width="180" />
+                                <DataGridTextColumn Header="{DynamicResource IntPlatColumnNextAttempt}" Binding="{Binding NextAttemptAtUtc, StringFormat={}{0:g}}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Status Bar -->
+        <Border Grid.Row="5"
+                Background="{DynamicResource ThemeSurfaceSubtleBrush}"
+                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6">
+            <TextBlock Text="{Binding StatusMessage}"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource ThemeTextPrimaryBrush}" />
+        </Border>
+    </Grid>
+</UserControl>

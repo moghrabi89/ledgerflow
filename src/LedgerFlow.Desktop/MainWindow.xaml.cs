@@ -44,7 +44,11 @@ public partial class MainWindow : Window
             ["Analytics"] = typeof(AnalyticsWorkspaceView),
             ["Operations"] = typeof(EnterpriseOperationsWorkspaceView),
             ["Audit"] = typeof(AuditViewerView),
-            ["CompanySettings"] = typeof(CompanySettingsView)
+            ["CompanySettings"] = typeof(CompanySettingsView),
+            ["LedgerReports"] = typeof(LedgerReportsView),
+            ["SecurityAdministration"] = typeof(SecurityAdministrationView),
+            ["PrivacyGovernance"] = typeof(PrivacyGovernanceView),
+            ["IntegrationPlatform"] = typeof(IntegrationPlatformView)
         };
 
     private readonly MainWindowViewModel _viewModel;
@@ -101,7 +105,11 @@ public partial class MainWindow : Window
             ["Analytics"] = NavAnalyticsButton,
             ["Operations"] = NavOperationsButton,
             ["Audit"] = NavAuditButton,
-            ["CompanySettings"] = NavCompanySettingsButton
+            ["CompanySettings"] = NavCompanySettingsButton,
+            ["LedgerReports"] = NavLedgerReportsButton,
+            ["SecurityAdministration"] = NavSecurityAdministrationButton,
+            ["PrivacyGovernance"] = NavPrivacyGovernanceButton,
+            ["IntegrationPlatform"] = NavIntegrationPlatformButton
         };
 
         _activeHost = HomePanel;
