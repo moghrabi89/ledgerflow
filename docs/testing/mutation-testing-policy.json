@@ -601,6 +601,33 @@
       "replace": "if (target.Direction != AnalyticsKpiDirection.HigherIsBetter)",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~AnalyticsDomainTests"
+    },
+    {
+      "id": "operations-rehearsal-zero-diff-gate",
+      "path": "src/LedgerFlow.Domain/Operations/OperationsRules.cs",
+      "occurrence": 1,
+      "search": "if (input.TrialBalanceDiff != 0m)",
+      "replace": "if (Math.Abs(input.TrialBalanceDiff) > 0.01m)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~OperationsDomainTests"
+    },
+    {
+      "id": "operations-sla-integrity-breach-guard",
+      "path": "src/LedgerFlow.Domain/Operations/OperationsRules.cs",
+      "occurrence": 1,
+      "search": "if (telemetry.IntegrityIssueCount > 0)",
+      "replace": "if (telemetry.IntegrityIssueCount > 1)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~OperationsDomainTests"
+    },
+    {
+      "id": "operations-git-sha-length-guard",
+      "path": "src/LedgerFlow.Domain/Operations/OperationsRules.cs",
+      "occurrence": 1,
+      "search": "if (trimmed.Length != GitCommitShaLength)",
+      "replace": "if (trimmed.Length < GitCommitShaLength)",
+      "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
+      "test_filter": "FullyQualifiedName~OperationsDomainTests"
     }
   ]
 }

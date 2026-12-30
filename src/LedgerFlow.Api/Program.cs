@@ -170,13 +170,13 @@ app.MapGet(
             CancellationToken cancellationToken) =>
         {
             var readiness = await readinessProbe.CheckAsync(cancellationToken);
-            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.14.0.0";
+            var assemblyVersion = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.15.0.0";
 
             return Results.Ok(new SystemVersionResponse(
                 "LedgerFlow",
                 "1.0",
                 assemblyVersion,
-                "0.14.0",
+                "0.15.0",
                 readiness.ExpectedSchemaVersion,
                 readiness.AppliedSchemaVersion,
                 readiness.SchemaCompatible,
@@ -221,6 +221,7 @@ app.MapBudgetingEndpoints();
 app.MapPayrollEndpoints();
 app.MapComplianceEndpoints();
 app.MapAnalyticsEndpoints();
+app.MapEnterpriseOperationsEndpoints();
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {

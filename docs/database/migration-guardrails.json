@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "CREATE TABLE [acct].[OperationalRehearsalRun]",
+    "CREATE TABLE [acct].[OperationalSlaPolicy]",
+    "CREATE TABLE [acct].[OperationalDiagnosticsBundle]",
+    "UX_OperationalRehearsalRun_Company_RunCode",
+    "UX_OperationalRehearsalRun_Company_CommandId",
+    "UX_OperationalSlaPolicy_Company_PolicyCode",
+    "UX_OperationalSlaPolicy_Company_Active",
+    "UX_OperationalDiagnosticsBundle_Company_BundleCode",
+    "UX_OperationalDiagnosticsBundle_Company_CommandId",
+    "TR_OperationalRehearsalRun_AppendOnly",
+    "TR_OperationalSlaPolicy_ImmutableArchived",
+    "TR_OperationalDiagnosticsBundle_AppendOnly",
     "CREATE TABLE [acct].[AnalyticsKpiTarget]",
     "CREATE TABLE [acct].[AnalyticsSavedReport]",
     "CREATE TABLE [acct].[AnalyticsManagementPack]",
@@ -176,6 +188,28 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20261230080905_AddEnterpriseOperationsPersistence",
+      "rollbackTo": "20261230063620_AddReportingAndBusinessIntelligencePersistence",
+      "outputFile": "enterprise-operations-rollback.sql",
+      "mustContain": [
+        "DROP TRIGGER IF EXISTS [acct].[TR_OperationalDiagnosticsBundle_AppendOnly]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_OperationalSlaPolicy_ImmutableArchived]",
+        "DROP TRIGGER IF EXISTS [acct].[TR_OperationalRehearsalRun_AppendOnly]"
+      ],
+      "mustDropTables": [
+        "acct.OperationalRehearsalRun",
+        "acct.OperationalSlaPolicy",
+        "acct.OperationalDiagnosticsBundle"
+      ],
+      "mustNotTouchMigrations": [
+        "20261230063620_AddReportingAndBusinessIntelligencePersistence"
+      ],
+      "forbidPatterns": [
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261230063620_AddReportingAndBusinessIntelligencePersistence",
       "rollbackTo": "20261229132323_AddAdvancedAuditAndCompliancePersistence",

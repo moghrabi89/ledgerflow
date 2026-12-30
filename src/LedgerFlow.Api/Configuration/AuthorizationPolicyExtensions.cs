@@ -134,7 +134,10 @@ public static class AuthorizationPolicyExtensions
         PermissionKeys.PayrollRunsReverse,
         PermissionKeys.AnalyticsView,
         PermissionKeys.AnalyticsManage,
-        PermissionKeys.AnalyticsExport
+        PermissionKeys.AnalyticsExport,
+        PermissionKeys.OperationsView,
+        PermissionKeys.OperationsManage,
+        PermissionKeys.OperationsDiagnosticsExport
     ];
 
     public static IServiceCollection AddLedgerFlowAuthenticationAndAuthorization(

@@ -105,6 +105,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<ComplianceViewModel>();
         builder.Services.AddSingleton<IAnalyticsApiClient, AnalyticsApiClient>();
         builder.Services.AddSingleton<AnalyticsWorkspaceViewModel>();
+        builder.Services.AddSingleton<IEnterpriseOperationsApiClient, EnterpriseOperationsApiClient>();
+        builder.Services.AddSingleton<EnterpriseOperationsWorkspaceViewModel>();
         builder.Services.AddSingleton<IEInvoicingApiClient, EInvoicingApiClient>();
         builder.Services.AddSingleton<EInvoicingDashboardViewModel>();
         builder.Services.AddSingleton<FinancialOutputPreviewService>();

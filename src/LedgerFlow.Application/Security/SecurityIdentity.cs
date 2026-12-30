@@ -129,6 +129,9 @@ public static class PermissionKeys
     public const string AnalyticsView = "Analytics.View";
     public const string AnalyticsManage = "Analytics.Manage";
     public const string AnalyticsExport = "Analytics.Export";
+    public const string OperationsView = "Operations.View";
+    public const string OperationsManage = "Operations.Manage";
+    public const string OperationsDiagnosticsExport = "Operations.Diagnostics.Export";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -258,7 +261,10 @@ public static class PermissionKeys
         PayrollRunsReverse,
         AnalyticsView,
         AnalyticsManage,
-        AnalyticsExport
+        AnalyticsExport,
+        OperationsView,
+        OperationsManage,
+        OperationsDiagnosticsExport
     ];
 }
 

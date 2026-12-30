@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230063620_AddReportingAndBusinessIntelligencePersistence";
+    public override string LastMigrationId => "20261230080905_AddEnterpriseOperationsPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6778,6 +6778,306 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Warehouse", "acct");
             });
 
+        modelBuilder.Entity("LedgerFlow.Domain.Operations.OperationalDiagnosticsBundle", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("ApplicationVersion")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<string>("BundleCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<byte>("ComplianceStatus")
+                    .HasColumnType("tinyint");
+
+                b.Property<DateTime>("GeneratedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long>("GeneratedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("GitCommitSha")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("char(40)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("ManifestJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<byte[]>("ManifestSha256")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("SchemaVersion")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "BundleCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_OperationalDiagnosticsBundle_Company_BundleCode");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_OperationalDiagnosticsBundle_Company_CommandId");
+
+                b.HasIndex("CompanyId", "GeneratedAtUtc");
+
+                b.HasIndex("CompanyId", "GeneratedByUserId");
+
+                b.ToTable("OperationalDiagnosticsBundle", "acct", t =>
+                    {
+                        t.HasTrigger("TR_OperationalDiagnosticsBundle_AppendOnly");
+
+                        t.HasCheckConstraint("CK_OperationalDiagnosticsBundle_ComplianceStatus", "[ComplianceStatus] IN (1,2,3,4)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Operations.OperationalRehearsalRun", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<decimal>("ApReconciliationDiff")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<string>("ApplicationVersion")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<decimal>("ArReconciliationDiff")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.Property<string>("ArtifactSha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("char(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("DocumentRecoveryPassed")
+                    .HasColumnType("bit");
+
+                b.Property<string>("EvidenceJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<byte[]>("EvidenceSha256")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("GitCommitSha")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("char(40)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("IntegrityIssueCount")
+                    .HasColumnType("int");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("tinyint");
+
+                b.Property<int>("MeasuredRpoSeconds")
+                    .HasColumnType("int");
+
+                b.Property<int>("MeasuredRtoSeconds")
+                    .HasColumnType("int");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<byte>("Outcome")
+                    .HasColumnType("tinyint");
+
+                b.Property<bool>("PrivacyReconciliationPassed")
+                    .HasColumnType("bit");
+
+                b.Property<DateTime>("RecordedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long>("RecordedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("RunCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("SchemaVersion")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<decimal>("TrialBalanceDiff")
+                    .HasPrecision(19, 3)
+                    .HasColumnType("decimal(19,3)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId", "CommandId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_OperationalRehearsalRun_Company_CommandId");
+
+                b.HasIndex("CompanyId", "RecordedAtUtc");
+
+                b.HasIndex("CompanyId", "RecordedByUserId");
+
+                b.HasIndex("CompanyId", "RunCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_OperationalRehearsalRun_Company_RunCode");
+
+                b.ToTable("OperationalRehearsalRun", "acct", t =>
+                    {
+                        t.HasTrigger("TR_OperationalRehearsalRun_AppendOnly");
+
+                        t.HasCheckConstraint("CK_OperationalRehearsalRun_Kind", "[Kind] IN (1,2,3,4)");
+
+                        t.HasCheckConstraint("CK_OperationalRehearsalRun_Metrics", "[MeasuredRpoSeconds] >= 0 AND [MeasuredRtoSeconds] >= 0 AND [IntegrityIssueCount] >= 0");
+
+                        t.HasCheckConstraint("CK_OperationalRehearsalRun_Outcome", "[Outcome] IN (1,2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Operations.OperationalSlaPolicy", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<Guid>("CommandId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("CompanyId")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long>("CreatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("MaxBackupAgeHours")
+                    .HasColumnType("int");
+
+                b.Property<int>("MaxDatabaseSizeMb")
+                    .HasColumnType("int");
+
+                b.Property<int>("MaxOutboxBacklogCount")
+                    .HasColumnType("int");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("PolicyCode")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<int>("RehearsalCadenceDays")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<byte>("Status")
+                    .HasColumnType("tinyint");
+
+                b.Property<int>("TargetRpoSeconds")
+                    .HasColumnType("int");
+
+                b.Property<int>("TargetRtoSeconds")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("UpdatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<long?>("UpdatedByUserId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("CompanyId", "Id");
+
+                b.HasIndex("CompanyId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_OperationalSlaPolicy_Company_Active")
+                    .HasFilter("[Status] = 1");
+
+                b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "PolicyCode")
+                    .IsUnique()
+                    .HasDatabaseName("UX_OperationalSlaPolicy_Company_PolicyCode");
+
+                b.HasIndex("CompanyId", "UpdatedByUserId");
+
+                b.ToTable("OperationalSlaPolicy", "acct", t =>
+                    {
+                        t.HasTrigger("TR_OperationalSlaPolicy_ImmutableArchived");
+
+                        t.HasCheckConstraint("CK_OperationalSlaPolicy_Bounds", "[TargetRpoSeconds] >= 60 AND [TargetRtoSeconds] >= 60 AND [MaxBackupAgeHours] >= 1 AND [RehearsalCadenceDays] >= 1 AND [MaxDatabaseSizeMb] >= 64 AND [MaxOutboxBacklogCount] >= 0");
+
+                        t.HasCheckConstraint("CK_OperationalSlaPolicy_Status", "[Status] IN (1,2)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollEmployee", b =>
             {
                 var id = b.Property<long>("Id")
@@ -12492,6 +12792,60 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("CostCenterId")
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Operations.OperationalDiagnosticsBundle", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "GeneratedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Operations.OperationalRehearsalRun", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "RecordedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("LedgerFlow.Domain.Operations.OperationalSlaPolicy", b =>
+            {
+                b.HasOne("LedgerFlow.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "CreatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("LedgerFlow.Domain.Entities.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId", "UpdatedByUserId")
+                    .HasPrincipalKey("CompanyId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("LedgerFlow.Domain.Payroll.PayrollEmployee", b =>

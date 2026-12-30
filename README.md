@@ -1,8 +1,8 @@
-# LedgerFlow (`v0.14.0`)
+# LedgerFlow (`v0.15.0`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture.
 
-## Current executable baseline (`v0.14.0`)
+## Current executable baseline (`v0.15.0`)
 
 The repository implements the V1 accounting core and additive ERP expansion baseline on .NET 11 / C# 15:
 
@@ -29,6 +29,7 @@ The repository implements the V1 accounting core and additive ERP expansion base
 - Payroll & Employee Accounting (employee payroll master records with PDPL PII isolation and non-plaintext audit enforcement, effective-dated statutory rule versions and progressive tax brackets with zero hardcoded rates, fail-closed `PR-PAYROLL` regime activation with `<= 366`-day review validity, 3-step `Draft -> Lines -> Posted` payroll runs gated by centralized Maker/Checker workflow approval and database immutability triggers, balanced double-entry GL posting and governed reversal, deterministic bilingual payslip and payroll register print/PDF output, and strict fail-closed `PR-PAYROLL` / `PR-PRIVACY` / `PR-MARKET` statutory production activation boundaries — no statutory payroll or PDPL compliance claim is made prior to signed professional review);
 - Advanced Audit & Compliance (`ERP-017`: tamper-evident SHA-256 audit chain sealing and cryptographic verification, automated compliance control scans and findings remediation lifecycle, compliance attestations tracking external professional review checkpoints, immutable audit evidence packs with SHA-256 manifest verification and database immutability triggers, deterministic bilingual compliance dashboard and evidence-pack print/PDF output, and strict technical-assurance-only non-claim boundaries — all six external `PR-*` professional review checkpoints (`PR-TAX`, `PR-EINV`, `PR-PRIVACY`, `PR-IFRS`, `PR-PAYROLL`, `PR-MARKET`) remain required for legal, statutory, or market compliance sign-off);
 - Reporting & Business Intelligence (`ERP-019`: documented and reproducible operational KPI definitions and evaluations derived strictly from posted/reversed GL lines without mutating accounting history, multi-period and organizational-dimension comparative analytics, immutable published management report packs with SHA-256 lineage and database immutability triggers, deterministic bilingual KPI and management-pack print/PDF output, and strict operational-indicator vs. statutory-statement non-claim boundaries — operational management indicators are explicitly distinguished from statutory IFRS financial statements and carry no statutory or IFRS compliance claim);
+- Enterprise Operations (`ERP-021`: deployment, upgrade, rollback, and restore rehearsal ledger against exact release-candidate identity, operational SLA policy governance, live runtime health and capacity telemetry, redacted support-diagnostics bundle export with database immutability triggers, and deterministic bilingual operations print/PDF output — completing 23/23 registered ERP capabilities while target-environment operational handoff and external `PR-MARKET` professional review remain explicitly required, and rehearsal evidence does not constitute a production deployment claim);
 - durable financial `CommandId` idempotency, `rowversion` concurrency, and ambiguous-response recovery;
 - General Journal, General Ledger, Trial Balance, Party/account statements, and zero-difference AR/AP reconciliation;
 - deterministic FixedDocument printing, print preview, and off-UI-thread PDF delivery;
