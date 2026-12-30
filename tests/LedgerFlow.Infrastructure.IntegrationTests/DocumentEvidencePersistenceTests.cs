@@ -446,27 +446,26 @@ public sealed class DocumentEvidencePersistenceTests
                 provisioner);
             var actor = Actor(company.Id, user.Id);
 
-            var journalPolicy = await service.GetPolicyAsync(
-                actor,
-                "JournalEntry",
-                postedJournal.Id,
-                cancellationToken);
-            Assert.Equal(DocumentEvidenceOperationStatus.Success, journalPolicy.Status);
-            Assert.NotNull(journalPolicy.Value);
-            Assert.Equal(DataClassification.Confidential, journalPolicy.Value.Classification);
-
-            await using (var weakened = CreateContext(connectionString))
+            // Seed a weaker pre-existing governed record for postedJournal so provisioning must strengthen it.
+            await using (var preExisting = CreateContext(connectionString))
             {
-                var governedJournal = await weakened.PrivacyGovernedRecords
-                    .SingleAsync(
-                        row =>
-                            row.CompanyId == company.Id &&
-                            row.RecordType == "JournalEntry" &&
-                            row.RecordId == postedJournal.Id,
-                        cancellationToken);
-                governedJournal.Classification = (byte)DataClassification.Internal;
-                governedJournal.RetentionUntil = new DateOnly(2027, 1, 9);
-                await weakened.SaveChangesAsync(cancellationToken);
+                var retentionPolicyId = await preExisting.PrivacyRetentionPolicies
+                    .Where(p => p.CompanyId == company.Id && p.PolicyKey == "ACCOUNTING-EVIDENCE")
+                    .Select(p => p.Id)
+                    .SingleAsync(cancellationToken);
+                preExisting.PrivacyGovernedRecords.Add(new PrivacyGovernedRecord
+                {
+                    CompanyId = company.Id,
+                    RecordType = "JournalEntry",
+                    RecordId = postedJournal.Id,
+                    Classification = (byte)DataClassification.Internal,
+                    RetentionPolicyId = retentionPolicyId,
+                    RecordDate = new DateOnly(2026, 12, 10),
+                    RetentionUntil = new DateOnly(2027, 1, 9),
+                    CreatedByUserId = user.Id,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+                await preExisting.SaveChangesAsync(cancellationToken);
             }
 
             var strengthenedJournalPolicy = await service.GetPolicyAsync(
@@ -484,6 +483,21 @@ public sealed class DocumentEvidencePersistenceTests
             Assert.Equal(
                 new DateOnly(2027, 12, 10),
                 strengthenedJournalPolicy.Value.RetentionUntil);
+
+            // SQL trigger 51073 must reject weakening a strengthened governed record.
+            await using (var weakened = CreateContext(connectionString))
+            {
+                var governedJournal = await weakened.PrivacyGovernedRecords
+                    .SingleAsync(
+                        row =>
+                            row.CompanyId == company.Id &&
+                            row.RecordType == "JournalEntry" &&
+                            row.RecordId == postedJournal.Id,
+                        cancellationToken);
+                governedJournal.Classification = (byte)DataClassification.Internal;
+                governedJournal.RetentionUntil = new DateOnly(2027, 1, 9);
+                await Assert.ThrowsAsync<DbUpdateException>(() => weakened.SaveChangesAsync(cancellationToken));
+            }
 
             var voucherPolicy = await service.GetPolicyAsync(
                 actor,
@@ -539,7 +553,7 @@ public sealed class DocumentEvidencePersistenceTests
                         row.CompanyId == company.Id &&
                         row.EventType == "PRIVACY_GOVERNED_RECORD_PROVISIONED_FOR_EVIDENCE",
                     cancellationToken);
-            Assert.Equal(2, provisionAudits);
+            Assert.Equal(1, provisionAudits);
 
             var strengtheningAudits = await verification.AuditEvents
                 .AsNoTracking()
