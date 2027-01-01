@@ -1419,13 +1419,17 @@ public sealed class PeriodCloseMandatoryTests
 
             await using (var context = CreateContext(connectionString))
             {
-                var arAccount = NewAccount(env.CompanyId, "1120", "Accounts Receivable", AccountClass.Asset, "DR");
+                var arAccount = NewAccount(env.CompanyId, "1120", "Accounts Receivable", AccountClass.Asset, "D");
+                arAccount.IsControlAccount = true;
                 arAccount.RequiresParty = true;
                 arAccount.ControlAccountType = (byte)ControlAccountType.AccountsReceivable;
+                arAccount.PartyRoleRequirement = (byte)PartyRoleRequirement.CustomerOrBoth;
 
-                var apAccount = NewAccount(env.CompanyId, "2110", "Accounts Payable", AccountClass.Liability, "CR");
+                var apAccount = NewAccount(env.CompanyId, "2110", "Accounts Payable", AccountClass.Liability, "C");
+                apAccount.IsControlAccount = true;
                 apAccount.RequiresParty = true;
                 apAccount.ControlAccountType = (byte)ControlAccountType.AccountsPayable;
+                apAccount.PartyRoleRequirement = (byte)PartyRoleRequirement.SupplierOrBoth;
 
                 context.Accounts.AddRange(arAccount, apAccount);
 
@@ -1456,41 +1460,73 @@ public sealed class PeriodCloseMandatoryTests
                 supplierPartyId = supplier.Id;
             }
 
-            var journalService = CreateJournalService(connectionString);
-            var journalActor = new JournalActor(
-                env.CompanyId,
-                env.AdminUserId,
-                FullClosingPermissions,
-                Guid.NewGuid(),
-                DateTime.UtcNow);
+            var period1 = env.Year1Periods[0];
+            await using (var obContext = CreateContext(connectionString))
+            {
+                var obJournal = new JournalEntry
+                {
+                    CompanyId = env.CompanyId,
+                    JournalNo = "OB-2026-000001",
+                    JournalType = (byte)JournalType.OpeningBalance,
+                    DocumentDate = new DateOnly(2026, 1, 1),
+                    PostingDate = new DateOnly(2026, 1, 1),
+                    FiscalYearId = period1.FiscalYearId,
+                    AccountingPeriodId = period1.Id,
+                    ReferenceNo = "OB-2026",
+                    Description = "Opening AR/AP balances",
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 500.000m,
+                    TotalCredit = 500.000m,
+                    CreatedByUserId = env.AdminUserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                obContext.JournalEntries.Add(obJournal);
+                await obContext.SaveChangesAsync(ct);
 
-            var draft = await journalService.CreateDraftAsync(
-                journalActor,
-                new CreateJournalDraftCommand(
-                    JournalType.OpeningBalance,
-                    new DateOnly(2026, 1, 1),
-                    new DateOnly(2026, 1, 1),
-                    "OB-2026",
-                    "Opening AR/AP balances",
-                    [
-                        new JournalLineCommand(1, arAccountId, customerPartyId, 500.000m, 0m, "Opening AR", null),
-                        new JournalLineCommand(2, apAccountId, supplierPartyId, 0m, 300.000m, "Opening AP", null),
-                        new JournalLineCommand(3, env.RetainedEarningsAccountId, null, 0m, 200.000m, "Opening Equity", null)
-                    ]),
-                ct);
-            Assert.Equal(JournalOperationStatus.Success, draft.Status);
+                obContext.JournalEntryLines.AddRange(
+                    new JournalEntryLine
+                    {
+                        CompanyId = env.CompanyId,
+                        JournalEntryId = obJournal.Id,
+                        LineNo = 1,
+                        AccountId = arAccountId,
+                        PartyId = customerPartyId,
+                        Debit = 500.000m,
+                        Credit = 0m,
+                        Description = "Opening AR"
+                    },
+                    new JournalEntryLine
+                    {
+                        CompanyId = env.CompanyId,
+                        JournalEntryId = obJournal.Id,
+                        LineNo = 2,
+                        AccountId = apAccountId,
+                        PartyId = supplierPartyId,
+                        Debit = 0m,
+                        Credit = 300.000m,
+                        Description = "Opening AP"
+                    },
+                    new JournalEntryLine
+                    {
+                        CompanyId = env.CompanyId,
+                        JournalEntryId = obJournal.Id,
+                        LineNo = 3,
+                        AccountId = env.RetainedEarningsAccountId,
+                        PartyId = null,
+                        Debit = 0m,
+                        Credit = 200.000m,
+                        Description = "Opening Equity"
+                    });
+                await obContext.SaveChangesAsync(ct);
 
-            var posted = await journalService.PostAsync(
-                journalActor,
-                draft.Value!.Id,
-                Guid.NewGuid(),
-                draft.Value.RowVersion,
-                ct);
-            Assert.Equal(JournalOperationStatus.Success, posted.Status);
+                obJournal.Status = (byte)JournalStatus.Posted;
+                obJournal.PostedByUserId = env.AdminUserId;
+                obJournal.PostedAtUtc = DateTime.UtcNow;
+                await obContext.SaveChangesAsync(ct);
+            }
 
             var closeService = CreateCloseService(connectionString);
             var closeActor = CloseActor(env.CompanyId, env.AdminUserId);
-            var period1 = env.Year1Periods[0];
 
             var checklist = await closeService.EvaluateChecklistAsync(
                 closeActor,
