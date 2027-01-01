@@ -372,7 +372,7 @@ public sealed class DocumentSequenceConfiguration : IEntityTypeConfiguration<Doc
             table.HasCheckConstraint("CK_DocumentSequence_Padding", "[Padding] BETWEEN 1 AND 12");
         });
         builder.HasKey(x => x.Id);
-        builder.HasIndex(x => new { x.CompanyId, x.FiscalYearId, x.DocumentType }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.FiscalYearId, x.DocumentType, x.Prefix }).IsUnique();
 
         builder.Property(x => x.Prefix).HasMaxLength(10).UseCollation(DatabaseTextSemantics.BusinessCodeCollation);
         builder.Property(x => x.RowVersion).IsRowVersion();

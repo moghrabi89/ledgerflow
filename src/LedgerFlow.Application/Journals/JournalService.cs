@@ -661,7 +661,8 @@ public sealed class JournalService(
                 ManualJournalSubjectType,
                 currentJournal.Id,
                 ApprovalBinding(currentJournal),
-                cancellationToken);
+                cancellationToken,
+                requiredAmount: Math.Max(currentJournal.TotalDebit, currentJournal.TotalCredit));
 
             if (gate.Status != WorkflowApprovalGateStatus.Approved)
             {

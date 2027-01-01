@@ -520,6 +520,58 @@ public sealed class JournalServiceTests
     }
 
     [Fact]
+    public async Task PostingRejectsApprovedWorkflowWithInsufficientAmountForLargeJournal()
+    {
+        var largeJournal = Journal(JournalStatus.Draft) with
+        {
+            TotalDebit = 1_000_000.000m,
+            TotalCredit = 1_000_000.000m,
+            Lines =
+            [
+                new JournalLineSnapshot(1, 1, 101, null, 1_000_000.000m, 0m, "Large debit", null),
+                new JournalLineSnapshot(2, 2, 202, null, 0m, 1_000_000.000m, "Large credit", null)
+            ]
+        };
+
+        var journalStore = new RecordingJournalStore
+        {
+            Current = largeJournal
+        };
+        var workflowStore = new PolicyWorkflowStore();
+        var service = Service(
+            journalStore,
+            [PostingAccount(101), PostingAccount(202)],
+            [],
+            workflowStore: workflowStore);
+
+        // Submit to compute exact payload binding, then simulate an attacker-forged approved workflow with Amount = 1m.
+        var submitted = await service.SubmitForApprovalAsync(
+            Actor(PermissionKeys.JournalPost, PermissionKeys.WorkflowSubmit),
+            1,
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(JournalOperationStatus.Success, submitted.Status);
+
+        workflowStore.LatestApproved = submitted.Value! with
+        {
+            State = WorkflowState.Approved,
+            Amount = 1m
+        };
+
+        var postResult = await service.PostAsync(
+            Actor(PermissionKeys.JournalPost),
+            1,
+            Guid.NewGuid(),
+            RowVersion(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(JournalOperationStatus.Conflict, postResult.Status);
+        Assert.Contains(
+            postResult.Issues,
+            issue => issue.Message.Contains("less than the required transaction amount", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task PostingRejectsMissingRequiredOrganizationalDimension()
     {
         var journalStore = new RecordingJournalStore
@@ -578,6 +630,7 @@ public sealed class JournalServiceTests
     {
         public int SubmitCalls { get; private set; }
         public WorkflowSubmissionMutation? LastSubmission { get; private set; }
+        public WorkflowSnapshot? LatestApproved { get; set; }
 
         private static readonly WorkflowPolicyDefinition Policy = new(
             JournalService.ManualJournalPolicyKey,
@@ -617,7 +670,7 @@ public sealed class JournalServiceTests
             string subjectType,
             long subjectId,
             CancellationToken cancellationToken) =>
-            Task.FromResult<WorkflowSnapshot?>(null);
+            Task.FromResult<WorkflowSnapshot?>(LatestApproved);
 
         public Task<IReadOnlyList<WorkflowSnapshot>> ListSubmittedAsync(
             long companyId,

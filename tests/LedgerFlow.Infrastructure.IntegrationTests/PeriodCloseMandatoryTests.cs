@@ -1401,6 +1401,140 @@ public sealed class PeriodCloseMandatoryTests
         }
     }
 
+    [Fact]
+    public async Task OpeningBalanceJournalsOnArAndApControlAccountsReconcileWithZeroVarianceAndBlockDirectReopen()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowCloseObArAp_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, allowSoftClose: true, ct);
+            long arAccountId;
+            long apAccountId;
+            long customerPartyId;
+            long supplierPartyId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                var arAccount = NewAccount(env.CompanyId, "1120", "Accounts Receivable", AccountClass.Asset, "DR");
+                arAccount.RequiresParty = true;
+                arAccount.ControlAccountType = (byte)ControlAccountType.AccountsReceivable;
+
+                var apAccount = NewAccount(env.CompanyId, "2110", "Accounts Payable", AccountClass.Liability, "CR");
+                apAccount.RequiresParty = true;
+                apAccount.ControlAccountType = (byte)ControlAccountType.AccountsPayable;
+
+                context.Accounts.AddRange(arAccount, apAccount);
+
+                var customer = new Party
+                {
+                    CompanyId = env.CompanyId,
+                    PartyType = 1,
+                    PartyCode = "CUST-OB-01",
+                    NameEn = "Opening Customer",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var supplier = new Party
+                {
+                    CompanyId = env.CompanyId,
+                    PartyType = 2,
+                    PartyCode = "SUPP-OB-01",
+                    NameEn = "Opening Supplier",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Parties.AddRange(customer, supplier);
+                await context.SaveChangesAsync(ct);
+
+                arAccountId = arAccount.Id;
+                apAccountId = apAccount.Id;
+                customerPartyId = customer.Id;
+                supplierPartyId = supplier.Id;
+            }
+
+            var journalService = CreateJournalService(connectionString);
+            var journalActor = new JournalActor(
+                env.CompanyId,
+                env.AdminUserId,
+                FullClosingPermissions,
+                Guid.NewGuid(),
+                DateTime.UtcNow);
+
+            var draft = await journalService.CreateDraftAsync(
+                journalActor,
+                new CreateJournalDraftCommand(
+                    JournalType.OpeningBalance,
+                    new DateOnly(2026, 1, 1),
+                    new DateOnly(2026, 1, 1),
+                    "OB-2026",
+                    "Opening AR/AP balances",
+                    [
+                        new JournalLineCommand(1, arAccountId, customerPartyId, 500.000m, 0m, "Opening AR", null),
+                        new JournalLineCommand(2, apAccountId, supplierPartyId, 0m, 300.000m, "Opening AP", null),
+                        new JournalLineCommand(3, env.RetainedEarningsAccountId, null, 0m, 200.000m, "Opening Equity", null)
+                    ]),
+                ct);
+            Assert.Equal(JournalOperationStatus.Success, draft.Status);
+
+            var posted = await journalService.PostAsync(
+                journalActor,
+                draft.Value!.Id,
+                Guid.NewGuid(),
+                draft.Value.RowVersion,
+                ct);
+            Assert.Equal(JournalOperationStatus.Success, posted.Status);
+
+            var closeService = CreateCloseService(connectionString);
+            var closeActor = CloseActor(env.CompanyId, env.AdminUserId);
+            var period1 = env.Year1Periods[0];
+
+            var checklist = await closeService.EvaluateChecklistAsync(
+                closeActor,
+                new EvaluatePeriodCloseChecklistQuery(period1.Id),
+                ct);
+            var arItem = Assert.Single(checklist.Items, i => i.Code == "AR_RECON");
+            var apItem = Assert.Single(checklist.Items, i => i.Code == "AP_RECON");
+            Assert.Equal(0m, arItem.VarianceAmount);
+            Assert.Equal(0, arItem.OpenExceptionCount);
+            Assert.Equal(0m, apItem.VarianceAmount);
+            Assert.Equal(0, apItem.OpenExceptionCount);
+
+            var closeRun = await closeService.HardClosePeriodAsync(
+                closeActor,
+                new HardClosePeriodCommand(period1.Id, Guid.NewGuid(), "Hard close Period 1 with AR/AP opening balances"),
+                ct);
+            Assert.Equal(PeriodCloseRunStatus.Completed, closeRun.Status);
+            Assert.Equal(0, closeRun.BlockingCount);
+
+            // Direct reopen via FiscalPeriodService MUST be rejected for a formally closed period.
+            var fiscalPeriodStore = new EfFiscalPeriodStore(connectionString);
+            var fiscalPeriodService = new FiscalPeriodService(fiscalPeriodStore);
+            var lockedSnapshot = await fiscalPeriodStore.GetPeriodAsync(env.CompanyId, period1.Id, ct);
+            Assert.NotNull(lockedSnapshot);
+
+            var directReopen = await fiscalPeriodService.ReopenPeriodAsync(
+                new FiscalPeriodActor(
+                    env.CompanyId,
+                    env.AdminUserId,
+                    new HashSet<string>([PermissionKeys.PeriodsReopen], StringComparer.Ordinal),
+                    Guid.NewGuid(),
+                    DateTime.UtcNow),
+                period1.Id,
+                lockedSnapshot!.RowVersion,
+                "Direct reopen bypass attempt",
+                ct);
+            Assert.Equal(FiscalPeriodOperationStatus.Conflict, directReopen.Status);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static async Task<long> PostManualJournalAsync(
         JournalService journalService,
         long companyId,

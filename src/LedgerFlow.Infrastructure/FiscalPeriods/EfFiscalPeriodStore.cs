@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using LedgerFlow.Application.Closing;
 using LedgerFlow.Application.FiscalPeriods;
 using LedgerFlow.Domain.Closing;
 using LedgerFlow.Domain.Entities;
@@ -359,6 +360,42 @@ public sealed class EfFiscalPeriodStore(string? connectionString) : IFiscalPerio
                     null,
                     $"Cannot reopen period {entity.PeriodNo} while a later period is still SoftClosed or Locked.");
             }
+
+            var hasCompletedPeriodClose = await context.PeriodCloseRuns
+                .AsNoTracking()
+                .AnyAsync(
+                    run =>
+                        run.CompanyId == companyId &&
+                        run.AccountingPeriodId == entity.Id &&
+                        run.Status == (byte)PeriodCloseRunStatus.Completed,
+                    cancellationToken);
+
+            if (hasCompletedPeriodClose)
+            {
+                return new PeriodStoreResult(
+                    FiscalPeriodStoreStatus.Conflict,
+                    null,
+                    "Cannot directly reopen a formally closed accounting period. Use the governed Period Close reopen workflow (PeriodCloseService.ReopenPeriodAsync).");
+            }
+
+            var hasReopenWorkflowPolicy = await context.WorkflowPolicies
+                .AsNoTracking()
+                .AnyAsync(
+                    policy =>
+                        policy.CompanyId == companyId &&
+                        policy.PolicyKey == PeriodCloseService.PeriodReopenWorkflowPolicyKey &&
+                        policy.IsActive &&
+                        policy.EffectiveFromUtc <= occurredAtUtc &&
+                        (policy.EffectiveToUtc == null || policy.EffectiveToUtc > occurredAtUtc),
+                    cancellationToken);
+
+            if (hasReopenWorkflowPolicy)
+            {
+                return new PeriodStoreResult(
+                    FiscalPeriodStoreStatus.Conflict,
+                    null,
+                    "An active period-reopen workflow approval policy is configured. Use the governed Period Close reopen workflow (PeriodCloseService.ReopenPeriodAsync).");
+            }
         }
 
         var before = PeriodAuditState.From(entity);
@@ -426,6 +463,40 @@ public sealed class EfFiscalPeriodStore(string? connectionString) : IFiscalPerio
                 ToSnapshot(candidate.Period),
                 (FiscalYearStatus)candidate.YearStatus))
             .ToArray();
+    }
+
+    public async Task<bool> RequiresGovernedReopenAsync(
+        long companyId,
+        long periodId,
+        DateTime occurredAtUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateContext();
+
+        var hasCompletedPeriodClose = await context.PeriodCloseRuns
+            .AsNoTracking()
+            .AnyAsync(
+                run =>
+                    run.CompanyId == companyId &&
+                    run.AccountingPeriodId == periodId &&
+                    run.Status == (byte)PeriodCloseRunStatus.Completed,
+                cancellationToken);
+
+        if (hasCompletedPeriodClose)
+        {
+            return true;
+        }
+
+        return await context.WorkflowPolicies
+            .AsNoTracking()
+            .AnyAsync(
+                policy =>
+                    policy.CompanyId == companyId &&
+                    policy.PolicyKey == PeriodCloseService.PeriodReopenWorkflowPolicyKey &&
+                    policy.IsActive &&
+                    policy.EffectiveFromUtc <= occurredAtUtc &&
+                    (policy.EffectiveToUtc == null || policy.EffectiveToUtc > occurredAtUtc),
+                cancellationToken);
     }
 
     private LedgerFlowDbContext CreateContext()

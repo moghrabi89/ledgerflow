@@ -42,18 +42,6 @@ internal static class FinancialPostingPersistence
                 nameof(prefixCode));
         }
 
-        var typeValue = (byte)documentType;
-        var sequence = await context.DocumentSequences
-            .FromSql(
-                $"""
-                 SELECT *
-                 FROM [acct].[DocumentSequence] WITH (UPDLOCK, HOLDLOCK)
-                 WHERE [CompanyId] = {companyId}
-                   AND [FiscalYearId] = {fiscalYearId}
-                   AND [DocumentType] = {typeValue}
-                 """)
-            .SingleOrDefaultAsync(cancellationToken);
-
         var fiscalYear = await context.FiscalYears
             .AsNoTracking()
             .SingleAsync(
@@ -65,6 +53,19 @@ internal static class FinancialPostingPersistence
             "-",
             fiscalYear.StartDate.Year.ToString(CultureInfo.InvariantCulture),
             "-");
+
+        var typeValue = (byte)documentType;
+        var sequence = await context.DocumentSequences
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[DocumentSequence] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [FiscalYearId] = {fiscalYearId}
+                   AND [DocumentType] = {typeValue}
+                   AND [Prefix] = {expectedPrefix}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
 
         long allocatedValue;
         if (sequence is null)

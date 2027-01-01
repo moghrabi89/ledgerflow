@@ -169,6 +169,18 @@ public sealed class EfWorkflowStore(string? connectionString)
             return new(WorkflowStoreWriteStatus.Conflict, null);
         }
 
+        var canonicalAmount = await ResolveCanonicalSubjectAmountAsync(
+            context,
+            companyId,
+            mutation.SubjectType,
+            mutation.SubjectId,
+            cancellationToken);
+        if (canonicalAmount.HasValue && mutation.Amount < canonicalAmount.Value)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(WorkflowStoreWriteStatus.Conflict, null);
+        }
+
         var workflow = new WorkflowInstance
         {
             CompanyId = companyId,
@@ -634,6 +646,14 @@ public sealed class EfWorkflowStore(string? connectionString)
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(command);
 
+        if (command.DelegatorUserId != actor.UserId ||
+            command.DelegateUserId == actor.UserId ||
+            command.DelegatorUserId == command.DelegateUserId ||
+            !actor.Permissions.Contains(command.RequiredPermission, StringComparer.Ordinal))
+        {
+            return new(WorkflowAdministrationStoreStatus.Conflict, null);
+        }
+
         await using var context = CreateContext();
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
@@ -931,6 +951,54 @@ public sealed class EfWorkflowStore(string? connectionString)
         {
             await transaction.RollbackAsync(cancellationToken);
             return false;
+        }
+    }
+
+    private static async Task<decimal?> ResolveCanonicalSubjectAmountAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        string subjectType,
+        long subjectId,
+        CancellationToken cancellationToken)
+    {
+        switch (subjectType)
+        {
+            case "ManualJournal":
+            case "JournalEntry":
+                {
+                    var journal = await context.JournalEntries
+                        .AsNoTracking()
+                        .Where(entry => entry.CompanyId == companyId && entry.Id == subjectId)
+                        .Select(entry => new { entry.TotalDebit, entry.TotalCredit })
+                        .SingleOrDefaultAsync(cancellationToken);
+                    return journal is null ? null : Math.Max(journal.TotalDebit, journal.TotalCredit);
+                }
+            case "Voucher":
+                return await context.Vouchers
+                    .AsNoTracking()
+                    .Where(voucher => voucher.CompanyId == companyId && voucher.Id == subjectId)
+                    .Select(voucher => (decimal?)voucher.Amount)
+                    .SingleOrDefaultAsync(cancellationToken);
+            case "SupplierDocument":
+                return await context.SupplierDocuments
+                    .AsNoTracking()
+                    .Where(document => document.CompanyId == companyId && document.Id == subjectId)
+                    .Select(document => (decimal?)document.GrossAmount)
+                    .SingleOrDefaultAsync(cancellationToken);
+            case "CustomerDocument":
+                return await context.CustomerDocuments
+                    .AsNoTracking()
+                    .Where(document => document.CompanyId == companyId && document.Id == subjectId)
+                    .Select(document => (decimal?)document.GrossAmount)
+                    .SingleOrDefaultAsync(cancellationToken);
+            case "PayrollRun":
+                return await context.PayrollRuns
+                    .AsNoTracking()
+                    .Where(run => run.CompanyId == companyId && run.Id == subjectId)
+                    .Select(run => (decimal?)(run.TotalGrossSalary + run.TotalEmployerSsc))
+                    .SingleOrDefaultAsync(cancellationToken);
+            default:
+                return null;
         }
     }
 

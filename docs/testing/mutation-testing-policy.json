@@ -84,8 +84,8 @@
       "id": "fx-realization-receivable-direction",
       "path": "src/LedgerFlow.Domain/Currencies/FxRealization.cs",
       "occurrence": 1,
-      "search": "? settlementBase - carryingBaseReleased",
-      "replace": "? carryingBaseReleased - settlementBase",
+      "search": ": settlementBase - carryingBaseReleased;",
+      "replace": ": carryingBaseReleased - settlementBase;",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~FxRealizationTests"
     },
@@ -102,8 +102,8 @@
       "id": "fx-revaluation-receivable-direction",
       "path": "src/LedgerFlow.Domain/Currencies/FxRevaluation.cs",
       "occurrence": 1,
-      "search": "? revaluedBase - exposure.BaseCarryingAmount.Amount",
-      "replace": "? exposure.BaseCarryingAmount.Amount - revaluedBase",
+      "search": ": revaluedBase - exposure.BaseCarryingAmount.Amount;",
+      "replace": ": exposure.BaseCarryingAmount.Amount - revaluedBase;",
       "test_project": "tests/LedgerFlow.Domain.Tests/LedgerFlow.Domain.Tests.csproj",
       "test_filter": "FullyQualifiedName~FxRevaluationTests"
     },

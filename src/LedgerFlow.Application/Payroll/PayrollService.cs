@@ -706,7 +706,8 @@ public sealed class PayrollService(
                 PostRunWorkflowSubjectType,
                 existing.Summary.Id,
                 binding,
-                cancellationToken);
+                cancellationToken,
+                requiredAmount: existing.Summary.TotalGrossSalary + existing.Summary.TotalEmployerSsc);
 
             if (gateResult.Status == WorkflowApprovalGateStatus.Approved &&
                 gateResult.Workflow is not null)

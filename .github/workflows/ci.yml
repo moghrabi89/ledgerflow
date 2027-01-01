@@ -86,7 +86,9 @@ jobs:
         shell: pwsh
         run: |
           dotnet restore LedgerFlow.sln --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/validate_lockfiles.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Validate accounting acceptance matrix
         if: steps.locks.outputs.complete == 'true'
@@ -139,7 +141,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force artifacts/release/api,artifacts/release/desktop | Out-Null
           dotnet publish src/LedgerFlow.Api/LedgerFlow.Api.csproj --configuration Release --no-build --no-restore --output artifacts/release/api
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish src/LedgerFlow.Desktop/LedgerFlow.Desktop.csproj --configuration Release --no-build --no-restore --output artifacts/release/desktop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path artifacts/release/api/LedgerFlow.Api.dll)) { throw "Published API artifact is missing." }
           if (-not (Test-Path artifacts/release/desktop/LedgerFlow.Desktop.dll)) { throw "Published Desktop artifact is missing." }
 
@@ -150,13 +154,16 @@ jobs:
           New-Item -ItemType Directory -Force artifacts/sbom | Out-Null
           dotnet list LedgerFlow.sln package --include-transitive --format json |
             Set-Content -Encoding utf8 artifacts/sbom/dependency-graph.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/generate_sbom.py `
             --dependency-graph artifacts/sbom/dependency-graph.json `
             --git-sha $env:LEDGERFLOW_CANDIDATE_SHA `
             --output artifacts/sbom/ledgerflow.cyclonedx.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/validate_sbom.py `
             artifacts/sbom/ledgerflow.cyclonedx.json `
             $env:LEDGERFLOW_CANDIDATE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Capture release artifact provenance
         if: steps.locks.outputs.complete == 'true'
@@ -215,7 +222,9 @@ jobs:
           python tools/run_targeted_mutation_tests.py `
             --policy docs/testing/mutation-testing-policy.json `
             --output artifacts/mutation/mutation-results.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git diff --exit-code
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify formatting and analyzers
         if: steps.locks.outputs.complete == 'true'
@@ -318,6 +327,7 @@ jobs:
             Invoke-WebRequest -Uri "http://127.0.0.1:5080/openapi/v1.json" -UseBasicParsing -TimeoutSec 5 | Select-Object -ExpandProperty Content | Set-Content -Encoding utf8 artifacts/openapi-v1.json
 
             python tools/validate_openapi.py artifacts/openapi-v1.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           finally {
             $env:OpenApi__Enabled = $previousOpenApiEnabled

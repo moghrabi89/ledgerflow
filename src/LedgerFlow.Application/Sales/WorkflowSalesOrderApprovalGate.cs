@@ -42,7 +42,8 @@ public sealed class WorkflowSalesOrderApprovalGate(WorkflowApprovalGate gate) : 
             SubjectType,
             order.Id,
             Binding(order),
-            cancellationToken);
+            cancellationToken,
+            requiredAmount: order.GrossTotal);
 
         return result.Status == WorkflowApprovalGateStatus.Approved
             ? new SalesOrderApprovalResult(true, null)

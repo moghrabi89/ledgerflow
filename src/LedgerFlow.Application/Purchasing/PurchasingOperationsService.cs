@@ -234,7 +234,14 @@ public sealed class WorkflowPurchaseOrderApprovalGate(WorkflowApprovalGate gate)
             return new PurchaseOrderApprovalResult(true, null);
         }
 
-        var result = await gate.CheckAsync(companyId, ApprovalPolicyKey, SubjectType, order.Id, Binding(order), cancellationToken);
+        var result = await gate.CheckAsync(
+            companyId,
+            ApprovalPolicyKey,
+            SubjectType,
+            order.Id,
+            Binding(order),
+            cancellationToken,
+            requiredAmount: order.TotalAmount);
         return result.Status == WorkflowApprovalGateStatus.Approved
             ? new PurchaseOrderApprovalResult(true, null)
             : new PurchaseOrderApprovalResult(false, result.Message ?? "Purchase order approval requires an approved workflow.");

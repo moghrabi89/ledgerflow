@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "IX_DocumentSequence_CompanyId_FiscalYearId_DocumentType_Prefix",
+    "GRANT SELECT, INSERT, UPDATE ON SCHEMA::[wf] TO [ledgerflow_app]",
+    "GRANT SELECT, INSERT, UPDATE ON SCHEMA::[privacy] TO [ledgerflow_app]",
+    "GRANT SELECT, INSERT, UPDATE ON SCHEMA::[docs] TO [ledgerflow_app]",
+    "GRANT SELECT, INSERT, UPDATE ON SCHEMA::[integration] TO [ledgerflow_app]",
+    "GRANT SELECT ON OBJECT::[dbo].[__EFMigrationsHistory] TO [ledgerflow_app]",
     "CREATE TABLE [acct].[WithholdingTaxRule]",
     "CREATE TABLE [acct].[WithholdingTaxTransaction]",
     "CREATE TABLE [acct].[CorporateTaxRule]",
@@ -247,6 +253,28 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20270101231428_AddRuntimeRolePermissionsAndSequenceHardening",
+      "rollbackTo": "20261230215031_AddWithholdingAndCorporateTaxPersistence",
+      "outputFile": "runtime-role-permissions-and-sequence-hardening-rollback.sql",
+      "mustContain": [
+        "REVOKE SELECT ON OBJECT::[dbo].[__EFMigrationsHistory] FROM [ledgerflow_app]",
+        "REVOKE SELECT, INSERT, UPDATE ON SCHEMA::[integration] FROM [ledgerflow_app]",
+        "REVOKE SELECT, INSERT, UPDATE ON SCHEMA::[docs] FROM [ledgerflow_app]",
+        "REVOKE SELECT, INSERT, UPDATE ON SCHEMA::[privacy] FROM [ledgerflow_app]",
+        "REVOKE SELECT, INSERT, UPDATE ON SCHEMA::[wf] FROM [ledgerflow_app]",
+        "IX_DocumentSequence_CompanyId_FiscalYearId_DocumentType"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20261230215031_AddWithholdingAndCorporateTaxPersistence"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20261230215031_AddWithholdingAndCorporateTaxPersistence",
       "rollbackTo": "20261230150207_AddAdvancedIfrsExtensionsPersistence",

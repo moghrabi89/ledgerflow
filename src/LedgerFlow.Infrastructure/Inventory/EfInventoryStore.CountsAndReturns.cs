@@ -799,6 +799,28 @@ public sealed partial class EfInventoryStore
         context.CommandExecutions.Add(commandExecution);
         await context.SaveChangesAsync(cancellationToken);
 
+        var movementType = (StockMovementType)entry.MovementType;
+        if (movementType is StockMovementType.TransferOut or StockMovementType.TransferIn)
+        {
+            return await ReverseTransferPairAsync(
+                context,
+                transaction,
+                commandExecution,
+                companyId,
+                entry,
+                movementType,
+                fiscalYearId,
+                periodId,
+                reversalDate,
+                reason,
+                baseCurrencyScale,
+                userId,
+                occurredAtUtc,
+                occurredUtc,
+                clientMachine,
+                cancellationToken);
+        }
+
         var balance = await LockOrCreateStockBalanceAsync(
             context,
             companyId,
@@ -807,12 +829,11 @@ public sealed partial class EfInventoryStore
             occurredAtUtc,
             cancellationToken);
 
-        var movementType = (StockMovementType)entry.MovementType;
         var isInbound = movementType is StockMovementType.Receipt
-            or StockMovementType.TransferIn
             or StockMovementType.AdjustmentIncrease
             or StockMovementType.SalesReturn;
 
+        var costVariance = 0m;
         if (isInbound)
         {
             if (balance.QuantityOnHand < entry.QuantityBaseUom)
@@ -822,6 +843,7 @@ public sealed partial class EfInventoryStore
                     $"Cannot reverse inbound movement '{entry.DocumentNumber}' of {entry.QuantityBaseUom} units when only {balance.QuantityOnHand} units are on hand.");
             }
 
+            var previousBalanceTotalCost = balance.TotalCostValue;
             var newQty = balance.QuantityOnHand - entry.QuantityBaseUom;
             if (newQty == 0m)
             {
@@ -838,6 +860,13 @@ public sealed partial class EfInventoryStore
                 balance.TotalCostValue = newVal;
                 balance.AverageUnitCost = ComputeAverageUnitCost(newQty, newVal);
             }
+
+            var actualSubledgerValueRemoved = CurrencyRules.RoundMonetary(
+                previousBalanceTotalCost - balance.TotalCostValue,
+                baseCurrencyScale);
+            costVariance = CurrencyRules.RoundMonetary(
+                entry.TotalCostBase - actualSubledgerValueRemoved,
+                baseCurrencyScale);
 
             var layer = await context.StockCostLayers
                 .SingleOrDefaultAsync(
@@ -915,6 +944,24 @@ public sealed partial class EfInventoryStore
             reversalJournalEntryId = reversalResult.Write?.ReversalJournal.Id;
         }
 
+        if (costVariance != 0m)
+        {
+            await PostReversalCostVarianceJournalAsync(
+                context,
+                companyId,
+                fiscalYearId,
+                periodId,
+                entry.WarehouseId,
+                entry.ItemId,
+                reversalDate,
+                costVariance,
+                entry.DocumentNumber,
+                reason,
+                userId,
+                occurredUtc,
+                cancellationToken);
+        }
+
         // Only update Status from Posted -> Reversed so TR_StockLedgerEntry_ImmutablePosted allows the transition.
         entry.Status = (int)InventoryDocumentStatus.Reversed;
 
@@ -964,5 +1011,494 @@ public sealed partial class EfInventoryStore
         await SaveWithConcurrencyGuardAsync(context, TargetTypeStockLedgerEntry, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return entry;
+    }
+
+    private async Task<StockLedgerEntryRecord> ReverseTransferPairAsync(
+        LedgerFlowDbContext context,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        CommandExecution commandExecution,
+        long companyId,
+        StockLedgerEntryRecord entry,
+        StockMovementType movementType,
+        long fiscalYearId,
+        long periodId,
+        DateOnly reversalDate,
+        string reason,
+        byte baseCurrencyScale,
+        long userId,
+        DateTimeOffset occurredAtUtc,
+        DateTime occurredUtc,
+        string? clientMachine,
+        CancellationToken cancellationToken)
+    {
+        var counterpart = await FindPairedTransferCounterpartAsync(
+            context,
+            companyId,
+            entry,
+            movementType,
+            cancellationToken);
+
+        var (transferOut, transferIn) = movementType == StockMovementType.TransferOut
+            ? (entry, counterpart)
+            : (counterpart, entry);
+
+        // Lock both StockBalance rows in deterministic ascending (ItemId, WarehouseId) order to avoid deadlocks.
+        StockBalanceRecord sourceBalance;
+        StockBalanceRecord destinationBalance;
+        if (transferOut.WarehouseId == transferIn.WarehouseId)
+        {
+            sourceBalance = await LockOrCreateStockBalanceAsync(
+                context,
+                companyId,
+                transferOut.WarehouseId,
+                transferOut.ItemId,
+                occurredAtUtc,
+                cancellationToken);
+            destinationBalance = sourceBalance;
+        }
+        else if (transferOut.WarehouseId < transferIn.WarehouseId)
+        {
+            sourceBalance = await LockOrCreateStockBalanceAsync(
+                context,
+                companyId,
+                transferOut.WarehouseId,
+                transferOut.ItemId,
+                occurredAtUtc,
+                cancellationToken);
+            destinationBalance = await LockOrCreateStockBalanceAsync(
+                context,
+                companyId,
+                transferIn.WarehouseId,
+                transferIn.ItemId,
+                occurredAtUtc,
+                cancellationToken);
+        }
+        else
+        {
+            destinationBalance = await LockOrCreateStockBalanceAsync(
+                context,
+                companyId,
+                transferIn.WarehouseId,
+                transferIn.ItemId,
+                occurredAtUtc,
+                cancellationToken);
+            sourceBalance = await LockOrCreateStockBalanceAsync(
+                context,
+                companyId,
+                transferOut.WarehouseId,
+                transferOut.ItemId,
+                occurredAtUtc,
+                cancellationToken);
+        }
+
+        if (destinationBalance.QuantityOnHand < transferIn.QuantityBaseUom)
+        {
+            throw new InventoryDomainException(
+                InventoryService.ReversalInsufficientOnHandErrorCode,
+                $"Cannot reverse transfer '{transferIn.DocumentNumber}' of {transferIn.QuantityBaseUom} units when destination warehouse only has {destinationBalance.QuantityOnHand} units on hand.");
+        }
+
+        // Reverse destination leg (TransferIn -> subtract qty/value from destination warehouse).
+        var destPreviousTotalCost = destinationBalance.TotalCostValue;
+        var destNewQty = destinationBalance.QuantityOnHand - transferIn.QuantityBaseUom;
+        if (destNewQty == 0m)
+        {
+            destinationBalance.QuantityOnHand = 0m;
+            destinationBalance.TotalCostValue = 0m;
+            destinationBalance.AverageUnitCost = 0m;
+        }
+        else
+        {
+            var destNewVal = CurrencyRules.RoundMonetary(
+                Math.Max(0m, destinationBalance.TotalCostValue - transferIn.TotalCostBase),
+                baseCurrencyScale);
+            destinationBalance.QuantityOnHand = destNewQty;
+            destinationBalance.TotalCostValue = destNewVal;
+            destinationBalance.AverageUnitCost = ComputeAverageUnitCost(destNewQty, destNewVal);
+        }
+
+        var actualDestValueRemoved = CurrencyRules.RoundMonetary(
+            destPreviousTotalCost - destinationBalance.TotalCostValue,
+            baseCurrencyScale);
+        var transferCostVariance = CurrencyRules.RoundMonetary(
+            transferIn.TotalCostBase - actualDestValueRemoved,
+            baseCurrencyScale);
+
+        var destLayer = await context.StockCostLayers
+            .SingleOrDefaultAsync(
+                l => l.CompanyId == companyId && l.ReceiptLedgerEntryId == transferIn.Id,
+                cancellationToken);
+        if (destLayer is not null)
+        {
+            var qtyToReduce = Math.Min(destLayer.RemainingQuantity, transferIn.QuantityBaseUom);
+            destLayer.RemainingQuantity -= qtyToReduce;
+            destLayer.RemainingValueBase = destLayer.RemainingQuantity == 0m
+                ? 0m
+                : CurrencyRules.RoundMonetary(
+                    Math.Max(0m, destLayer.RemainingValueBase - transferIn.TotalCostBase),
+                    baseCurrencyScale);
+        }
+
+        destinationBalance.LastMovementAtUtc = occurredAtUtc;
+        destinationBalance.UpdatedAtUtc = occurredAtUtc;
+
+        // Reverse source leg (TransferOut -> restore qty/value to source warehouse).
+        var srcNewQty = sourceBalance.QuantityOnHand + transferOut.QuantityBaseUom;
+        var srcNewVal = CurrencyRules.RoundMonetary(
+            sourceBalance.TotalCostValue + transferOut.TotalCostBase,
+            baseCurrencyScale);
+        sourceBalance.QuantityOnHand = srcNewQty;
+        sourceBalance.TotalCostValue = srcNewVal;
+        sourceBalance.AverageUnitCost = ComputeAverageUnitCost(srcNewQty, srcNewVal);
+        sourceBalance.LastMovementAtUtc = occurredAtUtc;
+        sourceBalance.UpdatedAtUtc = occurredAtUtc;
+
+        context.StockCostLayers.Add(new StockCostLayerRecord
+        {
+            CompanyId = companyId,
+            WarehouseId = transferOut.WarehouseId,
+            ItemId = transferOut.ItemId,
+            ReceiptLedgerEntryId = transferOut.Id,
+            BatchOrSerialNumber = transferOut.BatchOrSerialNumber,
+            ReceivedAtUtc = occurredAtUtc,
+            OriginalQuantity = transferOut.QuantityBaseUom,
+            RemainingQuantity = transferOut.QuantityBaseUom,
+            UnitCostBase = transferOut.UnitCostBase,
+            RemainingValueBase = transferOut.TotalCostBase
+        });
+
+        // Reverse the single paired JournalEntry once.
+        long? reversalJournalEntryId = null;
+        var pairedJournalEntryId = transferOut.JournalEntryId ?? transferIn.JournalEntryId;
+        if (pairedJournalEntryId.HasValue)
+        {
+            var reversalResult = await FinancialReversalPersistence.CreateAsync(
+                context,
+                companyId,
+                pairedJournalEntryId.Value,
+                userId,
+                occurredUtc,
+                reversalDate,
+                fiscalYearId,
+                periodId,
+                reason,
+                _faultInjector,
+                rejectVoucherLinkedSource: true,
+                rejectFxRevaluationLinkedSource: true,
+                requiredSourceType: null,
+                requiredSourceJournalNo: null,
+                requiredSourceAmount: null,
+                rejectTreasuryLinkedSource: true,
+                rejectInventoryLinkedSource: false,
+                cancellationToken: cancellationToken);
+
+            if (reversalResult.Status != FinancialReversalPersistenceStatus.Success)
+            {
+                var issue = reversalResult.Issue
+                    ?? new FinancialReversalPersistenceIssue("INV_REVERSAL_FAILED", "Failed to reverse inventory transfer journal entry.");
+                throw new InventoryDomainException(issue.Code, issue.Message);
+            }
+
+            reversalJournalEntryId = reversalResult.Write?.ReversalJournal.Id;
+        }
+
+        if (transferCostVariance != 0m)
+        {
+            await PostReversalCostVarianceJournalAsync(
+                context,
+                companyId,
+                fiscalYearId,
+                periodId,
+                transferIn.WarehouseId,
+                transferIn.ItemId,
+                reversalDate,
+                transferCostVariance,
+                transferIn.DocumentNumber,
+                reason,
+                userId,
+                occurredUtc,
+                cancellationToken);
+        }
+
+        // Only update Status from Posted -> Reversed so TR_StockLedgerEntry_ImmutablePosted allows the transition.
+        transferOut.Status = (int)InventoryDocumentStatus.Reversed;
+        transferIn.Status = (int)InventoryDocumentStatus.Reversed;
+
+        var compensatingOut = new StockLedgerEntryRecord
+        {
+            CompanyId = companyId,
+            DocumentNumber = $"{transferOut.DocumentNumber}-REV",
+            MovementType = (int)GetReversalMovementType(StockMovementType.TransferOut),
+            WarehouseId = transferOut.WarehouseId,
+            ItemId = transferOut.ItemId,
+            MovementDate = reversalDate,
+            QuantityBaseUom = transferOut.QuantityBaseUom,
+            EnteredQuantity = transferOut.EnteredQuantity,
+            EnteredUomCode = transferOut.EnteredUomCode,
+            UnitCostBase = transferOut.UnitCostBase,
+            TotalCostBase = transferOut.TotalCostBase,
+            CurrencyCode = transferOut.CurrencyCode,
+            ExchangeRate = transferOut.ExchangeRate,
+            LandedCostBase = transferOut.LandedCostBase,
+            BatchOrSerialNumber = transferOut.BatchOrSerialNumber,
+            JournalEntryId = reversalJournalEntryId,
+            ReversalOfEntryId = transferOut.Id,
+            Status = (int)InventoryDocumentStatus.Posted,
+            Description = $"Reversal of {transferOut.DocumentNumber}: {reason}",
+            CreatedAtUtc = occurredAtUtc,
+            CreatedByUserId = userId
+        };
+
+        var compensatingIn = new StockLedgerEntryRecord
+        {
+            CompanyId = companyId,
+            DocumentNumber = $"{transferIn.DocumentNumber}-REV",
+            MovementType = (int)GetReversalMovementType(StockMovementType.TransferIn),
+            WarehouseId = transferIn.WarehouseId,
+            ItemId = transferIn.ItemId,
+            MovementDate = reversalDate,
+            QuantityBaseUom = transferIn.QuantityBaseUom,
+            EnteredQuantity = transferIn.EnteredQuantity,
+            EnteredUomCode = transferIn.EnteredUomCode,
+            UnitCostBase = transferIn.UnitCostBase,
+            TotalCostBase = transferIn.TotalCostBase,
+            CurrencyCode = transferIn.CurrencyCode,
+            ExchangeRate = transferIn.ExchangeRate,
+            LandedCostBase = transferIn.LandedCostBase,
+            BatchOrSerialNumber = transferIn.BatchOrSerialNumber,
+            JournalEntryId = reversalJournalEntryId,
+            ReversalOfEntryId = transferIn.Id,
+            Status = (int)InventoryDocumentStatus.Posted,
+            Description = $"Reversal of {transferIn.DocumentNumber}: {reason}",
+            CreatedAtUtc = occurredAtUtc,
+            CreatedByUserId = userId
+        };
+
+        context.StockLedgerEntries.AddRange(compensatingOut, compensatingIn);
+
+        commandExecution.Status = FinancialCommandStates.Succeeded;
+        commandExecution.CompletedAtUtc = occurredUtc;
+
+        var correlationId = Guid.NewGuid();
+        context.AuditEvents.AddRange(
+            new AuditEvent
+            {
+                CompanyId = companyId,
+                UserId = userId,
+                EventType = "INVENTORY_MOVEMENT_REVERSED",
+                EntityType = TargetTypeStockLedgerEntry,
+                EntityId = entry.Id,
+                DocumentNo = entry.DocumentNumber,
+                OccurredAtUtc = occurredUtc,
+                ClientMachine = clientMachine,
+                CorrelationId = correlationId,
+                Reason = reason
+            },
+            new AuditEvent
+            {
+                CompanyId = companyId,
+                UserId = userId,
+                EventType = "INVENTORY_MOVEMENT_REVERSED",
+                EntityType = TargetTypeStockLedgerEntry,
+                EntityId = counterpart.Id,
+                DocumentNo = counterpart.DocumentNumber,
+                OccurredAtUtc = occurredUtc,
+                ClientMachine = clientMachine,
+                CorrelationId = correlationId,
+                Reason = reason
+            });
+
+        await SaveWithConcurrencyGuardAsync(context, TargetTypeStockLedgerEntry, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return entry;
+    }
+
+    private static async Task<StockLedgerEntryRecord> FindPairedTransferCounterpartAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        StockLedgerEntryRecord entry,
+        StockMovementType movementType,
+        CancellationToken cancellationToken)
+    {
+        if (entry.ReversalOfEntryId.HasValue)
+        {
+            throw new InventoryDomainException(
+                EntryNotPostedErrorCode,
+                $"Reversal transfer entry '{entry.DocumentNumber}' cannot be reversed.");
+        }
+
+        var counterpartMovementType = movementType == StockMovementType.TransferOut
+            ? (int)StockMovementType.TransferIn
+            : (int)StockMovementType.TransferOut;
+        var postedStatus = (int)InventoryDocumentStatus.Posted;
+
+        StockLedgerEntryRecord? counterpart = null;
+        if (entry.JournalEntryId.HasValue)
+        {
+            counterpart = await context.StockLedgerEntries
+                .SingleOrDefaultAsync(
+                    e => e.CompanyId == companyId &&
+                         e.JournalEntryId == entry.JournalEntryId &&
+                         e.ItemId == entry.ItemId &&
+                         e.MovementType == counterpartMovementType &&
+                         e.Id != entry.Id &&
+                         e.ReversalOfEntryId == null &&
+                         e.Status == postedStatus,
+                    cancellationToken);
+        }
+
+        if (counterpart is null)
+        {
+            string? counterpartDocNo = null;
+            if (movementType == StockMovementType.TransferOut &&
+                entry.DocumentNumber.EndsWith("-OUT", StringComparison.Ordinal))
+            {
+                counterpartDocNo = $"{entry.DocumentNumber[..^4]}-IN";
+            }
+            else if (movementType == StockMovementType.TransferIn &&
+                     entry.DocumentNumber.EndsWith("-IN", StringComparison.Ordinal))
+            {
+                counterpartDocNo = $"{entry.DocumentNumber[..^3]}-OUT";
+            }
+
+            if (counterpartDocNo is not null)
+            {
+                counterpart = await context.StockLedgerEntries
+                    .SingleOrDefaultAsync(
+                        e => e.CompanyId == companyId &&
+                             e.DocumentNumber == counterpartDocNo &&
+                             e.ItemId == entry.ItemId &&
+                             e.MovementType == counterpartMovementType &&
+                             e.Id != entry.Id &&
+                             e.ReversalOfEntryId == null &&
+                             e.Status == postedStatus,
+                        cancellationToken);
+            }
+        }
+
+        if (counterpart is null)
+        {
+            throw new InventoryDomainException(
+                EntryNotPostedErrorCode,
+                $"Paired transfer leg for '{entry.DocumentNumber}' was not found in Posted status.");
+        }
+
+        return counterpart;
+    }
+
+    private static async Task<long> PostReversalCostVarianceJournalAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        long fiscalYearId,
+        long periodId,
+        long warehouseId,
+        long itemId,
+        DateOnly reversalDate,
+        decimal costVariance,
+        string sourceDocumentNumber,
+        string reason,
+        long userId,
+        DateTime occurredUtc,
+        CancellationToken cancellationToken)
+    {
+        var item = await context.InventoryItems
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                i => i.CompanyId == companyId && i.Id == itemId,
+                cancellationToken);
+        var varianceAccountId = item?.AdjustmentVarianceAccountId ?? item?.CogsAccountId;
+        if (item is null || !item.InventoryAssetAccountId.HasValue || !varianceAccountId.HasValue)
+        {
+            throw new InventoryDomainException(
+                InventoryService.GlAccountNotFoundErrorCode,
+                $"Inventory asset and variance/COGS accounts are required to post reversal cost variance for '{sourceDocumentNumber}'.");
+        }
+
+        var warehouse = await context.Warehouses
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                w => w.CompanyId == companyId && w.Id == warehouseId,
+                cancellationToken);
+
+        var varianceDocNo = await FinancialPostingPersistence.AllocateDocumentNumberAsync(
+            context,
+            companyId,
+            fiscalYearId,
+            FinancialDocumentType.InventoryAdjustment,
+            "ADJ",
+            cancellationToken);
+
+        var absVariance = Math.Abs(costVariance);
+        var inventoryAssetAccountId = item.InventoryAssetAccountId.Value;
+        var debitAccountId = costVariance > 0m ? inventoryAssetAccountId : varianceAccountId.Value;
+        var creditAccountId = costVariance > 0m ? varianceAccountId.Value : inventoryAssetAccountId;
+
+        var description = $"Inventory reversal cost variance for {sourceDocumentNumber}: {reason}";
+        if (description.Length > 250)
+        {
+            description = description[..250];
+        }
+
+        var journal = new JournalEntry
+        {
+            CompanyId = companyId,
+            JournalNo = varianceDocNo,
+            JournalType = (byte)JournalType.InventoryAdjustment,
+            DocumentDate = reversalDate,
+            PostingDate = reversalDate,
+            FiscalYearId = fiscalYearId,
+            AccountingPeriodId = periodId,
+            ReferenceNo = sourceDocumentNumber,
+            Description = description,
+            Status = (byte)JournalStatus.Draft,
+            TotalDebit = 0m,
+            TotalCredit = 0m,
+            CreatedByUserId = userId,
+            CreatedAtUtc = occurredUtc,
+            PostedByUserId = null,
+            PostedAtUtc = null
+        };
+        context.JournalEntries.Add(journal);
+        await context.SaveChangesAsync(cancellationToken);
+
+        context.JournalEntryLines.AddRange(
+            new JournalEntryLine
+            {
+                CompanyId = companyId,
+                JournalEntryId = journal.Id,
+                LineNo = 1,
+                AccountId = debitAccountId,
+                BranchId = warehouse?.BranchId,
+                CostCenterId = warehouse?.CostCenterId,
+                Debit = absVariance,
+                Credit = 0m,
+                Description = description,
+                ReferenceNo = sourceDocumentNumber,
+                CreatedAtUtc = occurredUtc
+            },
+            new JournalEntryLine
+            {
+                CompanyId = companyId,
+                JournalEntryId = journal.Id,
+                LineNo = 2,
+                AccountId = creditAccountId,
+                BranchId = warehouse?.BranchId,
+                CostCenterId = warehouse?.CostCenterId,
+                Debit = 0m,
+                Credit = absVariance,
+                Description = description,
+                ReferenceNo = sourceDocumentNumber,
+                CreatedAtUtc = occurredUtc
+            });
+        await context.SaveChangesAsync(cancellationToken);
+
+        journal.Status = (byte)JournalStatus.Posted;
+        journal.TotalDebit = absVariance;
+        journal.TotalCredit = absVariance;
+        journal.PostedByUserId = userId;
+        journal.PostedAtUtc = occurredUtc;
+        await context.SaveChangesAsync(cancellationToken);
+
+        return journal.Id;
     }
 }

@@ -57,6 +57,49 @@ public sealed class WorkflowApprovalGateTests
     }
 
     [Fact]
+    public async Task GateRejectsApprovedWorkflowWhenApprovedAmountIsLessThanRequiredAmount()
+    {
+        var store = new GateStore
+        {
+            Latest = Workflow(WorkflowState.Approved) with { Amount = 1m }
+        };
+        var gate = new WorkflowApprovalGate(store);
+
+        var result = await gate.CheckAsync(
+            1,
+            PolicyKey,
+            SubjectType,
+            50,
+            new WorkflowPayloadBinding(7, Hash),
+            TestContext.Current.CancellationToken,
+            requiredAmount: 1_000_000m);
+
+        Assert.Equal(WorkflowApprovalGateStatus.Conflict, result.Status);
+        Assert.Contains("less than the required transaction amount", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GateApprovesWorkflowWhenApprovedAmountCoversRequiredAmount()
+    {
+        var store = new GateStore
+        {
+            Latest = Workflow(WorkflowState.Approved) with { Amount = 1_000_000m }
+        };
+        var gate = new WorkflowApprovalGate(store);
+
+        var result = await gate.CheckAsync(
+            1,
+            PolicyKey,
+            SubjectType,
+            50,
+            new WorkflowPayloadBinding(7, Hash),
+            TestContext.Current.CancellationToken,
+            requiredAmount: 1_000_000m);
+
+        Assert.Equal(WorkflowApprovalGateStatus.Approved, result.Status);
+    }
+
+    [Fact]
     public async Task GateRequiresAWorkflowWhenPolicyAppliesButSubjectHasNone()
     {
         var gate = new WorkflowApprovalGate(new GateStore());

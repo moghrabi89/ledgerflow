@@ -45,9 +45,9 @@ public sealed class WorkflowAdministrationServiceTests
         var service = new WorkflowAdministrationService(store);
 
         var result = await service.CreateDelegationAsync(
-            Actor(PermissionKeys.WorkflowDelegate),
+            Actor(PermissionKeys.WorkflowDelegate, PermissionKeys.WorkflowApproveSupervisor),
             new CreateWorkflowDelegationCommand(
-                20,
+                10,
                 30,
                 PermissionKeys.WorkflowApproveSupervisor,
                 new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc),
@@ -61,6 +61,101 @@ public sealed class WorkflowAdministrationServiceTests
         Assert.Contains(
             result.Errors,
             error => error.Contains("already be expired", StringComparison.Ordinal));
+        Assert.Equal(0, store.CreateDelegationCalls);
+    }
+
+    [Fact]
+    public async Task SelfDelegationIsRejectedBeforePersistence()
+    {
+        var store = new RecordingStore();
+        var service = new WorkflowAdministrationService(store);
+
+        var result = await service.CreateDelegationAsync(
+            Actor(PermissionKeys.WorkflowDelegate, PermissionKeys.WorkflowApproveSupervisor),
+            new CreateWorkflowDelegationCommand(
+                10,
+                10,
+                PermissionKeys.WorkflowApproveSupervisor,
+                new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc),
+                "Self coverage"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            WorkflowAdministrationOperationStatus.ValidationFailed,
+            result.Status);
+        Assert.Contains(
+            result.Errors,
+            error => error.Contains("self-delegation", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(0, store.CreateDelegationCalls);
+    }
+
+    [Fact]
+    public async Task ThirdPartyDelegationIsRejectedAsForbidden()
+    {
+        var store = new RecordingStore();
+        var service = new WorkflowAdministrationService(store);
+
+        var result = await service.CreateDelegationAsync(
+            Actor(PermissionKeys.WorkflowDelegate, PermissionKeys.WorkflowApproveManager),
+            new CreateWorkflowDelegationCommand(
+                20,
+                30,
+                PermissionKeys.WorkflowApproveManager,
+                new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc),
+                "Delegating manager authority"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            WorkflowAdministrationOperationStatus.Forbidden,
+            result.Status);
+        Assert.Equal(0, store.CreateDelegationCalls);
+    }
+
+    [Fact]
+    public async Task DelegatingToSelfFromAnotherUserIsRejectedBeforePersistence()
+    {
+        var store = new RecordingStore();
+        var service = new WorkflowAdministrationService(store);
+
+        var result = await service.CreateDelegationAsync(
+            Actor(PermissionKeys.WorkflowDelegate, PermissionKeys.WorkflowApproveManager),
+            new CreateWorkflowDelegationCommand(
+                20,
+                10,
+                PermissionKeys.WorkflowApproveManager,
+                new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc),
+                "Hijack manager authority to self"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            WorkflowAdministrationOperationStatus.ValidationFailed,
+            result.Status);
+        Assert.Equal(0, store.CreateDelegationCalls);
+    }
+
+    [Fact]
+    public async Task DelegatingPermissionNotHeldByActorIsRejectedAsForbidden()
+    {
+        var store = new RecordingStore();
+        var service = new WorkflowAdministrationService(store);
+
+        var result = await service.CreateDelegationAsync(
+            Actor(PermissionKeys.WorkflowDelegate, PermissionKeys.WorkflowApproveSupervisor),
+            new CreateWorkflowDelegationCommand(
+                10,
+                30,
+                PermissionKeys.WorkflowApproveManager,
+                new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc),
+                "Escalation attempt"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            WorkflowAdministrationOperationStatus.Forbidden,
+            result.Status);
         Assert.Equal(0, store.CreateDelegationCalls);
     }
 

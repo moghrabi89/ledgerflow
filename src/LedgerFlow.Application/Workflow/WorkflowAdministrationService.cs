@@ -264,9 +264,10 @@ public sealed class WorkflowAdministrationService(IWorkflowAdministrationStore s
             errors.Add("DelegateUserId must be greater than zero.");
         }
 
-        if (command.DelegatorUserId == command.DelegateUserId)
+        if (command.DelegatorUserId == command.DelegateUserId ||
+            command.DelegateUserId == actor.UserId)
         {
-            errors.Add("Delegator and delegate must be different users.");
+            errors.Add("Delegator and delegate must be different users; self-delegation is not permitted.");
         }
 
         if (!ApprovalPermissions.Contains(command.RequiredPermission))
@@ -289,6 +290,22 @@ public sealed class WorkflowAdministrationService(IWorkflowAdministrationStore s
         if (errors.Count > 0)
         {
             return InvalidDelegation(errors);
+        }
+
+        if (command.DelegatorUserId != actor.UserId)
+        {
+            return new(
+                WorkflowAdministrationOperationStatus.Forbidden,
+                null,
+                ["Users may only delegate their own approval authority."]);
+        }
+
+        if (!actor.Permissions.Contains(command.RequiredPermission, StringComparer.Ordinal))
+        {
+            return new(
+                WorkflowAdministrationOperationStatus.Forbidden,
+                null,
+                ["Users may only delegate approval permissions that they hold."]);
         }
 
         var normalized = command with

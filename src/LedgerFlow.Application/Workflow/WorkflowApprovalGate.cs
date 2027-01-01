@@ -76,7 +76,8 @@ public sealed class WorkflowApprovalGate(IWorkflowStore store)
         string subjectType,
         long subjectId,
         WorkflowPayloadBinding binding,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        decimal? requiredAmount = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(policyKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(subjectType);
@@ -107,6 +108,16 @@ public sealed class WorkflowApprovalGate(IWorkflowStore store)
                 WorkflowApprovalGateStatus.Stale,
                 workflow,
                 "The latest workflow approval is bound to an older payload.");
+        }
+
+        if (workflow.State == WorkflowState.Approved &&
+            requiredAmount.HasValue &&
+            workflow.Amount < requiredAmount.Value)
+        {
+            return new(
+                WorkflowApprovalGateStatus.Conflict,
+                workflow,
+                $"Approved workflow amount ({workflow.Amount}) is less than the required transaction amount ({requiredAmount.Value}).");
         }
 
         return workflow.State switch
