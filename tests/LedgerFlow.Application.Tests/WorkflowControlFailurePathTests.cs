@@ -346,7 +346,7 @@ public sealed class WorkflowControlFailurePathTests
             DelegationWriteStatus = WorkflowAdministrationStoreStatus.InvalidReference
         };
         var service = new WorkflowAdministrationService(store);
-        var actor = Actor(PermissionKeys.WorkflowDelegate);
+        var actor = Actor(PermissionKeys.WorkflowDelegate, PermissionKeys.WorkflowApproveSupervisor);
 
         var result = await service.CreateDelegationAsync(
             actor,

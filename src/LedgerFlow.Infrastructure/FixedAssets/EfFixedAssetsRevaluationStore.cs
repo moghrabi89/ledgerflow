@@ -545,7 +545,7 @@ public sealed class EfFixedAssetsRevaluationStore : IFixedAssetsRevaluationStore
             companyId,
             fiscalYearId,
             FinancialDocumentType.FixedAssetAdjustment,
-            "FARV",
+            "FRV",
             cancellationToken);
 
         await _faultInjector.CheckpointAsync(

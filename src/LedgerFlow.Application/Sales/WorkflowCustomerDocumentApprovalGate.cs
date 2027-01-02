@@ -44,7 +44,8 @@ public sealed class WorkflowCustomerDocumentApprovalGate(WorkflowApprovalGate ga
             SubjectType,
             document.Id,
             Binding(document),
-            cancellationToken);
+            cancellationToken,
+            requiredAmount: document.GrossAmount);
 
         return result.Status == WorkflowApprovalGateStatus.Approved
             ? new CustomerDocumentApprovalResult(true, null)

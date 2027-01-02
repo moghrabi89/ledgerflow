@@ -1401,6 +1401,176 @@ public sealed class PeriodCloseMandatoryTests
         }
     }
 
+    [Fact]
+    public async Task OpeningBalanceJournalsOnArAndApControlAccountsReconcileWithZeroVarianceAndBlockDirectReopen()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowCloseObArAp_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, allowSoftClose: true, ct);
+            long arAccountId;
+            long apAccountId;
+            long customerPartyId;
+            long supplierPartyId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                var arAccount = NewAccount(env.CompanyId, "1120", "Accounts Receivable", AccountClass.Asset, "D");
+                arAccount.IsControlAccount = true;
+                arAccount.RequiresParty = true;
+                arAccount.ControlAccountType = (byte)ControlAccountType.AccountsReceivable;
+                arAccount.PartyRoleRequirement = (byte)PartyRoleRequirement.CustomerOrBoth;
+
+                var apAccount = NewAccount(env.CompanyId, "2110", "Accounts Payable", AccountClass.Liability, "C");
+                apAccount.IsControlAccount = true;
+                apAccount.RequiresParty = true;
+                apAccount.ControlAccountType = (byte)ControlAccountType.AccountsPayable;
+                apAccount.PartyRoleRequirement = (byte)PartyRoleRequirement.SupplierOrBoth;
+
+                context.Accounts.AddRange(arAccount, apAccount);
+
+                var customer = new Party
+                {
+                    CompanyId = env.CompanyId,
+                    PartyType = 1,
+                    PartyCode = "CUST-OB-01",
+                    NameEn = "Opening Customer",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var supplier = new Party
+                {
+                    CompanyId = env.CompanyId,
+                    PartyType = 2,
+                    PartyCode = "SUPP-OB-01",
+                    NameEn = "Opening Supplier",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Parties.AddRange(customer, supplier);
+                await context.SaveChangesAsync(ct);
+
+                arAccountId = arAccount.Id;
+                apAccountId = apAccount.Id;
+                customerPartyId = customer.Id;
+                supplierPartyId = supplier.Id;
+            }
+
+            var period1 = env.Year1Periods[0];
+            await using (var obContext = CreateContext(connectionString))
+            {
+                var obJournal = new JournalEntry
+                {
+                    CompanyId = env.CompanyId,
+                    JournalNo = "OB-2026-000001",
+                    JournalType = (byte)JournalType.OpeningBalance,
+                    DocumentDate = new DateOnly(2026, 1, 1),
+                    PostingDate = new DateOnly(2026, 1, 1),
+                    FiscalYearId = period1.FiscalYearId,
+                    AccountingPeriodId = period1.Id,
+                    ReferenceNo = "OB-2026",
+                    Description = "Opening AR/AP balances",
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 500.000m,
+                    TotalCredit = 500.000m,
+                    CreatedByUserId = env.AdminUserId,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                obContext.JournalEntries.Add(obJournal);
+                await obContext.SaveChangesAsync(ct);
+
+                obContext.JournalEntryLines.AddRange(
+                    new JournalEntryLine
+                    {
+                        CompanyId = env.CompanyId,
+                        JournalEntryId = obJournal.Id,
+                        LineNo = 1,
+                        AccountId = arAccountId,
+                        PartyId = customerPartyId,
+                        Debit = 500.000m,
+                        Credit = 0m,
+                        Description = "Opening AR"
+                    },
+                    new JournalEntryLine
+                    {
+                        CompanyId = env.CompanyId,
+                        JournalEntryId = obJournal.Id,
+                        LineNo = 2,
+                        AccountId = apAccountId,
+                        PartyId = supplierPartyId,
+                        Debit = 0m,
+                        Credit = 300.000m,
+                        Description = "Opening AP"
+                    },
+                    new JournalEntryLine
+                    {
+                        CompanyId = env.CompanyId,
+                        JournalEntryId = obJournal.Id,
+                        LineNo = 3,
+                        AccountId = env.RetainedEarningsAccountId,
+                        PartyId = null,
+                        Debit = 0m,
+                        Credit = 200.000m,
+                        Description = "Opening Equity"
+                    });
+                await obContext.SaveChangesAsync(ct);
+
+                obJournal.Status = (byte)JournalStatus.Posted;
+                obJournal.PostedByUserId = env.AdminUserId;
+                obJournal.PostedAtUtc = DateTime.UtcNow;
+                await obContext.SaveChangesAsync(ct);
+            }
+
+            var closeService = CreateCloseService(connectionString);
+            var closeActor = CloseActor(env.CompanyId, env.AdminUserId);
+
+            var checklist = await closeService.EvaluateChecklistAsync(
+                closeActor,
+                new EvaluatePeriodCloseChecklistQuery(period1.Id),
+                ct);
+            var arItem = Assert.Single(checklist.Items, i => i.Code == "AR_RECON");
+            var apItem = Assert.Single(checklist.Items, i => i.Code == "AP_RECON");
+            Assert.Equal(0m, arItem.VarianceAmount);
+            Assert.Equal(0, arItem.OpenExceptionCount);
+            Assert.Equal(0m, apItem.VarianceAmount);
+            Assert.Equal(0, apItem.OpenExceptionCount);
+
+            var closeRun = await closeService.HardClosePeriodAsync(
+                closeActor,
+                new HardClosePeriodCommand(period1.Id, Guid.NewGuid(), "Hard close Period 1 with AR/AP opening balances"),
+                ct);
+            Assert.Equal(PeriodCloseRunStatus.Completed, closeRun.Status);
+            Assert.Equal(0, closeRun.BlockingCount);
+
+            // Direct reopen via FiscalPeriodService MUST be rejected for a formally closed period.
+            var fiscalPeriodStore = new EfFiscalPeriodStore(connectionString);
+            var fiscalPeriodService = new FiscalPeriodService(fiscalPeriodStore);
+            var lockedSnapshot = await fiscalPeriodStore.GetPeriodAsync(env.CompanyId, period1.Id, ct);
+            Assert.NotNull(lockedSnapshot);
+
+            var directReopen = await fiscalPeriodService.ReopenPeriodAsync(
+                new FiscalPeriodActor(
+                    env.CompanyId,
+                    env.AdminUserId,
+                    new HashSet<string>([PermissionKeys.PeriodsReopen], StringComparer.Ordinal),
+                    Guid.NewGuid(),
+                    DateTime.UtcNow),
+                period1.Id,
+                lockedSnapshot!.RowVersion,
+                "Direct reopen bypass attempt",
+                ct);
+            Assert.Equal(FiscalPeriodOperationStatus.Conflict, directReopen.Status);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static async Task<long> PostManualJournalAsync(
         JournalService journalService,
         long companyId,

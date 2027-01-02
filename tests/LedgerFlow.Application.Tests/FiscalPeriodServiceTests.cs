@@ -97,6 +97,46 @@ public sealed class FiscalPeriodServiceTests
         Assert.Equal(FiscalPeriodOperationStatus.Forbidden, lockResult.Status);
     }
 
+    [Fact]
+    public async Task ReopenPeriodRejectsFormallyClosedPeriodRequiringGovernedReopen()
+    {
+        var lockedPeriod = Period(10, AccountingPeriodStatus.Locked);
+        var store = new ReopenGuardStore(lockedPeriod, requiresGovernedReopen: true);
+        var service = new FiscalPeriodService(store);
+
+        var result = await service.ReopenPeriodAsync(
+            Actor(PermissionKeys.PeriodsReopen),
+            lockedPeriod.Id,
+            lockedPeriod.RowVersion,
+            "Bypass attempt",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(FiscalPeriodOperationStatus.Conflict, result.Status);
+        Assert.Contains(
+            result.Errors,
+            error => error.Contains("Period Close reopen", StringComparison.Ordinal));
+        Assert.Equal(0, store.SetLockStateCalls);
+    }
+
+    [Fact]
+    public async Task ReopenPeriodAllowsLegacyLockedPeriodWithoutCompletedCloseRun()
+    {
+        var lockedPeriod = Period(10, AccountingPeriodStatus.Locked);
+        var store = new ReopenGuardStore(lockedPeriod, requiresGovernedReopen: false);
+        var service = new FiscalPeriodService(store);
+
+        var result = await service.ReopenPeriodAsync(
+            Actor(PermissionKeys.PeriodsReopen),
+            lockedPeriod.Id,
+            lockedPeriod.RowVersion,
+            "Manual unlock",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(FiscalPeriodOperationStatus.Success, result.Status);
+        Assert.Equal(AccountingPeriodStatus.Open, result.Value?.Status);
+        Assert.Equal(1, store.SetLockStateCalls);
+    }
+
     private static FiscalPeriodActor Actor(params string[] permissions) =>
         new(
             1,
@@ -186,5 +226,89 @@ public sealed class FiscalPeriodServiceTests
             byte[] expectedRowVersion,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+    }
+
+    private sealed class ReopenGuardStore(
+        AccountingPeriodSnapshot period,
+        bool requiresGovernedReopen) : IFiscalPeriodStore
+    {
+        public int SetLockStateCalls { get; private set; }
+
+        public Task<IReadOnlyList<FiscalYearSnapshot>> ListFiscalYearsAsync(
+            long companyId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FiscalYearSnapshot>>([]);
+
+        public Task<IReadOnlyList<AccountingPeriodSnapshot>> ListPeriodsAsync(
+            long companyId,
+            long fiscalYearId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AccountingPeriodSnapshot>>([period]);
+
+        public Task<FiscalYearSnapshot?> GetFiscalYearAsync(
+            long companyId,
+            long fiscalYearId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<FiscalYearSnapshot?>(null);
+
+        public Task<FiscalYearStoreResult> CreateFiscalYearAsync(
+            long companyId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            CreateFiscalYearCommand command,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<PeriodSetStoreResult> CreatePeriodsAsync(
+            long companyId,
+            long fiscalYearId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            IReadOnlyList<AccountingPeriodDefinition> periods,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<AccountingPeriodSnapshot?> GetPeriodAsync(
+            long companyId,
+            long periodId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<AccountingPeriodSnapshot?>(periodId == period.Id ? period : null);
+
+        public Task<bool> RequiresGovernedReopenAsync(
+            long companyId,
+            long periodId,
+            DateTime occurredAtUtc,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(requiresGovernedReopen);
+
+        public Task<PeriodStoreResult> SetPeriodLockStateAsync(
+            long companyId,
+            long periodId,
+            long userId,
+            Guid correlationId,
+            DateTime occurredAtUtc,
+            bool locked,
+            string reason,
+            byte[] expectedRowVersion,
+            CancellationToken cancellationToken)
+        {
+            SetLockStateCalls++;
+            var updated = period with
+            {
+                Status = locked ? AccountingPeriodStatus.Locked : AccountingPeriodStatus.Open,
+                LockedAtUtc = locked ? occurredAtUtc : null,
+                LockedByUserId = locked ? userId : null,
+                LockReason = locked ? reason : null
+            };
+            return Task.FromResult(new PeriodStoreResult(FiscalPeriodStoreStatus.Success, updated));
+        }
+
+        public Task<IReadOnlyList<PostingPeriodCandidate>> FindPostingPeriodCandidatesAsync(
+            long companyId,
+            DateOnly postingDate,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PostingPeriodCandidate>>([]);
     }
 }

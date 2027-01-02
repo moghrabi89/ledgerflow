@@ -121,6 +121,13 @@ public interface IFiscalPeriodStore
         long companyId,
         DateOnly postingDate,
         CancellationToken cancellationToken);
+
+    Task<bool> RequiresGovernedReopenAsync(
+        long companyId,
+        long periodId,
+        DateTime occurredAtUtc,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(false);
 }
 
 public enum FiscalPeriodOperationStatus
@@ -431,6 +438,17 @@ public sealed class FiscalPeriodService(IFiscalPeriodStore store)
         if (!locked && existing.Status != AccountingPeriodStatus.Locked)
         {
             return ConflictWrite<AccountingPeriodSnapshot>("Only a locked accounting period can be reopened.");
+        }
+
+        if (!locked &&
+            await store.RequiresGovernedReopenAsync(
+                actor.CompanyId,
+                periodId,
+                actor.OccurredAtUtc,
+                cancellationToken))
+        {
+            return ConflictWrite<AccountingPeriodSnapshot>(
+                "Cannot directly reopen a formally closed accounting period or a period governed by a reopen approval policy. Use governed Period Close reopen instead.");
         }
 
         var result = await store.SetPeriodLockStateAsync(

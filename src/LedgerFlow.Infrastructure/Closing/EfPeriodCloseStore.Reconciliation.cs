@@ -311,6 +311,8 @@ public sealed partial class EfPeriodCloseStore
                          (a.ReleasedAtUtc != null && a.ReleasedAtUtc >= nextDayUtc)))
             .ToArrayAsync(cancellationToken);
 
+        var openingBalanceType = (byte)JournalType.OpeningBalance;
+
         var glBalance = receivableAccountIds.Length == 0
             ? 0m
             : await (
@@ -325,6 +327,28 @@ public sealed partial class EfPeriodCloseStore
                       (entry.Status == postedStatus || entry.Status == reversedStatus)
                 select (decimal?)(line.Debit - line.Credit))
                 .SumAsync(cancellationToken) ?? 0m;
+
+        var openingBalanceNet = receivableAccountIds.Length == 0
+            ? 0m
+            : (await (
+                from line in context.JournalEntryLines.AsNoTracking()
+                join entry in context.JournalEntries.AsNoTracking()
+                    on new { line.CompanyId, Id = line.JournalEntryId }
+                    equals new { entry.CompanyId, entry.Id }
+                where line.CompanyId == companyId &&
+                      receivableAccountIds.Contains(line.AccountId) &&
+                      line.PartyId != null &&
+                      entry.JournalType == openingBalanceType &&
+                      entry.PostingDate <= asOfDate &&
+                      (entry.Status == postedStatus || entry.Status == reversedStatus)
+                select new
+                {
+                    entry.Id,
+                    Net = line.Debit - line.Credit
+                })
+                .ToArrayAsync(cancellationToken))
+                .Where(item => !reversed.Contains(item.Id))
+                .Sum(item => item.Net);
 
         var allocatedToDoc = allocations
             .GroupBy(a => a.TargetCustomerDocumentId)
@@ -348,12 +372,15 @@ public sealed partial class EfPeriodCloseStore
             .Where(d => !CustomerSettlementRules.IsSettlementTarget((CustomerDocumentKind)d.Kind))
             .Sum(d => d.GrossAmount - allocatedFromCredit.GetValueOrDefault(d.Id));
 
-        var subledgerNet = openTargets - unappliedReceipts - unappliedCredits;
+        var subledgerNet = openTargets - unappliedReceipts - unappliedCredits + openingBalanceNet;
         var variance = CurrencyRules.RoundMonetary(Math.Abs(glBalance - subledgerNet), currencyScale);
 
+        var openingNote = openingBalanceNet != 0m
+            ? $" (includes {openingBalanceNet} party-attributed opening balance)"
+            : string.Empty;
         var summary = variance == 0m
-            ? $"AR subledger ({subledgerNet}) reconciles to GL control ({glBalance})."
-            : $"AR subledger ({subledgerNet}) differs from GL control ({glBalance}) by {variance}.";
+            ? $"AR subledger ({subledgerNet}){openingNote} reconciles to GL control ({glBalance})."
+            : $"AR subledger ({subledgerNet}){openingNote} differs from GL control ({glBalance}) by {variance}.";
 
         return new CloseReconciliationCheckInput(
             CloseChecklistCategory.AccountsReceivable,
@@ -456,6 +483,8 @@ public sealed partial class EfPeriodCloseStore
                         (a.Status == (byte)SupplierAllocationStatus.Active || a.ReleasedOn > asOfDate))
             .ToArrayAsync(cancellationToken);
 
+        var openingBalanceType = (byte)JournalType.OpeningBalance;
+
         var glBalance = payableAccountIds.Length == 0
             ? 0m
             : await (
@@ -470,6 +499,28 @@ public sealed partial class EfPeriodCloseStore
                       (entry.Status == postedStatus || entry.Status == reversedStatus)
                 select (decimal?)(line.Credit - line.Debit))
                 .SumAsync(cancellationToken) ?? 0m;
+
+        var openingBalanceNet = payableAccountIds.Length == 0
+            ? 0m
+            : (await (
+                from line in context.JournalEntryLines.AsNoTracking()
+                join entry in context.JournalEntries.AsNoTracking()
+                    on new { line.CompanyId, Id = line.JournalEntryId }
+                    equals new { entry.CompanyId, entry.Id }
+                where line.CompanyId == companyId &&
+                      payableAccountIds.Contains(line.AccountId) &&
+                      line.PartyId != null &&
+                      entry.JournalType == openingBalanceType &&
+                      entry.PostingDate <= asOfDate &&
+                      (entry.Status == postedStatus || entry.Status == reversedStatus)
+                select new
+                {
+                    entry.Id,
+                    Net = line.Credit - line.Debit
+                })
+                .ToArrayAsync(cancellationToken))
+                .Where(item => !reversed.Contains(item.Id))
+                .Sum(item => item.Net);
 
         var allocatedToDoc = allocations
             .GroupBy(a => a.SupplierDocumentId)
@@ -493,12 +544,15 @@ public sealed partial class EfPeriodCloseStore
             .Where(d => d.Kind == (byte)SupplierDocumentKind.CreditNote)
             .Sum(d => d.GrossAmount - allocatedFromCredit.GetValueOrDefault(d.Id));
 
-        var subledgerNet = openTargets - unappliedPayments - unappliedCredits;
+        var subledgerNet = openTargets - unappliedPayments - unappliedCredits + openingBalanceNet;
         var variance = CurrencyRules.RoundMonetary(Math.Abs(glBalance - subledgerNet), currencyScale);
 
+        var openingNote = openingBalanceNet != 0m
+            ? $" (includes {openingBalanceNet} party-attributed opening balance)"
+            : string.Empty;
         var summary = variance == 0m
-            ? $"AP subledger ({subledgerNet}) reconciles to GL control ({glBalance})."
-            : $"AP subledger ({subledgerNet}) differs from GL control ({glBalance}) by {variance}.";
+            ? $"AP subledger ({subledgerNet}){openingNote} reconciles to GL control ({glBalance})."
+            : $"AP subledger ({subledgerNet}){openingNote} differs from GL control ({glBalance}) by {variance}.";
 
         return new CloseReconciliationCheckInput(
             CloseChecklistCategory.AccountsPayable,
