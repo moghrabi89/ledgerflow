@@ -14,6 +14,10 @@ public interface IEInvoicingApiClient
 
     Task<EInvoiceCompanyConfigResponse?> GetConfigAsync(CancellationToken cancellationToken = default);
 
+    Task<EInvoiceCompanyConfigResponse> UpsertConfigAsync(
+        UpsertEInvoiceCompanyConfigRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<EInvoiceSubmissionPageResponse> GetSubmissionsAsync(
         string? status = null,
         long? customerDocumentId = null,
@@ -58,6 +62,19 @@ public sealed class EInvoicingApiClient(HttpClient httpClient) : IEInvoicingApiC
             return null;
         }
 
+        return await ReadRequiredAsync<EInvoiceCompanyConfigResponse>(response, cancellationToken);
+    }
+
+    public async Task<EInvoiceCompanyConfigResponse> UpsertConfigAsync(
+        UpsertEInvoiceCompanyConfigRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var response = await httpClient.PutAsJsonAsync(
+            BasePath + "/config",
+            request,
+            cancellationToken);
         return await ReadRequiredAsync<EInvoiceCompanyConfigResponse>(response, cancellationToken);
     }
 

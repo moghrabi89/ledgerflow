@@ -51,12 +51,12 @@ public static class JoFotaraUbl21XmlBuilder
 
         return (regime, paymentMeans) switch
         {
-            (JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Cash) => "011",
-            (JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Credit) => "012",
-            (JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Cash) => "021",
-            (JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Credit) => "022",
-            (JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Cash) => "031",
-            (JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Credit) => "032",
+            (JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Cash) => "011",
+            (JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Credit) => "021",
+            (JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Cash) => "012",
+            (JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Credit) => "022",
+            (JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Cash) => "013",
+            (JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Credit) => "023",
             _ => throw new EInvoicingDomainException(
                 InvalidDocumentHeaderErrorCode,
                 $"Unsupported subtype combination for regime '{regime}' and payment means '{paymentMeans}'.")
@@ -86,8 +86,8 @@ public static class JoFotaraUbl21XmlBuilder
         category switch
         {
             JoFotaraTaxCategoryCode.Standard => "S",
-            JoFotaraTaxCategoryCode.ZeroRated => "Z",
-            JoFotaraTaxCategoryCode.Exempt => "O",
+            JoFotaraTaxCategoryCode.Exempt => "Z",
+            JoFotaraTaxCategoryCode.ZeroRated => "O",
             _ => throw new EInvoicingDomainException(
                 InvalidTaxCategoryErrorCode,
                 $"Tax category '{category}' is not supported.")
@@ -182,6 +182,13 @@ public static class JoFotaraUbl21XmlBuilder
             throw new EInvoicingDomainException(
                 InvalidDocumentHeaderErrorCode,
                 $"Document type '{input.DocumentType}' is not supported.");
+        }
+
+        if (input.InvoiceCounterValue <= 0)
+        {
+            throw new EInvoicingDomainException(
+                InvalidDocumentHeaderErrorCode,
+                "Invoice counter value (ICV) must be a positive integer.");
         }
 
         if (input.Seller is null)
@@ -569,7 +576,11 @@ public static class JoFotaraUbl21XmlBuilder
                 new XAttribute("name", subtypeCode),
                 ((int)input.DocumentType).ToString(CultureInfo.InvariantCulture)),
             new XElement(CbcNs + "DocumentCurrencyCode", currencyCode),
-            new XElement(CbcNs + "TaxCurrencyCode", currencyCode));
+            new XElement(CbcNs + "TaxCurrencyCode", currencyCode),
+            new XElement(
+                CacNs + "AdditionalDocumentReference",
+                new XElement(CbcNs + "ID", "ICV"),
+                new XElement(CbcNs + "UUID", input.InvoiceCounterValue.ToString(CultureInfo.InvariantCulture))));
 
         if (input.DocumentType == JoFotaraDocumentTypeCode.CreditNote)
         {

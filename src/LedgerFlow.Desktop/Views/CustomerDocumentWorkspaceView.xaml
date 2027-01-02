@@ -49,6 +49,8 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="10" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="10" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="10" />
                 <RowDefinition Height="Auto" />
@@ -64,6 +66,12 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center">
+                    <Button MinWidth="110"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Bottom"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding RefreshDocumentsCommand}"
+                            Content="{DynamicResource CustDocUxRefreshButton}" />
                     <StackPanel Margin="0,0,8,0">
                         <TextBlock Style="{StaticResource FieldLabelTextStyle}"
                                    Text="{DynamicResource CustomerDocumentIdLabel}" />
@@ -80,7 +88,130 @@
                 </StackPanel>
             </DockPanel>
 
-            <TabControl Grid.Row="2" Style="{StaticResource UnderlineSubTabStyle}">
+            <StackPanel Grid.Row="2">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
+                                   Margin="0,0,0,6"
+                                   Text="{DynamicResource CustDocUxListHeader}" />
+                        <DataGrid ItemsSource="{Binding Documents}"
+                                  SelectedItem="{Binding SelectedDocument, Mode=TwoWay}"
+                                  SelectionChanged="DocumentsGrid_SelectionChanged"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  SelectionMode="Single"
+                                  CanUserAddRows="False"
+                                  MaxHeight="170">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColId}" Binding="{Binding Id}" Width="70" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColNumber}" Binding="{Binding DocumentNumber}" Width="140" />
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColKind}" Binding="{Binding Kind}" Width="110" />
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColDate}" Binding="{Binding DocumentDate, StringFormat={}{0:d}}" Width="110" />
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColDueDate}" Binding="{Binding DueDate, StringFormat={}{0:d}}" Width="110" />
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColGross}" Binding="{Binding GrossAmount, StringFormat={}{0:N3}}" Width="125" ElementStyle="{StaticResource NumericDataGridCellStyle}" />
+                                <DataGridTextColumn Header="{DynamicResource CustDocUxColStatus}" Binding="{Binding Status}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Expander Header="{DynamicResource CustDocUxCreateDraftHeader}" IsExpanded="False">
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,6,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="8" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="8" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Grid.Column="0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxCustomerPartyId}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxCustomerPartyId}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxCustomerPartyId}"
+                                         Text="{Binding NewCustomerPartyIdText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxDocumentNumber}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxDocumentNumber}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxDocumentNumber}"
+                                         Text="{Binding NewDocumentNumber, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxDocumentDate}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxDocumentDate}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxDocumentDate}"
+                                         Text="{Binding NewDocumentDateText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxPostingDate}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxPostingDate}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxPostingDate}"
+                                         Text="{Binding NewPostingDateText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxSettlementAccountId}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxSettlementAccountId}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxSettlementAccountId}"
+                                         Text="{Binding NewSettlementAccountIdText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxRevenueAccountId}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxRevenueAccountId}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxRevenueAccountId}"
+                                         Text="{Binding NewRevenueAccountIdText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="4">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxQuantity}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxQuantity}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxQuantity}"
+                                         Text="{Binding NewQuantityText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="6">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxUnitPrice}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxUnitPrice}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxUnitPrice}"
+                                         Text="{Binding NewUnitPriceText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="4" Grid.Column="0">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxTaxCodeId}" />
+                                <TextBox ToolTip="{DynamicResource CustDocUxTaxCodeId}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxTaxCodeId}"
+                                         Text="{Binding NewTaxCodeIdText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="3">
+                                <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource CustDocUxDescription}" />
+                                <TextBox MaxLength="500"
+                                         ToolTip="{DynamicResource CustDocUxDescription}"
+                                         AutomationProperties.Name="{DynamicResource CustDocUxDescription}"
+                                         Text="{Binding NewDescription, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <Button Grid.Row="4"
+                                    Grid.Column="6"
+                                    MinWidth="120"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding CreateDraftCommand}"
+                                    Content="{DynamicResource CustDocUxCreateDraftButton}" />
+                        </Grid>
+                    </Border>
+                </Expander>
+            </StackPanel>
+
+            <TabControl Grid.Row="4" Style="{StaticResource UnderlineSubTabStyle}">
                 <TabItem Header="{DynamicResource CustomerDocumentDetailsTab}">
                     <Border Style="{StaticResource CardBorderStyle}"
                             VerticalAlignment="Top"
@@ -210,7 +341,7 @@
                 </TabItem>
             </TabControl>
 
-            <Border Grid.Row="4" Style="{StaticResource BannerBorderStyle}">
+            <Border Grid.Row="6" Style="{StaticResource BannerBorderStyle}">
                 <DockPanel>
                     <TextBlock FontWeight="SemiBold"
                                Foreground="{DynamicResource ThemeTextPrimaryBrush}"

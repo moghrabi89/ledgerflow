@@ -1,6 +1,10 @@
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Threading;
 using LedgerFlow.Desktop.Printing;
 using LedgerFlow.Desktop.Services;
 using LedgerFlow.Desktop.ViewModels;
@@ -12,10 +16,20 @@ namespace LedgerFlow.Desktop;
 
 public partial class App : System.Windows.Application
 {
+    private static readonly Regex BearerTokenPattern = new(
+        @"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]+=*",
+        RegexOptions.Compiled);
+
+    private static readonly Regex SensitiveFieldPattern = new(
+        @"(?i)(password|passwd|pwd|access_token|refresh_token|id_token|client_secret|api_key|apikey|secret|authorization|token)(\s*[:=]\s*)(""[^""]*""|'[^']*'|[^\s,;]+)",
+        RegexOptions.Compiled);
+
     private IHost? _host;
+    private LocalizationService? _localizationService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        RegisterGlobalExceptionHandlers();
         base.OnStartup(e);
 
         var builder = Host.CreateApplicationBuilder();
@@ -28,6 +42,7 @@ public partial class App : System.Windows.Application
             builder.Configuration["Localization:DefaultCulture"] ??
             LocalizationService.DefaultCultureName;
         var localizationService = new LocalizationService(defaultCulture);
+        _localizationService = localizationService;
 
         ApplyLocalizationResources(localizationService);
         localizationService.CultureChanged += (_, _) =>
@@ -184,6 +199,8 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        UnregisterGlobalExceptionHandlers();
+
         if (_host is not null)
         {
             _host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
@@ -191,6 +208,187 @@ public partial class App : System.Windows.Application
         }
 
         base.OnExit(e);
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private void UnregisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException -= OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException -= OnAppDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+    }
+
+    private void OnDispatcherUnhandledException(
+        object sender,
+        DispatcherUnhandledExceptionEventArgs e)
+    {
+        WriteCrashLog("DispatcherUnhandledException", e.Exception);
+        e.Handled = true;
+
+        try
+        {
+            var title = ResolveLocalizedString(
+                "AppUnhandledErrorTitle",
+                "Unexpected Application Error");
+            var message = ResolveLocalizedString(
+                "AppUnhandledErrorMessage",
+                "An unexpected error occurred and was logged to the local diagnostic log. You may continue working, or restart the application if the issue persists.");
+
+            var owner = MainWindow is { IsLoaded: true } loadedWindow ? loadedWindow : null;
+            if (owner is not null)
+            {
+                MessageBox.Show(
+                    owner,
+                    message,
+                    title,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            else
+            {
+                MessageBox.Show(
+                    message,
+                    title,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+        catch
+        {
+            // Never allow error presentation to crash the dispatcher.
+        }
+    }
+
+    private static void OnAppDomainUnhandledException(
+        object sender,
+        UnhandledExceptionEventArgs e)
+    {
+        var exception = e.ExceptionObject as Exception;
+        WriteCrashLog(
+            e.IsTerminating
+                ? "AppDomainUnhandledException(Terminating)"
+                : "AppDomainUnhandledException",
+            exception,
+            exception is null ? e.ExceptionObject?.ToString() : null);
+    }
+
+    private static void OnUnobservedTaskException(
+        object? sender,
+        UnobservedTaskExceptionEventArgs e)
+    {
+        WriteCrashLog("UnobservedTaskException", e.Exception);
+        e.SetObserved();
+    }
+
+    private string ResolveLocalizedString(string key, string fallback)
+    {
+        if (_localizationService is null)
+        {
+            return fallback;
+        }
+
+        var localized = _localizationService.GetString(key);
+        return string.IsNullOrWhiteSpace(localized) ||
+               string.Equals(localized, key, StringComparison.Ordinal)
+            ? fallback
+            : localized;
+    }
+
+    private static void WriteCrashLog(
+        string source,
+        Exception? exception,
+        string? rawDetails = null)
+    {
+        try
+        {
+            var localAppData = Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localAppData))
+            {
+                return;
+            }
+
+            var logDirectory = Path.Combine(localAppData, "LedgerFlow", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "desktop-crash.log");
+
+            var builder = new StringBuilder();
+            builder.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"[{DateTimeOffset.UtcNow:O}] [{source}]");
+
+            if (exception is not null)
+            {
+                AppendException(builder, exception, 0);
+            }
+            else if (!string.IsNullOrWhiteSpace(rawDetails))
+            {
+                builder.AppendLine(
+                    CultureInfo.InvariantCulture,
+                    $"Details: {SanitizeCrashText(rawDetails)}");
+            }
+
+            builder.AppendLine(new string('-', 72));
+            File.AppendAllText(logPath, builder.ToString(), Encoding.UTF8);
+        }
+        catch
+        {
+            // Crash logging must never throw.
+        }
+    }
+
+    private static void AppendException(
+        StringBuilder builder,
+        Exception exception,
+        int depth)
+    {
+        var prefix = depth == 0 ? string.Empty : $"Inner[{depth}] ";
+        builder.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"{prefix}Type: {exception.GetType().FullName}");
+        builder.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"{prefix}Message: {SanitizeCrashText(exception.Message)}");
+        if (!string.IsNullOrWhiteSpace(exception.StackTrace))
+        {
+            builder.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"{prefix}StackTrace:");
+            builder.AppendLine(SanitizeCrashText(exception.StackTrace));
+        }
+
+        if (exception is AggregateException aggregate && aggregate.InnerExceptions.Count > 0)
+        {
+            foreach (var inner in aggregate.InnerExceptions)
+            {
+                if (depth < 5)
+                {
+                    AppendException(builder, inner, depth + 1);
+                }
+            }
+        }
+        else if (exception.InnerException is not null && depth < 5)
+        {
+            AppendException(builder, exception.InnerException, depth + 1);
+        }
+    }
+
+    internal static string SanitizeCrashText(string? input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return string.Empty;
+        }
+
+        var sanitized = BearerTokenPattern.Replace(input, "Bearer [REDACTED]");
+        sanitized = SensitiveFieldPattern.Replace(sanitized, "$1$2[REDACTED]");
+        return sanitized;
     }
 
     private void ApplyLocalizationResources(LocalizationService localizationService)

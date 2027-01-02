@@ -8,6 +8,16 @@ namespace LedgerFlow.Desktop.Services;
 
 public interface ISalesApiClient
 {
+    Task<IReadOnlyList<CustomerDocumentResponse>> ListDocumentsAsync(
+        long? customerPartyId = null,
+        string? status = null,
+        int take = 100,
+        CancellationToken cancellationToken = default);
+
+    Task<CustomerDocumentResponse> CreateDraftAsync(
+        CreateCustomerDocumentRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<CustomerDocumentResponse?> GetCustomerDocumentAsync(
         long customerDocumentId,
         CancellationToken cancellationToken);
@@ -30,6 +40,43 @@ public interface ISalesApiClient
 
 public sealed class SalesApiClient(HttpClient httpClient) : ISalesApiClient
 {
+    public async Task<IReadOnlyList<CustomerDocumentResponse>> ListDocumentsAsync(
+        long? customerPartyId = null,
+        string? status = null,
+        int take = 100,
+        CancellationToken cancellationToken = default)
+    {
+        var query = "?take=" + Math.Clamp(take, 1, 500).ToString(CultureInfo.InvariantCulture);
+        if (customerPartyId is not null)
+        {
+            query += "&customerPartyId=" +
+                     customerPartyId.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query += "&status=" + Uri.EscapeDataString(status.Trim());
+        }
+
+        using var response = await httpClient.GetAsync(
+            "/api/v1/sales/documents" + query,
+            cancellationToken);
+        return await ReadRequiredAsync<CustomerDocumentResponse[]>(response, cancellationToken);
+    }
+
+    public async Task<CustomerDocumentResponse> CreateDraftAsync(
+        CreateCustomerDocumentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var response = await httpClient.PostAsJsonAsync(
+            "/api/v1/sales/documents",
+            request,
+            cancellationToken);
+        return await ReadRequiredAsync<CustomerDocumentResponse>(response, cancellationToken);
+    }
+
     public async Task<CustomerDocumentResponse?> GetCustomerDocumentAsync(
         long customerDocumentId,
         CancellationToken cancellationToken)

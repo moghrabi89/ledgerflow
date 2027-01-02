@@ -8,6 +8,16 @@ namespace LedgerFlow.Desktop.Services;
 
 public interface IPurchasingApiClient
 {
+    Task<IReadOnlyList<SupplierDocumentResponse>> ListDocumentsAsync(
+        long? supplierPartyId = null,
+        string? status = null,
+        int take = 100,
+        CancellationToken cancellationToken = default);
+
+    Task<SupplierDocumentResponse> CreateDraftAsync(
+        CreateSupplierDocumentRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<SupplierDocumentResponse?> GetSupplierDocumentAsync(
         long supplierDocumentId,
         CancellationToken cancellationToken);
@@ -30,6 +40,43 @@ public interface IPurchasingApiClient
 
 public sealed class PurchasingApiClient(HttpClient httpClient) : IPurchasingApiClient
 {
+    public async Task<IReadOnlyList<SupplierDocumentResponse>> ListDocumentsAsync(
+        long? supplierPartyId = null,
+        string? status = null,
+        int take = 100,
+        CancellationToken cancellationToken = default)
+    {
+        var query = "?take=" + Math.Clamp(take, 1, 500).ToString(CultureInfo.InvariantCulture);
+        if (supplierPartyId is not null)
+        {
+            query += "&supplierPartyId=" +
+                     supplierPartyId.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query += "&status=" + Uri.EscapeDataString(status.Trim());
+        }
+
+        using var response = await httpClient.GetAsync(
+            "/api/v1/purchasing/supplier-documents" + query,
+            cancellationToken);
+        return await ReadRequiredAsync<SupplierDocumentResponse[]>(response, cancellationToken);
+    }
+
+    public async Task<SupplierDocumentResponse> CreateDraftAsync(
+        CreateSupplierDocumentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var response = await httpClient.PostAsJsonAsync(
+            "/api/v1/purchasing/supplier-documents",
+            request,
+            cancellationToken);
+        return await ReadRequiredAsync<SupplierDocumentResponse>(response, cancellationToken);
+    }
+
     public async Task<SupplierDocumentResponse?> GetSupplierDocumentAsync(
         long supplierDocumentId,
         CancellationToken cancellationToken)

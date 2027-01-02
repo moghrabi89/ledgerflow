@@ -11,6 +11,12 @@ public interface ILedgerReportsApiClient
         DateOnly toDate,
         CancellationToken cancellationToken = default);
 
+    Task<TrialBalancePrintModelResponse> GetTrialBalancePrintModelAsync(
+        DateOnly fromDate,
+        DateOnly toDate,
+        string purpose = "Print",
+        CancellationToken cancellationToken = default);
+
     Task<GeneralLedgerReportResponse> GetGeneralLedgerAsync(
         long accountId,
         DateOnly fromDate,

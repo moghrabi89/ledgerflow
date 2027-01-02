@@ -179,6 +179,18 @@ public static class AuthorizationPolicyExtensions
                     policy.AddRequirements(new PermissionRequirement(PermissionKeys.RolesManage));
                 })
             .AddPolicy(
+                PermissionPolicyNames.ReceiptRead,
+                policy => policy.AddRequirements(new AnyPermissionRequirement(
+                    PermissionKeys.ReceiptCreate,
+                    PermissionKeys.ReceiptPost,
+                    PermissionKeys.ReceiptPrint)))
+            .AddPolicy(
+                PermissionPolicyNames.PaymentRead,
+                policy => policy.AddRequirements(new AnyPermissionRequirement(
+                    PermissionKeys.PaymentCreate,
+                    PermissionKeys.PaymentPost,
+                    PermissionKeys.PaymentPrint)))
+            .AddPolicy(
                 PermissionPolicyNames.VoucherDraftMutation,
                 policy => policy.AddRequirements(new AnyPermissionRequirement(
                     PermissionKeys.ReceiptCreate,

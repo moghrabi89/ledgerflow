@@ -30,6 +30,11 @@ public sealed class ReceiptWorkspaceViewModel : VoucherWorkspaceViewModelBase
     protected override bool IsEligiblePrimaryParty(VoucherPartyLookupItem party) =>
         party.IsCustomer;
 
+    protected override Task<VoucherResponse> GetCoreAsync(
+        long voucherId,
+        CancellationToken cancellationToken) =>
+        _receiptsApiClient.GetAsync(voucherId, cancellationToken);
+
     protected override Task<VoucherResponse> CreateDraftCoreAsync(
         DateOnly voucherDate,
         DateOnly postingDate,

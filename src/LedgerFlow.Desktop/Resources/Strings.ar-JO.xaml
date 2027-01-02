@@ -2272,4 +2272,119 @@
     <sys:String x:Key="IntPlatHistoryCleared">تم مسح سجل فحص التكامل المحلي.</sys:String>
     <sys:String x:Key="IntPlatServerRejected">تم رفض طلب التكامل (HTTP {0}، الرمز: {1}).</sys:String>
     <sys:String x:Key="IntPlatOperationFailed">فشل طلب منصة التكامل.</sys:String>
+
+    <!-- إعدادات نظام الفوترة الوطني -->
+    <sys:String x:Key="EInvCfgSectionTitle">إعدادات نظام الفوترة الوطني (جو فوتارا)</sys:String>
+    <sys:String x:Key="EInvCfgEnvironmentLabel">البيئة</sys:String>
+    <sys:String x:Key="EInvCfgEndpointUrlLabel">رابط نقطة الاتصال</sys:String>
+    <sys:String x:Key="EInvCfgCredentialKeyLabel">مفتاح بيانات الاعتماد</sys:String>
+    <sys:String x:Key="EInvCfgIsEnabledLabel">تفعيل الفوترة الإلكترونية</sys:String>
+    <sys:String x:Key="EInvCfgIsSandboxVerifiedLabel">تم التحقق من البيئة التجريبية</sys:String>
+    <sys:String x:Key="EInvCfgActivationStateLabel">حالة التفعيل</sys:String>
+    <sys:String x:Key="EInvCfgLoadButton">تحميل الإعدادات</sys:String>
+    <sys:String x:Key="EInvCfgSaveButton">حفظ الإعدادات</sys:String>
+    <sys:String x:Key="EInvCfgValidationRequired">البيئة ورابط نقطة الاتصال ومفتاح بيانات الاعتماد حقول مطلوبة.</sys:String>
+    <sys:String x:Key="EInvCfgNotConfiguredStatus">لم يتم ضبط إعدادات جو فوتارا بعد.</sys:String>
+    <sys:String x:Key="EInvCfgLoadedStatus">تم تحميل إعدادات جو فوتارا ({0}، الحالة: {1}).</sys:String>
+    <sys:String x:Key="EInvCfgSavedStatus">تم حفظ إعدادات جو فوتارا ({0}، الحالة: {1}).</sys:String>
+
+    <!-- معالج الأخطاء غير المتوقعة -->
+    <sys:String x:Key="AppUnhandledErrorTitle">خطأ غير متوقع في التطبيق</sys:String>
+    <sys:String x:Key="AppUnhandledErrorMessage">حدث خطأ غير متوقع وتم تسجيله في سجل التشخيص المحلي. يمكنك متابعة العمل أو إعادة تشغيل التطبيق إذا استمرت المشكلة.</sys:String>
+
+    <!-- عكس القيد اليدوي -->
+    <sys:String x:Key="JnlRevDateLabel">تاريخ العكس</sys:String>
+    <sys:String x:Key="JnlRevReasonLabel">سبب العكس</sys:String>
+    <sys:String x:Key="JnlRevButton">عكس القيد</sys:String>
+    <sys:String x:Key="JnlRevRequiresPosted">يمكن عكس القيود المرحلة فقط.</sys:String>
+    <sys:String x:Key="JnlRevInvalidDate">أدخل تاريخ ترحيل عكس صالح (YYYY-MM-DD).</sys:String>
+    <sys:String x:Key="JnlRevReasonRequired">أدخل سبب العكس قبل عكس القيد.</sys:String>
+    <sys:String x:Key="JnlRevReasonMax500">يجب ألا يتجاوز سبب العكس 500 حرف.</sys:String>
+    <sys:String x:Key="JnlRevSuccess">تم عكس القيد {0}. تم ترحيل قيد العكس {1}.</sys:String>
+    <sys:String x:Key="JnlRevAlreadyReversed">تم عكس هذا القيد مسبقاً.</sys:String>
+    <sys:String x:Key="JnlRevOutcomeUnknown">حالة عكس القيد غير معروفة بعد انقطاع الشبكة. {0}</sys:String>
+    <sys:String x:Key="JnlRevInterrupted">تمت مقاطعة عملية عكس القيد. {0}</sys:String>
+    <sys:String x:Key="JnlRevFailed">فشل عكس القيد.</sys:String>
+
+    <!-- تحميل السند بالمعرّف -->
+    <sys:String x:Key="VoucherLoadIdTooltip">رقم السند للتحميل</sys:String>
+    <sys:String x:Key="VoucherLoadButton">تحميل</sys:String>
+    <sys:String x:Key="VoucherLoadInvalidId">أدخل رقم سند صحيح وموجب.</sys:String>
+    <sys:String x:Key="VoucherLoadNotFound">لم يتم العثور على السند.</sys:String>
+    <sys:String x:Key="VoucherLoadLoadedDraft">تم تحميل السند {0} ({1}).</sys:String>
+    <sys:String x:Key="VoucherLoadLoadedFinalized">تم تحميل السند المرحل {0} ({1}).</sys:String>
+
+    <!-- طباعة وتصدير ميزان المراجعة -->
+    <sys:String x:Key="LedgerRepPrintButton">طباعة</sys:String>
+    <sys:String x:Key="LedgerRepExportPdfButton">تصدير PDF</sys:String>
+    <sys:String x:Key="LedgerRepPrintReady">مستند طباعة ميزان المراجعة جاهز للفترة من {0} إلى {1}.</sys:String>
+    <sys:String x:Key="LedgerRepPrintSubmitted">تم إرسال ميزان المراجعة ({0} إلى {1}) إلى الطابعة.</sys:String>
+    <sys:String x:Key="LedgerRepPrintCancelled">تم إلغاء طباعة ميزان المراجعة ({0} إلى {1}).</sys:String>
+    <sys:String x:Key="LedgerRepPdfExported">تم تصدير ميزان المراجعة إلى PDF: {0}</sys:String>
+
+    <!-- قائمة وإنشاء مسودة مستندات العملاء -->
+    <sys:String x:Key="CustDocUxListHeader">مستندات العملاء</sys:String>
+    <sys:String x:Key="CustDocUxRefreshButton">تحديث القائمة</sys:String>
+    <sys:String x:Key="CustDocUxColId">المعرّف</sys:String>
+    <sys:String x:Key="CustDocUxColNumber">رقم المستند</sys:String>
+    <sys:String x:Key="CustDocUxColKind">النوع</sys:String>
+    <sys:String x:Key="CustDocUxColDate">تاريخ المستند</sys:String>
+    <sys:String x:Key="CustDocUxColDueDate">تاريخ الاستحقاق</sys:String>
+    <sys:String x:Key="CustDocUxColGross">المبلغ الإجمالي</sys:String>
+    <sys:String x:Key="CustDocUxColStatus">الحالة</sys:String>
+    <sys:String x:Key="CustDocUxCreateDraftHeader">إنشاء مسودة فاتورة عميل</sys:String>
+    <sys:String x:Key="CustDocUxCustomerPartyId">معرّف العميل</sys:String>
+    <sys:String x:Key="CustDocUxDocumentNumber">رقم المستند</sys:String>
+    <sys:String x:Key="CustDocUxDocumentDate">تاريخ المستند</sys:String>
+    <sys:String x:Key="CustDocUxPostingDate">تاريخ الترحيل</sys:String>
+    <sys:String x:Key="CustDocUxSettlementAccountId">معرّف حساب الذمم المدينة</sys:String>
+    <sys:String x:Key="CustDocUxRevenueAccountId">معرّف حساب الإيرادات</sys:String>
+    <sys:String x:Key="CustDocUxQuantity">الكمية</sys:String>
+    <sys:String x:Key="CustDocUxUnitPrice">سعر الوحدة</sys:String>
+    <sys:String x:Key="CustDocUxTaxCodeId">معرّف رمز الضريبة</sys:String>
+    <sys:String x:Key="CustDocUxDescription">الوصف</sys:String>
+    <sys:String x:Key="CustDocUxCreateDraftButton">إنشاء مسودة</sys:String>
+    <sys:String x:Key="CustDocUxListLoaded">تم تحميل {0} من مستندات العملاء.</sys:String>
+    <sys:String x:Key="CustDocUxDraftValidationFailed">يرجى إدخال عميل ورقم مستند وتواريخ ومعرّفات حسابات ورمز ضريبة وكمية وسعر وحدة صالحة.</sys:String>
+    <sys:String x:Key="CustDocUxDraftCreated">تم إنشاء مسودة مستند العميل {0} (المعرّف {1}).</sys:String>
+
+    <!-- قائمة وإنشاء مسودة مستندات الموردين -->
+    <sys:String x:Key="SuppDocUxListHeader">مستندات الموردين</sys:String>
+    <sys:String x:Key="SuppDocUxRefreshButton">تحديث القائمة</sys:String>
+    <sys:String x:Key="SuppDocUxColId">المعرّف</sys:String>
+    <sys:String x:Key="SuppDocUxColNumber">رقم الفاتورة</sys:String>
+    <sys:String x:Key="SuppDocUxColKind">النوع</sys:String>
+    <sys:String x:Key="SuppDocUxColDate">تاريخ الفاتورة</sys:String>
+    <sys:String x:Key="SuppDocUxColDueDate">تاريخ الاستحقاق</sys:String>
+    <sys:String x:Key="SuppDocUxColGross">المبلغ الإجمالي</sys:String>
+    <sys:String x:Key="SuppDocUxColStatus">الحالة</sys:String>
+    <sys:String x:Key="SuppDocUxCreateDraftHeader">إنشاء مسودة فاتورة مورد</sys:String>
+    <sys:String x:Key="SuppDocUxSupplierPartyId">معرّف المورد</sys:String>
+    <sys:String x:Key="SuppDocUxInvoiceNumber">رقم فاتورة المورد</sys:String>
+    <sys:String x:Key="SuppDocUxInvoiceDate">تاريخ الفاتورة</sys:String>
+    <sys:String x:Key="SuppDocUxPostingDate">تاريخ الترحيل</sys:String>
+    <sys:String x:Key="SuppDocUxSettlementAccountId">معرّف حساب الذمم الدائنة</sys:String>
+    <sys:String x:Key="SuppDocUxExpenseAccountId">معرّف حساب المصروف</sys:String>
+    <sys:String x:Key="SuppDocUxQuantity">الكمية</sys:String>
+    <sys:String x:Key="SuppDocUxUnitPrice">سعر الوحدة</sys:String>
+    <sys:String x:Key="SuppDocUxTaxCodeId">معرّف رمز الضريبة</sys:String>
+    <sys:String x:Key="SuppDocUxDescription">الوصف</sys:String>
+    <sys:String x:Key="SuppDocUxCreateDraftButton">إنشاء مسودة</sys:String>
+    <sys:String x:Key="SuppDocUxListLoaded">تم تحميل {0} من مستندات الموردين.</sys:String>
+    <sys:String x:Key="SuppDocUxDraftValidationFailed">يرجى إدخال مورد ورقم فاتورة وتواريخ ومعرّفات حسابات ورمز ضريبة وكمية وسعر وحدة صالحة.</sys:String>
+    <sys:String x:Key="SuppDocUxDraftCreated">تم إنشاء مسودة مستند المورد {0} (المعرّف {1}).</sys:String>
+
+    <!-- إنشاء صنف مخزون -->
+    <sys:String x:Key="InvItemUxCreateHeader">إنشاء صنف مخزون</sys:String>
+    <sys:String x:Key="InvItemUxItemCode">رمز الصنف</sys:String>
+    <sys:String x:Key="InvItemUxItemNameEn">اسم الصنف (بالإنجليزية)</sys:String>
+    <sys:String x:Key="InvItemUxItemNameAr">اسم الصنف (بالعربية)</sys:String>
+    <sys:String x:Key="InvItemUxBaseUom">وحدة القياس الأساسية</sys:String>
+    <sys:String x:Key="InvItemUxAssetAccountId">معرّف حساب أصل المخزون</sys:String>
+    <sys:String x:Key="InvItemUxCogsAccountId">معرّف حساب تكلفة البضاعة المباعة</sys:String>
+    <sys:String x:Key="InvItemUxVarianceAccountId">معرّف حساب فروقات المخزون</sys:String>
+    <sys:String x:Key="InvItemUxGrniAccountId">معرّف حساب البضائع المستلمة غير المفوترة (اختياري)</sys:String>
+    <sys:String x:Key="InvItemUxCreateButton">إنشاء صنف</sys:String>
+    <sys:String x:Key="InvItemUxValidationFailed">يرجى إدخال رمز الصنف والاسم بالإنجليزية ووحدة القياس الأساسية ومعرّفات حسابات صالحة.</sys:String>
+    <sys:String x:Key="InvItemUxCreated">تم إنشاء صنف المخزون {0} ({1}).</sys:String>
 </ResourceDictionary>

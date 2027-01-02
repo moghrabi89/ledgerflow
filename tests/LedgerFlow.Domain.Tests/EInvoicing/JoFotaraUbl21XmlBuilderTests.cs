@@ -32,12 +32,12 @@ public sealed class JoFotaraUbl21XmlBuilderTests
     }
 
     [Theory]
-    [InlineData(JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Cash, "011")]
-    [InlineData(JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Credit, "012")]
-    [InlineData(JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Cash, "021")]
-    [InlineData(JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Credit, "022")]
-    [InlineData(JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Cash, "031")]
-    [InlineData(JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Credit, "032")]
+    [InlineData(JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Cash, "011")]
+    [InlineData(JoFotaraTaxpayerRegime.IncomeTax, JoFotaraPaymentMeansCode.Credit, "021")]
+    [InlineData(JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Cash, "012")]
+    [InlineData(JoFotaraTaxpayerRegime.GeneralSalesTax, JoFotaraPaymentMeansCode.Credit, "022")]
+    [InlineData(JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Cash, "013")]
+    [InlineData(JoFotaraTaxpayerRegime.SpecialTax, JoFotaraPaymentMeansCode.Credit, "023")]
     public void SubtypeCodeIsDeterministicallyDerivedFromRegimeAndPaymentMeans(
         JoFotaraTaxpayerRegime regime,
         JoFotaraPaymentMeansCode paymentMeans,
@@ -312,9 +312,34 @@ public sealed class JoFotaraUbl21XmlBuilderTests
             .Select(category => category.Element(CbcNs + "ID")!.Value)
             .ToArray();
 
-        Assert.Equal(["Z", "O"], categoryIds);
+        Assert.Equal("S", JoFotaraUbl21XmlBuilder.MapTaxCategoryCode(JoFotaraTaxCategoryCode.Standard));
+        Assert.Equal("Z", JoFotaraUbl21XmlBuilder.MapTaxCategoryCode(JoFotaraTaxCategoryCode.Exempt));
+        Assert.Equal("O", JoFotaraUbl21XmlBuilder.MapTaxCategoryCode(JoFotaraTaxCategoryCode.ZeroRated));
+        Assert.Equal(["O", "Z"], categoryIds);
         Assert.Contains("VATEX-JO-Z", built.UblXml, StringComparison.Ordinal);
         Assert.Contains("Statutory exemption", built.UblXml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BuildEmitsInvoiceCounterValueAdditionalDocumentReferenceAndRejectsNonPositiveIcv()
+    {
+        var defaultBuilt = JoFotaraUbl21XmlBuilder.Build(CreateValidInvoiceInput());
+        var defaultDoc = XDocument.Parse(defaultBuilt.UblXml);
+        var defaultIcvRef = defaultDoc.Root!.Element(CacNs + "AdditionalDocumentReference");
+        Assert.NotNull(defaultIcvRef);
+        Assert.Equal("ICV", defaultIcvRef.Element(CbcNs + "ID")?.Value);
+        Assert.Equal("1", defaultIcvRef.Element(CbcNs + "UUID")?.Value);
+
+        var customBuilt = JoFotaraUbl21XmlBuilder.Build(CreateValidInvoiceInput() with { InvoiceCounterValue = 4207 });
+        var customDoc = XDocument.Parse(customBuilt.UblXml);
+        var customIcvRef = customDoc.Root!.Element(CacNs + "AdditionalDocumentReference");
+        Assert.NotNull(customIcvRef);
+        Assert.Equal("ICV", customIcvRef.Element(CbcNs + "ID")?.Value);
+        Assert.Equal("4207", customIcvRef.Element(CbcNs + "UUID")?.Value);
+
+        var ex = Assert.Throws<EInvoicingDomainException>(() =>
+            JoFotaraUbl21XmlBuilder.Build(CreateValidInvoiceInput() with { InvoiceCounterValue = 0 }));
+        Assert.Equal(JoFotaraUbl21XmlBuilder.InvalidDocumentHeaderErrorCode, ex.ErrorCode);
     }
 
     [Fact]

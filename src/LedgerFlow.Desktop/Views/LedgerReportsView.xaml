@@ -102,12 +102,27 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel Grid.Row="0" LastChildFill="True">
-                        <Button DockPanel.Dock="Right"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                MinWidth="110"
-                                Padding="12,6"
-                                Command="{Binding LoadTrialBalanceCommand}"
-                                Content="{DynamicResource LedgerRepRunTrialBalanceButton}" />
+                        <StackPanel DockPanel.Dock="Right"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    MinWidth="96"
+                                    Padding="12,6"
+                                    Margin="0,0,8,0"
+                                    Command="{Binding PrintTrialBalanceCommand}"
+                                    Content="{DynamicResource LedgerRepPrintButton}" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    MinWidth="110"
+                                    Padding="12,6"
+                                    Margin="0,0,8,0"
+                                    Command="{Binding ExportTrialBalancePdfCommand}"
+                                    Content="{DynamicResource LedgerRepExportPdfButton}" />
+                            <Button Style="{StaticResource PrimaryButtonStyle}"
+                                    MinWidth="110"
+                                    Padding="12,6"
+                                    Command="{Binding LoadTrialBalanceCommand}"
+                                    Content="{DynamicResource LedgerRepRunTrialBalanceButton}" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
                                        VerticalAlignment="Center"

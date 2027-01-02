@@ -48,7 +48,8 @@ public sealed record JoFotaraInvoiceInput(
     decimal TotalNetAmount,
     decimal TotalTaxAmount,
     decimal TotalGrossAmount,
-    IReadOnlyList<JoFotaraInvoiceLineInput> Lines);
+    IReadOnlyList<JoFotaraInvoiceLineInput> Lines,
+    long InvoiceCounterValue = 1);
 
 public sealed record JoFotaraBuiltPayload(
     Guid InvoiceUuid,

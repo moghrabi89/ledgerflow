@@ -19,6 +19,7 @@ public sealed class LedgerReportsViewModelTests
     {
         var token = TestContext.Current.CancellationToken;
         var trialBalance = CreateTrialBalanceResponse();
+        var trialBalancePrintModel = CreateTrialBalancePrintModelResponse();
         var generalLedger = CreateGeneralLedgerResponse();
         var accountStatement = CreateAccountStatementResponse();
         var customerStatement = CreatePartyStatementResponse("Customer");
@@ -69,7 +70,17 @@ public sealed class LedgerReportsViewModelTests
                 HttpMethod.Get,
                 "/api/v1/parties?page=1&pageSize=200&type=Customer",
                 parties),
-            9 => CreateProblemResponse(
+            9 => AssertRequestAndJsonAsync(
+                request,
+                HttpMethod.Get,
+                "/api/v1/reports/trial-balance/print-model?fromDate=2026-01-01&toDate=2026-12-31",
+                trialBalancePrintModel),
+            10 => AssertRequestAndJsonAsync(
+                request,
+                HttpMethod.Get,
+                "/api/v1/reports/trial-balance/export-model?fromDate=2026-01-01&toDate=2026-12-31",
+                trialBalancePrintModel),
+            11 => CreateProblemResponse(
                 HttpStatusCode.Forbidden,
                 """{"code":"REPORT_ACCESS_DENIED","correlationId":"corr-rep-1"}"""),
             _ => throw new InvalidOperationException($"Unexpected HTTP call #{call}.")
@@ -112,6 +123,12 @@ public sealed class LedgerReportsViewModelTests
 
         var loadedParties = await client.ListPartiesAsync("Customer", token);
         Assert.Equal(2, loadedParties.Count);
+
+        var tbPrint = await client.GetTrialBalancePrintModelAsync(from, to, "Print", token);
+        Assert.Equal(2, tbPrint.Report.Rows.Count);
+
+        var tbExport = await client.GetTrialBalancePrintModelAsync(from, to, "Export", token);
+        Assert.Equal(2, tbExport.Report.Rows.Count);
 
         var forbidden = await Assert.ThrowsAsync<LedgerReportsApiException>(
             () => client.GetTrialBalanceAsync(from, to, token));
@@ -251,6 +268,33 @@ public sealed class LedgerReportsViewModelTests
         Assert.False(viewModel.IsBusy);
     }
 
+    [Fact]
+    public async Task PrintAndExportTrialBalanceBuildsPrintDocumentAndUpdatesStatus()
+    {
+        var client = new RecordingLedgerReportsApiClient();
+        var viewModel = new LedgerReportsViewModel(client, new LocalizationService("en-US"))
+        {
+            FromDate = "2026-01-01",
+            ToDate = "2026-12-31"
+        };
+
+        await viewModel.PrintTrialBalanceCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, client.TrialBalancePrintModelCalls);
+        Assert.Equal("Print", client.LastPrintPurpose);
+        Assert.NotNull(viewModel.LastTrialBalancePrintDocument);
+        Assert.Equal("Trial Balance", viewModel.LastTrialBalancePrintDocument.Title);
+        Assert.Equal(2, viewModel.TrialBalanceRows.Count);
+        Assert.False(viewModel.IsBusy);
+
+        await viewModel.ExportTrialBalancePdfCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, client.TrialBalancePrintModelCalls);
+        Assert.Equal("Export", client.LastPrintPurpose);
+        Assert.NotNull(viewModel.LastTrialBalancePrintDocument);
+        Assert.False(viewModel.IsBusy);
+    }
+
     private static AccountResponse CreateCashAccount() =>
         new(101, "1101", "Main Cash", "الصندوق الرئيسي", null, "Asset", "Debit",
             true, true, false, "None", true, false, false, "None", RowVersion);
@@ -281,6 +325,20 @@ public sealed class LedgerReportsViewModelTests
                 new TrialBalanceRowResponse(101, "1101", "Main Cash", "الصندوق الرئيسي", "Debit", 2000.000m, 0m, 4000.000m, 1000.000m, 5000.000m, 0m),
                 new TrialBalanceRowResponse(102, "1102", "Arab Bank", "البنك العربي", "Debit", 0m, 0m, 10000.000m, 0m, 10000.000m, 0m)
             ]);
+
+    private static TrialBalancePrintModelResponse CreateTrialBalancePrintModelResponse() =>
+        new(
+            new ReportPrintContextResponse(
+                1,
+                "ACME",
+                "Acme Trading Co.",
+                "شركة أكمي للتجارة",
+                "JOD",
+                3,
+                "TrialBalance",
+                new DateTime(2026, 12, 31, 12, 0, 0, DateTimeKind.Utc),
+                1),
+            CreateTrialBalanceResponse());
 
     private static GeneralLedgerReportResponse CreateGeneralLedgerResponse() =>
         new(
@@ -388,6 +446,10 @@ public sealed class LedgerReportsViewModelTests
 
         public int TrialBalanceCalls { get; private set; }
 
+        public int TrialBalancePrintModelCalls { get; private set; }
+
+        public string? LastPrintPurpose { get; private set; }
+
         public int GeneralLedgerCalls { get; private set; }
 
         public int AccountStatementCalls { get; private set; }
@@ -414,6 +476,18 @@ public sealed class LedgerReportsViewModelTests
             ThrowIfConfigured();
             TrialBalanceCalls++;
             return Task.FromResult(CreateTrialBalanceResponse());
+        }
+
+        public Task<TrialBalancePrintModelResponse> GetTrialBalancePrintModelAsync(
+            DateOnly fromDate,
+            DateOnly toDate,
+            string purpose = "Print",
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfConfigured();
+            TrialBalancePrintModelCalls++;
+            LastPrintPurpose = purpose;
+            return Task.FromResult(CreateTrialBalancePrintModelResponse());
         }
 
         public Task<GeneralLedgerReportResponse> GetGeneralLedgerAsync(

@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
+using System.Reflection;
 using CommunityToolkit.Mvvm.Input;
 using LedgerFlow.Contracts;
+using LedgerFlow.Desktop.Printing;
 using LedgerFlow.Desktop.Services;
 
 namespace LedgerFlow.Desktop.ViewModels;
@@ -21,6 +24,7 @@ public sealed record CashBankSummaryRow(
 public sealed class LedgerReportsViewModel : LocalizedViewModelBase
 {
     private readonly ILedgerReportsApiClient _client;
+    private readonly OutputDeliveryWorkflow? _outputDeliveryWorkflow;
 
     private string _fromDate;
     private string _toDate;
@@ -29,6 +33,8 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
     private PartyResponse? _selectedParty;
     private string _selectedPartyStatementType = "Customer";
     private bool _isBusy;
+    private PrintLayoutDocument? _lastTrialBalancePrintDocument;
+    private string _trialBalancePdfExportPath = string.Empty;
 
     private TrialBalanceReportResponse? _trialBalanceReport;
     private decimal _trialBalanceTotalOpeningDebit;
@@ -73,10 +79,12 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
 
     public LedgerReportsViewModel(
         ILedgerReportsApiClient client,
-        LocalizationService? localizationService = null)
+        LocalizationService? localizationService = null,
+        OutputDeliveryWorkflow? outputDeliveryWorkflow = null)
         : base(localizationService)
     {
         _client = client;
+        _outputDeliveryWorkflow = outputDeliveryWorkflow;
 
         var today = DateOnly.FromDateTime(DateTime.Today);
         _fromDate = new DateOnly(today.Year, 1, 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -84,6 +92,8 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
 
         LoadWorkspaceCommand = new AsyncRelayCommand(LoadWorkspaceAsync, () => !IsBusy);
         LoadTrialBalanceCommand = new AsyncRelayCommand(LoadTrialBalanceAsync, () => !IsBusy);
+        PrintTrialBalanceCommand = new AsyncRelayCommand(PrintTrialBalanceAsync, () => !IsBusy);
+        ExportTrialBalancePdfCommand = new AsyncRelayCommand(ExportTrialBalancePdfAsync, () => !IsBusy);
         LoadGeneralLedgerCommand = new AsyncRelayCommand(LoadGeneralLedgerAsync, () => !IsBusy);
         LoadAccountStatementCommand = new AsyncRelayCommand(LoadAccountStatementAsync, () => !IsBusy);
         LoadPartyStatementCommand = new AsyncRelayCommand(LoadPartyStatementAsync, () => !IsBusy);
@@ -158,6 +168,8 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
             {
                 LoadWorkspaceCommand.NotifyCanExecuteChanged();
                 LoadTrialBalanceCommand.NotifyCanExecuteChanged();
+                PrintTrialBalanceCommand.NotifyCanExecuteChanged();
+                ExportTrialBalancePdfCommand.NotifyCanExecuteChanged();
                 LoadGeneralLedgerCommand.NotifyCanExecuteChanged();
                 LoadAccountStatementCommand.NotifyCanExecuteChanged();
                 LoadPartyStatementCommand.NotifyCanExecuteChanged();
@@ -377,9 +389,25 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
         private set => SetProperty(ref _cashBankGrandTotal, value);
     }
 
+    public PrintLayoutDocument? LastTrialBalancePrintDocument
+    {
+        get => _lastTrialBalancePrintDocument;
+        private set => SetProperty(ref _lastTrialBalancePrintDocument, value);
+    }
+
+    public string TrialBalancePdfExportPath
+    {
+        get => _trialBalancePdfExportPath;
+        set => SetProperty(ref _trialBalancePdfExportPath, value ?? string.Empty);
+    }
+
     public IAsyncRelayCommand LoadWorkspaceCommand { get; }
 
     public IAsyncRelayCommand LoadTrialBalanceCommand { get; }
+
+    public IAsyncRelayCommand PrintTrialBalanceCommand { get; }
+
+    public IAsyncRelayCommand ExportTrialBalancePdfCommand { get; }
 
     public IAsyncRelayCommand LoadGeneralLedgerCommand { get; }
 
@@ -440,6 +468,110 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
             RebuildCashBankSummary(report);
 
             SetStatus("LedgerRepTrialBalanceLoaded", report.Rows.Count, report.Difference);
+        });
+    }
+
+    public async Task PrintTrialBalanceAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryParseDateRange(out var fromDate, out var toDate))
+        {
+            return;
+        }
+
+        await ExecuteAsync(async () =>
+        {
+            var printModel = await _client.GetTrialBalancePrintModelAsync(
+                fromDate,
+                toDate,
+                purpose: "Print",
+                cancellationToken: cancellationToken);
+
+            ApplyTrialBalance(printModel.Report);
+            RebuildCashBankSummary(printModel.Report);
+
+            var layout = ReportPrintTemplates.TrialBalance(
+                printModel,
+                ApplicationVersion(),
+                Localization.CurrentCultureName);
+            LastTrialBalancePrintDocument = layout;
+
+            if (_outputDeliveryWorkflow is null)
+            {
+                SetStatus(
+                    "LedgerRepPrintReady",
+                    fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                return;
+            }
+
+            var rendered = await StaThreadRunner.RunAsync(
+                () => FixedDocumentRenderer.Render(layout),
+                cancellationToken);
+
+            var result = await _outputDeliveryWorkflow.PrintAsync(
+                rendered,
+                layout,
+                cancellationToken);
+
+            SetStatus(
+                result.Printer.Status == PrinterSubmissionStatus.Submitted
+                    ? "LedgerRepPrintSubmitted"
+                    : "LedgerRepPrintCancelled",
+                fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        });
+    }
+
+    public async Task ExportTrialBalancePdfAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryParseDateRange(out var fromDate, out var toDate))
+        {
+            return;
+        }
+
+        await ExecuteAsync(async () =>
+        {
+            var printModel = await _client.GetTrialBalancePrintModelAsync(
+                fromDate,
+                toDate,
+                purpose: "Export",
+                cancellationToken: cancellationToken);
+
+            ApplyTrialBalance(printModel.Report);
+            RebuildCashBankSummary(printModel.Report);
+
+            var layout = ReportPrintTemplates.TrialBalance(
+                printModel,
+                ApplicationVersion(),
+                Localization.CurrentCultureName);
+            LastTrialBalancePrintDocument = layout;
+
+            if (_outputDeliveryWorkflow is null)
+            {
+                SetStatus(
+                    "LedgerRepPrintReady",
+                    fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                return;
+            }
+
+            var outputPath = string.IsNullOrWhiteSpace(TrialBalancePdfExportPath)
+                ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    $"Trial-Balance-{fromDate:yyyyMMdd}-{toDate:yyyyMMdd}.pdf")
+                : TrialBalancePdfExportPath.Trim();
+
+            var rendered = await StaThreadRunner.RunAsync(
+                () => FixedDocumentRenderer.Render(layout),
+                cancellationToken);
+
+            var result = await _outputDeliveryWorkflow.ExportPdfAsync(
+                rendered,
+                layout,
+                outputPath,
+                cancellationToken);
+
+            SetStatus("LedgerRepPdfExported", result.Pdf.FullPath);
         });
     }
 
@@ -729,6 +861,11 @@ public sealed class LedgerReportsViewModel : LocalizedViewModelBase
             IsBusy = false;
         }
     }
+
+    private static string ApplicationVersion() =>
+        Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ??
+        Assembly.GetExecutingAssembly().GetName().Version?.ToString() ??
+        "0.0.0";
 
     private static void ReplaceCollection<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {

@@ -29,6 +29,20 @@ public sealed class LedgerReportsApiClient(HttpClient httpClient) : ILedgerRepor
         return await ReadRequiredAsync<TrialBalanceReportResponse>(response, cancellationToken);
     }
 
+    public async Task<TrialBalancePrintModelResponse> GetTrialBalancePrintModelAsync(
+        DateOnly fromDate,
+        DateOnly toDate,
+        string purpose = "Print",
+        CancellationToken cancellationToken = default)
+    {
+        var segment = string.Equals(purpose, "Export", StringComparison.OrdinalIgnoreCase)
+            ? "export-model"
+            : "print-model";
+        var url = $"{ReportsBasePath}/trial-balance/{segment}?fromDate={FormatDate(fromDate)}&toDate={FormatDate(toDate)}";
+        using var response = await httpClient.GetAsync(url, cancellationToken);
+        return await ReadRequiredAsync<TrialBalancePrintModelResponse>(response, cancellationToken);
+    }
+
     public async Task<GeneralLedgerReportResponse> GetGeneralLedgerAsync(
         long accountId,
         DateOnly fromDate,

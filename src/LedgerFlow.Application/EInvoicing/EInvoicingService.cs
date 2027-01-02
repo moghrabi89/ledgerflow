@@ -688,7 +688,8 @@ public sealed class EInvoicingService(
             totalNet,
             totalTax,
             totalGross,
-            lines);
+            lines,
+            InvoiceCounterValue: context.CustomerDocumentId);
     }
 
     private static JoFotaraRemoteResponse ToRemoteResponse(JoFotaraGatewayResponse response) =>

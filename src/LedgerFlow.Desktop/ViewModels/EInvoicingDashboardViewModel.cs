@@ -13,6 +13,12 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
     private string _statusFilter = string.Empty;
     private string _customerDocumentIdInput = string.Empty;
     private string _creditNoteReasonInput = string.Empty;
+    private string _configEnvironmentKey = "Sandbox";
+    private string _configEndpointUrl = string.Empty;
+    private string _configCredentialKey = string.Empty;
+    private bool _configIsEnabled;
+    private bool _configIsSandboxVerified;
+    private string _configActivationState = string.Empty;
     private bool _isBusy;
 
     public EInvoicingDashboardViewModel(
@@ -22,6 +28,8 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
     {
         _client = client;
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
+        LoadConfigCommand = new AsyncRelayCommand(LoadConfigAsync, () => !IsBusy);
+        SaveConfigCommand = new AsyncRelayCommand(SaveConfigAsync, () => !IsBusy);
         SubmitDocumentCommand = new AsyncRelayCommand(SubmitDocumentAsync, () => !IsBusy);
         ReadbackSelectedCommand = new AsyncRelayCommand(
             ReadbackSelectedAsync,
@@ -30,6 +38,9 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
             ResubmitSelectedAsync,
             () => !IsBusy && SelectedSubmission is not null);
     }
+
+    public IReadOnlyList<string> EnvironmentOptions { get; } =
+        ["Sandbox", "Staging", "Test", "Development", "Production"];
 
     public ObservableCollection<EInvoiceSubmissionResponse> Submissions { get; } = [];
 
@@ -63,6 +74,42 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
         set => SetProperty(ref _creditNoteReasonInput, value);
     }
 
+    public string ConfigEnvironmentKey
+    {
+        get => _configEnvironmentKey;
+        set => SetProperty(ref _configEnvironmentKey, value);
+    }
+
+    public string ConfigEndpointUrl
+    {
+        get => _configEndpointUrl;
+        set => SetProperty(ref _configEndpointUrl, value);
+    }
+
+    public string ConfigCredentialKey
+    {
+        get => _configCredentialKey;
+        set => SetProperty(ref _configCredentialKey, value);
+    }
+
+    public bool ConfigIsEnabled
+    {
+        get => _configIsEnabled;
+        set => SetProperty(ref _configIsEnabled, value);
+    }
+
+    public bool ConfigIsSandboxVerified
+    {
+        get => _configIsSandboxVerified;
+        set => SetProperty(ref _configIsSandboxVerified, value);
+    }
+
+    public string ConfigActivationState
+    {
+        get => _configActivationState;
+        private set => SetProperty(ref _configActivationState, value);
+    }
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -76,6 +123,10 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
     }
 
     public IAsyncRelayCommand RefreshCommand { get; }
+
+    public IAsyncRelayCommand LoadConfigCommand { get; }
+
+    public IAsyncRelayCommand SaveConfigCommand { get; }
 
     public IAsyncRelayCommand SubmitDocumentCommand { get; }
 
@@ -111,7 +162,97 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
                 ? null
                 : Submissions.FirstOrDefault(item => item.Id == selectedId);
 
+            var config = await _client.GetConfigAsync(cancellationToken);
+            if (config is not null)
+            {
+                ApplyConfig(config);
+            }
+
             SetStatus("EInvoicingLoadedStatus", page.Items.Count, page.TotalCount);
+        }
+        catch (EInvoicingApiException exception)
+        {
+            SetStatus(
+                "EInvoicingServerRejected",
+                (int)exception.StatusCode,
+                exception.ProblemCode ?? "-");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            SetStatus("EInvoicingOperationFailed");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task LoadConfigAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var config = await _client.GetConfigAsync(cancellationToken);
+            if (config is null)
+            {
+                ConfigActivationState = string.Empty;
+                SetStatus("EInvCfgNotConfiguredStatus");
+                return;
+            }
+
+            ApplyConfig(config);
+            SetStatus("EInvCfgLoadedStatus", config.EnvironmentKey, config.ActivationState);
+        }
+        catch (EInvoicingApiException exception)
+        {
+            SetStatus(
+                "EInvoicingServerRejected",
+                (int)exception.StatusCode,
+                exception.ProblemCode ?? "-");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            SetStatus("EInvoicingOperationFailed");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task SaveConfigAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(ConfigEnvironmentKey) ||
+            string.IsNullOrWhiteSpace(ConfigEndpointUrl) ||
+            string.IsNullOrWhiteSpace(ConfigCredentialKey))
+        {
+            SetStatus("EInvCfgValidationRequired");
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var saved = await _client.UpsertConfigAsync(
+                new UpsertEInvoiceCompanyConfigRequest(
+                    ConfigEnvironmentKey.Trim(),
+                    ConfigEndpointUrl.Trim(),
+                    ConfigCredentialKey.Trim(),
+                    ConfigIsEnabled,
+                    ConfigIsSandboxVerified),
+                cancellationToken);
+            ApplyConfig(saved);
+            SetStatus("EInvCfgSavedStatus", saved.EnvironmentKey, saved.ActivationState);
         }
         catch (EInvoicingApiException exception)
         {
@@ -278,9 +419,21 @@ public sealed class EInvoicingDashboardViewModel : LocalizedViewModelBase
         Submissions.Insert(0, updated);
     }
 
+    private void ApplyConfig(EInvoiceCompanyConfigResponse config)
+    {
+        ConfigEnvironmentKey = config.EnvironmentKey;
+        ConfigEndpointUrl = config.EndpointUrl;
+        ConfigCredentialKey = config.CredentialKey;
+        ConfigIsEnabled = config.IsEnabled;
+        ConfigIsSandboxVerified = config.IsSandboxVerified;
+        ConfigActivationState = config.ActivationState;
+    }
+
     private void NotifyCommandStates()
     {
         RefreshCommand.NotifyCanExecuteChanged();
+        LoadConfigCommand.NotifyCanExecuteChanged();
+        SaveConfigCommand.NotifyCanExecuteChanged();
         SubmitDocumentCommand.NotifyCanExecuteChanged();
         ReadbackSelectedCommand.NotifyCanExecuteChanged();
         ResubmitSelectedCommand.NotifyCanExecuteChanged();

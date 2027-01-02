@@ -2272,4 +2272,119 @@ The original Receipt and Journal remain immutable. A separate RX reversal Journa
     <sys:String x:Key="IntPlatHistoryCleared">Cleared local integration inspection history.</sys:String>
     <sys:String x:Key="IntPlatServerRejected">Integration request was rejected (HTTP {0}, code: {1}).</sys:String>
     <sys:String x:Key="IntPlatOperationFailed">The integration platform request failed.</sys:String>
+
+    <!-- JoFotara Configuration UI -->
+    <sys:String x:Key="EInvCfgSectionTitle">JoFotara Configuration</sys:String>
+    <sys:String x:Key="EInvCfgEnvironmentLabel">Environment</sys:String>
+    <sys:String x:Key="EInvCfgEndpointUrlLabel">Endpoint URL</sys:String>
+    <sys:String x:Key="EInvCfgCredentialKeyLabel">Credential Key</sys:String>
+    <sys:String x:Key="EInvCfgIsEnabledLabel">E-Invoicing Enabled</sys:String>
+    <sys:String x:Key="EInvCfgIsSandboxVerifiedLabel">Sandbox Verified</sys:String>
+    <sys:String x:Key="EInvCfgActivationStateLabel">Activation State</sys:String>
+    <sys:String x:Key="EInvCfgLoadButton">Load Config</sys:String>
+    <sys:String x:Key="EInvCfgSaveButton">Save Config</sys:String>
+    <sys:String x:Key="EInvCfgValidationRequired">Environment, Endpoint URL, and Credential Key are required.</sys:String>
+    <sys:String x:Key="EInvCfgNotConfiguredStatus">JoFotara configuration is not set yet.</sys:String>
+    <sys:String x:Key="EInvCfgLoadedStatus">Loaded JoFotara config ({0}, state: {1}).</sys:String>
+    <sys:String x:Key="EInvCfgSavedStatus">Saved JoFotara config ({0}, state: {1}).</sys:String>
+
+    <!-- Global Unhandled Exception Handler -->
+    <sys:String x:Key="AppUnhandledErrorTitle">Unexpected Application Error</sys:String>
+    <sys:String x:Key="AppUnhandledErrorMessage">An unexpected error occurred and was logged to the local diagnostic log. You may continue working, or restart the application if the issue persists.</sys:String>
+
+    <!-- Manual Journal Reversal -->
+    <sys:String x:Key="JnlRevDateLabel">Reversal Date</sys:String>
+    <sys:String x:Key="JnlRevReasonLabel">Reversal Reason</sys:String>
+    <sys:String x:Key="JnlRevButton">Reverse Journal</sys:String>
+    <sys:String x:Key="JnlRevRequiresPosted">Only a posted journal can be reversed.</sys:String>
+    <sys:String x:Key="JnlRevInvalidDate">Enter a valid reversal posting date (YYYY-MM-DD).</sys:String>
+    <sys:String x:Key="JnlRevReasonRequired">Enter a reversal reason before reversing the journal.</sys:String>
+    <sys:String x:Key="JnlRevReasonMax500">Reversal reason must be 500 characters or fewer.</sys:String>
+    <sys:String x:Key="JnlRevSuccess">Journal {0} reversed. Reversal journal {1} posted.</sys:String>
+    <sys:String x:Key="JnlRevAlreadyReversed">This journal has already been reversed.</sys:String>
+    <sys:String x:Key="JnlRevOutcomeUnknown">Journal reversal status unknown after network interruption. {0}</sys:String>
+    <sys:String x:Key="JnlRevInterrupted">Journal reversal was interrupted. {0}</sys:String>
+    <sys:String x:Key="JnlRevFailed">Journal reversal failed.</sys:String>
+
+    <!-- Voucher Load by ID -->
+    <sys:String x:Key="VoucherLoadIdTooltip">Voucher ID to load</sys:String>
+    <sys:String x:Key="VoucherLoadButton">Load</sys:String>
+    <sys:String x:Key="VoucherLoadInvalidId">Enter a valid positive voucher ID.</sys:String>
+    <sys:String x:Key="VoucherLoadNotFound">Voucher was not found.</sys:String>
+    <sys:String x:Key="VoucherLoadLoadedDraft">Loaded voucher {0} ({1}).</sys:String>
+    <sys:String x:Key="VoucherLoadLoadedFinalized">Loaded finalized voucher {0} ({1}).</sys:String>
+
+    <!-- Trial Balance Print & PDF -->
+    <sys:String x:Key="LedgerRepPrintButton">Print</sys:String>
+    <sys:String x:Key="LedgerRepExportPdfButton">Export PDF</sys:String>
+    <sys:String x:Key="LedgerRepPrintReady">Trial Balance print document ready for {0} to {1}.</sys:String>
+    <sys:String x:Key="LedgerRepPrintSubmitted">Trial Balance ({0} to {1}) sent to printer.</sys:String>
+    <sys:String x:Key="LedgerRepPrintCancelled">Trial Balance print ({0} to {1}) was cancelled.</sys:String>
+    <sys:String x:Key="LedgerRepPdfExported">Trial Balance exported to PDF: {0}</sys:String>
+
+    <!-- Customer Documents List & Draft Creation -->
+    <sys:String x:Key="CustDocUxListHeader">Customer Documents</sys:String>
+    <sys:String x:Key="CustDocUxRefreshButton">Refresh List</sys:String>
+    <sys:String x:Key="CustDocUxColId">ID</sys:String>
+    <sys:String x:Key="CustDocUxColNumber">Document No.</sys:String>
+    <sys:String x:Key="CustDocUxColKind">Kind</sys:String>
+    <sys:String x:Key="CustDocUxColDate">Document Date</sys:String>
+    <sys:String x:Key="CustDocUxColDueDate">Due Date</sys:String>
+    <sys:String x:Key="CustDocUxColGross">Gross Amount</sys:String>
+    <sys:String x:Key="CustDocUxColStatus">Status</sys:String>
+    <sys:String x:Key="CustDocUxCreateDraftHeader">Create Customer Invoice Draft</sys:String>
+    <sys:String x:Key="CustDocUxCustomerPartyId">Customer Party ID</sys:String>
+    <sys:String x:Key="CustDocUxDocumentNumber">Document Number</sys:String>
+    <sys:String x:Key="CustDocUxDocumentDate">Document Date</sys:String>
+    <sys:String x:Key="CustDocUxPostingDate">Posting Date</sys:String>
+    <sys:String x:Key="CustDocUxSettlementAccountId">Receivable Account ID</sys:String>
+    <sys:String x:Key="CustDocUxRevenueAccountId">Revenue Account ID</sys:String>
+    <sys:String x:Key="CustDocUxQuantity">Quantity</sys:String>
+    <sys:String x:Key="CustDocUxUnitPrice">Unit Price</sys:String>
+    <sys:String x:Key="CustDocUxTaxCodeId">Tax Code ID</sys:String>
+    <sys:String x:Key="CustDocUxDescription">Description</sys:String>
+    <sys:String x:Key="CustDocUxCreateDraftButton">Create Draft</sys:String>
+    <sys:String x:Key="CustDocUxListLoaded">Loaded {0} customer document(s).</sys:String>
+    <sys:String x:Key="CustDocUxDraftValidationFailed">Please enter valid customer, document number, dates, account IDs, tax code ID, quantity, and unit price.</sys:String>
+    <sys:String x:Key="CustDocUxDraftCreated">Created draft customer document {0} (ID {1}).</sys:String>
+
+    <!-- Supplier Documents List & Draft Creation -->
+    <sys:String x:Key="SuppDocUxListHeader">Supplier Documents</sys:String>
+    <sys:String x:Key="SuppDocUxRefreshButton">Refresh List</sys:String>
+    <sys:String x:Key="SuppDocUxColId">ID</sys:String>
+    <sys:String x:Key="SuppDocUxColNumber">Invoice No.</sys:String>
+    <sys:String x:Key="SuppDocUxColKind">Kind</sys:String>
+    <sys:String x:Key="SuppDocUxColDate">Invoice Date</sys:String>
+    <sys:String x:Key="SuppDocUxColDueDate">Due Date</sys:String>
+    <sys:String x:Key="SuppDocUxColGross">Gross Amount</sys:String>
+    <sys:String x:Key="SuppDocUxColStatus">Status</sys:String>
+    <sys:String x:Key="SuppDocUxCreateDraftHeader">Create Supplier Invoice Draft</sys:String>
+    <sys:String x:Key="SuppDocUxSupplierPartyId">Supplier Party ID</sys:String>
+    <sys:String x:Key="SuppDocUxInvoiceNumber">Supplier Invoice Number</sys:String>
+    <sys:String x:Key="SuppDocUxInvoiceDate">Invoice Date</sys:String>
+    <sys:String x:Key="SuppDocUxPostingDate">Posting Date</sys:String>
+    <sys:String x:Key="SuppDocUxSettlementAccountId">Payable Account ID</sys:String>
+    <sys:String x:Key="SuppDocUxExpenseAccountId">Expense Account ID</sys:String>
+    <sys:String x:Key="SuppDocUxQuantity">Quantity</sys:String>
+    <sys:String x:Key="SuppDocUxUnitPrice">Unit Price</sys:String>
+    <sys:String x:Key="SuppDocUxTaxCodeId">Tax Code ID</sys:String>
+    <sys:String x:Key="SuppDocUxDescription">Description</sys:String>
+    <sys:String x:Key="SuppDocUxCreateDraftButton">Create Draft</sys:String>
+    <sys:String x:Key="SuppDocUxListLoaded">Loaded {0} supplier document(s).</sys:String>
+    <sys:String x:Key="SuppDocUxDraftValidationFailed">Please enter valid supplier, invoice number, dates, account IDs, tax code ID, quantity, and unit price.</sys:String>
+    <sys:String x:Key="SuppDocUxDraftCreated">Created draft supplier document {0} (ID {1}).</sys:String>
+
+    <!-- Inventory Item Creation -->
+    <sys:String x:Key="InvItemUxCreateHeader">Create Inventory Item</sys:String>
+    <sys:String x:Key="InvItemUxItemCode">Item Code (SKU)</sys:String>
+    <sys:String x:Key="InvItemUxItemNameEn">Item Name (English)</sys:String>
+    <sys:String x:Key="InvItemUxItemNameAr">Item Name (Arabic)</sys:String>
+    <sys:String x:Key="InvItemUxBaseUom">Base Unit of Measure</sys:String>
+    <sys:String x:Key="InvItemUxAssetAccountId">Inventory Asset Account ID</sys:String>
+    <sys:String x:Key="InvItemUxCogsAccountId">COGS Account ID</sys:String>
+    <sys:String x:Key="InvItemUxVarianceAccountId">Variance Account ID</sys:String>
+    <sys:String x:Key="InvItemUxGrniAccountId">GRNI Account ID (Optional)</sys:String>
+    <sys:String x:Key="InvItemUxCreateButton">Create Item</sys:String>
+    <sys:String x:Key="InvItemUxValidationFailed">Please enter item code, English name, base UOM, and valid positive account IDs.</sys:String>
+    <sys:String x:Key="InvItemUxCreated">Created inventory item {0} ({1}).</sys:String>
 </ResourceDictionary>

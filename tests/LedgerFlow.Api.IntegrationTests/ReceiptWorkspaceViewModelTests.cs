@@ -244,6 +244,34 @@ public sealed class ReceiptWorkspaceViewModelTests
         Assert.Equal(("Voucher", 901L), evidence.LastListIdentity);
     }
 
+    [Fact]
+    public async Task SavedAndPostedReceiptCanBeReopenedById()
+    {
+        var viewModel = CreateViewModel(out _, out _, out var receipts);
+        await viewModel.InitializeAsync(TestContext.Current.CancellationToken);
+
+        receipts.SeedSavedDraft(901);
+        viewModel.LookupVoucherIdText = "901";
+        await viewModel.LoadVoucherCommand.ExecuteAsync(null);
+
+        Assert.Equal(901, viewModel.VoucherId);
+        Assert.Equal("Draft", viewModel.Status);
+        Assert.Equal(100.000m, viewModel.Amount);
+        Assert.True(viewModel.CanPost);
+        Assert.False(viewModel.CanReverse);
+
+        receipts.SeedPostedReceipt(902);
+        viewModel.LookupVoucherIdText = "902";
+        await viewModel.LoadVoucherCommand.ExecuteAsync(null);
+
+        Assert.Equal(902, viewModel.VoucherId);
+        Assert.Equal("Posted", viewModel.Status);
+        Assert.Equal("RV-2026-000092", viewModel.OfficialNumberDisplay);
+        Assert.True(viewModel.IsPosted);
+        Assert.False(viewModel.CanPost);
+        Assert.True(viewModel.CanReverse);
+    }
+
     private static ReceiptWorkspaceViewModel CreateViewModel(
         out RecordingAccountsApiClient accounts,
         out RecordingPartiesApiClient parties,
@@ -485,6 +513,68 @@ public sealed class ReceiptWorkspaceViewModelTests
 
         public void SetAccessToken(string accessToken)
         {
+        }
+
+        public Task<VoucherResponse> GetAsync(
+            long voucherId,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (_current is null || _current.Id != voucherId)
+            {
+                throw new ReceiptApiException(
+                    HttpStatusCode.NotFound,
+                    "RESOURCE_NOT_FOUND",
+                    null,
+                    "{}");
+            }
+
+            return Task.FromResult(Clone(_current));
+        }
+
+        public void SeedSavedDraft(long voucherId)
+        {
+            _current = new VoucherResponse(
+                voucherId,
+                "Receipt",
+                null,
+                new DateOnly(2026, 12, 6),
+                new DateOnly(2026, 12, 6),
+                110,
+                500,
+                "Acme Customer",
+                "REF-RV-1",
+                "BankTransfer",
+                "Saved draft receipt",
+                100.000m,
+                "Draft",
+                null,
+                null,
+                NextRowVersion(),
+                [new VoucherLineResponse(1, 1, 120, 500, 100.000m, "Settlement", null)]);
+        }
+
+        public void SeedPostedReceipt(long voucherId)
+        {
+            _current = new VoucherResponse(
+                voucherId,
+                "Receipt",
+                "RV-2026-000092",
+                new DateOnly(2026, 12, 6),
+                new DateOnly(2026, 12, 6),
+                110,
+                500,
+                "Acme Customer",
+                "REF-RV-2",
+                "BankTransfer",
+                "Posted receipt",
+                100.000m,
+                "Posted",
+                1501,
+                new DateTime(2026, 12, 6, 12, 0, 0, DateTimeKind.Utc),
+                NextRowVersion(),
+                [new VoucherLineResponse(1, 1, 120, 500, 100.000m, "Settlement", null)]);
         }
 
         public Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(
