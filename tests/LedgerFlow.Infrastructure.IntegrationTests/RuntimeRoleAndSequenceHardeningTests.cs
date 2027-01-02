@@ -9,7 +9,7 @@ namespace LedgerFlow.Infrastructure.IntegrationTests;
 
 public sealed class RuntimeRoleAndSequenceHardeningTests
 {
-    private const int ExpectedMigrationCount = 39;
+    private const int ExpectedMigrationCount = 40;
 
     [Fact]
     public async Task RuntimeRoleCanQueryAndMutateRuntimeSchemasWhileAuditEventRemainsAppendOnly()
