@@ -194,6 +194,44 @@ public sealed class TestSalesOperationsStore : ISalesOperationsStore
         }
     }
 
+    public Task<IReadOnlyList<SalesQuotationSnapshot>> ListQuotationsAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var query = _quotations.Values.AsEnumerable();
+            if (customerPartyId.HasValue)
+            {
+                query = query.Where(x => x.CustomerPartyId == customerPartyId.Value);
+            }
+
+            return Task.FromResult<IReadOnlyList<SalesQuotationSnapshot>>(
+                query.OrderByDescending(x => x.QuotationDate).ThenByDescending(x => x.Id).Take(Math.Clamp(take, 1, 500)).ToArray());
+        }
+    }
+
+    public Task<IReadOnlyList<SalesOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var query = _orders.Values.AsEnumerable();
+            if (customerPartyId.HasValue)
+            {
+                query = query.Where(x => x.CustomerPartyId == customerPartyId.Value);
+            }
+
+            return Task.FromResult<IReadOnlyList<SalesOrderSnapshot>>(
+                query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id).Take(Math.Clamp(take, 1, 500)).ToArray());
+        }
+    }
+
     public Task<SalesResult<CustomerSalesProfileSnapshot>> SaveCustomerProfileAsync(
         SalesActor actor,
         SaveCustomerSalesProfileCommand command,
@@ -449,6 +487,31 @@ public sealed class TestCustomerDocumentStore : ICustomerDocumentStore
     private readonly Dictionary<long, CustomerDocumentSnapshot> _documents = [];
     private long _nextId = 500;
     private long _version = 1;
+
+    public Task<IReadOnlyList<CustomerDocumentSnapshot>> ListAsync(
+        long companyId,
+        long? customerPartyId,
+        CustomerDocumentStatus? status,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var query = _documents.Values.AsEnumerable();
+            if (customerPartyId.HasValue)
+            {
+                query = query.Where(x => x.CustomerPartyId == customerPartyId.Value);
+            }
+
+            if (status.HasValue)
+            {
+                query = query.Where(x => x.Status == status.Value);
+            }
+
+            return Task.FromResult<IReadOnlyList<CustomerDocumentSnapshot>>(
+                query.OrderByDescending(x => x.DocumentDate).ThenByDescending(x => x.Id).Take(Math.Clamp(take, 1, 500)).ToArray());
+        }
+    }
 
     public Task<CustomerDocumentResult<CustomerDocumentSnapshot>> CreateDraftAsync(
         SalesActor actor,

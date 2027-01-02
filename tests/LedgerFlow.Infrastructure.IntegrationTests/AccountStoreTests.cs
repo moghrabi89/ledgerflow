@@ -191,6 +191,34 @@ public sealed class AccountStoreTests
                 child.Id,
                 cancellationToken);
 
+            var classChangeAttempt = await store.UpdateAsync(
+                companyId,
+                child.Id,
+                userId,
+                Guid.NewGuid(),
+                now.AddSeconds(7),
+                Mutation("1110", "Main Bank Updated", "البنك الرئيسي المحدث", root.Id, true, isBank: true) with
+                {
+                    AccountClass = AccountClass.Liability
+                },
+                reactivated.RowVersion,
+                cancellationToken);
+            Assert.Equal(AccountStoreWriteStatus.ImmutableClassificationConflict, classChangeAttempt.Status);
+
+            var normalBalanceChangeAttempt = await store.UpdateAsync(
+                companyId,
+                child.Id,
+                userId,
+                Guid.NewGuid(),
+                now.AddSeconds(8),
+                Mutation("1110", "Main Bank Updated", "البنك الرئيسي المحدث", root.Id, true, isBank: true) with
+                {
+                    NormalBalance = NormalBalance.Credit
+                },
+                reactivated.RowVersion,
+                cancellationToken);
+            Assert.Equal(AccountStoreWriteStatus.ImmutableClassificationConflict, normalBalanceChangeAttempt.Status);
+
             await using (var context = CreateContext(connectionString))
             {
                 var accountWithHistory = await context.Accounts.SingleAsync(

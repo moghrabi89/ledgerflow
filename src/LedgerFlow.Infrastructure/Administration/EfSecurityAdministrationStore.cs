@@ -237,6 +237,38 @@ public sealed class EfSecurityAdministrationStore(string? connectionString)
             return new(SecurityAdministrationStoreStatus.NotFound, null);
         }
 
+        var targetRoles = await (
+                from assignment in context.UserRoles.AsNoTracking()
+                join role in context.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+                where assignment.UserId == user.Id && role.CompanyId == actor.CompanyId
+                select new { role.Id, role.IsSystemRole })
+            .ToArrayAsync(cancellationToken);
+
+        var targetRoleIds = targetRoles.Select(role => role.Id).Distinct().ToArray();
+        var targetHasSystemRole = targetRoles.Any(role => role.IsSystemRole);
+
+        var targetPermissions = targetRoleIds.Length == 0
+            ? []
+            : await (
+                    from assignment in context.RolePermissionAssignments.AsNoTracking()
+                    join permission in context.PermissionDefinitions.AsNoTracking()
+                        on assignment.PermissionId equals permission.Id
+                    where targetRoleIds.Contains(assignment.RoleId)
+                    select permission.PermissionKey)
+                .Distinct()
+                .ToArrayAsync(cancellationToken);
+
+        var targetHasUnheldPermission = targetPermissions.Any(
+            permission => !actor.Permissions.Contains(permission));
+
+        if (!actor.Permissions.Contains(PermissionKeys.UsersManage) ||
+            targetHasUnheldPermission ||
+            (targetHasSystemRole && !actor.Permissions.Contains(PermissionKeys.RolesManage)))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(SecurityAdministrationStoreStatus.Forbidden, null);
+        }
+
         var beforeFailedAccessCount = user.FailedAccessCount;
         var beforeLockoutEndUtc = user.LockoutEndUtc;
 

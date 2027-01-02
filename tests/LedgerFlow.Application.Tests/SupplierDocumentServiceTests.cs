@@ -243,6 +243,9 @@ public sealed class SupplierDocumentServiceTests
         public Task<SupplierDocumentSnapshot?> GetAsync(long companyId, long documentId, CancellationToken cancellationToken) =>
             Task.FromResult(documentId == 404 ? null : Snapshot(Status));
 
+        public Task<IReadOnlyList<SupplierDocumentSnapshot>> ListAsync(long companyId, long? supplierPartyId, SupplierDocumentStatus? status, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SupplierDocumentSnapshot>>([]);
+
         public Task<SupplierDocumentResult<TaxDocumentPostOutcomeSnapshot>> PostAsync(
             PurchasingActor actor,
             long documentId,

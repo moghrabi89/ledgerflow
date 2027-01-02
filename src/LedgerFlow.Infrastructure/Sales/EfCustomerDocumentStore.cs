@@ -36,6 +36,38 @@ public sealed class EfCustomerDocumentStore(
         return record is null ? null : ToSnapshot(record);
     }
 
+    public async Task<IReadOnlyList<CustomerDocumentSnapshot>> ListAsync(
+        long companyId,
+        long? customerPartyId,
+        CustomerDocumentStatus? status,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var clampedTake = Math.Clamp(take, 1, 500);
+        await using var context = CreateContext();
+        var query = context.CustomerDocuments
+            .AsNoTracking()
+            .Where(item => item.CompanyId == companyId);
+
+        if (customerPartyId.HasValue)
+        {
+            query = query.Where(item => item.CustomerPartyId == customerPartyId.Value);
+        }
+
+        if (status.HasValue)
+        {
+            var statusByte = (byte)status.Value;
+            query = query.Where(item => item.Status == statusByte);
+        }
+
+        var records = await query
+            .OrderByDescending(item => item.DocumentDate)
+            .ThenByDescending(item => item.Id)
+            .Take(clampedTake)
+            .ToArrayAsync(cancellationToken);
+        return records.Select(ToSnapshot).ToArray();
+    }
+
     public async Task<CustomerDocumentResult<CustomerDocumentSnapshot>> CreateDraftAsync(
         SalesActor actor,
         CreateCustomerDocumentCommand command,
@@ -110,6 +142,7 @@ public sealed class EfCustomerDocumentStore(
         }
 
         DateOnly? originalInvoiceDate = null;
+        CustomerDocument? originalDocument = null;
         if (command.OriginalCustomerDocumentId is { } originalId)
         {
             var original = await context.CustomerDocuments
@@ -131,6 +164,7 @@ public sealed class EfCustomerDocumentStore(
             }
 
             originalInvoiceDate = original.DocumentDate;
+            originalDocument = original;
         }
 
         SalesOrder? order = null;
@@ -268,10 +302,30 @@ public sealed class EfCustomerDocumentStore(
         }
 
         var composition = evaluation.Composition!;
+        if (originalDocument is not null &&
+            command.Kind is CustomerDocumentKind.CreditNote or CustomerDocumentKind.SalesReturn)
+        {
+            var existingCreditsGross = await context.CustomerDocuments
+                .AsNoTracking()
+                .Where(item => item.CompanyId == actor.CompanyId &&
+                    item.OriginalCustomerDocumentId == originalDocument.Id &&
+                    (item.Kind == (byte)CustomerDocumentKind.CreditNote || item.Kind == (byte)CustomerDocumentKind.SalesReturn) &&
+                    item.Status == (byte)CustomerDocumentStatus.Posted)
+                .SumAsync(item => (decimal?)item.GrossAmount, cancellationToken) ?? 0m;
+            if (existingCreditsGross + composition.Posting.GrossAmount > originalDocument.GrossAmount)
+            {
+                return Failure<CustomerDocumentSnapshot>(
+                    CustomerDocumentOperationStatus.ValidationFailed,
+                    CustomerDocumentIssueCodes.AmountMismatch,
+                    "Credit note gross amount exceeds the remaining uncredited balance of the original invoice.");
+            }
+        }
+
         var identity = composition.Identity;
         var existing = await context.CustomerDocuments
             .AsNoTracking()
             .Where(item => item.CompanyId == actor.CompanyId &&
+                item.Status != (byte)CustomerDocumentStatus.Reversed &&
                 ((item.CustomerPartyId == party.Id && item.NormalizedNumber == identity.NormalizedNumber) ||
                  item.Fingerprint == identity.Fingerprint))
             .Select(item => new { item.CustomerPartyId, item.Kind, item.NormalizedNumber, item.Fingerprint })
@@ -384,7 +438,7 @@ public sealed class EfCustomerDocumentStore(
                         [new TaxDocumentIssue(CustomerDocumentIssueCodes.ResourceNotFound, "The customer document was not found.")]);
                 }
 
-                var (document, lines, originalInvoiceDate, originalStatus) = loaded.Value;
+                var (document, lines, originalInvoiceDate, originalStatus, originalGrossAmount) = loaded.Value;
                 if (document.Status != (byte)CustomerDocumentStatus.Draft ||
                     !document.RowVersion.SequenceEqual(expectedRowVersion))
                 {
@@ -408,6 +462,27 @@ public sealed class EfCustomerDocumentStore(
                 }
 
                 var kind = (CustomerDocumentKind)document.Kind;
+                if (document.OriginalCustomerDocumentId is { } originalId &&
+                    originalGrossAmount is { } origGross &&
+                    kind is CustomerDocumentKind.CreditNote or CustomerDocumentKind.SalesReturn)
+                {
+                    var existingCreditsGross = await context.CustomerDocuments
+                        .AsNoTracking()
+                        .Where(item => item.CompanyId == actor.CompanyId &&
+                            item.OriginalCustomerDocumentId == originalId &&
+                            (item.Kind == (byte)CustomerDocumentKind.CreditNote || item.Kind == (byte)CustomerDocumentKind.SalesReturn) &&
+                            item.Status == (byte)CustomerDocumentStatus.Posted)
+                        .SumAsync(item => (decimal?)item.GrossAmount, token) ?? 0m;
+                    if (existingCreditsGross + document.GrossAmount > origGross)
+                    {
+                        return new TaxDocumentResult<PostTaxDocumentCommand>(
+                            TaxDocumentOperationStatus.LifecycleConflict,
+                            null,
+                            [new TaxDocumentIssue(
+                                CustomerDocumentIssueCodes.AmountMismatch,
+                                "Credit note gross amount exceeds the remaining uncredited balance of the original invoice.")]);
+                    }
+                }
                 if (document.Settlement == (byte)CustomerDocumentSettlement.Credit)
                 {
                     var creditIssue = await EvaluateCreditLimitAsync(context, actor.CompanyId, document, kind, token);
@@ -512,7 +587,7 @@ public sealed class EfCustomerDocumentStore(
                         [new TaxDocumentIssue(CustomerDocumentIssueCodes.ResourceNotFound, "The customer document was not found.")]);
                 }
 
-                var (document, lines, _, _) = loaded.Value;
+                var (document, lines, _, _, _) = loaded.Value;
                 if (document.JournalEntryId is not { } journalEntryId ||
                     document.Status != (byte)CustomerDocumentStatus.Posted)
                 {
@@ -920,7 +995,7 @@ public sealed class EfCustomerDocumentStore(
         return issues;
     }
 
-    private static async Task<(CustomerDocument Document, CustomerDocumentLine[] Lines, DateOnly? OriginalInvoiceDate, byte? OriginalStatus)?> LockAndLoadAsync(
+    private static async Task<(CustomerDocument Document, CustomerDocumentLine[] Lines, DateOnly? OriginalInvoiceDate, byte? OriginalStatus, decimal? OriginalGrossAmount)?> LockAndLoadAsync(
         LedgerFlowDbContext context,
         long companyId,
         long documentId,
@@ -949,6 +1024,7 @@ public sealed class EfCustomerDocumentStore(
 
         DateOnly? originalInvoiceDate = null;
         byte? originalStatus = null;
+        decimal? originalGrossAmount = null;
         if (document.OriginalCustomerDocumentId is { } originalId)
         {
             var original = await context.CustomerDocuments
@@ -965,10 +1041,11 @@ public sealed class EfCustomerDocumentStore(
             {
                 originalInvoiceDate = original.DocumentDate;
                 originalStatus = original.Status;
+                originalGrossAmount = original.GrossAmount;
             }
         }
 
-        return (document, lines, originalInvoiceDate, originalStatus);
+        return (document, lines, originalInvoiceDate, originalStatus, originalGrossAmount);
     }
 
     private static CustomerDocumentResult<T> Map<T>(TaxDocumentResult<T> result) =>

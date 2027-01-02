@@ -20,6 +20,7 @@ public static class FinancialStatementRules
 
     public const string CashFlowNetIncomeLineCode = "CF-OP-NET-INCOME";
     public const string CashFlowOciAdjustmentLineCode = "CF-OP-OCI-ADJUSTMENT";
+    public const string CashFlowNonCashRevaluationLineCode = "CF-INV-NONCASH-REVALUATION";
 
     public const string LegalClaimDisclaimer =
         "Financial statements reconcile to posted Trial Balance and governed mappings; external PR-IFRS / PR-MARKET sign-off is required before any statutory IFRS compliance claim.";
@@ -587,6 +588,7 @@ public static class FinancialStatementRules
         var totalExpenses = 0m;
         var otherComprehensiveIncome = 0m;
         var ociFromIncomeStatementAccounts = 0m;
+        var ociFromEquityAccounts = 0m;
 
         var openingEquityAccounts = 0m;
         var otherEquityMovements = 0m;
@@ -739,6 +741,9 @@ public static class FinancialStatementRules
                             otherComprehensiveIncome = CurrencyRules.RoundMonetary(
                                 otherComprehensiveIncome + periodEquityMovement,
                                 scale);
+                            ociFromEquityAccounts = CurrencyRules.RoundMonetary(
+                                ociFromEquityAccounts + periodEquityMovement,
+                                scale);
 
                             var key = mappedLine!.LineCode.Trim();
                             soplLineAmounts[key] = CurrencyRules.RoundMonetary(soplLineAmounts[key] + periodEquityMovement, scale);
@@ -844,7 +849,8 @@ public static class FinancialStatementRules
             }
 
             if (account.AccountClass is AccountClass.Asset or AccountClass.Liability or AccountClass.Equity &&
-                !isCashOrBank)
+                !isCashOrBank &&
+                !(account.AccountClass == AccountClass.Equity && IsOciLine(mappedLine)))
             {
                 var cashImpact = CurrencyRules.RoundMonetary(-(periodDebitExYec - periodCreditExYec), scale);
                 var section = ClassifyCashFlowSection(account.AccountClass, mappedLine);
@@ -961,6 +967,19 @@ public static class FinancialStatementRules
                 Amount: ociFromIncomeStatementAccounts);
             operatingNonNetIncome = CurrencyRules.RoundMonetary(
                 operatingNonNetIncome + ociFromIncomeStatementAccounts,
+                scale);
+        }
+
+        if (ociFromEquityAccounts != 0m)
+        {
+            cashFlowLines[CashFlowNonCashRevaluationLineCode] = new CashFlowLineAccumulator(
+                Section: CashFlowSection.Investing,
+                LineCode: CashFlowNonCashRevaluationLineCode,
+                NameEn: "Non-cash PPE revaluation / OCI adjustment",
+                NameAr: "تسوية إعادة تقييم الممتلكات / الدخل الشامل الآخر (غير نقدي)",
+                Amount: ociFromEquityAccounts);
+            investingCashFlow = CurrencyRules.RoundMonetary(
+                investingCashFlow + ociFromEquityAccounts,
                 scale);
         }
 

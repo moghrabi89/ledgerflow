@@ -108,6 +108,75 @@ public sealed class PartyMasterServiceTests
         Assert.True(partyStore.LastMutation?.IsPendingApproval);
     }
 
+    [Theory]
+    [InlineData(PartyType.Supplier)]
+    [InlineData(PartyType.Both)]
+    public async Task ConvertingCustomerToSupplierOrBothWithEffectivePolicyRequiresApproval(PartyType targetType)
+    {
+        var partyStore = new RecordingPartyStore
+        {
+            ExistingParty = new PartySnapshot(
+                60,
+                1,
+                "C060",
+                PartyType.Customer,
+                "Customer Co",
+                "شركة عميل",
+                null,
+                null,
+                null,
+                null,
+                null,
+                10,
+                null,
+                true,
+                null,
+                BitConverter.GetBytes(60L),
+                false)
+        };
+        var accountStore = new LookupAccountStore(
+            Account(
+                10,
+                isControl: true,
+                ControlAccountType.AccountsReceivable,
+                PartyRoleRequirement.CustomerOrBoth),
+            Account(
+                20,
+                isControl: true,
+                ControlAccountType.AccountsPayable,
+                PartyRoleRequirement.SupplierOrBoth));
+        var service = Service(
+            partyStore,
+            accountStore,
+            new SupplierPolicyWorkflowStore());
+
+        var result = await service.UpdateAsync(
+            Actor(PermissionKeys.PartiesEdit),
+            60,
+            new UpdatePartyCommand(
+                "C060",
+                targetType,
+                "Customer Co",
+                "شركة عميل",
+                null,
+                null,
+                null,
+                null,
+                null,
+                targetType == PartyType.Both ? 10 : null,
+                20,
+                "Converted to supplier",
+                BitConverter.GetBytes(60L)),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(PartyOperationStatus.Success, result.Status);
+        Assert.NotNull(result.Party);
+        Assert.False(result.Party!.IsActive);
+        Assert.True(result.Party.IsPendingApproval);
+        Assert.False(partyStore.LastMutation?.IsActive ?? true);
+        Assert.True(partyStore.LastMutation?.IsPendingApproval);
+    }
+
     [Fact]
     public async Task PendingSupplierCanBeSubmittedThroughReusableWorkflow()
     {
@@ -486,8 +555,31 @@ public sealed class PartyMasterServiceTests
             DateTime occurredAtUtc,
             PartyMutation mutation,
             byte[] expectedRowVersion,
-            CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            CancellationToken cancellationToken)
+        {
+            LastMutation = mutation;
+            var party = new PartySnapshot(
+                partyId,
+                companyId,
+                mutation.PartyCode,
+                mutation.PartyType,
+                mutation.NameEn,
+                mutation.NameAr,
+                mutation.TaxRegistrationNo,
+                mutation.NationalOrCompanyNo,
+                mutation.Address,
+                mutation.Phone,
+                mutation.Email,
+                mutation.DefaultReceivableAccountId,
+                mutation.DefaultPayableAccountId,
+                mutation.IsActive,
+                mutation.Notes,
+                BitConverter.GetBytes(partyId + 1),
+                mutation.IsPendingApproval);
+            return Task.FromResult(new PartyStoreWriteResult(
+                PartyStoreWriteStatus.Success,
+                party));
+        }
 
         public Task<PartyStoreWriteResult> ActivateApprovedAsync(
             long companyId,

@@ -967,6 +967,21 @@ public sealed class EfEnterpriseOperationsStore : IEnterpriseOperationsStore
             ? null
             : Math.Max(0, (int)Math.Floor((generatedAtUtc - latestPassedRehearsal.RecordedAtUtc).TotalDays));
 
+        var backupRestoreKind = (byte)OperationalRehearsalKind.BackupRestore;
+        var latestPassedBackupRehearsalUtc = await context.OperationalRehearsalRuns
+            .AsNoTracking()
+            .Where(r => r.CompanyId == companyId &&
+                        r.Outcome == passedOutcome &&
+                        r.Kind == backupRestoreKind)
+            .OrderByDescending(r => r.RecordedAtUtc)
+            .ThenByDescending(r => r.Id)
+            .Select(r => (DateTime?)r.RecordedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        double? hoursSinceLastBackup = latestPassedBackupRehearsalUtc is null
+            ? null
+            : Math.Max(0.0, (generatedAtUtc - latestPassedBackupRehearsalUtc.Value).TotalHours);
+
         var policyDefinition = activePolicyEntity is null
             ? null
             : new OperationalSlaPolicyDefinition(
@@ -984,7 +999,8 @@ public sealed class EfEnterpriseOperationsStore : IEnterpriseOperationsStore
             CurrentDatabaseSizeMb: databaseSizeMb,
             CurrentOutboxBacklogCount: pendingOutboxCount + failedOutboxCount,
             IntegrityIssueCount: integrityIssueCount,
-            SchemaCompatible: readiness.SchemaCompatible);
+            SchemaCompatible: readiness.SchemaCompatible,
+            HoursSinceLastBackup: hoursSinceLastBackup);
 
         var compliance = OperationsRules.EvaluateSlaCompliance(policyDefinition, telemetry);
 

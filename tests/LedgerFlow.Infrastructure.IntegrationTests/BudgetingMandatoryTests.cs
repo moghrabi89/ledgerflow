@@ -1165,6 +1165,122 @@ public sealed class BudgetingMandatoryTests
             CreatedAtUtc = DateTime.UtcNow
         };
 
+    [Fact]
+    public async Task ApprovingNextFiscalYearBudgetWithSameCodeDoesNotSupersedePriorYearBudget()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowBudgetFyScope_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var env = await SeedEnvironmentAsync(connectionString, ct);
+            long fiscalYear2027Id;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                var fy2027 = new FiscalYear
+                {
+                    CompanyId = env.CompanyId,
+                    Code = "FY2027",
+                    StartDate = new DateOnly(2027, 1, 1),
+                    EndDate = new DateOnly(2027, 12, 31),
+                    Status = (byte)FiscalYearStatus.Open,
+                    IsCurrent = false,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.FiscalYears.Add(fy2027);
+                await context.SaveChangesAsync(ct);
+                fiscalYear2027Id = fy2027.Id;
+
+                for (var month = 1; month <= 12; month++)
+                {
+                    var start = new DateOnly(2027, month, 1);
+                    context.AccountingPeriods.Add(new AccountingPeriod
+                    {
+                        CompanyId = env.CompanyId,
+                        FiscalYearId = fiscalYear2027Id,
+                        PeriodNo = (short)month,
+                        Name = $"2027-{month:D2}",
+                        StartDate = start,
+                        EndDate = start.AddMonths(1).AddDays(-1),
+                        Status = (byte)AccountingPeriodStatus.Open
+                    });
+                }
+
+                await context.SaveChangesAsync(ct);
+            }
+
+            var budgetingService = CreateBudgetingService(connectionString);
+            var budgetActor = BudgetActor(env.CompanyId, env.AdminUserId);
+
+            var draft2026 = await budgetingService.CreateVersionDraftAsync(
+                budgetActor,
+                new CreateBudgetVersionDraftCommand(
+                    CommandId: Guid.NewGuid(),
+                    FiscalYearId: env.FiscalYearId,
+                    BudgetCode: "OPEX",
+                    NameEn: "FY2026 Operating Budget",
+                    NameAr: "موازنة 2026",
+                    Kind: BudgetVersionKind.OriginalBudget,
+                    WarningThresholdPercent: 85.00m,
+                    ExceededThresholdPercent: 100.00m,
+                    Notes: "FY2026",
+                    AnnualAllocations:
+                    [
+                        new AnnualBudgetAllocationInput(env.OperatingExpenseAccountId, BudgetDimensionSlice.Unassigned, 12000.000m, BudgetAllocationMethod.Even)
+                    ]),
+                ct);
+
+            var approved2026 = await budgetingService.ApproveVersionAsync(
+                budgetActor,
+                new ApproveBudgetVersionCommand(
+                    CommandId: Guid.NewGuid(),
+                    BudgetVersionId: draft2026.Summary.Id,
+                    ExpectedRowVersion: draft2026.Summary.RowVersion,
+                    Reason: "Approve FY2026"),
+                ct);
+            Assert.Equal(BudgetVersionStatus.Approved, approved2026.Summary.Status);
+
+            var draft2027 = await budgetingService.CreateVersionDraftAsync(
+                budgetActor,
+                new CreateBudgetVersionDraftCommand(
+                    CommandId: Guid.NewGuid(),
+                    FiscalYearId: fiscalYear2027Id,
+                    BudgetCode: "OPEX",
+                    NameEn: "FY2027 Operating Budget",
+                    NameAr: "موازنة 2027",
+                    Kind: BudgetVersionKind.OriginalBudget,
+                    WarningThresholdPercent: 85.00m,
+                    ExceededThresholdPercent: 100.00m,
+                    Notes: "FY2027",
+                    AnnualAllocations:
+                    [
+                        new AnnualBudgetAllocationInput(env.OperatingExpenseAccountId, BudgetDimensionSlice.Unassigned, 24000.000m, BudgetAllocationMethod.Even)
+                    ]),
+                ct);
+
+            var approved2027 = await budgetingService.ApproveVersionAsync(
+                budgetActor,
+                new ApproveBudgetVersionCommand(
+                    CommandId: Guid.NewGuid(),
+                    BudgetVersionId: draft2027.Summary.Id,
+                    ExpectedRowVersion: draft2027.Summary.RowVersion,
+                    Reason: "Approve FY2027"),
+                ct);
+            Assert.Equal(BudgetVersionStatus.Approved, approved2027.Summary.Status);
+
+            var reloaded2026 = await budgetingService.GetVersionDetailAsync(budgetActor, approved2026.Summary.Id, ct);
+            Assert.NotNull(reloaded2026);
+            Assert.Equal(BudgetVersionStatus.Approved, reloaded2026.Summary.Status);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static void AssertSqlError(
         string connectionString,
         string sql,

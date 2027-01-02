@@ -462,6 +462,9 @@ public sealed class CustomerDocumentServiceTests
         public Task<CustomerDocumentSnapshot?> GetByIdAsync(long companyId, long documentId, CancellationToken cancellationToken) =>
             Task.FromResult(documentId == 404 ? null : Snapshot(Status));
 
+        public Task<IReadOnlyList<CustomerDocumentSnapshot>> ListAsync(long companyId, long? customerPartyId, CustomerDocumentStatus? status, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<CustomerDocumentSnapshot>>([]);
+
         public Task<CustomerDocumentResult<TaxDocumentPostOutcomeSnapshot>> PostAsync(
             SalesActor actor,
             long documentId,

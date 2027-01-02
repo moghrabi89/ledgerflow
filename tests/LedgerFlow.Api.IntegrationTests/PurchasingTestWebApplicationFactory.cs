@@ -89,6 +89,37 @@ public sealed class TestPurchasingOperationsStore : IPurchasingOperationsStore
         }
     }
 
+    public Task<IReadOnlyList<PurchaseRequisitionSnapshot>> ListRequisitionsAsync(
+        long companyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<PurchaseRequisitionSnapshot>>(
+                _requisitions.Values.OrderByDescending(x => x.RequestDate).ThenByDescending(x => x.Id).Take(Math.Clamp(take, 1, 500)).ToArray());
+        }
+    }
+
+    public Task<IReadOnlyList<PurchaseOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? supplierPartyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var query = _orders.Values.AsEnumerable();
+            if (supplierPartyId.HasValue)
+            {
+                query = query.Where(x => x.SupplierPartyId == supplierPartyId.Value);
+            }
+
+            return Task.FromResult<IReadOnlyList<PurchaseOrderSnapshot>>(
+                query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id).Take(Math.Clamp(take, 1, 500)).ToArray());
+        }
+    }
+
     public Task<PurchasingResult<SupplierPurchasingProfileSnapshot>> SaveProfileAsync(
         PurchasingActor actor,
         SaveSupplierPurchasingProfileCommand command,
@@ -383,6 +414,31 @@ public sealed class TestSupplierDocumentStore : ISupplierDocumentStore
     private readonly Dictionary<long, SupplierDocumentSnapshot> _documents = [];
     private long _nextId = 500;
     private long _version = 1;
+
+    public Task<IReadOnlyList<SupplierDocumentSnapshot>> ListAsync(
+        long companyId,
+        long? supplierPartyId,
+        SupplierDocumentStatus? status,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var query = _documents.Values.AsEnumerable();
+            if (supplierPartyId.HasValue)
+            {
+                query = query.Where(x => x.SupplierPartyId == supplierPartyId.Value);
+            }
+
+            if (status.HasValue)
+            {
+                query = query.Where(x => x.Status == status.Value);
+            }
+
+            return Task.FromResult<IReadOnlyList<SupplierDocumentSnapshot>>(
+                query.OrderByDescending(x => x.InvoiceDate).ThenByDescending(x => x.Id).Take(Math.Clamp(take, 1, 500)).ToArray());
+        }
+    }
 
     public Task<SupplierDocumentResult<SupplierDocumentSnapshot>> CreateDraftAsync(
         PurchasingActor actor,

@@ -21,6 +21,7 @@ public sealed class EfWithholdingAndCorporateTaxStore : IWithholdingAndCorporate
     private const string EntityTypeCitRule = "CorporateTaxRule";
     private const string EntityTypeCitProvision = "CorporateTaxProvision";
     private const string CommandTypeReverseWht = "ReverseWithholdingTaxTransaction";
+    private const string CommandTypeReverseCit = "ReverseCorporateTaxProvision";
 
     private readonly Func<LedgerFlowDbContext> _contextFactory;
     private readonly IFinancialTransactionFaultInjector _faultInjector;
@@ -510,6 +511,7 @@ public sealed class EfWithholdingAndCorporateTaxStore : IWithholdingAndCorporate
             requiredSourceAmount: entity.WithheldAmount,
             rejectTreasuryLinkedSource: true,
             rejectInventoryLinkedSource: true,
+            rejectWithholdingAndCorporateTaxLinkedSource: false,
             cancellationToken: cancellationToken);
         if (reversalResult.Status != FinancialReversalPersistenceStatus.Success ||
             reversalResult.Write is null)
@@ -772,6 +774,24 @@ public sealed class EfWithholdingAndCorporateTaxStore : IWithholdingAndCorporate
                 $"Fiscal year {request.FiscalYearId} was not found.");
         }
 
+        var activeProvisionExists = await context.CorporateTaxProvisions
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[CorporateTaxProvision] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {request.CompanyId}
+                   AND [FiscalYearId] = {request.FiscalYearId}
+                   AND [Status] IN (1, 2, 4)
+                 """)
+            .AsNoTracking()
+            .AnyAsync(cancellationToken);
+        if (activeProvisionExists)
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                WithholdingAndCorporateTaxService.CorporateTaxProvisionDuplicateFiscalYearErrorCode,
+                $"An active corporate tax provision already exists for fiscal year {request.FiscalYearId}. Reverse the existing provision before creating a new one.");
+        }
+
         var rule = await context.CorporateTaxRules
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -1009,6 +1029,146 @@ public sealed class EfWithholdingAndCorporateTaxStore : IWithholdingAndCorporate
             EntityId = provision.Id,
             DocumentNo = provision.ProvisionNo,
             OccurredAtUtc = request.OccurredAtUtc.UtcDateTime,
+            ClientMachine = request.ClientMachine,
+            CorrelationId = Guid.NewGuid()
+        });
+
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return provision;
+    }
+
+    public async Task<CorporateTaxProvision> ReverseCorporateTaxProvisionAsync(
+        ReverseCorporateTaxProvisionStoreRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        await using var context = _contextFactory();
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        var requestHash = ComputeRequestHash(
+            $"{CommandTypeReverseCit}|{request.CompanyId}|{request.ProvisionId}|{request.ReversalDate:yyyy-MM-dd}|{request.Reason}");
+
+        var existingCommand = await FinancialPostingPersistence.LockCommandExecutionAsync(
+            context,
+            request.CompanyId,
+            request.CommandId,
+            cancellationToken);
+        if (existingCommand is not null)
+        {
+            EnsureIdempotentCommandMatch(existingCommand, requestHash);
+            var alreadyReversed = await context.CorporateTaxProvisions
+                .AsNoTracking()
+                .SingleAsync(
+                    x => x.CompanyId == request.CompanyId && x.Id == request.ProvisionId,
+                    cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return alreadyReversed;
+        }
+
+        await RequireActiveTaxRegimeActivationAsync(
+            context,
+            request.CompanyId,
+            request.OccurredAtUtc.UtcDateTime,
+            cancellationToken);
+
+        var provision = await context.CorporateTaxProvisions
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[CorporateTaxProvision] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {request.CompanyId}
+                   AND [Id] = {request.ProvisionId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (provision is null)
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                WithholdingAndCorporateTaxService.CorporateTaxProvisionNotFoundErrorCode,
+                $"Corporate tax provision {request.ProvisionId} was not found.");
+        }
+
+        if (provision.Status != (byte)CorporateTaxProvisionStatus.Posted)
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                WithholdingAndCorporateTaxService.CorporateTaxProvisionInvalidStateErrorCode,
+                $"Corporate tax provision '{provision.ProvisionNo}' cannot be reversed from status {(CorporateTaxProvisionStatus)provision.Status}.");
+        }
+
+        var (fiscalYearId, periodId) = await ResolveOpenPostingPeriodAsync(
+            context,
+            request.CompanyId,
+            request.ReversalDate,
+            cancellationToken);
+
+        var occurredUtc = request.OccurredAtUtc.UtcDateTime;
+        var commandExecution = new CommandExecution
+        {
+            CompanyId = request.CompanyId,
+            CommandId = request.CommandId,
+            CommandType = CommandTypeReverseCit,
+            TargetEntityType = EntityTypeCitProvision,
+            TargetEntityId = provision.Id,
+            RequestHash = requestHash,
+            Status = FinancialCommandStates.Pending,
+            CreatedByUserId = request.UserId,
+            CreatedAtUtc = occurredUtc
+        };
+        context.CommandExecutions.Add(commandExecution);
+        await context.SaveChangesAsync(cancellationToken);
+
+        if (provision.JournalEntryId is { } journalEntryId)
+        {
+            var reversalResult = await FinancialReversalPersistence.CreateAsync(
+                context,
+                request.CompanyId,
+                journalEntryId,
+                request.UserId,
+                occurredUtc,
+                request.ReversalDate,
+                fiscalYearId,
+                periodId,
+                request.Reason,
+                _faultInjector,
+                rejectVoucherLinkedSource: true,
+                rejectFxRevaluationLinkedSource: true,
+                requiredSourceType: JournalType.General,
+                requiredSourceJournalNo: provision.ProvisionNo,
+                requiredSourceAmount: provision.TotalTaxProvision,
+                rejectTreasuryLinkedSource: true,
+                rejectInventoryLinkedSource: true,
+                rejectWithholdingAndCorporateTaxLinkedSource: false,
+                cancellationToken: cancellationToken);
+            if (reversalResult.Status != FinancialReversalPersistenceStatus.Success ||
+                reversalResult.Write is null)
+            {
+                throw new WithholdingAndCorporateTaxDomainException(
+                    WithholdingAndCorporateTaxService.CorporateTaxProvisionInvalidStateErrorCode,
+                    reversalResult.Issue?.Message ?? "Unable to create reversal journal for corporate tax provision.");
+            }
+
+            provision.ReversalJournalEntryId = reversalResult.Write.ReversalJournal.Id;
+        }
+
+        provision.Status = (byte)CorporateTaxProvisionStatus.Reversed;
+        provision.ReversedByUserId = request.UserId;
+        provision.ReversedAtUtc = request.OccurredAtUtc;
+
+        commandExecution.Status = FinancialCommandStates.Succeeded;
+        commandExecution.CompletedAtUtc = occurredUtc;
+
+        context.AuditEvents.Add(new AuditEvent
+        {
+            CompanyId = request.CompanyId,
+            UserId = request.UserId,
+            EventType = "CIT_PROVISION_REVERSED",
+            EntityType = EntityTypeCitProvision,
+            EntityId = provision.Id,
+            DocumentNo = provision.ProvisionNo,
+            OccurredAtUtc = occurredUtc,
             ClientMachine = request.ClientMachine,
             CorrelationId = Guid.NewGuid()
         });

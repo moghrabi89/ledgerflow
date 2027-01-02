@@ -284,13 +284,24 @@ public sealed class PartyMasterService(
             return InvalidWrite(errors);
         }
 
+        var requiresApproval = existing.PartyType == PartyType.Customer &&
+            definition.PartyType is PartyType.Supplier or PartyType.Both &&
+            await workflowApprovalGate.IsPolicyRequiredAsync(
+                actor.CompanyId,
+                SupplierCreationPolicyKey,
+                actor.OccurredAtUtc,
+                cancellationToken);
+
         var result = await partyStore.UpdateAsync(
             actor.CompanyId,
             partyId,
             actor.UserId,
             actor.CorrelationId,
             actor.OccurredAtUtc,
-            Mutation(definition),
+            Mutation(
+                definition,
+                isActive: requiresApproval ? false : existing.IsActive,
+                isPendingApproval: requiresApproval || existing.IsPendingApproval),
             command.RowVersion,
             cancellationToken);
 

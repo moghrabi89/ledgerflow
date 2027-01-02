@@ -84,7 +84,8 @@ public sealed class SecurityAdministrationStoreTests
                 new HashSet<string>(StringComparer.Ordinal)
                 {
                     PermissionKeys.UsersManage,
-                    PermissionKeys.RolesManage
+                    PermissionKeys.RolesManage,
+                    PermissionKeys.ReportsView
                 },
                 Guid.Parse("3b907f7d-4c58-4fd4-b8f0-41bf644d1dd2"),
                 new DateTime(2026, 12, 7, 11, 30, 0, DateTimeKind.Utc));
@@ -262,6 +263,188 @@ public sealed class SecurityAdministrationStoreTests
 
             var primaryRoles = await store.ListRolesAsync(companyId, cancellationToken);
             Assert.DoesNotContain(primaryRoles, role => role.Id == foreignRoleId);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
+    public async Task ResetUserPasswordRejectsPrivilegeEscalationAgainstSystemRoleOrHigherPermissions()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowSecurityResetEsc_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            long companyId;
+            long helpdeskUserId;
+            long adminUserId;
+            long accountantUserId;
+
+            await using (var context = CreateContext(connectionString))
+            {
+                await context.Database.MigrateAsync(cancellationToken);
+
+                var company = new Company
+                {
+                    Code = "PRIV",
+                    NameEn = "Privilege Guard Company",
+                    BaseCurrencyCode = "JOD",
+                    CurrencyScale = 3,
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Companies.Add(company);
+                await context.SaveChangesAsync(cancellationToken);
+                companyId = company.Id;
+
+                var helpdesk = new ApplicationUser
+                {
+                    CompanyId = companyId,
+                    Username = "helpdesk",
+                    DisplayName = "Helpdesk",
+                    PasswordHash = "initial-helpdesk-hash",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var admin = new ApplicationUser
+                {
+                    CompanyId = companyId,
+                    Username = "sys.admin",
+                    DisplayName = "System Administrator",
+                    PasswordHash = "initial-admin-hash",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var accountant = new ApplicationUser
+                {
+                    CompanyId = companyId,
+                    Username = "chief.accountant",
+                    DisplayName = "Chief Accountant",
+                    PasswordHash = "initial-accountant-hash",
+                    IsActive = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Users.AddRange(helpdesk, admin, accountant);
+
+                var adminRole = new SecurityRole
+                {
+                    CompanyId = companyId,
+                    Name = "Administrator",
+                    IsSystemRole = true,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                var postingRole = new SecurityRole
+                {
+                    CompanyId = companyId,
+                    Name = "Chief Accountant",
+                    IsSystemRole = false,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                context.Roles.AddRange(adminRole, postingRole);
+                await context.SaveChangesAsync(cancellationToken);
+
+                var usersManagePerm = await context.PermissionDefinitions
+                    .SingleOrDefaultAsync(p => p.PermissionKey == PermissionKeys.UsersManage, cancellationToken);
+                if (usersManagePerm is null)
+                {
+                    usersManagePerm = new PermissionDefinition
+                    {
+                        PermissionKey = PermissionKeys.UsersManage,
+                        Description = "Manage users"
+                    };
+                    context.PermissionDefinitions.Add(usersManagePerm);
+                }
+
+                var journalPostPerm = await context.PermissionDefinitions
+                    .SingleOrDefaultAsync(p => p.PermissionKey == PermissionKeys.JournalPost, cancellationToken);
+                if (journalPostPerm is null)
+                {
+                    journalPostPerm = new PermissionDefinition
+                    {
+                        PermissionKey = PermissionKeys.JournalPost,
+                        Description = "Post journals"
+                    };
+                    context.PermissionDefinitions.Add(journalPostPerm);
+                }
+
+                await context.SaveChangesAsync(cancellationToken);
+
+                context.UserRoles.AddRange(
+                    new UserRole { UserId = admin.Id, RoleId = adminRole.Id },
+                    new UserRole { UserId = accountant.Id, RoleId = postingRole.Id });
+                context.RolePermissionAssignments.AddRange(
+                    new RolePermissionAssignment { RoleId = adminRole.Id, PermissionId = usersManagePerm.Id },
+                    new RolePermissionAssignment { RoleId = postingRole.Id, PermissionId = journalPostPerm.Id });
+                await context.SaveChangesAsync(cancellationToken);
+
+                helpdeskUserId = helpdesk.Id;
+                adminUserId = admin.Id;
+                accountantUserId = accountant.Id;
+            }
+
+            var store = new EfSecurityAdministrationStore(connectionString);
+            var users = await store.ListUsersAsync(companyId, cancellationToken);
+            var adminSnapshot = users.Single(u => u.Id == adminUserId);
+            var accountantSnapshot = users.Single(u => u.Id == accountantUserId);
+
+            // 1. User with ONLY Users.Manage CANNOT reset an Administrator's password.
+            var usersManageOnlyActor = new SecurityAdministrationActor(
+                companyId,
+                helpdeskUserId,
+                new HashSet<string>(StringComparer.Ordinal) { PermissionKeys.UsersManage },
+                Guid.NewGuid(),
+                DateTime.UtcNow);
+
+            var blockedAdminReset = await store.ResetUserPasswordAsync(
+                usersManageOnlyActor,
+                adminUserId,
+                "compromised-hash",
+                "Attempted privilege escalation",
+                adminSnapshot.RowVersion,
+                cancellationToken);
+            Assert.Equal(SecurityAdministrationStoreStatus.Forbidden, blockedAdminReset.Status);
+
+            // 2. User with Users.Manage + Roles.Manage CANNOT reset a user who holds a permission the actor lacks.
+            var rolesManageWithoutPostingActor = new SecurityAdministrationActor(
+                companyId,
+                helpdeskUserId,
+                new HashSet<string>(StringComparer.Ordinal)
+                {
+                    PermissionKeys.UsersManage,
+                    PermissionKeys.RolesManage
+                },
+                Guid.NewGuid(),
+                DateTime.UtcNow);
+
+            var blockedHigherPermReset = await store.ResetUserPasswordAsync(
+                rolesManageWithoutPostingActor,
+                accountantUserId,
+                "compromised-hash-2",
+                "Target holds JournalPost",
+                accountantSnapshot.RowVersion,
+                cancellationToken);
+            Assert.Equal(SecurityAdministrationStoreStatus.Forbidden, blockedHigherPermReset.Status);
+
+            // 3. User with Users.Manage + Roles.Manage + superset of target permissions CAN reset Administrator's password.
+            var fullAdminReset = await store.ResetUserPasswordAsync(
+                rolesManageWithoutPostingActor,
+                adminUserId,
+                "authorized-admin-reset-hash",
+                "Authorized password reset",
+                adminSnapshot.RowVersion,
+                cancellationToken);
+            Assert.Equal(SecurityAdministrationStoreStatus.Succeeded, fullAdminReset.Status);
+
+            await using var verification = CreateContext(connectionString);
+            var persistedAdmin = await verification.Users.AsNoTracking().SingleAsync(u => u.Id == adminUserId, cancellationToken);
+            var persistedAccountant = await verification.Users.AsNoTracking().SingleAsync(u => u.Id == accountantUserId, cancellationToken);
+            Assert.Equal("authorized-admin-reset-hash", persistedAdmin.PasswordHash);
+            Assert.Equal("initial-accountant-hash", persistedAccountant.PasswordHash);
         }
         finally
         {

@@ -230,7 +230,8 @@ public static partial class OperationsRules
             telemetry.IntegrityIssueCount < 0 ||
             telemetry.LastRehearsalAgeDays < 0 ||
             telemetry.LastMeasuredRpoSeconds < 0 ||
-            telemetry.LastMeasuredRtoSeconds < 0)
+            telemetry.LastMeasuredRtoSeconds < 0 ||
+            telemetry.HoursSinceLastBackup < 0)
         {
             throw new OperationsDomainException(
                 "operations.invalid_sla_telemetry",
@@ -305,6 +306,26 @@ public static partial class OperationsRules
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"Last measured RTO ({telemetry.LastMeasuredRtoSeconds.Value}s) exceeds target ({policy.TargetRtoSeconds}s)."));
+        }
+
+        if (telemetry.HoursSinceLastBackup.HasValue)
+        {
+            if (telemetry.HoursSinceLastBackup.Value > policy.MaxBackupAgeHours)
+            {
+                hasBreach = true;
+                findings.Add(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Hours since last verified backup ({telemetry.HoursSinceLastBackup.Value:0.#}h) exceeds maximum backup age ({policy.MaxBackupAgeHours}h)."));
+            }
+            else if (telemetry.HoursSinceLastBackup.Value * 100.0 >= policy.MaxBackupAgeHours * WarningThresholdPercent)
+            {
+                hasWarning = true;
+                findings.Add(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Hours since last verified backup ({telemetry.HoursSinceLastBackup.Value:0.#}h) is at or above {WarningThresholdPercent}% of maximum backup age ({policy.MaxBackupAgeHours}h)."));
+            }
         }
 
         if (telemetry.CurrentDatabaseSizeMb > policy.MaxDatabaseSizeMb)

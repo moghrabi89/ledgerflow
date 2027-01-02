@@ -16,7 +16,7 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101231428_AddRuntimeRolePermissionsAndSequenceHardening";
+    public override string LastMigrationId => "20270102001618_AddTaxAndDocumentIndexHardening";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3051,6 +3051,11 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "CorporateTaxRuleId");
 
                 b.HasIndex("CompanyId", "CreatedByUserId");
+
+                b.HasIndex("CompanyId", "FiscalYearId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_CorporateTaxProvision_Company_FiscalYear_Active")
+                    .HasFilter("[Status] IN (1, 2, 4)");
 
                 b.HasIndex("CompanyId", "JournalEntryId");
 
@@ -10174,7 +10179,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "CurrencyCode");
 
                 b.HasIndex("CompanyId", "Fingerprint")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[Status] <> 3");
 
                 b.HasIndex("CompanyId", "JournalEntryId")
                     .IsUnique()
@@ -10189,7 +10195,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "SupplierPartyId", "DueDate");
 
                 b.HasIndex("CompanyId", "SupplierPartyId", "NormalizedNumber")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[Status] <> 3");
 
                 b.ToTable("SupplierDocument", "acct", t =>
                     {
@@ -10489,7 +10496,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "CurrencyCode");
 
                 b.HasIndex("CompanyId", "Fingerprint")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[Status] <> 3");
 
                 b.HasIndex("CompanyId", "JournalEntryId")
                     .IsUnique()
@@ -10508,7 +10516,8 @@ partial class LedgerFlowDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CompanyId", "CustomerPartyId", "DueDate");
 
                 b.HasIndex("CompanyId", "CustomerPartyId", "NormalizedNumber")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[Status] <> 3");
 
                 b.ToTable("CustomerDocument", "acct", t =>
                     {

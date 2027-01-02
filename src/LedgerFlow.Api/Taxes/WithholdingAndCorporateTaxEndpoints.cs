@@ -83,6 +83,12 @@ public static class WithholdingAndCorporateTaxEndpoints
             .WithName("MarkCorporateTaxProvisionFiled")
             .Produces<CorporateTaxProvisionResponse>(StatusCodes.Status200OK)
             .ProducesDirectTaxProblems();
+
+        group.MapPost("/corporate-income/provisions/{provisionId:long}/reverse", ReverseCorporateTaxProvisionAsync)
+            .RequireAuthorization(PermissionKeys.TaxDocumentsReverse)
+            .WithName("ReverseCorporateTaxProvision")
+            .Produces<CorporateTaxProvisionResponse>(StatusCodes.Status200OK)
+            .ProducesDirectTaxProblems();
     }
 
     private static RouteHandlerBuilder ProducesDirectTaxProblems(this RouteHandlerBuilder builder) =>
@@ -418,6 +424,36 @@ public static class WithholdingAndCorporateTaxEndpoints
             });
     }
 
+    private static async Task<IResult> ReverseCorporateTaxProvisionAsync(
+        long provisionId,
+        ReverseCorporateTaxProvisionRequest request,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        IWithholdingAndCorporateTaxService service,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!TryActor(principal, httpContext, out var actor))
+        {
+            return ApiProblemResults.AuthenticationRequired(httpContext);
+        }
+
+        return await ExecuteAsync(
+            httpContext,
+            async () =>
+            {
+                var reversed = await service.ReverseCorporateTaxProvisionAsync(
+                    actor,
+                    new ReverseCorporateTaxProvisionCommand(
+                        provisionId,
+                        request.CommandId,
+                        request.ReversalDate,
+                        request.Reason ?? string.Empty),
+                    cancellationToken);
+                return Results.Ok(ToResponse(reversed));
+            });
+    }
+
     private static async Task<IResult> ExecuteAsync(
         HttpContext httpContext,
         Func<Task<IResult>> action)
@@ -492,7 +528,8 @@ public static class WithholdingAndCorporateTaxEndpoints
         string.Equals(errorCode, WithholdingAndCorporateTaxService.DuplicateRuleErrorCode, StringComparison.Ordinal) ||
         string.Equals(errorCode, WithholdingAndCorporateTaxService.IdempotencyConflictErrorCode, StringComparison.Ordinal) ||
         string.Equals(errorCode, WithholdingAndCorporateTaxService.WithholdingTransactionInvalidStateErrorCode, StringComparison.Ordinal) ||
-        string.Equals(errorCode, WithholdingAndCorporateTaxService.CorporateTaxProvisionInvalidStateErrorCode, StringComparison.Ordinal);
+        string.Equals(errorCode, WithholdingAndCorporateTaxService.CorporateTaxProvisionInvalidStateErrorCode, StringComparison.Ordinal) ||
+        string.Equals(errorCode, WithholdingAndCorporateTaxService.CorporateTaxProvisionDuplicateFiscalYearErrorCode, StringComparison.Ordinal);
 
     private static bool TryActor(
         ClaimsPrincipal principal,

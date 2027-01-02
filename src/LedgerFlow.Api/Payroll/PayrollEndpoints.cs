@@ -927,7 +927,12 @@ public static class PayrollEndpoints
         projectId is null &&
         profitCenterId is null
             ? null
-            : new DimensionAssignment(branchId, departmentId, costCenterId, projectId, profitCenterId);
+            : new DimensionAssignment(
+                CostCenterId: costCenterId,
+                DepartmentId: departmentId,
+                BranchId: branchId,
+                ProjectId: projectId,
+                ProfitCenterId: profitCenterId);
 
     private static bool TryParseEnum<TEnum>(string? value, out TEnum parsed)
         where TEnum : struct, Enum
