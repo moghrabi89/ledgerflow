@@ -125,6 +125,9 @@ internal static class TaxCompliancePersistence
                 })
             .ToArrayAsync(cancellationToken);
 
+        var paymentJournalType = (byte)JournalType.Payment;
+        var receiptJournalType = (byte)JournalType.Receipt;
+
         var activityRows = await (
                 from line in context.JournalEntryLines.AsNoTracking()
                 join journal in context.JournalEntries.AsNoTracking()
@@ -132,6 +135,8 @@ internal static class TaxCompliancePersistence
                 where line.CompanyId == companyId &&
                       taxAccountIds.Contains(line.AccountId) &&
                       journal.Status == postedStatus &&
+                      journal.JournalType != paymentJournalType &&
+                      journal.JournalType != receiptJournalType &&
                       journal.PostingDate >= fromDate &&
                       journal.PostingDate <= toDate
                 group line by line.AccountId into accountLines

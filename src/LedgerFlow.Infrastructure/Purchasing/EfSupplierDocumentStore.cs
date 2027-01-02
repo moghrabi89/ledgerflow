@@ -36,6 +36,38 @@ public sealed class EfSupplierDocumentStore(
         return record is null ? null : ToSnapshot(record);
     }
 
+    public async Task<IReadOnlyList<SupplierDocumentSnapshot>> ListAsync(
+        long companyId,
+        long? supplierPartyId,
+        SupplierDocumentStatus? status,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var clampedTake = Math.Clamp(take, 1, 500);
+        await using var context = CreateContext();
+        var query = context.SupplierDocuments
+            .AsNoTracking()
+            .Where(item => item.CompanyId == companyId);
+
+        if (supplierPartyId.HasValue)
+        {
+            query = query.Where(item => item.SupplierPartyId == supplierPartyId.Value);
+        }
+
+        if (status.HasValue)
+        {
+            var statusByte = (byte)status.Value;
+            query = query.Where(item => item.Status == statusByte);
+        }
+
+        var records = await query
+            .OrderByDescending(item => item.InvoiceDate)
+            .ThenByDescending(item => item.Id)
+            .Take(clampedTake)
+            .ToArrayAsync(cancellationToken);
+        return records.Select(ToSnapshot).ToArray();
+    }
+
     public async Task<SupplierDocumentResult<SupplierDocumentSnapshot>> CreateDraftAsync(
         PurchasingActor actor,
         CreateSupplierDocumentCommand command,
@@ -110,6 +142,7 @@ public sealed class EfSupplierDocumentStore(
         }
 
         DateOnly? originalInvoiceDate = null;
+        SupplierDocumentRecord? originalDocument = null;
         if (command.OriginalSupplierDocumentId is { } originalId)
         {
             var original = await context.SupplierDocuments
@@ -131,6 +164,7 @@ public sealed class EfSupplierDocumentStore(
             }
 
             originalInvoiceDate = original.InvoiceDate;
+            originalDocument = original;
         }
 
         PurchaseOrderRecord? order = null;
@@ -264,10 +298,30 @@ public sealed class EfSupplierDocumentStore(
         }
 
         var composition = evaluation.Composition!;
+        if (originalDocument is not null &&
+            command.Kind == SupplierDocumentKind.CreditNote)
+        {
+            var existingCreditsGross = await context.SupplierDocuments
+                .AsNoTracking()
+                .Where(item => item.CompanyId == actor.CompanyId &&
+                    item.OriginalSupplierDocumentId == originalDocument.Id &&
+                    item.Kind == (byte)SupplierDocumentKind.CreditNote &&
+                    item.Status == (byte)SupplierDocumentStatus.Posted)
+                .SumAsync(item => (decimal?)item.GrossAmount, cancellationToken) ?? 0m;
+            if (existingCreditsGross + composition.Posting.GrossAmount > originalDocument.GrossAmount)
+            {
+                return Failure<SupplierDocumentSnapshot>(
+                    SupplierDocumentOperationStatus.ValidationFailed,
+                    SupplierDocumentIssueCodes.AmountMismatch,
+                    "Credit note gross amount exceeds the remaining uncredited balance of the original invoice.");
+            }
+        }
+
         var identity = composition.Identity;
         var existing = await context.SupplierDocuments
             .AsNoTracking()
             .Where(item => item.CompanyId == actor.CompanyId &&
+                item.Status != (byte)SupplierDocumentStatus.Reversed &&
                 ((item.SupplierPartyId == party.Id && item.NormalizedNumber == identity.NormalizedNumber) ||
                  item.Fingerprint == identity.Fingerprint))
             .Select(item => new { item.SupplierPartyId, item.NormalizedNumber, item.Fingerprint })
@@ -369,7 +423,7 @@ public sealed class EfSupplierDocumentStore(
                         [new TaxDocumentIssue(SupplierDocumentIssueCodes.ResourceNotFound, "The supplier document was not found.")]);
                 }
 
-                var (document, lines, originalInvoiceDate, originalStatus) = loaded.Value;
+                var (document, lines, originalInvoiceDate, originalStatus, originalGrossAmount) = loaded.Value;
                 if (document.Status != (byte)SupplierDocumentStatus.Draft ||
                     !document.RowVersion.SequenceEqual(expectedRowVersion))
                 {
@@ -393,6 +447,27 @@ public sealed class EfSupplierDocumentStore(
                 }
 
                 var kind = (SupplierDocumentKind)document.Kind;
+                if (document.OriginalSupplierDocumentId is { } originalId &&
+                    originalGrossAmount is { } origGross &&
+                    kind == SupplierDocumentKind.CreditNote)
+                {
+                    var existingCreditsGross = await context.SupplierDocuments
+                        .AsNoTracking()
+                        .Where(item => item.CompanyId == actor.CompanyId &&
+                            item.OriginalSupplierDocumentId == originalId &&
+                            item.Kind == (byte)SupplierDocumentKind.CreditNote &&
+                            item.Status == (byte)SupplierDocumentStatus.Posted)
+                        .SumAsync(item => (decimal?)item.GrossAmount, token) ?? 0m;
+                    if (existingCreditsGross + document.GrossAmount > origGross)
+                    {
+                        return new TaxDocumentResult<PostTaxDocumentCommand>(
+                            TaxDocumentOperationStatus.LifecycleConflict,
+                            null,
+                            [new TaxDocumentIssue(
+                                SupplierDocumentIssueCodes.AmountMismatch,
+                                "Credit note gross amount exceeds the remaining uncredited balance of the original invoice.")]);
+                    }
+                }
                 var counterpartyPartyId = document.Settlement == (byte)PurchaseSettlementTerms.Credit
                     ? document.SupplierPartyId
                     : (long?)null;
@@ -485,7 +560,7 @@ public sealed class EfSupplierDocumentStore(
                         [new TaxDocumentIssue(SupplierDocumentIssueCodes.ResourceNotFound, "The supplier document was not found.")]);
                 }
 
-                var (document, lines, _, _) = loaded.Value;
+                var (document, lines, _, _, _) = loaded.Value;
                 if (document.JournalEntryId is not { } journalEntryId ||
                     document.Status != (byte)SupplierDocumentStatus.Posted)
                 {
@@ -808,7 +883,7 @@ public sealed class EfSupplierDocumentStore(
         return issues;
     }
 
-    private static async Task<(SupplierDocumentRecord Document, SupplierDocumentLineRecord[] Lines, DateOnly? OriginalInvoiceDate, byte? OriginalStatus)?> LockAndLoadAsync(
+    private static async Task<(SupplierDocumentRecord Document, SupplierDocumentLineRecord[] Lines, DateOnly? OriginalInvoiceDate, byte? OriginalStatus, decimal? OriginalGrossAmount)?> LockAndLoadAsync(
         LedgerFlowDbContext context,
         long companyId,
         long documentId,
@@ -837,6 +912,7 @@ public sealed class EfSupplierDocumentStore(
 
         DateOnly? originalInvoiceDate = null;
         byte? originalStatus = null;
+        decimal? originalGrossAmount = null;
         if (document.OriginalSupplierDocumentId is { } originalId)
         {
             var original = await context.SupplierDocuments
@@ -853,10 +929,11 @@ public sealed class EfSupplierDocumentStore(
             {
                 originalInvoiceDate = original.InvoiceDate;
                 originalStatus = original.Status;
+                originalGrossAmount = original.GrossAmount;
             }
         }
 
-        return (document, lines, originalInvoiceDate, originalStatus);
+        return (document, lines, originalInvoiceDate, originalStatus, originalGrossAmount);
     }
 
     private static SupplierDocumentResult<T> Map<T>(TaxDocumentResult<T> result) =>

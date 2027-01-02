@@ -1068,6 +1068,25 @@ public sealed partial class EfBudgetingStore
                  """)
             .ToArrayAsync(cancellationToken);
 
+    private static Task<BudgetVersionRecord[]> LockVersionSeriesAsync(
+        LedgerFlowDbContext context,
+        long companyId,
+        string budgetCode,
+        long fiscalYearId,
+        byte kind,
+        CancellationToken cancellationToken) =>
+        context.BudgetVersions
+            .FromSql(
+                $"""
+                 SELECT *
+                 FROM [acct].[BudgetVersion] WITH (UPDLOCK, HOLDLOCK)
+                 WHERE [CompanyId] = {companyId}
+                   AND [BudgetCode] = {budgetCode}
+                   AND [FiscalYearId] = {fiscalYearId}
+                   AND [Kind] = {kind}
+                 """)
+            .ToArrayAsync(cancellationToken);
+
     private static Task<BudgetVersionRecord?> LockVersionByIdAsync(
         LedgerFlowDbContext context,
         long companyId,

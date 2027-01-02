@@ -201,6 +201,16 @@ public sealed class EfAccountStore(string? connectionString) : IAccountStore
             return new AccountStoreWriteResult(AccountStoreWriteStatus.NotFound, null);
         }
 
+        var targetNormalBalance = ToPersistence(mutation.NormalBalance);
+        if ((account.AccountClass != (byte)mutation.AccountClass ||
+             !string.Equals(account.NormalBalance, targetNormalBalance, StringComparison.Ordinal)) &&
+            await context.JournalEntryLines.AnyAsync(
+                l => l.CompanyId == companyId && l.AccountId == accountId,
+                cancellationToken))
+        {
+            return new AccountStoreWriteResult(AccountStoreWriteStatus.ImmutableClassificationConflict, null);
+        }
+
         var before = AuditState(account);
         context.Entry(account).Property(candidate => candidate.RowVersion).OriginalValue = expectedRowVersion;
 

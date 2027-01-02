@@ -13,7 +13,8 @@ public sealed record DepreciationCalculationInput(
     decimal AccumulatedDepreciationBase,
     int UsefulLifeMonths,
     decimal? DecliningBalanceRatePercent = null,
-    byte BaseCurrencyScale = CurrencyRules.JordanBaseCurrencyScale);
+    byte BaseCurrencyScale = CurrencyRules.JordanBaseCurrencyScale,
+    bool UseProspectiveRemainingLife = false);
 
 public sealed record DepreciationCalculationResult(
     decimal DepreciationAmount,
@@ -75,7 +76,9 @@ public static class DepreciationCalculationEngine
         decimal monthlyBase = input.DepreciationMethod switch
         {
             DepreciationMethod.StraightLine =>
-                (input.AcquisitionCostBase - input.SalvageValueBase) / input.UsefulLifeMonths,
+                input.UseProspectiveRemainingLife
+                    ? remainingDepreciable / CalculateRemainingUsefulLifeMonths(input)
+                    : (input.AcquisitionCostBase - input.SalvageValueBase) / input.UsefulLifeMonths,
             DepreciationMethod.DecliningBalance =>
                 currentNetBookValue * (input.DecliningBalanceRatePercent!.Value / 100m) / 12m,
             _ => throw new FixedAssetDomainException(
@@ -114,6 +117,15 @@ public static class DepreciationCalculationEngine
             BecomesFullyDepreciated: becomesFullyDepreciated,
             WasProRata: wasProRata,
             WasCappedAtSalvage: wasCappedAtSalvage);
+    }
+
+    private static int CalculateRemainingUsefulLifeMonths(DepreciationCalculationInput input)
+    {
+        var elapsedMonthsBeforeCurrentPeriod = Math.Max(
+            0,
+            ((input.PeriodStartDate.Year - input.InServiceDate.Year) * 12) +
+            (input.PeriodStartDate.Month - input.InServiceDate.Month));
+        return Math.Max(1, input.UsefulLifeMonths - elapsedMonthsBeforeCurrentPeriod);
     }
 
     private static void ValidateInput(DepreciationCalculationInput input)

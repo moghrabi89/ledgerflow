@@ -120,6 +120,13 @@ public interface ISupplierDocumentStore
         long documentId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<SupplierDocumentSnapshot>> ListAsync(
+        long companyId,
+        long? supplierPartyId,
+        SupplierDocumentStatus? status,
+        int take,
+        CancellationToken cancellationToken);
+
     Task<SupplierDocumentResult<TaxDocumentPostOutcomeSnapshot>> PostAsync(
         PurchasingActor actor,
         long documentId,
@@ -262,6 +269,14 @@ public sealed class SupplierDocumentService(
         long documentId,
         CancellationToken cancellationToken) =>
         store.GetAsync(companyId, documentId, cancellationToken);
+
+    public Task<IReadOnlyList<SupplierDocumentSnapshot>> ListAsync(
+        long companyId,
+        long? supplierPartyId,
+        SupplierDocumentStatus? status,
+        int take,
+        CancellationToken cancellationToken) =>
+        store.ListAsync(companyId, supplierPartyId, status, Math.Clamp(take, 1, 500), cancellationToken);
 
     public static IReadOnlyList<SupplierDocumentIssue> ValidateDraft(CreateSupplierDocumentCommand command)
     {

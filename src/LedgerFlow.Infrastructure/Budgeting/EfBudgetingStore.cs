@@ -637,10 +637,18 @@ public sealed partial class EfBudgetingStore : IBudgetingStore
             domainLines.Sum(l => l.PlannedAmount),
             company.CurrencyScale);
 
-        var series = await LockVersionSeriesAsync(context, companyId, version.BudgetCode, cancellationToken);
+        var series = await LockVersionSeriesAsync(
+            context,
+            companyId,
+            version.BudgetCode,
+            version.FiscalYearId,
+            version.Kind,
+            cancellationToken);
         var supersededVersionIds = new List<long>();
         foreach (var prior in series.Where(v =>
                      v.Id != version.Id &&
+                     v.FiscalYearId == version.FiscalYearId &&
+                     v.Kind == version.Kind &&
                      (v.Status == (byte)BudgetVersionStatus.Approved ||
                       v.Status == (byte)BudgetVersionStatus.Locked)))
         {

@@ -47,6 +47,7 @@ public sealed class RecoveryAssuranceTests
     private const string AdvancedIfrsExtensionsMigrationId = "20261230150207_AddAdvancedIfrsExtensionsPersistence";
     private const string WithholdingAndCorporateTaxMigrationId = "20261230215031_AddWithholdingAndCorporateTaxPersistence";
     private const string RuntimeRolePermissionsAndSequenceHardeningMigrationId = "20270101231428_AddRuntimeRolePermissionsAndSequenceHardening";
+    private const string TaxAndDocumentIndexHardeningMigrationId = "20270102001618_AddTaxAndDocumentIndexHardening";
     private const int ExpectedTotalTriggerCount = 88;
 
     [Fact]
@@ -186,8 +187,8 @@ public sealed class RecoveryAssuranceTests
 
             VerifyMigrationHistory(
                 sourceConnectionString,
-                expectedCount: 39,
-                expectedLatestMigration: RuntimeRolePermissionsAndSequenceHardeningMigrationId);
+                expectedCount: 40,
+                expectedLatestMigration: TaxAndDocumentIndexHardeningMigrationId);
             Assert.Equal(1, IntegrityTriggerCount(sourceConnectionString));
             Assert.Equal(ExpectedTotalTriggerCount, TotalTriggerCount(sourceConnectionString));
 
@@ -195,7 +196,7 @@ public sealed class RecoveryAssuranceTests
                 .CheckAsync(cancellationToken);
             Assert.True(upgradedReadiness.DatabaseReachable);
             Assert.True(upgradedReadiness.SchemaCompatible);
-            Assert.Equal(RuntimeRolePermissionsAndSequenceHardeningMigrationId, upgradedReadiness.AppliedSchemaVersion);
+            Assert.Equal(TaxAndDocumentIndexHardeningMigrationId, upgradedReadiness.AppliedSchemaVersion);
 
             await VerifyIntegrityDiagnosticsAsync(sourceConnectionString, cancellationToken);
             await VerifySimpleLedgerApplicationReadAsync(

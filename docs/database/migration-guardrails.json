@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "requireLatestMigrationRollbackGuard": true,
   "mustContainInSchemaSql": [
+    "UX_CorporateTaxProvision_Company_FiscalYear_Active",
     "IX_DocumentSequence_CompanyId_FiscalYearId_DocumentType_Prefix",
     "GRANT SELECT, INSERT, UPDATE ON SCHEMA::[wf] TO [ledgerflow_app]",
     "GRANT SELECT, INSERT, UPDATE ON SCHEMA::[privacy] TO [ledgerflow_app]",
@@ -253,6 +254,25 @@
     "TRUNCATE TABLE"
   ],
   "rollbacks": [
+    {
+      "id": "20270102001618_AddTaxAndDocumentIndexHardening",
+      "rollbackTo": "20270101231428_AddRuntimeRolePermissionsAndSequenceHardening",
+      "outputFile": "tax-and-document-index-hardening-rollback.sql",
+      "mustContain": [
+        "DROP INDEX [UX_CorporateTaxProvision_Company_FiscalYear_Active] ON [acct].[CorporateTaxProvision]",
+        "IX_CustomerDocument_CompanyId_CustomerPartyId_NormalizedNumber",
+        "IX_SupplierDocument_CompanyId_SupplierPartyId_NormalizedNumber"
+      ],
+      "mustDropTables": [],
+      "mustNotTouchMigrations": [
+        "20270101231428_AddRuntimeRolePermissionsAndSequenceHardening"
+      ],
+      "forbidPatterns": [
+        "DROP TABLE",
+        "TRUNCATE TABLE"
+      ],
+      "forbidUnexpectedDropTables": true
+    },
     {
       "id": "20270101231428_AddRuntimeRolePermissionsAndSequenceHardening",
       "rollbackTo": "20261230215031_AddWithholdingAndCorporateTaxPersistence",

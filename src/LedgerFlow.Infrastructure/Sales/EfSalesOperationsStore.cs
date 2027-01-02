@@ -259,6 +259,80 @@ public sealed class EfSalesOperationsStore(string? connectionString) : ISalesOpe
         return await LoadQuotationAsync(context, companyId, quotationId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<SalesQuotationSnapshot>> ListQuotationsAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var clampedTake = Math.Clamp(take, 1, 500);
+        await using var context = CreateContext();
+        var query = context.SalesQuotations
+            .AsNoTracking()
+            .Where(item => item.CompanyId == companyId);
+
+        if (customerPartyId.HasValue)
+        {
+            query = query.Where(item => item.CustomerPartyId == customerPartyId.Value);
+        }
+
+        var ids = await query
+            .OrderByDescending(item => item.QuotationDate)
+            .ThenByDescending(item => item.Id)
+            .Take(clampedTake)
+            .Select(item => item.Id)
+            .ToArrayAsync(cancellationToken);
+
+        var results = new List<SalesQuotationSnapshot>(ids.Length);
+        foreach (var id in ids)
+        {
+            var snapshot = await LoadQuotationAsync(context, companyId, id, cancellationToken);
+            if (snapshot is not null)
+            {
+                results.Add(snapshot);
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<SalesOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var clampedTake = Math.Clamp(take, 1, 500);
+        await using var context = CreateContext();
+        var query = context.SalesOrders
+            .AsNoTracking()
+            .Where(item => item.CompanyId == companyId);
+
+        if (customerPartyId.HasValue)
+        {
+            query = query.Where(item => item.CustomerPartyId == customerPartyId.Value);
+        }
+
+        var ids = await query
+            .OrderByDescending(item => item.OrderDate)
+            .ThenByDescending(item => item.Id)
+            .Take(clampedTake)
+            .Select(item => item.Id)
+            .ToArrayAsync(cancellationToken);
+
+        var results = new List<SalesOrderSnapshot>(ids.Length);
+        foreach (var id in ids)
+        {
+            var snapshot = await LoadOrderAsync(context, companyId, id, cancellationToken);
+            if (snapshot is not null)
+            {
+                results.Add(snapshot);
+            }
+        }
+
+        return results;
+    }
+
     public async Task<SalesResult<SalesQuotationSnapshot>> TransitionQuotationAsync(
         SalesActor actor,
         long quotationId,

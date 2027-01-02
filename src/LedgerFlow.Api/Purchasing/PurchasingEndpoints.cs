@@ -43,6 +43,12 @@ public static class PurchasingEndpoints
 
     private static void MapRequisitionEndpoints(RouteGroupBuilder purchasing)
     {
+        purchasing.MapGet("/requisitions", ListRequisitionsAsync)
+            .RequireAuthorization(PermissionKeys.PurchasingView)
+            .WithName("ListPurchaseRequisitions")
+            .Produces<IReadOnlyList<PurchaseRequisitionResponse>>(StatusCodes.Status200OK)
+            .ProducesPurchasingProblems();
+
         purchasing.MapPost("/requisitions", CreateRequisitionAsync)
             .RequireAuthorization(PermissionKeys.PurchasingRequisitionsManage)
             .WithName("CreatePurchaseRequisition")
@@ -64,6 +70,12 @@ public static class PurchasingEndpoints
 
     private static void MapOrderEndpoints(RouteGroupBuilder purchasing)
     {
+        purchasing.MapGet("/orders", ListOrdersAsync)
+            .RequireAuthorization(PermissionKeys.PurchasingView)
+            .WithName("ListPurchaseOrders")
+            .Produces<IReadOnlyList<PurchaseOrderResponse>>(StatusCodes.Status200OK)
+            .ProducesPurchasingProblems();
+
         purchasing.MapPost("/orders", CreateOrderAsync)
             .RequireAuthorization(PermissionKeys.PurchasingOrdersManage)
             .WithName("CreatePurchaseOrder")
@@ -92,6 +104,12 @@ public static class PurchasingEndpoints
 
     private static void MapSupplierDocumentEndpoints(RouteGroupBuilder purchasing)
     {
+        purchasing.MapGet("/supplier-documents", ListSupplierDocumentsAsync)
+            .RequireAuthorization(PermissionKeys.PurchasingView)
+            .WithName("ListSupplierDocuments")
+            .Produces<IReadOnlyList<SupplierDocumentResponse>>(StatusCodes.Status200OK)
+            .ProducesPurchasingProblems();
+
         purchasing.MapPost("/supplier-documents", CreateSupplierDocumentAsync)
             .RequireAuthorization(PermissionKeys.SupplierDocumentsManage)
             .WithName("CreateSupplierDocument")
@@ -316,6 +334,71 @@ public static class PurchasingEndpoints
         return result.Status == PurchasingOperationStatus.Success && result.Value is { } requisition
             ? Results.Created($"{BasePath}/requisitions/{requisition.Id.ToString(CultureInfo.InvariantCulture)}", ToResponse(requisition))
             : PurchasingFailure(httpContext, result.Status, result.Issues);
+    }
+
+    private static async Task<IResult> ListRequisitionsAsync(
+        int? take,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        PurchasingOperationsService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        var items = await service.ListRequisitionsAsync(actor.CompanyId, take ?? 100, cancellationToken);
+        return Results.Ok(items.Select(ToResponse).ToArray());
+    }
+
+    private static async Task<IResult> ListOrdersAsync(
+        long? supplierPartyId,
+        int? take,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        PurchasingOperationsService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        var items = await service.ListOrdersAsync(actor.CompanyId, supplierPartyId, take ?? 100, cancellationToken);
+        return Results.Ok(items.Select(ToResponse).ToArray());
+    }
+
+    private static async Task<IResult> ListSupplierDocumentsAsync(
+        long? supplierPartyId,
+        string? status,
+        int? take,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        SupplierDocumentService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        SupplierDocumentStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!TryParseName<SupplierDocumentStatus>(status, out var statusValue))
+            {
+                return ValidationProblem(httpContext, "Status must be a supported supplier document status name.");
+            }
+
+            parsedStatus = statusValue;
+        }
+
+        var items = await service.ListAsync(actor.CompanyId, supplierPartyId, parsedStatus, take ?? 100, cancellationToken);
+        return Results.Ok(items.Select(ToResponse).ToArray());
     }
 
     private static async Task<IResult> GetRequisitionAsync(

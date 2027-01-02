@@ -196,6 +196,72 @@ public sealed class EfPurchasingOperationsStore(string? connectionString) : IPur
         return await LoadRequisitionAsync(context, companyId, requisitionId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PurchaseRequisitionSnapshot>> ListRequisitionsAsync(
+        long companyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var clampedTake = Math.Clamp(take, 1, 500);
+        await using var context = CreateContext();
+        var ids = await context.PurchaseRequisitions
+            .AsNoTracking()
+            .Where(item => item.CompanyId == companyId)
+            .OrderByDescending(item => item.RequestDate)
+            .ThenByDescending(item => item.Id)
+            .Take(clampedTake)
+            .Select(item => item.Id)
+            .ToArrayAsync(cancellationToken);
+
+        var results = new List<PurchaseRequisitionSnapshot>(ids.Length);
+        foreach (var id in ids)
+        {
+            var snapshot = await LoadRequisitionAsync(context, companyId, id, cancellationToken);
+            if (snapshot is not null)
+            {
+                results.Add(snapshot);
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<PurchaseOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? supplierPartyId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var clampedTake = Math.Clamp(take, 1, 500);
+        await using var context = CreateContext();
+        var query = context.PurchaseOrders
+            .AsNoTracking()
+            .Where(item => item.CompanyId == companyId);
+
+        if (supplierPartyId.HasValue)
+        {
+            query = query.Where(item => item.SupplierPartyId == supplierPartyId.Value);
+        }
+
+        var ids = await query
+            .OrderByDescending(item => item.OrderDate)
+            .ThenByDescending(item => item.Id)
+            .Take(clampedTake)
+            .Select(item => item.Id)
+            .ToArrayAsync(cancellationToken);
+
+        var results = new List<PurchaseOrderSnapshot>(ids.Length);
+        foreach (var id in ids)
+        {
+            var snapshot = await LoadOrderAsync(context, companyId, id, cancellationToken);
+            if (snapshot is not null)
+            {
+                results.Add(snapshot);
+            }
+        }
+
+        return results;
+    }
+
     public async Task<PurchasingResult<PurchaseRequisitionSnapshot>> ChangeRequisitionAsync(
         PurchasingActor actor,
         long requisitionId,

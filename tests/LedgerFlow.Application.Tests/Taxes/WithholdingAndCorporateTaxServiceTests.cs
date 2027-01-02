@@ -183,6 +183,70 @@ public sealed class WithholdingAndCorporateTaxServiceTests
         Assert.Equal("ISTD-CIT-2026-9981", filed.FilingReference);
         Assert.NotNull(filed.FiledAtUtc);
 
+        // Duplicate active CIT provision for FY 2026 is rejected
+        var duplicateFyEx = await Assert.ThrowsAsync<WithholdingAndCorporateTaxDomainException>(() =>
+            service.CreateAndPostCorporateTaxProvisionAsync(
+                actor,
+                new CreateAndPostCorporateTaxProvisionCommand(
+                    Guid.NewGuid(),
+                    FiscalYearId: 2026,
+                    CorporateTaxRuleId: rule.Id,
+                    AssessmentDate: new DateOnly(2026, 12, 31),
+                    AccountingProfitBeforeTax: 50_000.000m,
+                    NonDeductibleExpenses: 0m,
+                    TaxExemptIncome: 0m,
+                    PriorLossCarryforwardApplied: 0m,
+                    AdvanceTaxPayments: 0m,
+                    WithholdingTaxCredits: 0m,
+                    Notes: "Duplicate FY 2026 provision"),
+                TestContext.Current.CancellationToken));
+        Assert.Equal(WithholdingAndCorporateTaxService.CorporateTaxProvisionDuplicateFiscalYearErrorCode, duplicateFyEx.ErrorCode);
+
+        // Posted CIT provision for FY 2028 can be reversed and then re-created for the same FY
+        var fy2028 = await service.CreateAndPostCorporateTaxProvisionAsync(
+            actor,
+            new CreateAndPostCorporateTaxProvisionCommand(
+                Guid.NewGuid(),
+                FiscalYearId: 2028,
+                CorporateTaxRuleId: rule.Id,
+                AssessmentDate: new DateOnly(2028, 12, 31),
+                AccountingProfitBeforeTax: 50_000.000m,
+                NonDeductibleExpenses: 0m,
+                TaxExemptIncome: 0m,
+                PriorLossCarryforwardApplied: 0m,
+                AdvanceTaxPayments: 0m,
+                WithholdingTaxCredits: 0m,
+                Notes: "FY 2028 initial"),
+            TestContext.Current.CancellationToken);
+
+        var reversedFy2028 = await service.ReverseCorporateTaxProvisionAsync(
+            actor,
+            new ReverseCorporateTaxProvisionCommand(
+                fy2028.Id,
+                Guid.NewGuid(),
+                new DateOnly(2028, 12, 31),
+                "Correction before filing"),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(CorporateTaxProvisionStatus.Reversed, reversedFy2028.Status);
+        Assert.NotNull(reversedFy2028.ReversalJournalEntryId);
+
+        var recreatedFy2028 = await service.CreateAndPostCorporateTaxProvisionAsync(
+            actor,
+            new CreateAndPostCorporateTaxProvisionCommand(
+                Guid.NewGuid(),
+                FiscalYearId: 2028,
+                CorporateTaxRuleId: rule.Id,
+                AssessmentDate: new DateOnly(2028, 12, 31),
+                AccountingProfitBeforeTax: 60_000.000m,
+                NonDeductibleExpenses: 0m,
+                TaxExemptIncome: 0m,
+                PriorLossCarryforwardApplied: 0m,
+                AdvanceTaxPayments: 0m,
+                WithholdingTaxCredits: 0m,
+                Notes: "FY 2028 corrected"),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(CorporateTaxProvisionStatus.Posted, recreatedFy2028.Status);
+
         // Loss year: -50,000 profit -> 0 taxable, 0 total provision, no journal posted, refundable overpayment -2,500
         var lossYear = await service.CreateAndPostCorporateTaxProvisionAsync(
             actor,
@@ -209,7 +273,7 @@ public sealed class WithholdingAndCorporateTaxServiceTests
         Assert.Equal(CorporateTaxProvisionStatus.Posted, lossYear.Status);
 
         var provisions = await service.ListCorporateTaxProvisionsAsync(actor, null, TestContext.Current.CancellationToken);
-        Assert.Equal(2, provisions.Count);
+        Assert.Equal(4, provisions.Count);
     }
 
     [Fact]
@@ -537,6 +601,17 @@ public sealed class WithholdingAndCorporateTaxServiceTests
                 ?? throw new WithholdingAndCorporateTaxDomainException(
                     WithholdingAndCorporateTaxService.CorporateTaxRuleNotFoundErrorCode,
                     "CIT rule not found.");
+            var activeExists = _citProvisions.Any(x =>
+                    x.CompanyId == request.CompanyId &&
+                    x.FiscalYearId == request.FiscalYearId &&
+                    x.Status is (byte)CorporateTaxProvisionStatus.Draft or (byte)CorporateTaxProvisionStatus.Posted or (byte)CorporateTaxProvisionStatus.Filed);
+            if (activeExists)
+            {
+                throw new WithholdingAndCorporateTaxDomainException(
+                    WithholdingAndCorporateTaxService.CorporateTaxProvisionDuplicateFiscalYearErrorCode,
+                    "An active CIT provision already exists for this fiscal year.");
+            }
+
             var calc = WithholdingAndCorporateTaxEngine.CalculateCorporateTax(
                 new CorporateTaxAssessmentRequest(
                     request.AccountingProfitBeforeTax,
@@ -601,6 +676,33 @@ public sealed class WithholdingAndCorporateTaxServiceTests
             provision.Status = (byte)CorporateTaxProvisionStatus.Filed;
             provision.FilingReference = request.FilingReference;
             provision.FiledAtUtc = request.FiledAtUtc;
+            return Task.FromResult(provision);
+        }
+
+        public Task<CorporateTaxProvision> ReverseCorporateTaxProvisionAsync(
+            ReverseCorporateTaxProvisionStoreRequest request,
+            CancellationToken cancellationToken)
+        {
+            RequirePrTax();
+            var provision = _citProvisions.SingleOrDefault(x => x.CompanyId == request.CompanyId && x.Id == request.ProvisionId)
+                ?? throw new WithholdingAndCorporateTaxDomainException(
+                    WithholdingAndCorporateTaxService.CorporateTaxProvisionNotFoundErrorCode,
+                    "CIT provision not found.");
+            if (provision.Status != (byte)CorporateTaxProvisionStatus.Posted)
+            {
+                throw new WithholdingAndCorporateTaxDomainException(
+                    WithholdingAndCorporateTaxService.CorporateTaxProvisionInvalidStateErrorCode,
+                    "Cannot reverse non-posted CIT provision.");
+            }
+
+            provision.Status = (byte)CorporateTaxProvisionStatus.Reversed;
+            if (provision.JournalEntryId.HasValue)
+            {
+                provision.ReversalJournalEntryId = _nextJournalId++;
+            }
+
+            provision.ReversedByUserId = request.UserId;
+            provision.ReversedAtUtc = request.OccurredAtUtc;
             return Task.FromResult(provision);
         }
 

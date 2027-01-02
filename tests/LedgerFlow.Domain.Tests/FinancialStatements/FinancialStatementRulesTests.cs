@@ -715,4 +715,125 @@ public sealed class FinancialStatementRulesTests
         Assert.Equal(0.000m, result.CashFlows.ReconciliationDifference);
         Assert.True(result.CashFlows.IsReconciled);
     }
+
+    [Fact]
+    public void BuildPackageExcludesNonCashEquityOciFromFinancingCashFlowWithZeroVariance()
+    {
+        // Non-cash upward PPE revaluation of 200.000 JOD:
+        // Dr PPE (150, Asset/Investing) 200, Cr Revaluation Surplus - OCI (305, Equity/OCI) 200.
+        // Baseline FinancingCashFlow = 0; revaluation must NOT create a fake +200 financing inflow
+        // and must offset the non-cash PPE movement in Investing with 0.000 cash flow variance.
+        var basePeriod = CreateBalancedOpenYearPeriod();
+        var baseline = FinancialStatementRules.BuildPackage(CreateRequest(currentPeriod: basePeriod));
+
+        var updatedAccounts = basePeriod.Accounts
+            .Select(account => account.AccountId == 150
+                ? account with
+                {
+                    ClosingDebit = account.ClosingDebit + 200m,
+                    PeriodDebitExYec = account.PeriodDebitExYec + 200m,
+                    PeriodDebitInclYec = account.PeriodDebitInclYec + 200m
+                }
+                : account)
+            .Append(new AccountStatementInput(
+                AccountId: 305,
+                AccountCode: "3050",
+                AccountNameEn: "PPE Revaluation Surplus (OCI)",
+                AccountNameAr: "فائض إعادة تقييم الممتلكات (الدخل الشامل الآخر)",
+                AccountClass: AccountClass.Equity,
+                IsPostingAccount: true,
+                IsCashAccount: false,
+                IsBankAccount: false,
+                ClosingDebit: 0m,
+                ClosingCredit: 200m,
+                OpeningDebit: 0m,
+                OpeningCredit: 0m,
+                PeriodDebitExYec: 0m,
+                PeriodCreditExYec: 200m,
+                PeriodDebitInclYec: 0m,
+                PeriodCreditInclYec: 200m))
+            .ToArray();
+
+        var lines = CreateStandardLines()
+            .Append(new ReportMappingLineSpec(
+                LineCode: "SOPL-OCI-REVAL",
+                StatementKind: ReportStatementKind.StatementOfProfitOrLossAndOci,
+                SectionCode: "OCI_REVALUATION",
+                DisplayOrder: 100,
+                NameEn: "Revaluation Surplus on PPE (OCI)",
+                NameAr: "فائض إعادة تقييم الممتلكات",
+                ExpectedAccountClass: AccountClass.Equity,
+                IsContraAllowed: true,
+                LinkedPolicyCode: "POL-IAS16"))
+            .ToArray();
+
+        var mappings = CreateStandardMappings()
+            .Append(new StatementAccountMappingEntry(305, "SOPL-OCI-REVAL"))
+            .ToArray();
+
+        var result = FinancialStatementRules.BuildPackage(CreateRequest(
+            currentPeriod: basePeriod with { Accounts = updatedAccounts },
+            lines: lines,
+            mappings: mappings));
+
+        // Financing cash flow must remain unchanged from baseline (no fake +200 financing inflow from OCI revaluation).
+        Assert.Equal(baseline.CashFlows.FinancingCashFlow, result.CashFlows.FinancingCashFlow);
+        Assert.DoesNotContain(
+            result.CashFlows.Lines,
+            line => line.Section == CashFlowSection.Financing && line.LineCode.Contains("SOPL-OCI-REVAL", StringComparison.OrdinalIgnoreCase));
+
+        // Investing cash flow must remain unchanged from baseline because CF-INV-NONCASH-REVALUATION offsets PPE.
+        Assert.Equal(baseline.CashFlows.InvestingCashFlow, result.CashFlows.InvestingCashFlow);
+        var nonCashRevalLine = Assert.Single(
+            result.CashFlows.Lines,
+            line => line.LineCode == FinancialStatementRules.CashFlowNonCashRevaluationLineCode);
+        Assert.Equal(CashFlowSection.Investing, nonCashRevalLine.Section);
+        Assert.Equal(200.000m, nonCashRevalLine.CurrentAmount);
+
+        // Cash flow reconciliation variance must be exactly 0.000.
+        Assert.Equal(0.000m, result.CashFlows.ReconciliationDifference);
+        Assert.Equal(0.000m, result.CashFlows.CashToSofpDifference);
+        Assert.True(result.CashFlows.IsReconciled);
+
+        // Standalone non-cash revaluation period (zero financing debt/equity issuances): FinancingCashFlow == 0.000.
+        var revalOnlyPeriod = basePeriod with
+        {
+            Label = "FY 2026 Non-Cash Reval",
+            Accounts =
+            [
+                new AccountStatementInput(
+                    AccountId: 101, AccountCode: "1000", AccountNameEn: "Cash", AccountNameAr: "النقد",
+                    AccountClass: AccountClass.Asset, IsPostingAccount: true, IsCashAccount: true, IsBankAccount: false,
+                    ClosingDebit: 1000m, ClosingCredit: 0m, OpeningDebit: 1000m, OpeningCredit: 0m,
+                    PeriodDebitExYec: 0m, PeriodCreditExYec: 0m, PeriodDebitInclYec: 0m, PeriodCreditInclYec: 0m),
+                new AccountStatementInput(
+                    AccountId: 150, AccountCode: "1500", AccountNameEn: "Equipment", AccountNameAr: "المعدات",
+                    AccountClass: AccountClass.Asset, IsPostingAccount: true, IsCashAccount: false, IsBankAccount: false,
+                    ClosingDebit: 200m, ClosingCredit: 0m, OpeningDebit: 0m, OpeningCredit: 0m,
+                    PeriodDebitExYec: 200m, PeriodCreditExYec: 0m, PeriodDebitInclYec: 200m, PeriodCreditInclYec: 0m),
+                new AccountStatementInput(
+                    AccountId: 301, AccountCode: "3000", AccountNameEn: "Share Capital", AccountNameAr: "رأس المال",
+                    AccountClass: AccountClass.Equity, IsPostingAccount: true, IsCashAccount: false, IsBankAccount: false,
+                    ClosingDebit: 0m, ClosingCredit: 1000m, OpeningDebit: 0m, OpeningCredit: 1000m,
+                    PeriodDebitExYec: 0m, PeriodCreditExYec: 0m, PeriodDebitInclYec: 0m, PeriodCreditInclYec: 0m),
+                new AccountStatementInput(
+                    AccountId: 305, AccountCode: "3050", AccountNameEn: "PPE Revaluation Surplus (OCI)", AccountNameAr: "فائض إعادة تقييم الممتلكات",
+                    AccountClass: AccountClass.Equity, IsPostingAccount: true, IsCashAccount: false, IsBankAccount: false,
+                    ClosingDebit: 0m, ClosingCredit: 200m, OpeningDebit: 0m, OpeningCredit: 0m,
+                    PeriodDebitExYec: 0m, PeriodCreditExYec: 200m, PeriodDebitInclYec: 0m, PeriodCreditInclYec: 200m)
+            ]
+        };
+
+        var revalOnlyResult = FinancialStatementRules.BuildPackage(CreateRequest(
+            currentPeriod: revalOnlyPeriod,
+            lines: lines,
+            mappings: mappings));
+
+        Assert.Equal(0.000m, revalOnlyResult.CashFlows.OperatingCashFlow);
+        Assert.Equal(0.000m, revalOnlyResult.CashFlows.InvestingCashFlow);
+        Assert.Equal(0.000m, revalOnlyResult.CashFlows.FinancingCashFlow);
+        Assert.Equal(0.000m, revalOnlyResult.CashFlows.NetChangeInCash);
+        Assert.Equal(0.000m, revalOnlyResult.CashFlows.ReconciliationDifference);
+        Assert.True(revalOnlyResult.CashFlows.IsReconciled);
+    }
 }

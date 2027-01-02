@@ -424,6 +424,9 @@ public sealed class SalesOperationsServiceTests
         public Task<SalesQuotationSnapshot?> GetQuotationAsync(long companyId, long quotationId, CancellationToken cancellationToken) =>
             Task.FromResult(quotationId == 404 ? null : QuotationSnapshot());
 
+        public Task<IReadOnlyList<SalesQuotationSnapshot>> ListQuotationsAsync(long companyId, long? customerPartyId, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SalesQuotationSnapshot>>([]);
+
         public Task<SalesResult<SalesQuotationSnapshot>> TransitionQuotationAsync(SalesActor actor, long quotationId, SalesQuotationAction action, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
             Done<SalesQuotationSnapshot>(null);
 
@@ -432,6 +435,9 @@ public sealed class SalesOperationsServiceTests
 
         public Task<SalesOrderSnapshot?> GetOrderAsync(long companyId, long orderId, CancellationToken cancellationToken) =>
             Task.FromResult(orderId == 404 ? null : OrderSnapshot());
+
+        public Task<IReadOnlyList<SalesOrderSnapshot>> ListOrdersAsync(long companyId, long? customerPartyId, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SalesOrderSnapshot>>([]);
 
         public Task<SalesResult<SalesOrderSnapshot>> TransitionOrderAsync(SalesActor actor, long orderId, SalesOrderAction action, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
             Done<SalesOrderSnapshot>(null);

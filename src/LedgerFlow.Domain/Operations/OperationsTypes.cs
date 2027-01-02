@@ -87,7 +87,8 @@ public sealed record OperationalSlaTelemetryInput(
     int CurrentDatabaseSizeMb,
     int CurrentOutboxBacklogCount,
     int IntegrityIssueCount,
-    bool SchemaCompatible);
+    bool SchemaCompatible,
+    double? HoursSinceLastBackup = null);
 
 public sealed record OperationalSlaEvaluationResult(
     OperationalSlaComplianceStatus Status,

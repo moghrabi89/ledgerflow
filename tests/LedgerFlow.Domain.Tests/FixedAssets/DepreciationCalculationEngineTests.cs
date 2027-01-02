@@ -307,4 +307,83 @@ public sealed class DepreciationCalculationEngineTests
 
         Assert.Equal(DepreciationCalculationEngine.InvalidDepreciationInputErrorCode, ex.ErrorCode);
     }
+
+    [Fact]
+    public void StraightLineProspectiveDepreciationAdjustsOverRemainingLifeAfterImpairmentAndRevaluation()
+    {
+        // Asset: Cost = 12,000, Salvage = 0, UsefulLife = 12 months, InService = 2026-01-01.
+        // Baseline standard Straight-Line = 1,000.000 / month.
+        // After 2 months (Jan, Feb): AccumDep = 2,000, NBV = 10,000, Remaining life at Mar = 10 months.
+
+        // 1. After 3,000 impairment at end of Feb: AccumDep = 5,000, NBV = 7,000.
+        //    Prospective monthly depreciation = (7,000 - 0) / 10 = 700.000 / month.
+        var afterImpairmentMonth3 = DepreciationCalculationEngine.CalculatePeriodDepreciation(
+            new DepreciationCalculationInput(
+                AssetStatus: FixedAssetStatus.Active,
+                DepreciationMethod: DepreciationMethod.StraightLine,
+                InServiceDate: new DateOnly(2026, 1, 1),
+                PeriodStartDate: new DateOnly(2026, 3, 1),
+                PeriodEndDate: new DateOnly(2026, 3, 31),
+                AcquisitionCostBase: 12000.000m,
+                SalvageValueBase: 0m,
+                AccumulatedDepreciationBase: 5000.000m,
+                UsefulLifeMonths: 12,
+                UseProspectiveRemainingLife: true));
+
+        Assert.Equal(700.000m, afterImpairmentMonth3.DepreciationAmount);
+        Assert.Equal(5700.000m, afterImpairmentMonth3.NewAccumulatedDepreciation);
+        Assert.Equal(6300.000m, afterImpairmentMonth3.NewNetBookValue);
+
+        // Next month (Apr, remaining life = 9 months): (6,300 - 0) / 9 = 700.000 / month.
+        var afterImpairmentMonth4 = DepreciationCalculationEngine.CalculatePeriodDepreciation(
+            new DepreciationCalculationInput(
+                AssetStatus: FixedAssetStatus.Active,
+                DepreciationMethod: DepreciationMethod.StraightLine,
+                InServiceDate: new DateOnly(2026, 1, 1),
+                PeriodStartDate: new DateOnly(2026, 4, 1),
+                PeriodEndDate: new DateOnly(2026, 4, 30),
+                AcquisitionCostBase: 12000.000m,
+                SalvageValueBase: 0m,
+                AccumulatedDepreciationBase: 5700.000m,
+                UsefulLifeMonths: 12,
+                UseProspectiveRemainingLife: true));
+
+        Assert.Equal(700.000m, afterImpairmentMonth4.DepreciationAmount);
+        Assert.Equal(5600.000m, afterImpairmentMonth4.NewNetBookValue);
+
+        // 2. After upward revaluation at end of Feb to Fair Value = 15,000 (+5,000):
+        //    AcquisitionCostBase = 17,000, AccumDep = 2,000, NBV = 15,000, Remaining life at Mar = 10 months.
+        //    Prospective monthly depreciation = (15,000 - 0) / 10 = 1,500.000 / month.
+        var afterRevaluationMonth3 = DepreciationCalculationEngine.CalculatePeriodDepreciation(
+            new DepreciationCalculationInput(
+                AssetStatus: FixedAssetStatus.Active,
+                DepreciationMethod: DepreciationMethod.StraightLine,
+                InServiceDate: new DateOnly(2026, 1, 1),
+                PeriodStartDate: new DateOnly(2026, 3, 1),
+                PeriodEndDate: new DateOnly(2026, 3, 31),
+                AcquisitionCostBase: 17000.000m,
+                SalvageValueBase: 0m,
+                AccumulatedDepreciationBase: 2000.000m,
+                UsefulLifeMonths: 12,
+                UseProspectiveRemainingLife: true));
+
+        Assert.Equal(1500.000m, afterRevaluationMonth3.DepreciationAmount);
+        Assert.Equal(3500.000m, afterRevaluationMonth3.NewAccumulatedDepreciation);
+        Assert.Equal(13500.000m, afterRevaluationMonth3.NewNetBookValue);
+
+        // 3. Standard unimpaired/unrevalued asset (UseProspectiveRemainingLife: false) stays 1,000.000 / month.
+        var standardMonth3 = DepreciationCalculationEngine.CalculatePeriodDepreciation(
+            new DepreciationCalculationInput(
+                AssetStatus: FixedAssetStatus.Active,
+                DepreciationMethod: DepreciationMethod.StraightLine,
+                InServiceDate: new DateOnly(2026, 1, 1),
+                PeriodStartDate: new DateOnly(2026, 3, 1),
+                PeriodEndDate: new DateOnly(2026, 3, 31),
+                AcquisitionCostBase: 12000.000m,
+                SalvageValueBase: 0m,
+                AccumulatedDepreciationBase: 2000.000m,
+                UsefulLifeMonths: 12));
+
+        Assert.Equal(1000.000m, standardMonth3.DepreciationAmount);
+    }
 }

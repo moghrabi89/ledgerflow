@@ -109,7 +109,7 @@ public sealed partial class EfAuditComplianceStore
         }
 
         var selfPostedJournals = await journalQuery
-            .OrderBy(j => j.Id)
+            .OrderByDescending(j => j.Id)
             .Select(j => new { j.Id, j.JournalNo, j.CreatedByUserId })
             .Take(200)
             .ToArrayAsync(cancellationToken);
@@ -160,8 +160,8 @@ public sealed partial class EfAuditComplianceStore
         }
 
         var workflowSodRows = await workflowSodQuery
-            .OrderBy(x => x.Id)
-            .ThenBy(x => x.Sequence)
+            .OrderByDescending(x => x.Id)
+            .ThenByDescending(x => x.Sequence)
             .Take(200)
             .ToArrayAsync(cancellationToken);
 
@@ -196,7 +196,7 @@ public sealed partial class EfAuditComplianceStore
         }
 
         var workflowOverrides = await overrideQuery
-            .OrderBy(e => e.Id)
+            .OrderByDescending(e => e.Id)
             .Select(e => new { e.Id, e.EntityId, e.EventType, e.UserId, e.OccurredAtUtc })
             .Take(200)
             .ToArrayAsync(cancellationToken);

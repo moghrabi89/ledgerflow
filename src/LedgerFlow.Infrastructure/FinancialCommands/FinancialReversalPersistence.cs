@@ -58,6 +58,7 @@ internal static class FinancialReversalPersistence
         bool rejectFixedAssetLinkedSource = true,
         bool rejectYearEndCloseLinkedSource = true,
         bool rejectPayrollLinkedSource = true,
+        bool rejectWithholdingAndCorporateTaxLinkedSource = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -189,6 +190,36 @@ internal static class FinancialReversalPersistence
                 "Payroll-generated journals must be reversed through the governed Payroll reversal workflow.");
         }
 
+        if (rejectWithholdingAndCorporateTaxLinkedSource &&
+            await context.WithholdingTaxTransactions
+                .AsNoTracking()
+                .AnyAsync(
+                    wht =>
+                        wht.CompanyId == companyId &&
+                        wht.JournalEntryId == journalId,
+                    cancellationToken))
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "A withholding tax Journal must be reversed through its withholding tax workflow.");
+        }
+
+        if (rejectWithholdingAndCorporateTaxLinkedSource &&
+            await context.CorporateTaxProvisions
+                .AsNoTracking()
+                .AnyAsync(
+                    provision =>
+                        provision.CompanyId == companyId &&
+                        provision.JournalEntryId == journalId,
+                    cancellationToken))
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.LifecycleConflict,
+                JournalIssueCodes.JournalReversalSourceInvalid,
+                "A corporate income tax provision Journal must be reversed through its corporate tax workflow.");
+        }
+
         var hasActiveBankReconciliationMatch = await (
             from match in context.BankReconciliationMatches.AsNoTracking()
             join line in context.JournalEntryLines.AsNoTracking()
@@ -293,6 +324,14 @@ internal static class FinancialReversalPersistence
                 FinancialReversalPersistenceStatus.ValidationFailed,
                 JournalIssueCodes.PostingDateOutsidePeriod,
                 "Reversal posting date does not resolve to the selected fiscal period.");
+        }
+
+        if (postingDate < original.PostingDate)
+        {
+            return Failure(
+                FinancialReversalPersistenceStatus.ValidationFailed,
+                JournalIssueCodes.ValidationFailed,
+                "Reversal posting date cannot precede the original journal entry posting date.");
         }
 
         if (!isGovernedYearEndCloseReversal &&

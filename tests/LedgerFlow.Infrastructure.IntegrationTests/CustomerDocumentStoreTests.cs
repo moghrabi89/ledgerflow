@@ -194,6 +194,79 @@ public sealed class CustomerDocumentStoreTests
     }
 
     [Fact]
+    public async Task OversizedCreditNoteIsRejectedAndReversedInvoiceNumberCanBeReused()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowCustomerCreditCap_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = Service(connectionString);
+            var actor = Actor(seed);
+
+            // Post a 116.000 JOD invoice (100 net + 16% VAT)
+            var invoiceDraft = await service.CreateDraftAsync(
+                actor,
+                DirectInvoice(seed, "SI-CAP-001", CustomerDocumentSettlement.Credit, seed.ReceivableAccountId, 100.000m),
+                cancellationToken);
+            Assert.Equal(CustomerDocumentOperationStatus.Success, invoiceDraft.Status);
+            Assert.Equal(116.000m, invoiceDraft.Value!.GrossAmount);
+
+            var postedInvoice = await service.PostAsync(
+                actor,
+                invoiceDraft.Value.Id,
+                new PostCustomerDocumentCommand(Guid.Parse("8b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c0301"), PostingDate, invoiceDraft.Value.RowVersion),
+                cancellationToken);
+            Assert.Equal(CustomerDocumentOperationStatus.Success, postedInvoice.Status);
+
+            // Oversized credit note (5,000 net -> 5,800 gross on a 116 invoice) must be REJECTED
+            var oversizedCredit = await service.CreateDraftAsync(
+                actor,
+                new CreateCustomerDocumentCommand(
+                    seed.CustomerPartyId,
+                    CustomerDocumentKind.CreditNote,
+                    CustomerDocumentSettlement.Credit,
+                    "CN-CAP-OVERSIZED",
+                    DocumentDate,
+                    invoiceDraft.Value.Id,
+                    null,
+                    seed.ReceivableAccountId,
+                    TaxPricingBasis.Exclusive,
+                    [new CustomerDocumentLineCommand(1, null, seed.RevenueAccountId, seed.OutputTaxCodeId, null, null, 5000.000m, "Oversized credit")]),
+                cancellationToken);
+            Assert.Equal(CustomerDocumentOperationStatus.ValidationFailed, oversizedCredit.Status);
+            Assert.Contains(oversizedCredit.Issues, issue => issue.Code == CustomerDocumentIssueCodes.AmountMismatch);
+
+            // Reverse the original invoice and verify the same document number can be reused (#15)
+            var latestInvoice = await service.GetByIdAsync(seed.CompanyId, invoiceDraft.Value.Id, cancellationToken);
+            Assert.NotNull(latestInvoice);
+            var reversed = await service.ReverseAsync(
+                actor,
+                latestInvoice.Id,
+                new ReverseCustomerDocumentCommand(
+                    Guid.Parse("8b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c0302"),
+                    PostingDate,
+                    "Re-issuing invoice after correction",
+                    latestInvoice.RowVersion),
+                cancellationToken);
+            Assert.Equal(CustomerDocumentOperationStatus.Success, reversed.Status);
+
+            var reusedDraft = await service.CreateDraftAsync(
+                actor,
+                DirectInvoice(seed, "SI-CAP-001", CustomerDocumentSettlement.Credit, seed.ReceivableAccountId, 100.000m),
+                cancellationToken);
+            Assert.Equal(CustomerDocumentOperationStatus.Success, reusedDraft.Status);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
     public async Task CashSalePostsToCashWithoutReceivablePartyAndCreditTermsRequireProfile()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

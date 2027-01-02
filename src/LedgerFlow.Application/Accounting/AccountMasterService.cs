@@ -98,7 +98,8 @@ public enum AccountStoreWriteStatus
     Success = 0,
     NotFound = 1,
     DuplicateCode = 2,
-    ConcurrencyConflict = 3
+    ConcurrencyConflict = 3,
+    ImmutableClassificationConflict = 4
 }
 
 public sealed record AccountStoreWriteResult(
@@ -620,6 +621,11 @@ public sealed class AccountMasterService(IAccountStore store)
                     ["Account code already exists in the authenticated company."]),
             AccountStoreWriteStatus.ConcurrencyConflict =>
                 new AccountWriteResult(AccountOperationStatus.ConcurrencyConflict, null, []),
+            AccountStoreWriteStatus.ImmutableClassificationConflict =>
+                new AccountWriteResult(
+                    AccountOperationStatus.Conflict,
+                    null,
+                    ["AccountClass and NormalBalance cannot be changed after journal entries exist for this account."]),
             _ => throw new InvalidOperationException("Unknown account store result.")
         };
 

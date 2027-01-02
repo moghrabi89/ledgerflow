@@ -62,7 +62,8 @@ public enum SecurityAdministrationStoreStatus
     Duplicate = 3,
     InvalidReference = 4,
     ProtectedSystemRole = 5,
-    SelfModificationBlocked = 6
+    SelfModificationBlocked = 6,
+    Forbidden = 7
 }
 
 public sealed record SecurityAdministrationUserStoreResult(
@@ -456,6 +457,8 @@ public sealed class SecurityAdministrationService(
                 SecurityAdministrationOperationStatus.ProtectedSystemRole,
             SecurityAdministrationStoreStatus.SelfModificationBlocked =>
                 SecurityAdministrationOperationStatus.SelfModificationBlocked,
+            SecurityAdministrationStoreStatus.Forbidden =>
+                SecurityAdministrationOperationStatus.Forbidden,
             _ => throw new InvalidOperationException("Unknown security administration store status.")
         };
 

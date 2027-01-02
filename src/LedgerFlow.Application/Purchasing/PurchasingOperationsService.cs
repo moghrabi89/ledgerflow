@@ -174,6 +174,11 @@ public interface IPurchasingOperationsStore
 
     Task<PurchaseRequisitionSnapshot?> GetRequisitionAsync(long companyId, long requisitionId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<PurchaseRequisitionSnapshot>> ListRequisitionsAsync(
+        long companyId,
+        int take,
+        CancellationToken cancellationToken);
+
     Task<PurchasingResult<PurchaseRequisitionSnapshot>> ChangeRequisitionAsync(
         PurchasingActor actor,
         long requisitionId,
@@ -187,6 +192,12 @@ public interface IPurchasingOperationsStore
         CancellationToken cancellationToken);
 
     Task<PurchaseOrderSnapshot?> GetOrderAsync(long companyId, long orderId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<PurchaseOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? supplierPartyId,
+        int take,
+        CancellationToken cancellationToken);
 
     Task<PurchasingResult<PurchaseOrderSnapshot>> ChangeOrderAsync(
         PurchasingActor actor,
@@ -505,11 +516,24 @@ public sealed class PurchasingOperationsService(IPurchasingOperationsStore store
         CancellationToken cancellationToken) =>
         store.GetRequisitionAsync(companyId, requisitionId, cancellationToken);
 
+    public Task<IReadOnlyList<PurchaseRequisitionSnapshot>> ListRequisitionsAsync(
+        long companyId,
+        int take,
+        CancellationToken cancellationToken) =>
+        store.ListRequisitionsAsync(companyId, Math.Clamp(take, 1, 500), cancellationToken);
+
     public Task<PurchaseOrderSnapshot?> GetOrderAsync(
         long companyId,
         long orderId,
         CancellationToken cancellationToken) =>
         store.GetOrderAsync(companyId, orderId, cancellationToken);
+
+    public Task<IReadOnlyList<PurchaseOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? supplierPartyId,
+        int take,
+        CancellationToken cancellationToken) =>
+        store.ListOrdersAsync(companyId, supplierPartyId, Math.Clamp(take, 1, 500), cancellationToken);
 
     private static List<PurchasingIssue> ValidateChange(long id, bool actionDefined, byte[] expectedRowVersion)
     {

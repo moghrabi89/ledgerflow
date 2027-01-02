@@ -260,6 +260,10 @@ public sealed class CorporateTaxProvisionConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(x => new { x.CompanyId, x.CommandId })
             .HasDatabaseName("UX_CorporateTaxProvision_Company_CommandId")
             .IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.FiscalYearId })
+            .HasDatabaseName("UX_CorporateTaxProvision_Company_FiscalYear_Active")
+            .IsUnique()
+            .HasFilter("[Status] IN (1, 2, 4)");
         builder.HasIndex(x => new { x.CompanyId, x.FiscalYearId, x.AssessmentDate });
 
         builder.Property(x => x.ProvisionNo)

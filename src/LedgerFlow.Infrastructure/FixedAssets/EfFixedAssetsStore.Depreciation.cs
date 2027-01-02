@@ -91,9 +91,29 @@ public sealed partial class EfFixedAssetsStore
                  """)
             .ToArrayAsync(cancellationToken);
 
+        var candidateAssetIds = candidateAssets.Select(a => a.Id).ToArray();
+        var impairedAssetIds = candidateAssetIds.Length == 0
+            ? new HashSet<long>()
+            : (await context.FixedAssetImpairments
+                .AsNoTracking()
+                .Where(i =>
+                    i.CompanyId == companyId &&
+                    candidateAssetIds.Contains(i.FixedAssetId) &&
+                    i.Status == (byte)FixedAssetImpairmentStatus.Posted)
+                .Select(i => i.FixedAssetId)
+                .Distinct()
+                .ToArrayAsync(cancellationToken))
+                .ToHashSet();
+
         var computedItems = new List<(FixedAssetRecord Asset, DepreciationCalculationResult Calc)>(candidateAssets.Length);
         foreach (var asset in candidateAssets)
         {
+            var hasPriorImpairmentOrRevaluation =
+                asset.CumulativeImpairment > 0m ||
+                impairedAssetIds.Contains(asset.Id) ||
+                asset.CumulativeRevaluationSurplus != 0m ||
+                asset.PriorRevaluationLossInPnl != 0m;
+
             var calc = DepreciationCalculationEngine.CalculatePeriodDepreciation(
                 new DepreciationCalculationInput(
                     AssetStatus: (FixedAssetStatus)asset.Status,
@@ -106,7 +126,8 @@ public sealed partial class EfFixedAssetsStore
                     AccumulatedDepreciationBase: asset.AccumulatedDepreciationBase,
                     UsefulLifeMonths: asset.UsefulLifeMonths,
                     DecliningBalanceRatePercent: asset.DecliningBalanceRatePercent,
-                    BaseCurrencyScale: baseCurrencyScale));
+                    BaseCurrencyScale: baseCurrencyScale,
+                    UseProspectiveRemainingLife: hasPriorImpairmentOrRevaluation));
 
             if (calc.DepreciationAmount > 0m)
             {

@@ -58,6 +58,11 @@ public sealed record MarkCorporateTaxProvisionFiledRequest(
     string FilingReference,
     DateTimeOffset? FiledAtUtc = null);
 
+public sealed record ReverseCorporateTaxProvisionRequest(
+    Guid CommandId,
+    DateOnly ReversalDate,
+    string Reason);
+
 public sealed record WithholdingTaxRuleResponse(
     long Id,
     long CompanyId,

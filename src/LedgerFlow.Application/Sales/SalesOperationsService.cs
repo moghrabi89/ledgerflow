@@ -173,6 +173,12 @@ public interface ISalesOperationsStore
         long quotationId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<SalesQuotationSnapshot>> ListQuotationsAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken);
+
     Task<SalesResult<SalesQuotationSnapshot>> TransitionQuotationAsync(
         SalesActor actor,
         long quotationId,
@@ -188,6 +194,12 @@ public interface ISalesOperationsStore
     Task<SalesOrderSnapshot?> GetOrderAsync(
         long companyId,
         long orderId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SalesOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
         CancellationToken cancellationToken);
 
     Task<SalesResult<SalesOrderSnapshot>> TransitionOrderAsync(
@@ -343,6 +355,20 @@ public sealed class SalesOperationsService(ISalesOperationsStore store, ISalesOr
         long quotationId,
         CancellationToken cancellationToken) =>
         store.GetQuotationAsync(companyId, quotationId, cancellationToken);
+
+    public Task<IReadOnlyList<SalesQuotationSnapshot>> ListQuotationsAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken) =>
+        store.ListQuotationsAsync(companyId, customerPartyId, Math.Clamp(take, 1, 500), cancellationToken);
+
+    public Task<IReadOnlyList<SalesOrderSnapshot>> ListOrdersAsync(
+        long companyId,
+        long? customerPartyId,
+        int take,
+        CancellationToken cancellationToken) =>
+        store.ListOrdersAsync(companyId, customerPartyId, Math.Clamp(take, 1, 500), cancellationToken);
 
     public async Task<SalesResult<SalesQuotationSnapshot>> TransitionQuotationAsync(
         SalesActor actor,

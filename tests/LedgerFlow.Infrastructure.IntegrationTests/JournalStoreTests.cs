@@ -824,6 +824,54 @@ public sealed class JournalStoreTests
     }
 
     [Fact]
+    public async Task ReversalBeforeOriginalPostingDateIsRejected()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowJournalReversalDate_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var service = CreateService(connectionString);
+            var actor = Actor(seed.CompanyId, seed.UserId);
+            var draft = Required(await service.CreateDraftAsync(
+                actor,
+                DraftCommand(seed),
+                cancellationToken));
+            var posted = Required(await service.PostAsync(
+                actor,
+                draft.Id,
+                Guid.Parse("d8803d78-3d7a-4f18-8604-a4f3a6253299"),
+                draft.RowVersion,
+                cancellationToken));
+
+            var earlierReversal = await service.ReverseAsync(
+                actor,
+                draft.Id,
+                new ReverseJournalCommand(
+                    Guid.Parse("b48030df-ad10-4cbb-b090-6d464f7ab099"),
+                    posted.PostingDate.AddDays(-1),
+                    "Attempted backdated reversal"),
+                cancellationToken);
+
+            Assert.Equal(JournalOperationStatus.ValidationFailed, earlierReversal.Status);
+            Assert.Contains(
+                earlierReversal.Issues,
+                issue =>
+                    issue.Code == JournalIssueCodes.ValidationFailed &&
+                    issue.Message.Contains(
+                        "Reversal posting date cannot precede the original journal entry posting date.",
+                        StringComparison.Ordinal));
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
+    [Fact]
     public async Task ReversalCommitsExactOppositeWithoutMutatingOriginalAndIsIdempotent()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

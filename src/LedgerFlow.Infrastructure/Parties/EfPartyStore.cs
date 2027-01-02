@@ -196,6 +196,11 @@ public sealed class EfPartyStore(string? connectionString) : IPartyStore, IParty
         party.DefaultReceivableAccountId = mutation.DefaultReceivableAccountId;
         party.DefaultPayableAccountId = mutation.DefaultPayableAccountId;
         party.Notes = mutation.Notes;
+        if (mutation.IsPendingApproval)
+        {
+            party.IsActive = false;
+            party.IsPendingApproval = true;
+        }
         party.UpdatedByUserId = userId;
         party.UpdatedAtUtc = occurredAtUtc;
 

@@ -163,6 +163,9 @@ public sealed class PurchasingOperationsServiceTests
         public Task<PurchaseRequisitionSnapshot?> GetRequisitionAsync(long companyId, long requisitionId, CancellationToken cancellationToken) =>
             Task.FromResult<PurchaseRequisitionSnapshot?>(null);
 
+        public Task<IReadOnlyList<PurchaseRequisitionSnapshot>> ListRequisitionsAsync(long companyId, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PurchaseRequisitionSnapshot>>([]);
+
         public Task<PurchasingResult<PurchaseRequisitionSnapshot>> ChangeRequisitionAsync(PurchasingActor actor, long requisitionId, PurchaseRequisitionAction action, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
             Done<PurchaseRequisitionSnapshot>(null);
 
@@ -171,6 +174,9 @@ public sealed class PurchasingOperationsServiceTests
 
         public Task<PurchaseOrderSnapshot?> GetOrderAsync(long companyId, long orderId, CancellationToken cancellationToken) =>
             Task.FromResult(orderId == 404 ? null : OrderSnapshot());
+
+        public Task<IReadOnlyList<PurchaseOrderSnapshot>> ListOrdersAsync(long companyId, long? supplierPartyId, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PurchaseOrderSnapshot>>([]);
 
         public Task<PurchasingResult<PurchaseOrderSnapshot>> ChangeOrderAsync(PurchasingActor actor, long orderId, PurchaseOrderAction action, byte[] expectedRowVersion, CancellationToken cancellationToken) =>
             Done<PurchaseOrderSnapshot>(null);

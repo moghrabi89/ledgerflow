@@ -561,4 +561,34 @@ public sealed class OperationsDomainTests
         };
         Assert.Equal("DIAG-2026-0001", bundle.BundleCode);
     }
+
+    [Fact]
+    public void EvaluateSlaComplianceEvaluatesMaxBackupAgeHoursWarningAndBreach()
+    {
+        var policy = CreateStandardPolicy() with { MaxBackupAgeHours = 24 };
+
+        var healthy = OperationsRules.EvaluateSlaCompliance(
+            policy,
+            CreateHealthyTelemetry() with { HoursSinceLastBackup = 10.0 });
+        Assert.Equal(OperationalSlaComplianceStatus.Healthy, healthy.Status);
+        Assert.Empty(healthy.Findings);
+
+        var warning = OperationsRules.EvaluateSlaCompliance(
+            policy,
+            CreateHealthyTelemetry() with { HoursSinceLastBackup = 20.0 });
+        Assert.Equal(OperationalSlaComplianceStatus.Warning, warning.Status);
+        Assert.Contains(warning.Findings, f => f.Contains("backup age", StringComparison.OrdinalIgnoreCase));
+
+        var breached = OperationsRules.EvaluateSlaCompliance(
+            policy,
+            CreateHealthyTelemetry() with { HoursSinceLastBackup = 30.5 });
+        Assert.Equal(OperationalSlaComplianceStatus.Breached, breached.Status);
+        Assert.Contains(breached.Findings, f => f.Contains("exceeds maximum backup age", StringComparison.OrdinalIgnoreCase));
+
+        var ex = Assert.Throws<OperationsDomainException>(() =>
+            OperationsRules.EvaluateSlaCompliance(
+                policy,
+                CreateHealthyTelemetry() with { HoursSinceLastBackup = -0.1 }));
+        Assert.Equal("operations.invalid_sla_telemetry", ex.ErrorCode);
+    }
 }

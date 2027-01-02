@@ -44,6 +44,12 @@ public static class SalesEndpoints
 
     private static void MapQuotationEndpoints(RouteGroupBuilder sales)
     {
+        sales.MapGet("/quotations", ListQuotationsAsync)
+            .RequireAuthorization(PermissionKeys.SalesQuotationsView)
+            .WithName("ListSalesQuotations")
+            .Produces<IReadOnlyList<SalesQuotationResponse>>(StatusCodes.Status200OK)
+            .ProducesSalesProblems();
+
         sales.MapPost("/quotations", CreateQuotationAsync)
             .RequireAuthorization(PermissionKeys.SalesQuotationsCreate)
             .WithName("CreateSalesQuotation")
@@ -66,6 +72,12 @@ public static class SalesEndpoints
 
     private static void MapOrderEndpoints(RouteGroupBuilder sales)
     {
+        sales.MapGet("/orders", ListOrdersAsync)
+            .RequireAuthorization(PermissionKeys.SalesOrdersView)
+            .WithName("ListSalesOrders")
+            .Produces<IReadOnlyList<SalesOrderResponse>>(StatusCodes.Status200OK)
+            .ProducesSalesProblems();
+
         sales.MapPost("/orders", CreateOrderAsync)
             .RequireAuthorization(PermissionKeys.SalesOrdersCreate)
             .WithName("CreateSalesOrder")
@@ -88,6 +100,12 @@ public static class SalesEndpoints
 
     private static void MapCustomerDocumentEndpoints(RouteGroupBuilder sales)
     {
+        sales.MapGet("/documents", ListCustomerDocumentsAsync)
+            .RequireAuthorization(PermissionKeys.SalesDocumentsView)
+            .WithName("ListCustomerDocuments")
+            .Produces<IReadOnlyList<CustomerDocumentResponse>>(StatusCodes.Status200OK)
+            .ProducesSalesProblems();
+
         sales.MapPost("/documents", CreateCustomerDocumentAsync)
             .RequireAuthorization(PermissionKeys.SalesDocumentsCreate)
             .WithName("CreateCustomerDocument")
@@ -322,6 +340,77 @@ public static class SalesEndpoints
         return result.Status == SalesOperationStatus.Success && result.Value is { } quotation
             ? Results.Created($"{BasePath}/quotations/{quotation.Id.ToString(CultureInfo.InvariantCulture)}", ToResponse(quotation))
             : SalesFailure(httpContext, result.Status, result.Issues);
+    }
+
+    private static async Task<IResult> ListQuotationsAsync(
+        long? customerPartyId,
+        int? take,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        SalesOperationsService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return ApiProblemResults.AuthenticationRequired(httpContext);
+        }
+
+        var items = await service.ListQuotationsAsync(actor.CompanyId, customerPartyId, take ?? 100, cancellationToken);
+        return Results.Ok(items.Select(ToResponse).ToArray());
+    }
+
+    private static async Task<IResult> ListOrdersAsync(
+        long? customerPartyId,
+        int? take,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        SalesOperationsService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return ApiProblemResults.AuthenticationRequired(httpContext);
+        }
+
+        var items = await service.ListOrdersAsync(actor.CompanyId, customerPartyId, take ?? 100, cancellationToken);
+        return Results.Ok(items.Select(ToResponse).ToArray());
+    }
+
+    private static async Task<IResult> ListCustomerDocumentsAsync(
+        long? customerPartyId,
+        string? status,
+        int? take,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        CustomerDocumentService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return ApiProblemResults.AuthenticationRequired(httpContext);
+        }
+
+        CustomerDocumentStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!TryParseName<CustomerDocumentStatus>(status, out var statusValue))
+            {
+                return ApiProblemResults.Create(
+                    httpContext,
+                    StatusCodes.Status400BadRequest,
+                    SalesIssueCodes.ValidationFailed,
+                    "Validation failed",
+                    "Status must be a supported customer document status name.");
+            }
+
+            parsedStatus = statusValue;
+        }
+
+        var items = await service.ListAsync(actor.CompanyId, customerPartyId, parsedStatus, take ?? 100, cancellationToken);
+        return Results.Ok(items.Select(ToResponse).ToArray());
     }
 
     private static async Task<IResult> GetQuotationAsync(

@@ -638,6 +638,101 @@ public sealed class TaxDocumentStoreTests
         }
     }
 
+    [Fact]
+    public async Task TaxPaymentVoucherToIstdKeepsTaxReconciliationBalanced()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var masterConnectionString = RequiredTestConnectionString();
+        var databaseName = $"LedgerFlowTaxPaymentIstd_{Guid.NewGuid():N}";
+        var connectionString = WithDatabase(masterConnectionString, databaseName);
+
+        try
+        {
+            var seed = await SeedAsync(connectionString, cancellationToken);
+            var documents = new TaxDocumentService(new EfTaxDocumentStore(connectionString));
+            var compliance = new TaxComplianceService(new EfTaxComplianceStore(connectionString));
+            var actor = Actor(seed);
+            var from = new DateOnly(2026, 12, 1);
+            var to = new DateOnly(2026, 12, 31);
+
+            var output = await documents.PostAsync(
+                actor,
+                OutputCommand(seed, Guid.Parse("4f3c1a52-8d71-4bd5-9a7e-1d2f30a40501")),
+                cancellationToken);
+            Assert.Equal(TaxDocumentOperationStatus.Success, output.Status);
+
+            // Simulate paying 17.600 JOD VAT Payable to ISTD via a Payment Voucher (JournalType.Payment, no tax fact).
+            await using (var context = CreateContext(connectionString))
+            {
+                var period = await context.AccountingPeriods
+                    .AsNoTracking()
+                    .SingleAsync(p => p.CompanyId == seed.CompanyId, cancellationToken);
+                var paymentJournal = new JournalEntry
+                {
+                    CompanyId = seed.CompanyId,
+                    JournalNo = "PV-2026-000001",
+                    JournalType = (byte)JournalType.Payment,
+                    DocumentDate = new DateOnly(2026, 12, 20),
+                    PostingDate = new DateOnly(2026, 12, 20),
+                    FiscalYearId = period.FiscalYearId,
+                    AccountingPeriodId = period.Id,
+                    ReferenceNo = "ISTD-PAY-001",
+                    Description = "VAT settlement payment to ISTD",
+                    Status = (byte)JournalStatus.Draft,
+                    TotalDebit = 17.600m,
+                    TotalCredit = 17.600m,
+                    CreatedByUserId = seed.UserId,
+                    CreatedAtUtc = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc)
+                };
+                context.JournalEntries.Add(paymentJournal);
+                await context.SaveChangesAsync(cancellationToken);
+
+                context.JournalEntryLines.AddRange(
+                    new JournalEntryLine
+                    {
+                        CompanyId = seed.CompanyId,
+                        JournalEntryId = paymentJournal.Id,
+                        LineNo = 1,
+                        AccountId = seed.OutputTaxAccountId,
+                        Debit = 17.600m,
+                        Credit = 0m,
+                        Description = "ISTD VAT remittance",
+                        CreatedAtUtc = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc)
+                    },
+                    new JournalEntryLine
+                    {
+                        CompanyId = seed.CompanyId,
+                        JournalEntryId = paymentJournal.Id,
+                        LineNo = 2,
+                        AccountId = seed.RevenueAccountId,
+                        Debit = 0m,
+                        Credit = 17.600m,
+                        Description = "Cash/Bank settlement offset",
+                        CreatedAtUtc = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc)
+                    });
+                await context.SaveChangesAsync(cancellationToken);
+
+                paymentJournal.Status = (byte)JournalStatus.Posted;
+                paymentJournal.PostedByUserId = seed.UserId;
+                paymentJournal.PostedAtUtc = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            var report = await compliance.GetReconciliationAsync(seed.CompanyId, from, to, cancellationToken);
+            Assert.Equal(TaxComplianceOperationStatus.Success, report.Status);
+            Assert.True(report.Value!.IsBalanced);
+            var outputAccount = Assert.Single(report.Value.Accounts, account => account.AccountId == seed.OutputTaxAccountId);
+            Assert.Equal(-17.600m, outputAccount.ExpectedNetDebit);
+            Assert.Equal(-17.600m, outputAccount.LedgerNetDebit);
+            Assert.Equal(0.000m, outputAccount.Difference);
+            Assert.True(outputAccount.IsBalanced);
+        }
+        finally
+        {
+            DropDatabase(masterConnectionString, databaseName);
+        }
+    }
+
     private static JournalService CreateJournalService(string connectionString)
     {
         var workflowStore = new EfWorkflowStore(connectionString);

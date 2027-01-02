@@ -83,7 +83,7 @@ public sealed class OrganizationalDimensionMigrationShapeTests
         var snapshot = (ModelSnapshot?)Activator.CreateInstance(snapshotType, nonPublic: true)
             ?? throw new InvalidOperationException("LedgerFlow model snapshot could not be created.");
 
-        Assert.Equal("20270101231428_AddRuntimeRolePermissionsAndSequenceHardening", snapshot.LastMigrationId);
+        Assert.Equal("20270102001618_AddTaxAndDocumentIndexHardening", snapshot.LastMigrationId);
         AssertDimensionMetadata(snapshot.Model);
     }
 

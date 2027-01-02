@@ -171,8 +171,12 @@ public sealed class CustomerDocumentConfiguration : IEntityTypeConfiguration<Cus
         });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
-        builder.HasIndex(x => new { x.CompanyId, x.CustomerPartyId, x.NormalizedNumber }).IsUnique();
-        builder.HasIndex(x => new { x.CompanyId, x.Fingerprint }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.CustomerPartyId, x.NormalizedNumber })
+            .IsUnique()
+            .HasFilter("[Status] <> 3");
+        builder.HasIndex(x => new { x.CompanyId, x.Fingerprint })
+            .IsUnique()
+            .HasFilter("[Status] <> 3");
         builder.HasIndex(x => new { x.CompanyId, x.CustomerPartyId, x.DueDate });
         builder.HasIndex(x => new { x.CompanyId, x.JournalEntryId }).IsUnique().HasFilter("[JournalEntryId] IS NOT NULL");
         builder.HasIndex(x => new { x.CompanyId, x.ReversalJournalEntryId }).IsUnique().HasFilter("[ReversalJournalEntryId] IS NOT NULL");

@@ -78,6 +78,12 @@ public sealed record MarkCorporateTaxProvisionFiledCommand(
     string FilingReference,
     DateTimeOffset? FiledAtUtc = null);
 
+public sealed record ReverseCorporateTaxProvisionCommand(
+    long ProvisionId,
+    Guid CommandId,
+    DateOnly ReversalDate,
+    string Reason);
+
 public sealed record WithholdingTaxRuleSummary(
     long Id,
     long CompanyId,
@@ -265,6 +271,16 @@ public sealed record MarkCorporateTaxProvisionFiledStoreRequest(
     DateTimeOffset OccurredAtUtc,
     string? ClientMachine);
 
+public sealed record ReverseCorporateTaxProvisionStoreRequest(
+    long CompanyId,
+    long ProvisionId,
+    Guid CommandId,
+    DateOnly ReversalDate,
+    string Reason,
+    long UserId,
+    DateTimeOffset OccurredAtUtc,
+    string? ClientMachine);
+
 public interface IWithholdingAndCorporateTaxStore
 {
     Task<IReadOnlyList<WithholdingTaxRule>> ListWithholdingRulesAsync(
@@ -313,6 +329,10 @@ public interface IWithholdingAndCorporateTaxStore
 
     Task<CorporateTaxProvision> MarkCorporateTaxFiledAsync(
         MarkCorporateTaxProvisionFiledStoreRequest request,
+        CancellationToken cancellationToken);
+
+    Task<CorporateTaxProvision> ReverseCorporateTaxProvisionAsync(
+        ReverseCorporateTaxProvisionStoreRequest request,
         CancellationToken cancellationToken);
 }
 
@@ -372,6 +392,11 @@ public interface IWithholdingAndCorporateTaxService
         WithholdingAndCorporateTaxActor actor,
         MarkCorporateTaxProvisionFiledCommand command,
         CancellationToken cancellationToken);
+
+    Task<CorporateTaxProvisionSummary> ReverseCorporateTaxProvisionAsync(
+        WithholdingAndCorporateTaxActor actor,
+        ReverseCorporateTaxProvisionCommand command,
+        CancellationToken cancellationToken);
 }
 
 public sealed class WithholdingAndCorporateTaxService(
@@ -397,6 +422,7 @@ public sealed class WithholdingAndCorporateTaxService(
     public const string CorporateTaxRuleNotEffectiveErrorCode = "TAX_CIT_RULE_NOT_EFFECTIVE";
     public const string CorporateTaxProvisionNotFoundErrorCode = "TAX_CIT_PROVISION_NOT_FOUND";
     public const string CorporateTaxProvisionInvalidStateErrorCode = "TAX_CIT_PROVISION_INVALID_STATE";
+    public const string CorporateTaxProvisionDuplicateFiscalYearErrorCode = "TAX_CIT_PROVISION_DUPLICATE_FISCAL_YEAR";
     public const string FiscalYearNotFoundErrorCode = "TAX_CIT_FISCAL_YEAR_NOT_FOUND";
     public const string TaxActivationRequiredErrorCode = "TAX_ACTIVATION_REQUIRED";
     public const string PeriodLockedErrorCode = "TAX_DIRECT_PERIOD_LOCKED";
@@ -879,6 +905,61 @@ public sealed class WithholdingAndCorporateTaxService(
             cancellationToken);
 
         return ToSummary(filed);
+    }
+
+    public async Task<CorporateTaxProvisionSummary> ReverseCorporateTaxProvisionAsync(
+        WithholdingAndCorporateTaxActor actor,
+        ReverseCorporateTaxProvisionCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(command);
+        RequirePermission(actor, PermissionKeys.TaxDocumentsReverse);
+
+        if (command.ProvisionId <= 0)
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                ValidationFailedErrorCode,
+                "ProvisionId must be greater than zero.");
+        }
+
+        if (command.CommandId == Guid.Empty)
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                ValidationFailedErrorCode,
+                "CommandId is required.");
+        }
+
+        if (command.ReversalDate == default)
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                ValidationFailedErrorCode,
+                "ReversalDate is required.");
+        }
+
+        var reason = (command.Reason ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new WithholdingAndCorporateTaxDomainException(
+                ValidationFailedErrorCode,
+                "Reversal reason is required.");
+        }
+
+        ValidateLength(reason, MaxReasonLength, "Reversal reason");
+
+        var reversed = await _store.ReverseCorporateTaxProvisionAsync(
+            new ReverseCorporateTaxProvisionStoreRequest(
+                actor.CompanyId,
+                command.ProvisionId,
+                command.CommandId,
+                command.ReversalDate,
+                reason,
+                actor.UserId,
+                _timeProvider.GetUtcNow(),
+                actor.ClientMachine),
+            cancellationToken);
+
+        return ToSummary(reversed);
     }
 
     private static void RequirePermission(
