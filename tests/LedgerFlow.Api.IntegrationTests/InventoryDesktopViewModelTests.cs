@@ -188,6 +188,55 @@ public sealed class InventoryDesktopViewModelTests
     }
 
     [Fact]
+    public async Task WorkspaceViewModelCreateItemValidatesAndAddsCreatedItem()
+    {
+        await WpfTestApplicationHost.EnsureStartedAsync();
+        var created = CreateItemResponse(102, "SKU-200");
+        var client = new RecordingInventoryApiClient { CreatedItem = created };
+        var viewModel = new InventoryWorkspaceViewModel(client, new LocalizationService("en-US"));
+
+        // Invalid / empty fields block API call
+        await viewModel.CreateItemCommand.ExecuteAsync(null);
+        Assert.Equal(0, client.CreateItemCalls);
+        Assert.Empty(viewModel.Items);
+
+        viewModel.NewItemCode = " SKU-200 ";
+        viewModel.NewItemNameEn = " Hydraulic Pump ";
+        viewModel.NewItemNameAr = " مضخة هيدروليك ";
+        viewModel.NewBaseUnitOfMeasure = "ea";
+        viewModel.NewInventoryAssetAccountIdText = "1200";
+        viewModel.NewCogsAccountIdText = "5000";
+        viewModel.NewVarianceAccountIdText = "5100";
+
+        await viewModel.CreateItemCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, client.CreateItemCalls);
+        Assert.NotNull(client.LastCreateItem);
+        Assert.Equal("SKU-200", client.LastCreateItem!.Sku);
+        Assert.Equal("Hydraulic Pump / مضخة هيدروليك", client.LastCreateItem.Name);
+        Assert.Equal("EA", client.LastCreateItem.BaseUomCode);
+        Assert.Equal(1200, client.LastCreateItem.InventoryAssetAccountId);
+        Assert.Equal(5000, client.LastCreateItem.CogsAccountId);
+        Assert.Equal(5100, client.LastCreateItem.VarianceAccountId);
+        Assert.Equal(5100, client.LastCreateItem.GrniAccountId);
+        Assert.Single(viewModel.Items);
+        Assert.Equal(102, viewModel.Items[0].Id);
+        Assert.Equal(string.Empty, viewModel.NewItemCode);
+        Assert.Equal(string.Empty, viewModel.NewItemNameEn);
+        Assert.Equal(string.Empty, viewModel.NewItemNameAr);
+        Assert.False(viewModel.IsBusy);
+
+        // Server error is reported cleanly
+        client.NextException = new InventoryApiException(HttpStatusCode.Conflict, """{"code":"INV_DUPLICATE_SKU"}""");
+        viewModel.NewItemCode = "SKU-200";
+        viewModel.NewItemNameEn = "Duplicate";
+        await viewModel.CreateItemCommand.ExecuteAsync(null);
+        Assert.Contains("409", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("INV_DUPLICATE_SKU", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
     public void MainWindowNavigationRespectsInventoryViewPermission()
     {
         using var http = new HttpClient(new ScriptedHttpMessageHandler((_, _, _) =>
@@ -331,6 +380,7 @@ public sealed class InventoryDesktopViewModelTests
     private sealed class RecordingInventoryApiClient : IInventoryApiClient
     {
         public IReadOnlyList<InventoryItemResponse> Items { get; set; } = [];
+        public InventoryItemResponse? CreatedItem { get; set; }
         public IReadOnlyList<WarehouseResponse> Warehouses { get; set; } = [];
         public ValuationPolicyResponse? Policy { get; set; } = CreateValuationPolicyResponse(301, "WeightedAverage");
         public InventoryValuationReportResponse ValuationReport { get; set; } = CreateValuationReportResponse(isReconciled: true);
@@ -338,6 +388,8 @@ public sealed class InventoryDesktopViewModelTests
         public TaskCompletionSource? BlockingGate { get; set; }
 
         public int ListItemsCalls { get; private set; }
+        public int CreateItemCalls { get; private set; }
+        public CreateInventoryItemRequest? LastCreateItem { get; private set; }
 
         public void SetAccessToken(string? token)
         {
@@ -358,6 +410,20 @@ public sealed class InventoryDesktopViewModelTests
             }
 
             return Items;
+        }
+
+        public Task<InventoryItemResponse> CreateItemAsync(
+            CreateInventoryItemRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            CreateItemCalls++;
+            LastCreateItem = request;
+            if (NextException is not null)
+            {
+                throw NextException;
+            }
+
+            return Task.FromResult(CreatedItem ?? CreateItemResponse(101, request.Sku));
         }
 
         public Task<IReadOnlyList<WarehouseResponse>> ListWarehousesAsync(

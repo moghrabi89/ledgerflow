@@ -492,6 +492,8 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="10" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Border Style="{StaticResource CardBorderStyle}">
@@ -621,6 +623,51 @@
                                        Text="{Binding BalanceStatus}" />
                         </Border>
                     </StackPanel>
+                </Border>
+
+                <Border Grid.Row="6"
+                        Style="{StaticResource WarningBannerBorderStyle}"
+                        Padding="12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource JnlRevDateLabel}" />
+                        <TextBox Grid.Column="1"
+                                 Margin="8,0,0,0"
+                                 FlowDirection="LeftToRight"
+                                 Text="{Binding ReversalDateText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{DynamicResource JnlRevDateLabel}" />
+
+                        <TextBlock Grid.Column="3"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource FieldLabelTextStyle}"
+                                   Margin="0"
+                                   Text="{DynamicResource JnlRevReasonLabel}" />
+                        <TextBox Grid.Column="4"
+                                 Margin="8,0,0,0"
+                                 Text="{Binding ReversalReason, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{DynamicResource JnlRevReasonLabel}" />
+
+                        <Button Grid.Column="6"
+                                MinWidth="110"
+                                Padding="12,6"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Content="{DynamicResource JnlRevButton}"
+                                AutomationProperties.Name="{DynamicResource JnlRevButton}"
+                                Command="{Binding ReverseCommand}" />
+                    </Grid>
                 </Border>
             </Grid>
 

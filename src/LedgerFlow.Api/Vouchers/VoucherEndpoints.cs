@@ -17,6 +17,24 @@ public static class VoucherEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
+        endpoints.MapGet("/api/v1/receipts/{id:long}", GetReceiptAsync)
+            .WithTags("Vouchers")
+            .RequireAuthorization(PermissionPolicyNames.ReceiptRead)
+            .WithName("ReceiptById")
+            .Produces<VoucherResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/api/v1/payments/{id:long}", GetPaymentAsync)
+            .WithTags("Vouchers")
+            .RequireAuthorization(PermissionPolicyNames.PaymentRead)
+            .WithName("PaymentById")
+            .Produces<VoucherResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         endpoints.MapPost("/api/v1/receipts", CreateReceiptAsync)
             .WithTags("Vouchers")
             .RequireAuthorization(PermissionKeys.ReceiptCreate)
@@ -102,6 +120,44 @@ public static class VoucherEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<IResult> GetReceiptAsync(
+        long id,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        VoucherDraftService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.GetReceiptAsync(actor, id, cancellationToken);
+        return result.Status == VoucherOperationStatus.Success && result.Value is not null
+            ? Results.Ok(ToResponse(result.Value))
+            : WriteFailure(httpContext, result);
+    }
+
+    private static async Task<IResult> GetPaymentAsync(
+        long id,
+        ClaimsPrincipal principal,
+        HttpContext httpContext,
+        VoucherDraftService service,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!TryActor(principal, httpContext, timeProvider, out var actor))
+        {
+            return AuthenticationRequired(httpContext);
+        }
+
+        var result = await service.GetPaymentAsync(actor, id, cancellationToken);
+        return result.Status == VoucherOperationStatus.Success && result.Value is not null
+            ? Results.Ok(ToResponse(result.Value))
+            : WriteFailure(httpContext, result);
     }
 
     private static async Task<IResult> ReceiptPrintModelAsync(

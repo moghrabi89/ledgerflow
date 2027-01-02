@@ -1,14 +1,14 @@
-# LedgerFlow (`v1.0.0`)
+# LedgerFlow (`v1.0.1`)
 
 LedgerFlow is a Windows-first accounting and ERP system for a local office LAN, built around a strict double-entry accounting kernel and an API-mediated architecture (`48` ADRs).
 
-## Current executable baseline (`v1.0.0`)
+## Current executable baseline (`v1.0.1`)
 
-The repository implements the V1 accounting core, additive ERP expansion baseline, and `v1.0.0` release on .NET 11 / C# 15:
+The repository implements the V1 accounting core, additive ERP expansion baseline, and `v1.0.1` production-hardened release on .NET 11 / C# 15:
 
-- WPF Desktop / MVVM client (`32` ViewModels, `39` theme-disciplined views, `2,238` bilingual keys) with Arabic/English (`ar-JO` / `en-US`) UX, fail-closed authentication UX, and Soft Light Fluent Financial design system;
+- WPF Desktop / MVVM client (`32` ViewModels, `39` theme-disciplined views, `2,337` bilingual keys) with Arabic/English (`ar-JO` / `en-US`) UX, fail-closed authentication UX, global unhandled exception logging, daily journal/voucher/invoice/inventory workflows, and Soft Light Fluent Financial design system;
 - ASP.NET Core 11 API with Windows Service hosting support, HTTPS/TLS 1.2+ transport hardening, and structured JSON rolling file logging;
-- SQL Server 2025 Express / EF Core 11 persistence (`38` committed migrations) with `88` database-level financial and governance immutability triggers (`ADR-032`, error codes `51001`–`51088`) and append-only audit enforcement;
+- SQL Server 2025 Express / EF Core 11 persistence (`40` committed migrations) with `88` database-level financial and governance immutability triggers (`ADR-032`, error codes `51001`–`51088`), runtime `ledgerflow_app` least-privilege grants, and append-only audit enforcement;
 - local authentication, roles, server-side permissions, user-wide session revocation, lockout, rate limiting, fresh-database initial tenant/admin bootstrap (`InitialTenantBootstrapper` / `--bootstrap-initial-tenant`), fail-closed WPF authentication UX, and PDPL write-time redaction;
 - Company settings, Chart of Accounts, Parties, Organizational Dimensions, and fiscal periods (`Open` / `SoftClosed` / `Locked`);
 - Manual Journal, Receipt Voucher, and Payment Voucher draft/post/reversal;

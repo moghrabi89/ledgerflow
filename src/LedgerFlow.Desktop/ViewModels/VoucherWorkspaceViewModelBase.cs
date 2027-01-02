@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
@@ -19,6 +20,7 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
     private readonly Dictionary<long, VoucherPartyLookupItem> _allParties = [];
 
     private VoucherAllocationLineViewModel? _selectedLine;
+    private string _lookupVoucherIdText = string.Empty;
     private long? _voucherId;
     private string? _voucherNo;
     private DateTime _voucherDate = DateTime.Today;
@@ -60,7 +62,16 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
         _accountsApiClient = accountsApiClient;
         _partiesApiClient = partiesApiClient;
         Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient, Localization);
+        LoadVoucherCommand = new AsyncRelayCommand(LoadVoucherAsync, () => !IsBusy);
         ResetLocalDraft();
+    }
+
+    public IAsyncRelayCommand LoadVoucherCommand { get; }
+
+    public string LookupVoucherIdText
+    {
+        get => _lookupVoucherIdText;
+        set => SetProperty(ref _lookupVoucherIdText, value ?? string.Empty);
     }
 
     protected string ResourceKeyPrefix { get; }
@@ -194,6 +205,7 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
                 OnPropertyChanged(nameof(CanSave));
                 OnPropertyChanged(nameof(CanPost));
                 OnPropertyChanged(nameof(CanReverse));
+                LoadVoucherCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -269,6 +281,7 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
                 OnPropertyChanged(nameof(CanSave));
                 OnPropertyChanged(nameof(CanPost));
                 OnPropertyChanged(nameof(CanReverse));
+                LoadVoucherCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -418,6 +431,42 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
 
         ResetLocalDraft();
     }
+
+    public async Task LoadVoucherAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (!long.TryParse(
+                LookupVoucherIdText.Trim(),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var voucherId) ||
+            voucherId <= 0)
+        {
+            SetStatus("VoucherLoadInvalidId");
+            return;
+        }
+
+        await LoadAsync(voucherId, cancellationToken);
+    }
+
+    public async Task LoadAsync(
+        long voucherId,
+        CancellationToken cancellationToken = default) =>
+        await ExecuteAsync(
+            async () =>
+            {
+                var voucher = await GetCoreAsync(voucherId, cancellationToken);
+                ApplyVoucher(voucher);
+                await Evidence.RefreshAsync(cancellationToken);
+                SetStatus(
+                    IsFinalized ? "VoucherLoadLoadedFinalized" : "VoucherLoadLoadedDraft",
+                    VoucherIdentityDisplay,
+                    Status);
+            });
 
     public void AddLine()
     {
@@ -700,6 +749,10 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
 
     protected abstract bool IsEligiblePrimaryParty(VoucherPartyLookupItem party);
 
+    protected abstract Task<VoucherResponse> GetCoreAsync(
+        long voucherId,
+        CancellationToken cancellationToken);
+
     protected abstract Task<VoucherResponse> CreateDraftCoreAsync(
         DateOnly voucherDate,
         DateOnly postingDate,
@@ -798,6 +851,9 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
                 break;
             case "PERMISSION_DENIED":
                 SetStatus(Key("PermissionDenied"));
+                break;
+            case "RESOURCE_NOT_FOUND":
+                SetStatus("VoucherLoadNotFound");
                 break;
             case "CASH_BANK_ACCOUNT_INVALID":
                 SetStatus("VoucherCashBankInvalid");
@@ -1094,6 +1150,7 @@ public abstract class VoucherWorkspaceViewModelBase : LocalizedViewModelBase
             JournalNo = voucher.VoucherNo;
             PostedAtUtc = voucher.PostedAtUtc;
             _rowVersion = voucher.RowVersion;
+            OnPropertyChanged(nameof(CanReverse));
             Evidence.BindRecord(
                 "Voucher",
                 voucher.Id,

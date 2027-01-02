@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LedgerFlow.Contracts;
 using LedgerFlow.Desktop.Services;
 
@@ -30,6 +31,9 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
     private string _status = "Draft";
     private string? _rowVersion;
     private DateTime? _postedAtUtc;
+    private string _reversalDateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private string _reversalReason = string.Empty;
+    private string? _reversalJournalNo;
     private bool _isBusy;
     private bool _isDirty;
     private bool _hasConcurrencyConflict;
@@ -52,8 +56,11 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
         _partiesApiClient = partiesApiClient;
         _dimensionsApiClient = dimensionsApiClient;
         Evidence = new DocumentEvidencePanelViewModel(documentEvidenceApiClient, Localization);
+        ReverseCommand = new AsyncRelayCommand(ReverseAsync, () => CanReverse);
         ResetLocalDraft();
     }
+
+    public IAsyncRelayCommand ReverseCommand { get; }
 
     public IReadOnlyList<LocalizedOption> JournalTypes =>
         [new("General", T("OptionJournalTypeGeneral"))];
@@ -86,6 +93,8 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
             {
                 OnPropertyChanged(nameof(JournalIdentityDisplay));
                 OnPropertyChanged(nameof(CanPost));
+                OnPropertyChanged(nameof(CanReverse));
+                ReverseCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -144,6 +153,8 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
                 OnPropertyChanged(nameof(IsEditable));
                 OnPropertyChanged(nameof(CanSave));
                 OnPropertyChanged(nameof(CanPost));
+                OnPropertyChanged(nameof(CanReverse));
+                ReverseCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -153,6 +164,25 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
         get => _postedAtUtc;
         private set => SetProperty(ref _postedAtUtc, value);
     }
+
+    public string ReversalDateText
+    {
+        get => _reversalDateText;
+        set => SetProperty(ref _reversalDateText, value ?? string.Empty);
+    }
+
+    public string ReversalReason
+    {
+        get => _reversalReason;
+        set => SetProperty(ref _reversalReason, value ?? string.Empty);
+    }
+
+    public string? ReversalJournalNo
+    {
+        get => _reversalJournalNo;
+        private set => SetProperty(ref _reversalJournalNo, value);
+    }
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -163,6 +193,8 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
                 OnPropertyChanged(nameof(IsEditable));
                 OnPropertyChanged(nameof(CanSave));
                 OnPropertyChanged(nameof(CanPost));
+                OnPropertyChanged(nameof(CanReverse));
+                ReverseCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -214,6 +246,8 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
     public bool IsEditable => !IsPosted && !IsBusy;
 
     public bool CanSave => IsEditable;
+
+    public bool CanReverse => IsPosted && !IsBusy && JournalId.HasValue;
 
     public bool CanPost =>
         IsEditable &&
@@ -544,6 +578,84 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
         await LoadAsync(journalId, cancellationToken);
     }
 
+    public async Task ReverseAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (!IsPosted || JournalId is null)
+        {
+            SetStatus("JnlRevRequiresPosted");
+            return;
+        }
+
+        if (!TryParseDate(ReversalDateText, out var reversalDate))
+        {
+            SetStatus("JnlRevInvalidDate");
+            return;
+        }
+
+        var reason = ReversalReason.Trim();
+        if (reason.Length == 0)
+        {
+            SetStatus("JnlRevReasonRequired");
+            return;
+        }
+
+        if (reason.Length > 500)
+        {
+            SetStatus("JnlRevReasonMax500");
+            return;
+        }
+
+        IsBusy = true;
+        ClearServerProblem();
+        HasConcurrencyConflict = false;
+        var commandId = Guid.NewGuid();
+        PendingCommandId = commandId;
+
+        try
+        {
+            var reversal = await _journalsApiClient.ReverseAsync(
+                JournalId.Value,
+                new ReverseJournalRequest(commandId, reversalDate, reason),
+                cancellationToken);
+
+            ReversalJournalNo = reversal.JournalNo;
+            PendingCommandId = null;
+            SetStatus("JnlRevSuccess", OfficialNumberDisplay, reversal.JournalNo);
+        }
+        catch (JournalApiException exception)
+        {
+            PendingCommandId = null;
+            HandleApiException(exception);
+        }
+        catch (JournalOutcomeUnknownException exception)
+        {
+            PendingCommandId = exception.CommandId;
+            SetStatus("JnlRevOutcomeUnknown", PendingCommandDisplay);
+        }
+        catch (HttpRequestException)
+        {
+            SetStatus("JnlRevOutcomeUnknown", PendingCommandDisplay);
+        }
+        catch (OperationCanceledException)
+        {
+            SetStatus("JnlRevInterrupted", PendingCommandDisplay);
+        }
+        catch (Exception)
+        {
+            PendingCommandId = null;
+            SetStatus("JnlRevFailed");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public void ReviewMyChanges()
     {
         if (!HasConcurrencyConflict)
@@ -608,6 +720,9 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
                 break;
             case "JOURNAL_ALREADY_POSTED":
                 SetStatus("JournalAlreadyPosted");
+                break;
+            case "JOURNAL_ALREADY_REVERSED":
+                SetStatus("JnlRevAlreadyReversed");
                 break;
             default:
                 SetStatus("JournalServerRejected", (int)exception.StatusCode);
@@ -851,6 +966,9 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
             Status = journal.Status;
             _rowVersion = journal.RowVersion;
             PostedAtUtc = journal.PostedAtUtc;
+            ReversalDateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            ReversalReason = string.Empty;
+            ReversalJournalNo = null;
             Evidence.BindRecord(
                 "JournalEntry",
                 journal.Id,
@@ -907,6 +1025,9 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
             Status = "Draft";
             _rowVersion = null;
             PostedAtUtc = null;
+            ReversalDateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            ReversalReason = string.Empty;
+            ReversalJournalNo = null;
             Evidence.BindRecord("JournalEntry", null, T("JournalEvidenceRecordLabel"));
             Lines.Clear();
             Lines.Add(NewLine(1));
@@ -1035,6 +1156,28 @@ public sealed class JournalWorkspaceViewModel : LocalizedViewModelBase
     {
         LastProblemCode = null;
         LastCorrelationId = null;
+    }
+
+    private static bool TryParseDate(string? text, out DateOnly value)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            value = default;
+            return false;
+        }
+
+        var trimmed = text.Trim();
+        return DateOnly.TryParseExact(
+                   trimmed,
+                   "yyyy-MM-dd",
+                   CultureInfo.InvariantCulture,
+                   DateTimeStyles.None,
+                   out value) ||
+               DateOnly.TryParse(
+                   trimmed,
+                   CultureInfo.CurrentCulture,
+                   DateTimeStyles.None,
+                   out value);
     }
 
     private static int Scale(decimal value)

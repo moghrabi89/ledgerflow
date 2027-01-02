@@ -23,4 +23,12 @@ public partial class CustomerDocumentWorkspaceView : UserControl
 
     private async void Reverse_Click(object sender, RoutedEventArgs e) =>
         await _viewModel.ReverseAsync();
+
+    private async void DocumentsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0)
+        {
+            await _viewModel.LoadSelectedDocumentAsync();
+        }
+    }
 }

@@ -42,6 +42,11 @@ public interface IJournalsApiClient
         long journalId,
         PostJournalRequest request,
         CancellationToken cancellationToken);
+
+    Task<JournalReversalResponse> ReverseAsync(
+        long journalId,
+        ReverseJournalRequest request,
+        CancellationToken cancellationToken);
 }
 
 public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClient
@@ -165,6 +170,39 @@ public sealed class JournalsApiClient(HttpClient httpClient) : IJournalsApiClien
             request,
             cancellationToken);
         return await ReadRequiredAsync<JournalPostResponse>(response, cancellationToken);
+    }
+
+    public Task<JournalReversalResponse> ReverseAsync(
+        long journalId,
+        ReverseJournalRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return FinancialCommandHttpExecutor.ExecuteAsync(
+            httpClient,
+            new FinancialCommandRecoverySpec<JournalReversalResponse>(
+                request.CommandId,
+                "ReversePostedJournal",
+                null,
+                journalId,
+                "Journal reversal",
+                token => SendReverseAsync(journalId, request, token),
+                async (response, token) => await CreateExceptionAsync(response, token),
+                (commandId, message, inner) => new JournalOutcomeUnknownException(commandId, message, inner)),
+            cancellationToken);
+    }
+
+    private async Task<JournalReversalResponse> SendReverseAsync(
+        long journalId,
+        ReverseJournalRequest request,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            $"/api/v1/journals/{journalId}/reverse",
+            request,
+            cancellationToken);
+        return await ReadRequiredAsync<JournalReversalResponse>(response, cancellationToken);
     }
 
     private static async Task<T> ReadRequiredAsync<T>(

@@ -40,6 +40,8 @@ public static class PermissionPolicyNames
 {
     public const string AuthenticatedSelfService = "Auth.SelfService";
     public const string UserRoleAdministration = "Users.Manage+Roles.Manage";
+    public const string ReceiptRead = "Receipt.Read";
+    public const string PaymentRead = "Payment.Read";
     public const string VoucherDraftMutation = "Voucher.DraftMutation";
     public const string VoucherPost = "Voucher.Post";
     public const string VoucherOutput = "Voucher.Output";

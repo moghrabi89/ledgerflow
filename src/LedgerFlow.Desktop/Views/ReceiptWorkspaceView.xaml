@@ -76,14 +76,33 @@
                                Text="{Binding VoucherIdentityDisplay}" />
                 </StackPanel>
 
-                <Button DockPanel.Dock="Right"
-                        MinWidth="92"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        AutomationProperties.Name="{DynamicResource UiNewReceiptDraft}"
-                        Content="{DynamicResource UiNewDraft}"
-                        Click="NewDraft_Click" />
+                <StackPanel DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <Button MinWidth="92"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            AutomationProperties.Name="{DynamicResource UiNewReceiptDraft}"
+                            Content="{DynamicResource UiNewDraft}"
+                            Click="NewDraft_Click" />
+                    <TextBox Width="110"
+                             Margin="8,0,0,0"
+                             VerticalAlignment="Center"
+                             VerticalContentAlignment="Center"
+                             FlowDirection="LeftToRight"
+                             Text="{Binding LookupVoucherIdText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{DynamicResource VoucherLoadIdTooltip}"
+                             ToolTip="{DynamicResource VoucherLoadIdTooltip}" />
+                    <Button MinWidth="88"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            AutomationProperties.Name="{DynamicResource VoucherLoadButton}"
+                            Content="{DynamicResource VoucherLoadButton}"
+                            Command="{Binding LoadVoucherCommand}" />
+                </StackPanel>
             </DockPanel>
 
             <Border Grid.Row="2" Style="{StaticResource BannerBorderStyle}">

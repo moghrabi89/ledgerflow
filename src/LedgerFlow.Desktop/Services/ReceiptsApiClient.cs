@@ -11,6 +11,10 @@ public interface IReceiptsApiClient
 {
     void SetAccessToken(string accessToken);
 
+    Task<VoucherResponse> GetAsync(
+        long voucherId,
+        CancellationToken cancellationToken);
+
     Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(
         long voucherId,
         CancellationToken cancellationToken);
@@ -47,6 +51,18 @@ public sealed class ReceiptsApiClient(HttpClient httpClient) : IReceiptsApiClien
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
         httpClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
+    }
+
+    public async Task<VoucherResponse> GetAsync(
+        long voucherId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(
+            $"/api/v1/receipts/{voucherId}",
+            cancellationToken);
+        return await ReadRequiredAsync<VoucherResponse>(
+            response,
+            cancellationToken);
     }
 
     public async Task<VoucherDocumentPrintModelResponse> GetPrintModelAsync(

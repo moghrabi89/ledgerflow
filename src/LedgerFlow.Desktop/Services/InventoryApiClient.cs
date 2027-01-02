@@ -15,6 +15,10 @@ public interface IInventoryApiClient
     Task<IReadOnlyList<InventoryItemResponse>> ListItemsAsync(
         CancellationToken cancellationToken = default);
 
+    Task<InventoryItemResponse> CreateItemAsync(
+        CreateInventoryItemRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<WarehouseResponse>> ListWarehousesAsync(
         CancellationToken cancellationToken = default);
 
@@ -45,6 +49,19 @@ public sealed class InventoryApiClient(HttpClient httpClient) : IInventoryApiCli
             BasePath + "/items",
             cancellationToken);
         return await ReadRequiredAsync<InventoryItemResponse[]>(response, cancellationToken);
+    }
+
+    public async Task<InventoryItemResponse> CreateItemAsync(
+        CreateInventoryItemRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var response = await httpClient.PostAsJsonAsync(
+            BasePath + "/items",
+            request,
+            cancellationToken);
+        return await ReadRequiredAsync<InventoryItemResponse>(response, cancellationToken);
     }
 
     public async Task<IReadOnlyList<WarehouseResponse>> ListWarehousesAsync(

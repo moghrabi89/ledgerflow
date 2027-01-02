@@ -207,6 +207,88 @@
                         <TextBlock Style="{StaticResource SectionHeaderTextStyle}"
                                    Margin="0,0,0,8"
                                    Text="{DynamicResource InventoryItemsSectionTitle}" />
+                        <Expander Header="{DynamicResource InvItemUxCreateHeader}"
+                                  IsExpanded="False"
+                                  Margin="0,0,0,10">
+                            <Border Style="{StaticResource BannerBorderStyle}" Padding="10" Margin="0,6,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxItemCode}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxItemCode}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxItemCode}"
+                                                 Text="{Binding NewItemCode, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxItemNameEn}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxItemNameEn}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxItemNameEn}"
+                                                 Text="{Binding NewItemNameEn, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="4">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxItemNameAr}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxItemNameAr}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxItemNameAr}"
+                                                 Text="{Binding NewItemNameAr, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="6">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxBaseUom}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxBaseUom}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxBaseUom}"
+                                                 Text="{Binding NewBaseUnitOfMeasure, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxAssetAccountId}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxAssetAccountId}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxAssetAccountId}"
+                                                 Text="{Binding NewInventoryAssetAccountIdText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxCogsAccountId}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxCogsAccountId}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxCogsAccountId}"
+                                                 Text="{Binding NewCogsAccountIdText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="4">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxVarianceAccountId}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxVarianceAccountId}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxVarianceAccountId}"
+                                                 Text="{Binding NewVarianceAccountIdText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="6">
+                                        <TextBlock Style="{StaticResource FieldLabelTextStyle}" Text="{DynamicResource InvItemUxGrniAccountId}" />
+                                        <TextBox ToolTip="{DynamicResource InvItemUxGrniAccountId}"
+                                                 AutomationProperties.Name="{DynamicResource InvItemUxGrniAccountId}"
+                                                 Text="{Binding NewGrniAccountIdText, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+
+                                    <Button Grid.Row="4"
+                                            Grid.Column="6"
+                                            MinWidth="120"
+                                            HorizontalAlignment="Right"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Command="{Binding CreateItemCommand}"
+                                            Content="{DynamicResource InvItemUxCreateButton}" />
+                                </Grid>
+                            </Border>
+                        </Expander>
                         <DataGrid ItemsSource="{Binding Items}"
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True"

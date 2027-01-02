@@ -36,7 +36,8 @@ public sealed class EInvoicingDesktopViewModelTests
             8 => AssertRequestAndJsonAsync(request, HttpMethod.Post, "/api/v1/einvoicing/submissions/101/readback", submission),
             9 => AssertRequestAndJsonAsync(request, HttpMethod.Post, "/api/v1/einvoicing/submissions/101/resubmit", submission),
             10 => AssertRequestAndJsonAsync(request, HttpMethod.Post, "/api/v1/einvoicing/submissions/101/resubmit", submission),
-            11 => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            11 => AssertRequestAndJsonAsync(request, HttpMethod.Put, "/api/v1/einvoicing/config", config),
+            12 => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("null", Encoding.UTF8, "application/json")
             }),
@@ -81,6 +82,18 @@ public sealed class EInvoicingDesktopViewModelTests
 
         Assert.Equal(submission, await client.ResubmitAsync(101, cancellationToken: token));
         Assert.Equal(submission, await client.ResubmitAsync(101, new ResubmitEInvoiceRequest("Fixed", "Sandbox"), token));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => client.UpsertConfigAsync(null!, token));
+        Assert.Equal(
+            config,
+            await client.UpsertConfigAsync(
+                new UpsertEInvoiceCompanyConfigRequest(
+                    "Sandbox",
+                    "https://sandbox.jofotara.gov.jo/api/v1/invoices",
+                    "jofotara-sandbox",
+                    true,
+                    true),
+                token));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetConfigAsync(token));
 
@@ -254,6 +267,70 @@ public sealed class EInvoicingDesktopViewModelTests
         Assert.False(viewModel.IsBusy);
     }
 
+    [Fact]
+    public async Task DashboardViewModelLoadsValidatesAndSavesJoFotaraConfiguration()
+    {
+        await WpfTestApplicationHost.EnsureStartedAsync();
+        var token = TestContext.Current.CancellationToken;
+        var savedConfig = CreateConfigResponse();
+        var client = new RecordingEInvoicingApiClient
+        {
+            CurrentConfig = null,
+            NextUpsertConfigResponse = savedConfig
+        };
+        var viewModel = new EInvoicingDashboardViewModel(client, new LocalizationService("en-US"));
+
+        // When no config exists on server
+        await viewModel.LoadConfigCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, viewModel.ConfigActivationState);
+
+        // Validation blocks saving when required fields are blank
+        viewModel.ConfigEnvironmentKey = "Sandbox";
+        viewModel.ConfigEndpointUrl = "   ";
+        viewModel.ConfigCredentialKey = "jofotara-sandbox";
+        await viewModel.SaveConfigCommand.ExecuteAsync(null);
+        Assert.Null(client.LastUpsertConfigRequest);
+
+        // Valid save sends trimmed PUT request and updates state
+        viewModel.ConfigEnvironmentKey = " Sandbox ";
+        viewModel.ConfigEndpointUrl = " https://sandbox.jofotara.gov.jo/api/v1/invoices ";
+        viewModel.ConfigCredentialKey = " jofotara-sandbox ";
+        viewModel.ConfigIsEnabled = true;
+        viewModel.ConfigIsSandboxVerified = true;
+        await viewModel.SaveConfigCommand.ExecuteAsync(null);
+
+        Assert.NotNull(client.LastUpsertConfigRequest);
+        Assert.Equal("Sandbox", client.LastUpsertConfigRequest.EnvironmentKey);
+        Assert.Equal("https://sandbox.jofotara.gov.jo/api/v1/invoices", client.LastUpsertConfigRequest.EndpointUrl);
+        Assert.Equal("jofotara-sandbox", client.LastUpsertConfigRequest.CredentialKey);
+        Assert.True(client.LastUpsertConfigRequest.IsEnabled);
+        Assert.True(client.LastUpsertConfigRequest.IsSandboxVerified);
+        Assert.Equal("SandboxReady", viewModel.ConfigActivationState);
+
+        // Load populated config updates all fields
+        client.CurrentConfig = savedConfig with
+        {
+            EnvironmentKey = "Production",
+            EndpointUrl = "https://backend.jofotara.gov.jo/core/invoices/",
+            CredentialKey = "jofotara-prod",
+            IsEnabled = true,
+            IsSandboxVerified = true,
+            ActivationState = "ProductionActivated"
+        };
+        await viewModel.LoadConfigAsync(token);
+        Assert.Equal("Production", viewModel.ConfigEnvironmentKey);
+        Assert.Equal("https://backend.jofotara.gov.jo/core/invoices/", viewModel.ConfigEndpointUrl);
+        Assert.Equal("jofotara-prod", viewModel.ConfigCredentialKey);
+        Assert.Equal("ProductionActivated", viewModel.ConfigActivationState);
+
+        // API error handling on SaveConfigAsync
+        client.NextException = new EInvoicingApiException(HttpStatusCode.UnprocessableEntity, """{"code":"EINV_INVALID_ENDPOINT"}""");
+        await viewModel.SaveConfigAsync(token);
+        Assert.Contains("422", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("EINV_INVALID_ENDPOINT", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
     private static EInvoiceCompanyConfigResponse CreateConfigResponse() =>
         new(
             Id: 10,
@@ -334,6 +411,8 @@ public sealed class EInvoicingDesktopViewModelTests
     {
         public IReadOnlyList<EInvoiceSubmissionResponse> QueueItems { get; set; } = [];
         public int TotalCount { get; set; }
+        public EInvoiceCompanyConfigResponse? CurrentConfig { get; set; }
+        public EInvoiceCompanyConfigResponse? NextUpsertConfigResponse { get; set; }
         public EInvoiceSubmissionResponse? NextSubmitResponse { get; set; }
         public EInvoiceSubmissionResponse? NextReadbackResponse { get; set; }
         public EInvoiceSubmissionResponse? NextResubmitResponse { get; set; }
@@ -342,6 +421,7 @@ public sealed class EInvoicingDesktopViewModelTests
 
         public int GetSubmissionsCalls { get; private set; }
         public string? LastStatusFilter { get; private set; }
+        public UpsertEInvoiceCompanyConfigRequest? LastUpsertConfigRequest { get; private set; }
         public SubmitEInvoiceRequest? LastSubmitRequest { get; private set; }
         public long? LastReadbackId { get; private set; }
         public long? LastResubmitId { get; private set; }
@@ -351,8 +431,28 @@ public sealed class EInvoicingDesktopViewModelTests
         {
         }
 
-        public Task<EInvoiceCompanyConfigResponse?> GetConfigAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<EInvoiceCompanyConfigResponse?>(null);
+        public Task<EInvoiceCompanyConfigResponse?> GetConfigAsync(CancellationToken cancellationToken = default)
+        {
+            if (NextException is not null)
+            {
+                throw NextException;
+            }
+
+            return Task.FromResult(CurrentConfig);
+        }
+
+        public Task<EInvoiceCompanyConfigResponse> UpsertConfigAsync(
+            UpsertEInvoiceCompanyConfigRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            LastUpsertConfigRequest = request;
+            if (NextException is not null)
+            {
+                throw NextException;
+            }
+
+            return Task.FromResult(NextUpsertConfigResponse ?? CreateConfigResponse());
+        }
 
         public async Task<EInvoiceSubmissionPageResponse> GetSubmissionsAsync(
             string? status = null,

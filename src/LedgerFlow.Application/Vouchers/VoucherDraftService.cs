@@ -389,6 +389,52 @@ public sealed class VoucherDraftService(
             cancellationToken));
     }
 
+    public async Task<VoucherResult<VoucherSnapshot>> GetReceiptAsync(
+        VoucherActor actor,
+        long voucherId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!HasPermission(actor, PermissionKeys.ReceiptCreate) &&
+            !HasPermission(actor, PermissionKeys.ReceiptPost) &&
+            !HasPermission(actor, PermissionKeys.ReceiptPrint))
+        {
+            return Forbidden();
+        }
+
+        var existing = await voucherStore.GetAsync(actor.CompanyId, voucherId, cancellationToken);
+        if (existing is null || existing.VoucherType != VoucherType.Receipt)
+        {
+            return NotFound();
+        }
+
+        return Success(existing);
+    }
+
+    public async Task<VoucherResult<VoucherSnapshot>> GetPaymentAsync(
+        VoucherActor actor,
+        long voucherId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (!HasPermission(actor, PermissionKeys.PaymentCreate) &&
+            !HasPermission(actor, PermissionKeys.PaymentPost) &&
+            !HasPermission(actor, PermissionKeys.PaymentPrint))
+        {
+            return Forbidden();
+        }
+
+        var existing = await voucherStore.GetAsync(actor.CompanyId, voucherId, cancellationToken);
+        if (existing is null || existing.VoucherType != VoucherType.Payment)
+        {
+            return NotFound();
+        }
+
+        return Success(existing);
+    }
+
     public async Task<VoucherResult<VoucherSnapshot>> ReplaceVoucherDraftAsync(
         VoucherActor actor,
         long voucherId,

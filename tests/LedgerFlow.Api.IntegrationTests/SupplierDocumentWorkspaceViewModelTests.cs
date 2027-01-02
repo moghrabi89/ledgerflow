@@ -128,6 +128,83 @@ public sealed class SupplierDocumentWorkspaceViewModelTests
         Assert.Contains("was not found", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task RefreshDocumentsPopulatesListAndSelectingRowLoadsDocument()
+    {
+        await WpfTestApplicationHost.EnsureStartedAsync();
+        var doc1 = Document("Draft", null);
+        var doc2 = doc1 with { Id = 8, SupplierInvoiceNumber = "INV-101", Status = "Posted", JournalEntryId = 92 };
+        var client = new RecordingPurchasingClient
+        {
+            ListedDocuments = [doc1, doc2],
+            Document = doc2
+        };
+        var viewModel = new SupplierDocumentWorkspaceViewModel(client, new RecordingEvidenceClient());
+
+        await viewModel.RefreshDocumentsCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, client.ListCalls);
+        Assert.Equal(2, viewModel.Documents.Count);
+        Assert.False(viewModel.IsBusy);
+
+        viewModel.SelectedDocument = doc2;
+        Assert.Equal("8", viewModel.DocumentIdText);
+        await viewModel.LoadSelectedDocumentAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, client.GetCalls);
+        Assert.NotNull(viewModel.Document);
+        Assert.Equal(8, viewModel.Document!.Id);
+    }
+
+    [Fact]
+    public async Task CreateDraftValidatesInputsAndCreatesDraftDocument()
+    {
+        await WpfTestApplicationHost.EnsureStartedAsync();
+        var created = Document("Draft", null) with { Id = 16, SupplierInvoiceNumber = "INV-200", GrossAmount = 300.000m };
+        var client = new RecordingPurchasingClient { CreatedDocument = created };
+        var viewModel = new SupplierDocumentWorkspaceViewModel(client, new RecordingEvidenceClient());
+
+        // Missing required fields blocks API call
+        await viewModel.CreateDraftCommand.ExecuteAsync(null);
+        Assert.Equal(0, client.CreateCalls);
+
+        viewModel.NewSupplierPartyIdText = "3";
+        viewModel.NewSupplierInvoiceNumber = " INV-200 ";
+        viewModel.NewInvoiceDateText = "2026-12-10";
+        viewModel.NewPostingDateText = "2026-12-11";
+        viewModel.NewDescription = " Office supplies ";
+        viewModel.NewSettlementAccountIdText = "21";
+        viewModel.NewExpenseAccountIdText = "5001";
+        viewModel.NewQuantityText = "3";
+        viewModel.NewUnitPriceText = "100";
+        viewModel.NewTaxCodeIdText = "6";
+
+        await viewModel.CreateDraftCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, client.CreateCalls);
+        Assert.NotNull(client.LastCreate);
+        Assert.Equal(3, client.LastCreate!.SupplierPartyId);
+        Assert.Equal("Invoice", client.LastCreate.Kind);
+        Assert.Equal("Credit", client.LastCreate.Settlement);
+        Assert.Equal("INV-200", client.LastCreate.SupplierInvoiceNumber);
+        Assert.Equal(new DateOnly(2026, 12, 10), client.LastCreate.InvoiceDate);
+        Assert.Equal(21, client.LastCreate.SettlementAccountId);
+        Assert.Equal("Exclusive", client.LastCreate.PricingBasis);
+        Assert.Single(client.LastCreate.Lines);
+        Assert.Equal(5001, client.LastCreate.Lines[0].AccountId);
+        Assert.Equal(6, client.LastCreate.Lines[0].TaxCodeId);
+        Assert.Equal(300.000m, client.LastCreate.Lines[0].Amount);
+        Assert.Null(client.LastCreate.Lines[0].Quantity);
+        Assert.Null(client.LastCreate.Lines[0].UnitPrice);
+        Assert.Equal("Office supplies", client.LastCreate.Lines[0].Description);
+        Assert.Equal(16, viewModel.Document!.Id);
+        Assert.Equal("16", viewModel.DocumentIdText);
+        Assert.Equal(new DateTime(2026, 12, 11), viewModel.ActionPostingDate);
+        Assert.Single(viewModel.Documents);
+        Assert.Equal(string.Empty, viewModel.NewSupplierInvoiceNumber);
+        Assert.False(viewModel.IsBusy);
+    }
+
     private static SupplierDocumentResponse Document(string status, long? journalEntryId) =>
         new(
             7,
@@ -150,11 +227,19 @@ public sealed class SupplierDocumentWorkspaceViewModelTests
 
     private sealed class RecordingPurchasingClient : IPurchasingApiClient
     {
+        public IReadOnlyList<SupplierDocumentResponse> ListedDocuments { get; set; } = [];
+
+        public SupplierDocumentResponse? CreatedDocument { get; set; }
+
         public SupplierDocumentResponse? Document { get; set; }
 
         public SupplierDocumentResponse? AfterPost { get; set; }
 
         public Exception? ReverseFailure { get; set; }
+
+        public int ListCalls { get; private set; }
+
+        public int CreateCalls { get; private set; }
 
         public int GetCalls { get; private set; }
 
@@ -162,9 +247,30 @@ public sealed class SupplierDocumentWorkspaceViewModelTests
 
         public int ReverseCalls { get; private set; }
 
+        public CreateSupplierDocumentRequest? LastCreate { get; private set; }
+
         public PostSupplierDocumentRequest? LastPost { get; private set; }
 
         public ReverseSupplierDocumentRequest? LastReverse { get; private set; }
+
+        public Task<IReadOnlyList<SupplierDocumentResponse>> ListDocumentsAsync(
+            long? supplierPartyId = null,
+            string? status = null,
+            int take = 100,
+            CancellationToken cancellationToken = default)
+        {
+            ListCalls++;
+            return Task.FromResult(ListedDocuments);
+        }
+
+        public Task<SupplierDocumentResponse> CreateDraftAsync(
+            CreateSupplierDocumentRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            CreateCalls++;
+            LastCreate = request;
+            return Task.FromResult(CreatedDocument ?? Document("Draft", null));
+        }
 
         public Task<SupplierDocumentResponse?> GetSupplierDocumentAsync(
             long supplierDocumentId,

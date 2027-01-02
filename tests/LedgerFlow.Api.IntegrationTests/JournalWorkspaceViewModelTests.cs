@@ -146,6 +146,33 @@ public sealed class JournalWorkspaceViewModelTests
         Assert.Equal(("JournalEntry", 1001L), evidence.LastListIdentity);
     }
 
+    [Fact]
+    public async Task PostedJournalCanBeReversedFromViewModel()
+    {
+        var viewModel = CreateViewModel(out _, out _, out var journals);
+        journals.SeedPostedJournal();
+
+        await viewModel.InitializeAsync(TestContext.Current.CancellationToken);
+        await viewModel.LoadAsync(1001, TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.IsPosted);
+        Assert.True(viewModel.CanReverse);
+        Assert.True(viewModel.ReverseCommand.CanExecute(null));
+
+        viewModel.ReversalDateText = "2026-12-07";
+        viewModel.ReversalReason = "Manual journal correction";
+
+        await viewModel.ReverseCommand.ExecuteAsync(null);
+
+        Assert.True(journals.ReverseCalled);
+        Assert.NotNull(journals.LastReverseRequest);
+        Assert.Equal(new DateOnly(2026, 12, 7), journals.LastReverseRequest.PostingDate);
+        Assert.Equal("Manual journal correction", journals.LastReverseRequest.Reason);
+        Assert.Equal("JV-2026-000002", viewModel.ReversalJournalNo);
+        Assert.Null(viewModel.PendingCommandId);
+        Assert.False(viewModel.IsBusy);
+    }
+
     private static JournalWorkspaceViewModel CreateViewModel(
         out RecordingAccountsApiClient accounts,
         out RecordingPartiesApiClient parties,
@@ -393,6 +420,10 @@ public sealed class JournalWorkspaceViewModelTests
 
         public bool PostCalled { get; private set; }
 
+        public bool ReverseCalled { get; private set; }
+
+        public ReverseJournalRequest? LastReverseRequest { get; private set; }
+
         public bool GetAfterPostCalled { get; private set; }
 
         public void SetAccessToken(string accessToken)
@@ -520,6 +551,31 @@ public sealed class JournalWorkspaceViewModelTests
                 _current.TotalCredit,
                 _current.PostedAtUtc!.Value,
                 _current.RowVersion));
+        }
+
+        public Task<JournalReversalResponse> ReverseAsync(
+            long journalId,
+            ReverseJournalRequest request,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ReverseCalled = true;
+            LastReverseRequest = request;
+
+            var current = _current
+                ?? throw new InvalidOperationException("No Posted Journal exists.");
+
+            return Task.FromResult(new JournalReversalResponse(
+                journalId,
+                journalId + 1,
+                "JV-2026-000002",
+                "Posted",
+                request.PostingDate,
+                current.TotalDebit,
+                current.TotalCredit,
+                request.Reason,
+                new DateTime(2026, 12, 7, 9, 0, 0, DateTimeKind.Utc),
+                NextRowVersion()));
         }
 
         public void SeedPostedJournal()

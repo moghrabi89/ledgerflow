@@ -130,6 +130,18 @@ public sealed class PayablesAgingViewModelTests
             return Task.FromResult(Response!);
         }
 
+        public Task<IReadOnlyList<SupplierDocumentResponse>> ListDocumentsAsync(
+            long? supplierPartyId = null,
+            string? status = null,
+            int take = 100,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<SupplierDocumentResponse> CreateDraftAsync(
+            CreateSupplierDocumentRequest request,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<SupplierDocumentResponse?> GetSupplierDocumentAsync(
             long supplierDocumentId,
             CancellationToken cancellationToken) =>
